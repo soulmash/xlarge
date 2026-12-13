@@ -1,0 +1,121 @@
+key = "helpdesk"
+name = "Helpdesk"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "commercial"
+edition = "community"
+schema_version = 5
+# A ticket is a customer's, a partner of the workspace's.
+depends_on = ["partners"]
+uses = []
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["helpdesk.tickets", "helpdesk.ticket", "helpdesk.create", "helpdesk.assign", "helpdesk.move", "helpdesk.reply", "helpdesk.link_article", "helpdesk.people", "helpdesk.portal_tickets", "helpdesk.portal_ticket", "helpdesk.portal_open", "helpdesk.portal_write", "helpdesk.portal_reopen", "helpdesk.portal_articles", "helpdesk.articles", "helpdesk.article", "helpdesk.write_article", "helpdesk.publish", "helpdesk.settings", "helpdesk.set_settings", "helpdesk.similar"]
+hooks = ["helpdesk.similar_write", "helpdesk.similar_publish"]
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["helpdesk.tickets", "helpdesk.ticket", "helpdesk.articles", "helpdesk.article", "helpdesk.settings", "helpdesk.portal_tickets", "helpdesk.portal_ticket", "helpdesk.portal_articles"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the tickets and the knowledge base. write: a ticket opened, given,
+# moved and answered, an article drafted. admin: publishing, and the owner's
+# settings. portal: a customer's own tickets, through their link.
+permissions = ["helpdesk.read", "helpdesk.write", "helpdesk.admin", "helpdesk.portal"]
+
+[[extends.nav]]
+surface = "helpdesk.tickets"
+label = "helpdesk.nav.tickets"
+group = "commercial"
+icon = "message-circle"
+order = 30
+
+[[extends.nav]]
+surface = "helpdesk.articles"
+label = "helpdesk.nav.articles"
+group = "commercial"
+icon = "book-open"
+order = 31
+
+[[extends.nav]]
+surface = "helpdesk.settings"
+label = "helpdesk.nav.settings"
+group = "system"
+icon = "settings"
+order = 75
+
+[[extends.nav]]
+surface = "helpdesk.portal_tickets"
+label = "helpdesk.nav.portal_tickets"
+group = "portal"
+icon = "message-circle"
+order = 5
+
+[[extends.nav]]
+surface = "helpdesk.portal_articles"
+label = "helpdesk.nav.portal_articles"
+group = "portal"
+icon = "book-open"
+order = 6
+
+# What a customer writes, and a ticket's subject, may be about a person: they
+# go with the partner when the partner is erased.
+[[personal]]
+table = "ticket"
+fields = ["title"]
+of = "partner"
+
+[[personal]]
+table = "ticket_message"
+fields = ["body"]
+of = "partner"
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's tickets, their messages and its knowledge base.
+legacy_tables = ["helpdesk_tickets", "ticket_messages", "kb_articles"]
+held = [
+  # Publishing a draft already published as it is changes nothing and is no
+  # fault; a draft edited keeps what was published; a new article is a draft.
+  497, 499, 520,
+  # One workspace's tickets, messages and articles are another's never.
+  531, 535, 1109,
+  # A ticket starts open, of normal priority, not settled; a message only on
+  # a ticket there is; a move from the state read, at its version; closing
+  # stamps the day.
+  1084, 1088, 1096, 1121,
+]
+quantities = [
+  "ticket.version", "kb_article.revision", "kb_article.version", "kb_revision.revision",
+  "helpdesk_settings.hours_low", "helpdesk_settings.hours_normal",
+  "helpdesk_settings.hours_high", "helpdesk_settings.hours_urgent",
+  "helpdesk_settings.reopen_days", "helpdesk_settings.version",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+487 = "an article names no author (spec 121, decision 5): each published text keeps who published it as a link, read through it, on its revision"
+532 = "a request that names no workspace opens no database (ADR 0008): there is no query that runs with no tenant, or an empty one, and could return rows; another workspace's rows are 531"
+
+# What a person may compare by meaning (spec 148, part E): a knowledge-base
+# article by its title and text.
+[[similar]]
+table = "kb_article"
+display = "title"
+description = "body"
+
+# What an automation rule may name here (spec 178). Anything else is closed.
+[[automation]]
+table = "ticket"
+company = "company"
+
+[automation.writes]
+assignee = "helpdesk.assign"

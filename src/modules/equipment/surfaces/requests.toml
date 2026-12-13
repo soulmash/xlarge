@@ -1,0 +1,86 @@
+# Maintenance work, newest first: repairs somebody asked for, and routine work
+# a plan raised on its day.
+
+surface = "equipment.requests"
+title = "equipment.title.requests"
+profile = "full"
+
+[query]
+action = "equipment.requests"
+key = "requests"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "equipment.title.requests"
+
+[[components]]
+id = "add"
+type = "Button"
+parent = "root"
+label = "equipment.action.create_request"
+action = "screen:equipment.request_form"
+
+[[components]]
+id = "move"
+type = "Button"
+parent = "root"
+label = "equipment.action.move_request"
+action = "screen:equipment.move_request"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/requests"
+search = true
+
+[[components.columns]]
+field = "title"
+label = "equipment.field.title"
+grow = true
+
+[[components.columns]]
+field = "equipment"
+label = "equipment.field.equipment"
+
+[[components.columns]]
+field = "kind"
+label = "equipment.field.kind"
+enum_prefix = "equipment.kind."
+
+[[components.columns]]
+field = "state"
+label = "equipment.field.state"
+enum_prefix = "equipment.state."
+tones = { new = "info", in_progress = "warning", done = "success", cancelled = "neutral" }
+
+[[components.columns]]
+field = "stageLabel"
+label = "equipment.field.stage"
+enum_prefix = ""
+
+[[components.columns]]
+field = "durationMinutes"
+label = "equipment.field.duration"
+format = "number"
+
+[[components.columns]]
+field = "dueOn"
+label = "equipment.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "assigneeName"
+label = "equipment.field.assignee"
+
+[[components.columns]]
+field = "startedOn"
+label = "equipment.field.started_on"
+format = "date"
+
+[[components.columns]]
+field = "doneOn"
+label = "equipment.field.done_on"
+format = "date"

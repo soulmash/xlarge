@@ -1,0 +1,71 @@
+# What the assistant remembers of a person between conversations (spec 095):
+# what they asked it to remember, sent with every request after the
+# workspace's instructions, and deleted item by item. Theirs alone.
+
+surface = "agents.memory"
+title = "agents.title.memory"
+profile = "full"
+
+[query]
+action = "agents.memory"
+key = "memory"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "agents.title.memory"
+
+[[components]]
+id = "remember"
+type = "Form"
+parent = "root"
+submit = "agents.remember"
+submit_label = "agents.action.remember"
+after = "screen:agents.memory"
+
+[[components]]
+id = "text"
+type = "Field"
+parent = "remember"
+field = "text"
+label = "agents.field.remember"
+input = "text"
+example = "agents.example.remember"
+checks = ["required"]
+
+[[components]]
+id = "forget"
+type = "Form"
+parent = "root"
+submit = "agents.forget_item"
+submit_label = "agents.action.forget_item"
+after = "screen:agents.memory"
+
+[[components]]
+id = "item"
+type = "Field"
+parent = "forget"
+field = "id"
+label = "agents.field.item"
+input = "record"
+from = "agents.memory"
+show = "text"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/memory"
+
+[[components.columns]]
+field = "text"
+label = "agents.field.remember"
+grow = true
+
+[[components.columns]]
+field = "at"
+label = "agents.field.at"
+format = "datetime"

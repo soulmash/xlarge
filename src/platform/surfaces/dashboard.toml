@@ -1,0 +1,87 @@
+# The first screen (spec 213, 3C): what is waiting for this person first,
+# then the figures of the modules this workspace has turned on, then their
+# charts. The person's numbers come from one action (`shell.metrics`),
+# counted on the server; the screen only draws them. Every block is on the
+# page itself: no card is drawn inside another.
+
+surface = "shell.dashboard"
+title = "shell.title.dashboard"
+profile = "full"
+
+[query]
+action = "shell.metrics"
+key = "metrics"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "shell.title.dashboard"
+
+# The person's own work: the approvals they could decide, what they asked
+# that nobody has decided, their open activities. Three tiles of a twelve
+# column row. A zero is sent as a zero; when nothing waits at all, the
+# sentence under the tiles says so in words.
+[[components]]
+id = "work"
+type = "Card"
+parent = "root"
+plain = true
+
+[[components]]
+id = "waiting"
+type = "Metric"
+parent = "work"
+value = "/metrics/waitingForMe"
+label = "shell.metric.waiting_for_me"
+format = "number"
+icon = "check-circle"
+accent = "blue"
+span = 4
+
+[[components]]
+id = "asked"
+type = "Metric"
+parent = "work"
+value = "/metrics/myPending"
+label = "shell.metric.my_pending"
+format = "number"
+icon = "inbox"
+accent = "purple"
+span = 4
+
+[[components]]
+id = "activities"
+type = "Metric"
+parent = "work"
+value = "/metrics/myActivities"
+label = "shell.metric.my_activities"
+format = "number"
+icon = "list-checks"
+accent = "blue"
+span = 4
+
+[[components]]
+id = "nothing_waiting"
+type = "Text"
+parent = "work"
+code = "shell.metric.nothing_waiting"
+when = "/metrics/nothingWaiting"
+
+[[components]]
+id = "open"
+type = "Button"
+parent = "work"
+label = "approvals.action.open_inbox"
+action = "screen:approvals.waiting"
+icon = "check-circle"
+
+# What modules show on the first screen (spec 027: the ledger's receivables),
+# each its own block on the page: their figures first, their charts after
+# them (the server orders the fills). A workspace without such a module shows
+# nothing here.
+[[components]]
+id = "cards"
+type = "Card"
+parent = "root"
+plain = true
+slot = "cards"

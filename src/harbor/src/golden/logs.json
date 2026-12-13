@@ -1,0 +1,5 @@
+{
+  "service": "server",
+  "logs": "2026-10-24T00:00:00Z the server is ready\n",
+  "harbor": "2026.11.0"
+}

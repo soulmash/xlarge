@@ -1,0 +1,536 @@
+# One quote (spec 013): who it is for, what it offers line by line, what it
+# comes to, and what happens to it. While it is a draft its customer, currency,
+# validity and note are corrected by clicking them and lines are added; once
+# sent it is as the customer received it, and it is accepted, rejected or
+# revised. What the chain says was done to it is at the bottom.
+
+surface = "sales.quote"
+title = "sales.title.quote"
+profile = "full"
+about = "id"
+
+[query]
+action = "sales.quote"
+key = "quote"
+
+# Its conversation (spec 077): whoever may read this quote's history talks
+# on it here, and the people they name are told.
+[[reads]]
+action = "talk.on"
+key = "talk"
+about = "id"
+with = { kind = "quote" }
+page_size = 20
+
+[[reads]]
+action = "talk.about"
+key = "talk_about"
+about = "id"
+with = { kind = "quote" }
+
+[[reads]]
+action = "audit.history"
+key = "history"
+about = "id"
+with = { kind = "quote" }
+page_size = 20
+
+[[reads]]
+action = "sales.team_of"
+key = "team_on"
+about = "id"
+with = { kind = "quote" }
+
+[[components]]
+id = "root"
+type = "Card"
+title = "sales.title.quote"
+heading = "/quote/label"
+subtitle = "/quote/partnerName"
+state = "/quote/state"
+enum_prefix = "sales.quote_state."
+tones = { draft = "neutral", sent = "info", accepted = "success", rejected = "danger", superseded = "neutral" }
+
+[[components]]
+id = "send"
+type = "Button"
+parent = "root"
+label = "sales.action.send"
+variant = "primary"
+action = "sales.send"
+version = "/quote/version"
+when = "/quote/draft"
+after = "screen:sales.quote"
+icon = "upload"
+
+[[components]]
+id = "accept"
+type = "Button"
+parent = "root"
+label = "sales.action.accept"
+variant = "primary"
+action = "sales.accept"
+version = "/quote/version"
+when = "/quote/sent"
+after = "screen:sales.quote"
+icon = "check"
+
+[[components]]
+id = "payment_pending"
+type = "Text"
+parent = "root"
+code = "sales.payment_pending"
+when = "/quote/paymentPending"
+
+[[components]]
+id = "retry_payment"
+type = "Button"
+parent = "root"
+label = "sales.action.retry_payment"
+variant = "primary"
+action = "sales.accept"
+version = "/quote/version"
+when = "/quote/paymentPending"
+after = "screen:sales.quote"
+icon = "history"
+
+[[components]]
+id = "reject"
+type = "Button"
+parent = "root"
+label = "sales.action.reject"
+action = "sales.reject"
+version = "/quote/version"
+when = "/quote/sent"
+after = "screen:sales.quote"
+icon = "x"
+
+# The quote as the customer receives it: a PDF on the workspace's paper, in
+# the language the reader is reading.
+[[components]]
+id = "download"
+type = "Button"
+parent = "root"
+label = "sales.action.download"
+action = "export:sales.quote_sheet?shape=pdf"
+icon = "download"
+
+[[components]]
+id = "revise"
+type = "Button"
+parent = "root"
+label = "sales.action.revise"
+action = "sales.revise"
+version = "/quote/version"
+when = "/quote/revisable"
+icon = "history"
+
+# An accepted quote becomes the customer's sales order, once (spec 015).
+[[components]]
+id = "make_order"
+type = "Button"
+parent = "root"
+label = "sales.action.order_from_quote"
+variant = "primary"
+action = "sales.order_from_quote"
+when = "/quote/orderable"
+icon = "package"
+
+[[components]]
+id = "orders"
+type = "Table"
+parent = "root"
+rows = "/quote/orders"
+row_action = "screen:sales.order"
+
+[[components.columns]]
+field = "label"
+label = "sales.field.order_code"
+grow = true
+
+# While a draft, its header is corrected by clicking it.
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/quote"
+update = "sales.update_quote"
+when = "/quote/draft"
+rows = [
+  { field = "partner_name", label = "sales.field.partner", edit = { input = "record", field = "partner", from = "partners.list", show = "name", value = "id", checks = ["required"] } },
+  { field = "currency", label = "sales.field.currency", edit = { input = "record", from = "currency.list", show = "code", value = "code", checks = ["required"] } },
+  { field = "valid_until", label = "sales.field.valid_until", format = "date", edit = { input = "date", field = "validUntil", example = "2099-12-31" } },
+  { field = "prepayment_percent", label = "sales.field.prepayment_percent", format = "number", edit = { input = "number", field = "prepaymentPercent", example = "30" } },
+  { field = "note", label = "sales.field.note", edit = { input = "note", example = "sales.example.note", ready = { kind = "quote", texts = "content_templates.texts", fill = "content_templates.fill" } } },
+]
+
+# Once sent, as the customer received it.
+[[components]]
+id = "as_sent"
+type = "Detail"
+parent = "root"
+record = "/quote"
+unless = "/quote/draft"
+rows = [
+  { field = "partner_name", label = "sales.field.partner" },
+  { field = "currency", label = "sales.field.currency" },
+  { field = "valid_until", label = "sales.field.valid_until", format = "date" },
+  { field = "prepayment_percent", label = "sales.field.prepayment_percent", format = "number" },
+  { field = "sent_on", label = "sales.field.sent_on", format = "date" },
+  { field = "decided_on", label = "sales.field.decided_on", format = "date" },
+  { field = "decided_by", label = "sales.field.decided_by" },
+  { field = "note", label = "sales.field.note" },
+]
+
+[[components]]
+id = "team"
+type = "Detail"
+parent = "root"
+record = "/team_on"
+rows = [
+  { field = "team_name", label = "sales.field.team" },
+]
+
+[[components]]
+id = "lines_card"
+type = "Card"
+parent = "root"
+title = "sales.title.lines"
+
+# A test panel: its words, list price and VAT rate fill themselves in.
+[[components]]
+id = "add_panel"
+type = "Form"
+parent = "lines_card"
+dialog = true
+icon = "flask"
+title = "sales.action.add_panel"
+submit = "sales.add_line"
+submit_label = "sales.action.add_panel"
+when = "/quote/draft"
+after = "screen:sales.quote"
+
+[[components]]
+id = "panel"
+type = "Field"
+parent = "add_panel"
+field = "panel"
+label = "sales.field.panel"
+input = "record"
+from = "lab_methods.panels"
+show = "name"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "panel_samples"
+type = "Field"
+parent = "add_panel"
+field = "qty"
+label = "sales.field.samples"
+input = "decimal"
+default = "1"
+example = "3"
+checks = ["required"]
+
+[[components]]
+id = "panel_discount"
+type = "Field"
+parent = "add_panel"
+field = "discount"
+label = "sales.field.discount"
+input = "decimal"
+example = "10"
+
+[[components]]
+id = "panel_price"
+type = "Field"
+parent = "add_panel"
+field = "unitPrice"
+label = "sales.field.unit_price"
+input = "decimal"
+# Left empty, its list price.
+example = "1500"
+
+[[components]]
+id = "panel_vat"
+type = "Field"
+parent = "add_panel"
+field = "vatCode"
+label = "sales.field.vat"
+input = "record"
+from = "tax.for_sale"
+show = "code"
+value = "code"
+
+# A product: the same, with its unit.
+[[components]]
+id = "add_product"
+type = "Form"
+parent = "lines_card"
+dialog = true
+icon = "package"
+title = "sales.action.add_product"
+submit = "sales.add_line"
+submit_label = "sales.action.add_product"
+when = "/quote/draft"
+after = "screen:sales.quote"
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "add_product"
+field = "product"
+label = "sales.field.product"
+input = "record"
+from = "products.list"
+show = "name"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "product_qty"
+type = "Field"
+parent = "add_product"
+field = "qty"
+label = "sales.field.qty"
+input = "decimal"
+default = "1"
+example = "2"
+checks = ["required"]
+
+[[components]]
+id = "product_discount"
+type = "Field"
+parent = "add_product"
+field = "discount"
+label = "sales.field.discount"
+input = "decimal"
+example = "10"
+
+[[components]]
+id = "product_price"
+type = "Field"
+parent = "add_product"
+field = "unitPrice"
+label = "sales.field.unit_price"
+input = "decimal"
+# Left empty, its list price.
+example = "1500"
+
+[[components]]
+id = "product_vat"
+type = "Field"
+parent = "add_product"
+field = "vatCode"
+label = "sales.field.vat"
+input = "record"
+from = "tax.for_sale"
+show = "code"
+value = "code"
+
+# Words: a service, a visit, a report in two languages.
+[[components]]
+id = "add_text"
+type = "Form"
+parent = "lines_card"
+dialog = true
+icon = "file-text"
+title = "sales.action.add_text"
+submit = "sales.add_line"
+submit_label = "sales.action.add_text"
+when = "/quote/draft"
+after = "screen:sales.quote"
+
+[[components]]
+id = "text_description"
+type = "Field"
+parent = "add_text"
+field = "description"
+label = "sales.field.description"
+input = "text"
+example = "sales.example.description"
+checks = ["required"]
+
+[[components]]
+id = "text_qty"
+type = "Field"
+parent = "add_text"
+field = "qty"
+label = "sales.field.qty"
+input = "decimal"
+default = "1"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "text_unit"
+type = "Field"
+parent = "add_text"
+field = "unit"
+label = "sales.field.unit"
+input = "text"
+example = "sales.example.unit"
+
+[[components]]
+id = "text_price"
+type = "Field"
+parent = "add_text"
+field = "unitPrice"
+label = "sales.field.unit_price"
+input = "decimal"
+example = "1500"
+checks = ["required"]
+
+[[components]]
+id = "text_vat"
+type = "Field"
+parent = "add_text"
+field = "vatCode"
+label = "sales.field.vat"
+input = "record"
+from = "tax.for_sale"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "lines_card"
+rows = "/quote/lines"
+row_action = "screen:sales.quote_line"
+
+[[components.columns]]
+field = "position"
+label = "sales.field.position"
+
+[[components.columns]]
+field = "description"
+label = "sales.field.description"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "sales.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unit_price"
+label = "sales.field.unit_price"
+format = "decimal"
+
+[[components.columns]]
+field = "discount"
+label = "sales.field.discount"
+format = "decimal"
+
+[[components.columns]]
+field = "vat_code"
+label = "sales.field.vat"
+
+[[components.columns]]
+field = "net"
+label = "sales.field.net"
+format = "decimal"
+
+[[components.columns]]
+field = "margin_text"
+label = "sales.field.margin"
+enum_prefix = ""
+
+[[components]]
+id = "totals"
+type = "Detail"
+parent = "lines_card"
+record = "/quote"
+rows = [
+  { field = "net", label = "sales.field.net", format = "decimal" },
+  { field = "vat", label = "sales.field.vat_amount", format = "decimal" },
+  { field = "gross", label = "sales.field.gross", format = "decimal" },
+  { field = "currency", label = "sales.field.currency" },
+]
+
+[[components]]
+id = "vat_by_rate"
+type = "Table"
+parent = "lines_card"
+rows = "/quote/vatByRate"
+
+[[components.columns]]
+field = "code"
+label = "sales.field.vat"
+
+[[components.columns]]
+field = "rate"
+label = "sales.field.vat_rate"
+format = "decimal"
+
+[[components.columns]]
+field = "base"
+label = "sales.field.net"
+format = "decimal"
+
+[[components.columns]]
+field = "vat"
+label = "sales.field.vat_amount"
+format = "decimal"
+
+# The laboratory's request the accepted quote opened: `lab_samples`' own,
+# hung here (ADR 0025).
+[[components]]
+id = "work_card"
+type = "Card"
+parent = "root"
+title = "sales.title.work"
+slot = "work"
+
+[[components]]
+id = "talk_card"
+type = "Card"
+parent = "root"
+title = "talk.title"
+
+[[components]]
+id = "talk"
+type = "Conversation"
+parent = "talk_card"
+rows = "/talk"
+around = "/talk_about"
+kind = "quote"
+screen = "sales.quote"
+called = "/quote/label"
+
+[[components]]
+id = "history_card"
+type = "Card"
+parent = "root"
+title = "audit.title.history"
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "history_card"
+rows = "/history"
+
+[[components.columns]]
+field = "at"
+label = "audit.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "actor"
+label = "audit.field.actor"
+enum_prefix = ""
+
+[[components.columns]]
+field = "what"
+label = "audit.field.what"
+enum_prefix = ""
+
+[[components.columns]]
+field = "changed"
+label = "audit.field.changed"
+format = "list"
+enum_prefix = ""
+grow = true

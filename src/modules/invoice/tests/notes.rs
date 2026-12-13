@@ -1,0 +1,480 @@
+//! A price credit note (spec 178): amounts, never quantities. The open
+//! balance falls by the note, the note stops at the invoice's total less
+//! earlier notes, posting reverses revenue and output VAT, and the UBL-TR
+//! file is type IADE with a BillingReference.
+
+use rust_decimal::Decimal;
+use serde_json::json;
+use xlarge_module_invoice::model::{
+    At, Invoice, Issuing, NewInvoice, NewLine, PartnerFiscalChange,
+};
+use xlarge_module_invoice::{identity as fiscal, invoices, notes, posting, ubl};
+use xlarge_platform::clock::Clock;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::tenant;
+
+struct World {
+    handle: Handle,
+    ctx: Ctx,
+    customer: String,
+    abroad: String,
+}
+
+fn d(text: &str) -> Decimal {
+    Decimal::from_str_exact(text).expect("a number")
+}
+
+async fn ready() -> Result<World> {
+    let db = Db::in_memory()
+        .await?
+        .with_clock(Clock::fixed("2026-09-30T09:00:00Z").expect("an instant"));
+    tenant::create(
+        &db,
+        tenant::NewTenant {
+            key: "acme".into(),
+            name: "Acme".into(),
+            timezone: None,
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await?;
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    identity::migrate(&handle).await?;
+    xlarge_module_partners::migrate(&handle).await?;
+    xlarge_module_uom::migrate(&handle).await?;
+    xlarge_module_uom::actions::seed(&handle).await?;
+    xlarge_module_tax::migrate(&handle).await?;
+    xlarge_module_tax::actions::seed(&handle).await?;
+    xlarge_module_currency::migrate(&handle).await?;
+    xlarge_module_currency::actions::seed(&handle).await?;
+    xlarge_module_products::migrate(&handle).await?;
+    xlarge_module_sales::migrate(&handle).await?;
+    xlarge_module_sales::extend(&handle).await?;
+    xlarge_module_sales::actions::seed(&handle).await?;
+    xlarge_module_invoice::migrate(&handle).await?;
+    xlarge_module_invoice::extend(&handle).await?;
+    identity::create_user(
+        &handle,
+        NewUser {
+            email: "manager@example.com".into(),
+            name: "Manager".into(),
+            role: Role::Owner,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    let grant = identity::sign_in(&handle, "manager@example.com", "a long enough password").await?;
+    let ctx = Ctx::open(&db, &Store::in_memory(), "acme", &grant.token).await?;
+    let customer = xlarge_module_partners::actions::create(
+        &handle,
+        serde_json::from_value(json!({
+            "name": "Deniz Su", "kind": "customer", "taxNumber": "1234567890",
+            "address": "Kordon 1", "city": "Izmir",
+        }))
+        .expect("a partner"),
+    )
+    .await?
+    .id;
+    let abroad = xlarge_module_partners::actions::create(
+        &handle,
+        serde_json::from_value(
+            json!({ "name": "Rhein Labor GmbH", "kind": "customer", "city": "Cologne" }),
+        )
+        .expect("a partner"),
+    )
+    .await?
+    .id;
+    let found = fiscal::partner_fiscal(&handle, &abroad).await?;
+    fiscal::set_partner_fiscal(
+        &ctx,
+        PartnerFiscalChange {
+            id: abroad.clone(),
+            version: found.version,
+            e_invoice: None,
+            e_despatch: None,
+            e_profile: None,
+            tax_office: None,
+            country: Some("de".into()),
+            fiscal_position: None,
+        },
+    )
+    .await?;
+    Ok(World {
+        handle,
+        ctx,
+        customer,
+        abroad,
+    })
+}
+
+async fn issued(world: &World, partner: &str, price: &str, vat: &str) -> Result<Invoice> {
+    let draft = invoices::create(
+        &world.ctx,
+        NewInvoice {
+            partner: partner.into(),
+            currency: None,
+            payment_days: None,
+            note: None,
+        },
+    )
+    .await?;
+    invoices::add_line(
+        &world.ctx,
+        NewLine {
+            id: draft.row.id.clone(),
+            product: None,
+            description: Some("Analysis".into()),
+            qty: d("1"),
+            unit: None,
+            unit_price: d(price),
+            discount: None,
+            vat_code: vat.into(),
+            withholding_code: None,
+        },
+    )
+    .await?;
+    let draft = invoices::get(&world.handle, &draft.row.id).await?;
+    invoices::issue(
+        &world.ctx,
+        Issuing {
+            id: draft.row.id.clone(),
+            version: draft.row.version,
+            rate: None,
+        },
+    )
+    .await
+}
+
+fn credit(invoice: &str, net: &str) -> notes::NewNote {
+    notes::NewNote {
+        invoice: invoice.into(),
+        lines: vec![notes::NewNoteLine {
+            position: 1,
+            net: d(net),
+        }],
+        note: None,
+        day: None,
+        credit_note: None,
+        id: None,
+    }
+}
+
+async fn open_in_the_database(handle: &Handle, invoice: &str) -> Result<Decimal> {
+    let mut response = handle
+        .conn()
+        .query(
+            "LET $owed = (SELECT VALUE owed FROM type::record('invoice', $id))[0];
+             RETURN IF $owed > 0dec THEN $owed ELSE 0dec END;",
+        )
+        .bind(("id", invoice.to_string()))
+        .await
+        .map_err(AppError::from)?;
+    let open: Option<Decimal> = response.take(1).map_err(AppError::from)?;
+    Ok(open.expect("an amount"))
+}
+
+async fn direct(handle: &Handle, statement: &str, id: &str) -> Result<()> {
+    handle
+        .conn()
+        .query(statement)
+        .bind(("id", id.to_string()))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map(|_| ())
+        .map_err(AppError::from)
+}
+
+#[tokio::test]
+async fn a_price_credit_lowers_what_is_open_and_stops_at_the_invoice() -> Result<()> {
+    let world = ready().await?;
+    let invoice = issued(&world, &world.customer, "100", "KDV20").await?;
+    assert_eq!(invoice.open, d("120.00"));
+    assert_eq!(invoice.row.number.as_deref(), Some("EAR2026000000001"));
+
+    let note = notes::credit_note(&world.ctx, credit(&invoice.row.id, "50")).await?;
+    assert_eq!(note.number, "EAR2026000000002");
+    assert_eq!(note.direction, "credit");
+    assert_eq!(note.net, d("50.00"));
+    assert_eq!(note.vat, d("10.00"));
+    assert_eq!(note.gross, d("60.00"));
+    let written = serde_json::to_value(&note).expect("the note");
+    assert!(
+        written["lines"][0].get("qty").is_none(),
+        "a price line stores no quantity: {written}"
+    );
+
+    let now = invoices::get(&world.handle, &invoice.row.id).await?;
+    assert_eq!(now.open, d("60.00"));
+    assert_eq!(now.returned, d("0"));
+    assert_eq!(
+        open_in_the_database(&world.handle, &invoice.row.id).await?,
+        d("60")
+    );
+
+    let seller = fiscal::get(&world.handle).await?;
+    let xml = ubl::note_document(&note, &invoice, &seller);
+    assert!(
+        xml.contains("<cbc:InvoiceTypeCode>IADE</cbc:InvoiceTypeCode>"),
+        "{xml}"
+    );
+    assert!(xml.contains("<cac:BillingReference>"), "{xml}");
+    assert!(xml.contains("EAR2026000000001"), "{xml}");
+    assert!(
+        xml.contains(r#"<cbc:InvoicedQuantity unitCode="C62">1</cbc:InvoicedQuantity>"#),
+        "UBL requires a quantity; the row still has none"
+    );
+
+    let posted = posting::to_post(&world.handle, "Europe/Istanbul").await?;
+    let posted_note = posted
+        .iter()
+        .find(|document| document.document == format!("note:{}", note.id))
+        .expect("the note is posted");
+    assert_eq!(posted_note.profile, "credit.price");
+    assert_eq!(posted_note.net, d("50.00"));
+    assert_eq!(posted_note.vat, d("10.00"));
+    assert_eq!(posted_note.gross, d("60.00"));
+    assert_eq!(posted_note.withheld, d("0"));
+    assert!(posted.iter().all(|document| {
+        document.profile != "return.cost" && document.profile != "delivery.cost"
+    }));
+
+    let too_much = notes::credit_note(&world.ctx, credit(&invoice.row.id, "60"))
+        .await
+        .expect_err("more than what the invoice has left");
+    assert_eq!(too_much.code, "invoice.credit_exceeds_invoice");
+    assert_eq!(
+        invoices::get(&world.handle, &invoice.row.id).await?.open,
+        d("60.00")
+    );
+
+    let rest = notes::credit_note(&world.ctx, credit(&invoice.row.id, "50")).await?;
+    assert_eq!(rest.gross, d("60.00"));
+    let cleared = invoices::get(&world.handle, &invoice.row.id).await?;
+    assert_eq!(cleared.open, d("0.00"));
+    assert_eq!(
+        open_in_the_database(&world.handle, &invoice.row.id).await?,
+        d("0")
+    );
+
+    let over = direct(
+        &world.handle,
+        "LET $invoice = type::record('invoice', $id);
+         LET $line = (SELECT VALUE id FROM invoice_line WHERE invoice = $invoice LIMIT 1)[0];
+         LET $written = (CREATE invoice_note SET
+             invoice = $invoice, partner = $invoice.partner, direction = 'credit',
+             number = 'EAR2026999999999', profile = 'earsiv', issued_on = '2026-09-30',
+             created_by = $invoice.created_by RETURN AFTER)[0];
+         CREATE invoice_note_line SET document = $written.id, invoice = $invoice,
+             line = $line, net = 1dec;",
+        &invoice.row.id,
+    )
+    .await;
+    match over {
+        Ok(()) => panic!("a direct credit past the invoice went through"),
+        Err(err) => assert_eq!(err.code, "invoice.credit_exceeds_invoice"),
+    }
+    let kept = direct(
+        &world.handle,
+        "UPDATE type::record('invoice_note', $id) SET note = 'changed'",
+        &note.id,
+    )
+    .await;
+    match kept {
+        Ok(()) => panic!("a price note was changed"),
+        Err(err) => assert_eq!(err.code, "invoice.note_kept"),
+    }
+
+    let err = invoices::cancel(
+        &world.ctx,
+        At {
+            id: invoice.row.id.clone(),
+            version: cleared.row.version,
+        },
+    )
+    .await
+    .expect_err("a note stands against it");
+    assert_eq!(err.code, "invoice.has_a_price_note");
+
+    let draft = invoices::create(
+        &world.ctx,
+        NewInvoice {
+            partner: world.customer.clone(),
+            currency: None,
+            payment_days: None,
+            note: None,
+        },
+    )
+    .await?;
+    let err = notes::credit_note(&world.ctx, credit(&draft.row.id, "1"))
+        .await
+        .expect_err("a draft has no price note");
+    assert_eq!(err.code, "invoice.not_issued");
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_export_price_credit_reverses_foreign_revenue() -> Result<()> {
+    let world = ready().await?;
+    let invoice = issued(&world, &world.abroad, "80", "KDV0").await?;
+    assert_eq!(invoice.row.profile.as_deref(), Some("export"));
+    assert_eq!(invoice.open, d("80.00"));
+    let note = notes::credit_note(&world.ctx, credit(&invoice.row.id, "30")).await?;
+    assert!(note.number.starts_with("EXP2026"), "{}", note.number);
+    assert_eq!(note.vat, d("0.00"));
+    assert_eq!(
+        invoices::get(&world.handle, &invoice.row.id).await?.open,
+        d("50.00")
+    );
+    let posted = posting::to_post(&world.handle, "Europe/Istanbul").await?;
+    let posted_note = posted
+        .iter()
+        .find(|document| document.document == format!("note:{}", note.id))
+        .expect("the note is posted");
+    assert_eq!(posted_note.profile, "credit.price.abroad");
+    assert_eq!(posted_note.net, d("30.00"));
+    assert_eq!(posted_note.vat, d("0.00"));
+    Ok(())
+}
+
+/// A debit note raises what is open, adds revenue, and does not raise the
+/// credit cap. Turkey has no debit-note type, so the file is a SATIS invoice
+/// with a note that names the original (spec 178).
+#[tokio::test]
+async fn a_price_debit_raises_what_is_open_and_leaves_the_credit_cap() -> Result<()> {
+    let world = ready().await?;
+    let invoice = issued(&world, &world.customer, "100", "KDV20").await?;
+    assert_eq!(invoice.open, d("120.00"));
+
+    let mut raising = credit(&invoice.row.id, "25");
+    raising.note = Some("late interest".into());
+    let note = notes::debit_note(&world.ctx, raising).await?;
+    assert_eq!(note.number, "DBT2026000000001");
+    assert_eq!(note.direction, "debit");
+    assert_eq!(note.net, d("25.00"));
+    assert_eq!(note.vat, d("5.00"));
+    assert_eq!(note.gross, d("30.00"));
+    let written = serde_json::to_value(&note).expect("the note");
+    assert!(written["lines"][0].get("qty").is_none(), "{written}");
+    assert_eq!(
+        invoices::get(&world.handle, &invoice.row.id).await?.open,
+        d("150.00")
+    );
+    assert_eq!(
+        open_in_the_database(&world.handle, &invoice.row.id).await?,
+        d("150")
+    );
+
+    let seller = fiscal::get(&world.handle).await?;
+    let xml = ubl::note_document(&note, &invoice, &seller);
+    assert!(
+        xml.contains("<cbc:InvoiceTypeCode>SATIS</cbc:InvoiceTypeCode>"),
+        "{xml}"
+    );
+    assert!(
+        xml.contains("<cbc:Note>Debit note for invoice EAR2026000000001</cbc:Note>"),
+        "{xml}"
+    );
+    assert!(xml.contains("<cbc:Note>late interest</cbc:Note>"), "{xml}");
+    assert!(
+        !xml.contains("<cac:BillingReference>"),
+        "a SATIS debit note names the original in a note: {xml}"
+    );
+
+    let posted = posting::to_post(&world.handle, "Europe/Istanbul").await?;
+    let posted_note = posted
+        .iter()
+        .find(|document| document.document == format!("note:{}", note.id))
+        .expect("the note is posted");
+    assert_eq!(posted_note.profile, "debit.note");
+    assert_eq!(posted_note.net, d("25.00"));
+    assert_eq!(posted_note.vat, d("5.00"));
+    assert_eq!(posted_note.withheld, d("0"));
+
+    // The debit did not raise the cap: the whole original still fits, and
+    // one kurus more does not.
+    let whole = notes::credit_note(&world.ctx, credit(&invoice.row.id, "100")).await?;
+    assert_eq!(whole.gross, d("120.00"));
+    assert_eq!(
+        invoices::get(&world.handle, &invoice.row.id).await?.open,
+        d("30.00")
+    );
+    let too_much = notes::credit_note(&world.ctx, credit(&invoice.row.id, "1"))
+        .await
+        .expect_err("a debit does not raise the credit cap");
+    assert_eq!(too_much.code, "invoice.credit_exceeds_invoice");
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_export_price_debit_adds_foreign_revenue() -> Result<()> {
+    let world = ready().await?;
+    let invoice = issued(&world, &world.abroad, "80", "KDV0").await?;
+    let note = notes::debit_note(&world.ctx, credit(&invoice.row.id, "15")).await?;
+    assert!(note.number.starts_with("DBT2026"), "{}", note.number);
+    assert_eq!(note.vat, d("0.00"));
+    assert_eq!(
+        invoices::get(&world.handle, &invoice.row.id).await?.open,
+        d("95.00")
+    );
+    let posted = posting::to_post(&world.handle, "Europe/Istanbul").await?;
+    let posted_note = posted
+        .iter()
+        .find(|document| document.document == format!("note:{}", note.id))
+        .expect("the note is posted");
+    assert_eq!(posted_note.profile, "debit.note.abroad");
+    assert_eq!(posted_note.net, d("15.00"));
+    assert_eq!(posted_note.vat, d("0.00"));
+    Ok(())
+}
+
+/// A debit note is dated on the day the person chose and numbered from its
+/// own series, so the sale's series is left where it was. It may name the
+/// credit note it answers (spec 196).
+#[tokio::test]
+async fn a_debit_note_is_dated_and_numbered_on_its_own() -> Result<()> {
+    let world = ready().await?;
+    let invoice = issued(&world, &world.customer, "100", "KDV20").await?;
+    assert_eq!(invoice.row.number.as_deref(), Some("EAR2026000000001"));
+    let issued_credit = notes::credit_note(&world.ctx, credit(&invoice.row.id, "10")).await?;
+    assert_eq!(issued_credit.number, "EAR2026000000002");
+
+    let mut raising = credit(&invoice.row.id, "5");
+    raising.day = Some("2025-12-15".into());
+    raising.credit_note = Some(issued_credit.id.clone());
+    raising.note = Some("price difference".into());
+    let note = notes::debit_note(&world.ctx, raising).await?;
+    assert_eq!(note.number, "DBT2025000000001");
+    assert_eq!(note.issued_on, "2025-12-15");
+    assert_eq!(note.origin_note.as_deref(), Some(issued_credit.id.as_str()));
+    assert!(note.origin_note.is_some());
+
+    let mut again = credit(&invoice.row.id, "1");
+    again.day = Some("2025-12-20".into());
+    let second = notes::debit_note(&world.ctx, again).await?;
+    assert_eq!(second.number, "DBT2025000000002");
+    assert!(second.origin_note.is_none());
+
+    let mut bad_day = credit(&invoice.row.id, "1");
+    bad_day.day = Some("tomorrow".into());
+    let err = notes::debit_note(&world.ctx, bad_day)
+        .await
+        .expect_err("a debit note names a real day");
+    assert_eq!(err.code, "invoice.bad_post_on");
+
+    let mut bad_origin = credit(&invoice.row.id, "1");
+    bad_origin.credit_note = Some(note.id.clone());
+    let err = notes::debit_note(&world.ctx, bad_origin)
+        .await
+        .expect_err("a debit note does not name another debit");
+    assert_eq!(err.code, "invoice.debit_needs_a_credit");
+
+    let next = issued(&world, &world.customer, "20", "KDV20").await?;
+    assert_eq!(next.row.number.as_deref(), Some("EAR2026000000003"));
+    Ok(())
+}

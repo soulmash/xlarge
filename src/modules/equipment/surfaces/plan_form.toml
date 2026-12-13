@@ -1,0 +1,61 @@
+# Planning routine work: which instrument, what, how often, and when first.
+
+surface = "equipment.plan_form"
+title = "equipment.title.plan_form"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "equipment.create_plan"
+submit_label = "action.save"
+after = "screen:equipment.plans"
+
+[[components]]
+id = "equipment"
+type = "Field"
+parent = "root"
+field = "equipment"
+label = "equipment.field.equipment"
+input = "record"
+from = "equipment.list"
+show = "code"
+value = "code"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "root"
+field = "title"
+label = "equipment.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "interval_days"
+type = "Field"
+parent = "root"
+field = "interval_days"
+label = "equipment.field.interval_days"
+input = "number"
+example = "90"
+
+[[components]]
+id = "next_due_on"
+type = "Field"
+parent = "root"
+field = "next_due_on"
+label = "equipment.field.next_due_on"
+input = "date"
+example = "2026-12-01"
+
+# Due by its meter too, whichever comes first (spec 034): every so many of the
+# instrument's units. Empty: by its days alone.
+[[components]]
+id = "interval_meter"
+type = "Field"
+parent = "root"
+field = "interval_meter"
+label = "equipment.field.interval_meter"
+input = "decimal"
+example = "500"

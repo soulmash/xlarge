@@ -1,0 +1,136 @@
+# One batch (spec 016): its product and days, where it lies and how much, and
+# everything that happened to it, in order. Printed as a label whose QR code is
+# its code.
+
+surface = "stock.lot"
+title = "stock.title.lot"
+profile = "full"
+about = "id"
+
+[query]
+action = "stock.lot"
+key = "lot"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.lot"
+heading = "/lot/code"
+subtitle = "/lot/productName"
+state = "/lot/status"
+enum_prefix = "stock.lot_status."
+tones = { usable = "success", expired = "danger" }
+
+[[components]]
+id = "label"
+type = "Button"
+parent = "root"
+label = "stock.action.print_label"
+action = "export:stock.lot_label?shape=label"
+icon = "download"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/lot"
+rows = [
+  { field = "sku", label = "stock.field.sku" },
+  { field = "produced_on", label = "stock.field.produced_on", format = "date" },
+  { field = "expires_on", label = "stock.field.expires_on", format = "date" },
+  { field = "on_hand", label = "stock.field.on_hand", format = "decimal" },
+]
+
+[[components]]
+id = "places"
+type = "Table"
+parent = "root"
+rows = "/lot/places"
+
+[[components.columns]]
+field = "place"
+label = "stock.field.place"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "stock.field.qty"
+format = "decimal"
+
+# What it was made from and what it went into: `manufacturing`'s own, hung
+# here (ADR 0025, spec 093).
+[[components]]
+id = "making_card"
+type = "Card"
+parent = "root"
+title = "stock.title.lot_making"
+slot = "making"
+
+# Its repairs: `repair`'s own, hung here (ADR 0025, spec 094).
+[[components]]
+id = "repairs_card"
+type = "Card"
+parent = "root"
+title = "stock.title.lot_repairs"
+slot = "repairs"
+
+[[components]]
+id = "history_card"
+type = "Card"
+parent = "root"
+title = "stock.title.lot_history"
+
+[[components]]
+id = "events"
+type = "Table"
+parent = "history_card"
+rows = "/lot/events"
+
+[[components.columns]]
+field = "at"
+label = "stock.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "what"
+label = "stock.field.what"
+enum_prefix = "stock.lot_event."
+
+[[components.columns]]
+field = "note"
+label = "stock.field.note"
+grow = true
+
+[[components.columns]]
+field = "by"
+label = "stock.field.by"
+
+[[components]]
+id = "moves"
+type = "Table"
+parent = "history_card"
+rows = "/lot/moves"
+
+[[components.columns]]
+field = "at"
+label = "stock.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "place"
+label = "stock.field.place"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "stock.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "reason"
+label = "stock.field.reason"
+enum_prefix = "stock.reason."
+
+[[components.columns]]
+field = "reference"
+label = "stock.field.reference"

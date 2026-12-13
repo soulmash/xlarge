@@ -1,0 +1,48 @@
+# A delivery note's file (spec 163): the lines, and the document the action
+# wrote. This product's own names. It is not an authority e-despatch.
+
+surface = "stock.delivery_file"
+title = "stock.title.delivery"
+profile = "full"
+about = "id"
+
+[query]
+action = "stock.delivery_file"
+key = "rows"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.delivery"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/rows"
+
+[[components.columns]]
+field = "position"
+label = "stock.field.position"
+
+[[components.columns]]
+field = "description"
+label = "stock.field.description"
+grow = true
+
+[[components.columns]]
+field = "sku"
+label = "stock.field.sku"
+
+[[components.columns]]
+field = "lot"
+label = "stock.field.lot"
+
+[[components.columns]]
+field = "qty"
+label = "stock.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unit"
+label = "stock.field.unit"

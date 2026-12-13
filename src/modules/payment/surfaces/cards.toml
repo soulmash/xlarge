@@ -1,0 +1,246 @@
+# Stored cards and the till's terminal (spec 192, group F): keep a card by its
+# provider's token, charge it in whole kuruş, forget it. The card number is
+# typed here and sent once; it never appears in a read.
+#
+# A provider with no key is shown on the settings screen, and the forms here
+# refuse before any call.
+
+surface = "payment.cards"
+title = "payment.title.cards"
+profile = "full"
+
+[query]
+action = "payment.cards"
+key = "cards"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "payment.title.cards"
+
+[[components]]
+id = "missing"
+type = "Text"
+parent = "root"
+code = "payment.cards_no_key"
+when = "/cards/missingKey"
+
+[[components]]
+id = "store"
+type = "Form"
+parent = "root"
+title = "payment.action.store_card"
+submit = "payment.store_card"
+submit_label = "payment.action.store_card"
+
+[[components]]
+id = "provider"
+type = "Field"
+parent = "store"
+field = "provider"
+label = "payment.field.card_provider"
+input = "choice"
+options = ["iyzico", "stripe"]
+option_prefix = "payment.card_provider."
+checks = ["required"]
+
+[[components]]
+id = "number"
+type = "Field"
+parent = "store"
+field = "cardNumber"
+label = "payment.field.card_number"
+input = "password"
+checks = ["required"]
+
+[[components]]
+id = "holder"
+type = "Field"
+parent = "store"
+field = "holder"
+label = "payment.field.card_holder"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "month"
+type = "Field"
+parent = "store"
+field = "expireMonth"
+label = "payment.field.card_month"
+input = "text"
+example = "payment.example.card_month"
+checks = ["required"]
+
+[[components]]
+id = "year"
+type = "Field"
+parent = "store"
+field = "expireYear"
+label = "payment.field.card_year"
+input = "text"
+example = "payment.example.card_year"
+checks = ["required"]
+
+[[components]]
+id = "cvc"
+type = "Field"
+parent = "store"
+field = "cvc"
+label = "payment.field.card_cvc"
+input = "password"
+checks = ["required"]
+
+[[components]]
+id = "label"
+type = "Field"
+parent = "store"
+field = "label"
+label = "payment.field.card_label"
+input = "text"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/cards/cards"
+
+[[components.columns]]
+field = "provider"
+label = "payment.field.card_provider"
+enum_prefix = "payment.card_provider."
+grow = true
+
+[[components.columns]]
+field = "brand"
+label = "payment.field.card_brand"
+
+[[components.columns]]
+field = "lastFour"
+label = "payment.field.card_last_four"
+
+[[components.columns]]
+field = "label"
+label = "payment.field.card_label"
+
+[[components]]
+id = "charge"
+type = "Form"
+parent = "root"
+title = "payment.action.charge_card"
+submit = "payment.charge_card"
+submit_label = "payment.action.charge_card"
+once = true
+
+[[components]]
+id = "card"
+type = "Field"
+parent = "charge"
+field = "card"
+label = "payment.field.card_id"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "amount"
+type = "Field"
+parent = "charge"
+field = "amountKurus"
+label = "payment.field.card_amount"
+input = "number"
+checks = ["required"]
+
+[[components]]
+id = "currency"
+type = "Field"
+parent = "charge"
+field = "currency"
+label = "payment.field.card_currency"
+input = "text"
+example = "payment.example.card_currency"
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "charge"
+field = "description"
+label = "payment.field.card_description"
+input = "text"
+
+[[components]]
+id = "delete"
+type = "Form"
+parent = "root"
+title = "payment.action.delete_card"
+submit = "payment.delete_card"
+submit_label = "payment.action.delete_card"
+
+[[components]]
+id = "delete_card"
+type = "Field"
+parent = "delete"
+field = "id"
+label = "payment.field.card_id"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "terminal_start"
+type = "Form"
+parent = "root"
+title = "payment.action.terminal_start"
+submit = "payment.terminal_start"
+submit_label = "payment.action.terminal_start"
+
+[[components]]
+id = "terminal_amount"
+type = "Field"
+parent = "terminal_start"
+field = "amountKurus"
+label = "payment.field.card_amount"
+input = "number"
+checks = ["required"]
+
+[[components]]
+id = "reference"
+type = "Field"
+parent = "terminal_start"
+field = "reference"
+label = "payment.field.terminal_reference"
+input = "text"
+example = "payment.example.terminal_reference"
+checks = ["required"]
+
+[[components]]
+id = "terminal_read"
+type = "Form"
+parent = "root"
+title = "payment.action.terminal_read"
+submit = "payment.terminal_read"
+submit_label = "payment.action.terminal_read"
+
+[[components]]
+id = "read_id"
+type = "Field"
+parent = "terminal_read"
+field = "id"
+label = "payment.field.terminal_id"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "terminal_reverse"
+type = "Form"
+parent = "root"
+title = "payment.action.terminal_reverse"
+submit = "payment.terminal_reverse"
+submit_label = "payment.action.terminal_reverse"
+
+[[components]]
+id = "reverse_id"
+type = "Field"
+parent = "terminal_reverse"
+field = "id"
+label = "payment.field.terminal_id"
+input = "text"
+checks = ["required"]

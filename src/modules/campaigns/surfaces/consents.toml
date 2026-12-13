@@ -1,0 +1,128 @@
+# Consent to be written to (spec 123): recorded with its day and how it was
+# given, and withdrawn; and the owner's switch for sending.
+
+surface = "campaigns.consents"
+title = "campaigns.title.consents"
+profile = "full"
+
+[query]
+action = "campaigns.consents"
+key = "consents"
+
+[[reads]]
+action = "campaigns.settings"
+key = "settings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "campaigns.title.consents"
+
+[[components]]
+id = "record"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "campaigns.action.record_consent"
+submit = "campaigns.record_consent"
+submit_label = "campaigns.action.record_consent"
+after = "screen:campaigns.consents"
+
+[[components]]
+id = "address"
+type = "Field"
+parent = "record"
+field = "address"
+label = "campaigns.field.address"
+input = "email"
+example = "campaigns.example.address"
+checks = ["required"]
+
+[[components]]
+id = "given_on"
+type = "Field"
+parent = "record"
+field = "givenOn"
+label = "campaigns.field.given_on"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "how"
+type = "Field"
+parent = "record"
+field = "how"
+label = "campaigns.field.how"
+input = "text"
+example = "campaigns.example.how"
+checks = ["required"]
+
+[[components]]
+id = "withdraw"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "x"
+title = "campaigns.action.withdraw_consent"
+submit = "campaigns.withdraw_consent"
+submit_label = "campaigns.action.withdraw_consent"
+after = "screen:campaigns.consents"
+
+[[components]]
+id = "withdraw_address"
+type = "Field"
+parent = "withdraw"
+field = "address"
+label = "campaigns.field.address"
+input = "email"
+example = "campaigns.example.address"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/consents"
+search = true
+
+[[components.columns]]
+field = "address"
+label = "campaigns.field.address"
+grow = true
+
+[[components.columns]]
+field = "givenOn"
+label = "campaigns.field.given_on"
+format = "date"
+
+[[components.columns]]
+field = "how"
+label = "campaigns.field.how"
+
+[[components.columns]]
+field = "withdrawnOn"
+label = "campaigns.field.withdrawn_on"
+format = "date"
+
+[[components]]
+id = "switch_card"
+type = "Card"
+parent = "root"
+title = "campaigns.title.sending"
+
+[[components]]
+id = "switch_text"
+type = "Text"
+parent = "switch_card"
+code = "campaigns.text.switch"
+
+[[components]]
+id = "switch"
+type = "Detail"
+parent = "switch_card"
+record = "/settings"
+update = "campaigns.set_settings"
+rows = [
+  { field = "sendingOn", label = "campaigns.field.sending_on", format = "flag", edit = { input = "flag" } },
+]

@@ -1,0 +1,857 @@
+//! Incoming mail (spec 178): a mailbox read over IMAP, its password sealed
+//! and never shown, and a mail to an alias landed once — a reply on a
+//! channel, a new lead, a new ticket — with its attachment kept. Its own
+//! test binary, because the sealing key is one per process.
+
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, Once};
+
+use futures::future::BoxFuture;
+
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, TenantId};
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::incoming::{self, Arrived};
+use xlarge_platform::registry::Registry;
+use xlarge_platform::second_step::{self, Key};
+use xlarge_platform::talk;
+use xlarge_platform::tenant::{self, NewTenant};
+
+const PASSWORD: &str = "a long enough password";
+
+static KEY: LazyLock<Key> = LazyLock::new(Key::generate);
+static SECRET: LazyLock<String> =
+    LazyLock::new(|| format!("pw-{}", xlarge_platform::ids::new_id()));
+
+/// What the token endpoint answers, in order, and the addresses it was
+/// called at. Only the XOAUTH2 test fills it.
+static TOKENS: LazyLock<Mutex<VecDeque<(u16, String)>>> = LazyLock::new(Mutex::default);
+static TOKEN_CALLS: LazyLock<Mutex<Vec<String>>> = LazyLock::new(Mutex::default);
+
+/// One egress for every test of this binary, set before any of them reaches
+/// out: names resolved here, never by the network.
+fn no_network() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let resolve: xlarge_platform::egress::Resolve = Arc::new(
+            |host: String| -> BoxFuture<'static, Result<Vec<std::net::IpAddr>>> {
+                let found: &[&str] = match host.as_str() {
+                    "inside.example" => &["10.0.0.5"],
+                    "mixed.example" => &["93.184.216.34", "127.0.0.1"],
+                    "localhost" => &["127.0.0.1", "::1"],
+                    _ => &["93.184.216.34"],
+                };
+                let found = found
+                    .iter()
+                    .map(|ip| ip.parse().expect("an address"))
+                    .collect();
+                Box::pin(async move { Ok(found) })
+            },
+        );
+        let send: xlarge_platform::egress::Deliver = Arc::new(
+            move |outgoing: xlarge_platform::egress::Outgoing| -> BoxFuture<
+                'static,
+                Result<xlarge_platform::egress::Answer>,
+            > {
+                Box::pin(async move {
+                    TOKEN_CALLS.lock().expect("calls").push(outgoing.url);
+                    let (status, body) = TOKENS.lock().expect("answers").pop_front().expect("a token");
+                    Ok(xlarge_platform::egress::Answer {
+                        status,
+                        body: body.into_bytes(),
+                    })
+                })
+            },
+        );
+        assert!(
+            xlarge_platform::egress::stand_in_for_this_process(
+                xlarge_platform::egress::Egress::stand_in(resolve, send)
+            ),
+            "the stand-in has to be first"
+        );
+    });
+}
+
+struct Ready {
+    handle: xlarge_platform::db::Handle,
+    owner: Ctx,
+    manager: Ctx,
+    registry: Registry,
+}
+
+impl Ready {
+    async fn call(
+        &self,
+        as_who: &Ctx,
+        name: &str,
+        input: serde_json::Value,
+    ) -> Result<serde_json::Value> {
+        self.registry.call(as_who, name, input).await
+    }
+}
+
+async fn ready() -> Result<Ready> {
+    no_network();
+    second_step::serve(second_step::Served {
+        key: || Some(&*KEY),
+        everybody: || false,
+        issuer: || "XL".to_string(),
+    });
+    let db = Db::in_memory().await?;
+    tenant::create(
+        &db,
+        NewTenant {
+            key: "acme".into(),
+            name: "Acme Laboratory".into(),
+            timezone: None,
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await?;
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    identity::migrate(&handle).await?;
+    let files = Store::in_memory();
+    let mut sessions = Vec::new();
+    for (email, role) in [
+        ("owner@acme.com", Role::Owner),
+        ("manager@acme.com", Role::Manager),
+    ] {
+        identity::create_user(
+            &handle,
+            NewUser {
+                email: email.into(),
+                name: email.into(),
+                role,
+                password: Some(PASSWORD.into()),
+            },
+        )
+        .await?;
+        let grant = identity::sign_in(&handle, email, PASSWORD).await?;
+        sessions.push(Ctx::open(&db, &files, "acme", &grant.token).await?);
+    }
+    let mut registry = Registry::new();
+    registry.add(incoming::definitions())?;
+    let manager = sessions.swap_remove(1);
+    let owner = sessions.swap_remove(0);
+    Ok(Ready {
+        handle,
+        owner,
+        manager,
+        registry,
+    })
+}
+
+fn letter(from: &str, to: &str, id: &str, subject: &str, body: &str) -> String {
+    format!(
+        "From: {from}\r\nTo: {to}\r\nSubject: {subject}\r\nMessage-ID: <{id}>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{body}\r\n"
+    )
+}
+
+fn with_a_file(from: &str, to: &str, id: &str, subject: &str) -> String {
+    format!(
+        "From: {from}\r\nTo: {to}\r\nSubject: {subject}\r\nMessage-ID: <{id}>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=bound\r\n\r\n--bound\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nPlease call.\r\n--bound\r\nContent-Type: text/plain; name=\"note.txt\"\r\nContent-Disposition: attachment; filename=\"note.txt\"\r\n\r\nhello file\r\n--bound--\r\n"
+    )
+}
+
+/// One message the fake mailbox holds, and the size it says the message
+/// has, when that is not the truth.
+#[derive(Clone)]
+struct Held {
+    text: String,
+    claimed: Option<usize>,
+}
+
+impl Held {
+    fn plain(text: String) -> Self {
+        Self {
+            text,
+            claimed: None,
+        }
+    }
+}
+
+/// What the fake mailbox heard: the XOAUTH2 lines, every command, and how
+/// many connections were made to it.
+#[derive(Clone, Default)]
+struct Heard {
+    auth: Arc<Mutex<Vec<String>>>,
+    commands: Arc<Mutex<Vec<String>>>,
+    connections: Arc<AtomicUsize>,
+}
+
+impl Heard {
+    /// The messages whose whole body was asked for, by number.
+    fn bodies_asked(&self) -> Vec<String> {
+        self.commands
+            .lock()
+            .expect("the commands")
+            .iter()
+            .filter(|line| line.to_ascii_uppercase().contains("BODY.PEEK[]"))
+            .filter_map(|line| line.split_whitespace().nth(2).map(str::to_string))
+            .collect()
+    }
+
+    fn forget(&self) {
+        self.commands.lock().expect("the commands").clear();
+    }
+}
+
+/// Speaks just enough IMAP to hand over the messages it was given, once per
+/// connection, for as many connections as the test opens.
+async fn a_mailbox(messages: Vec<String>) -> u16 {
+    a_mailbox_holding(
+        messages.into_iter().map(Held::plain).collect(),
+        Heard::default(),
+    )
+    .await
+}
+
+async fn a_mailbox_holding(held: Vec<Held>, heard: Heard) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
+    let port = listener.local_addr().expect("an address").port();
+    tokio::spawn(async move {
+        while let Ok((socket, _)) = listener.accept().await {
+            heard.connections.fetch_add(1, Ordering::SeqCst);
+            let held = held.clone();
+            let heard = heard.clone();
+            tokio::spawn(async move {
+                speak(socket, &held, &heard).await;
+            });
+        }
+    });
+    port
+}
+
+/// The numbers a sequence set names: `3`, `2:5` or `2:*`.
+fn numbers(set: &str, count: usize) -> Vec<usize> {
+    let mut numbers = Vec::new();
+    for part in set.split(',') {
+        let (from, to) = part.split_once(':').unwrap_or((part, part));
+        let read = |end: &str| {
+            if end == "*" {
+                count
+            } else {
+                end.parse().expect("a message number")
+            }
+        };
+        numbers.extend(read(from).max(1)..=read(to).min(count));
+    }
+    numbers
+}
+
+fn message_id_in(text: &str) -> Option<&str> {
+    text.lines()
+        .find_map(|line| line.strip_prefix("Message-ID: "))
+        .map(str::trim)
+}
+
+async fn speak(mut socket: tokio::net::TcpStream, held: &[Held], heard: &Heard) {
+    let _ = socket.write_all(b"* OK IMAP4rev1 Service Ready\r\n").await;
+    let mut carry = String::new();
+    let mut waiting = false;
+    let mut auth_tag = String::new();
+    // A real client sends a handful of commands and one fetch a message,
+    // then logs out. Past that the socket should already have closed.
+    for _ in 0..(32 + 4 * held.len()) {
+        let mut chunk = [0_u8; 1024];
+        let Ok(n) = socket.read(&mut chunk).await else {
+            return;
+        };
+        if n == 0 {
+            return;
+        }
+        carry.push_str(&String::from_utf8_lossy(&chunk[..n]));
+        while let Some(end) = carry.find("\r\n") {
+            let line = carry[..end].to_string();
+            carry = carry[end + 2..].to_string();
+            let upper = line.to_ascii_uppercase();
+            let tag = line.split_whitespace().next().unwrap_or("A");
+            if waiting {
+                waiting = false;
+                heard.auth.lock().expect("the auth line").push(line);
+                let _ = socket
+                    .write_all(format!("{auth_tag} OK AUTHENTICATE completed\r\n").as_bytes())
+                    .await;
+                continue;
+            }
+            heard
+                .commands
+                .lock()
+                .expect("the commands")
+                .push(line.clone());
+            if upper.contains(" AUTHENTICATE ") {
+                auth_tag = tag.to_string();
+                waiting = true;
+                let _ = socket.write_all(b"+\r\n").await;
+            } else if upper.contains(" LOGIN ") {
+                let _ = socket
+                    .write_all(format!("{tag} OK LOGIN completed\r\n").as_bytes())
+                    .await;
+            } else if upper.contains(" SELECT ") {
+                let count = held.len();
+                let body = format!(
+                    "* FLAGS (\\Seen)\r\n* {count} EXISTS\r\n* 0 RECENT\r\n* OK [UIDVALIDITY 1] UIDs valid\r\n* OK [UIDNEXT {}] Predicted next UID\r\n{tag} OK [READ-WRITE] SELECT completed\r\n",
+                    count + 1
+                );
+                let _ = socket.write_all(body.as_bytes()).await;
+            } else if upper.contains(" FETCH ") {
+                let set = line.split_whitespace().nth(2).unwrap_or("1:*");
+                for id in numbers(set, held.len()) {
+                    let one = &held[id - 1];
+                    let len = one.text.len();
+                    let response = if upper.contains("RFC822.SIZE") {
+                        let header = match message_id_in(&one.text) {
+                            Some(found) => format!("Message-ID: {found}\r\n\r\n"),
+                            None => "\r\n".to_string(),
+                        };
+                        format!(
+                            "* {id} FETCH (RFC822.SIZE {} INTERNALDATE \"14-Nov-2026 08:00:00 +0000\" BODY[HEADER.FIELDS (MESSAGE-ID)] {{{}}}\r\n{header})\r\n",
+                            one.claimed.unwrap_or(len),
+                            header.len()
+                        )
+                    } else {
+                        format!(
+                            "* {id} FETCH (BODY[] {{{len}}}\r\n{} FLAGS (\\Seen))\r\n",
+                            one.text
+                        )
+                    };
+                    let _ = socket.write_all(response.as_bytes()).await;
+                }
+                let _ = socket
+                    .write_all(format!("{tag} OK FETCH completed\r\n").as_bytes())
+                    .await;
+            } else if upper.contains(" LOGOUT ") {
+                let _ = socket
+                    .write_all(format!("* BYE\r\n{tag} OK LOGOUT completed\r\n").as_bytes())
+                    .await;
+                return;
+            } else {
+                let _ = socket.write_all(format!("{tag} OK\r\n").as_bytes()).await;
+            }
+        }
+    }
+    panic!("the fake mailbox was still talking after the reads it allows");
+}
+
+#[tokio::test]
+async fn a_mail_to_an_alias_lands_once_and_the_password_stays_sealed() -> Result<()> {
+    let ready = ready().await?;
+    let channel =
+        talk::create_channel(&ready.handle, ready.owner.actor(), "Sales", None, "team").await?;
+    let leads = Arc::new(Mutex::new(Vec::<String>::new()));
+    let tickets = Arc::new(Mutex::new(Vec::<String>::new()));
+    let lead_seen = Arc::clone(&leads);
+    incoming::land_leads_with(Arc::new(move |_ctx, arrived: Arrived| {
+        let lead_seen = Arc::clone(&lead_seen);
+        Box::pin(async move {
+            lead_seen
+                .lock()
+                .expect("leads")
+                .push(arrived.subject.clone());
+            assert_eq!(arrived.from_address, "ada@example.com");
+            Ok("L1".to_string())
+        })
+    }));
+    let ticket_seen = Arc::clone(&tickets);
+    incoming::land_tickets_with(Arc::new(move |_ctx, arrived: Arrived| {
+        let ticket_seen = Arc::clone(&ticket_seen);
+        Box::pin(async move {
+            ticket_seen.lock().expect("tickets").push(arrived.subject);
+            Ok("T1".to_string())
+        })
+    }));
+
+    let messages = vec![
+        letter(
+            "Sam <sam@example.com>",
+            "desk@acme.test",
+            "channel-1@example.com",
+            "About the desk",
+            "The channel should hear this.",
+        ),
+        with_a_file(
+            "Ada <ada@example.com>",
+            "sales@acme.test",
+            "lead-1@example.com",
+            "A new press",
+        ),
+        letter(
+            "Bea <bea@example.com>",
+            "support@acme.test",
+            "ticket-1@example.com",
+            "The door sticks",
+            "It will not close.",
+        ),
+        letter(
+            "Nobody <nobody@example.com>",
+            "elsewhere@acme.test",
+            "none-1@example.com",
+            "Not for us",
+            "No alias.",
+        ),
+    ];
+    let port = a_mailbox(messages).await;
+    incoming::allow_inside(&format!("127.0.0.1:{port}"))?;
+    let entered = serde_json::json!({
+        "host": "127.0.0.1",
+        "port": port,
+        "security": "none",
+        "account": "inbox@acme.test",
+        "password": &*SECRET,
+        "folder": "INBOX",
+    });
+    let refused = ready
+        .call(&ready.manager, "mail.set_box", entered.clone())
+        .await
+        .expect_err("the owner's alone");
+    assert_eq!(refused.code, "action.not_allowed");
+
+    let shown = ready.call(&ready.owner, "mail.set_box", entered).await?;
+    assert_eq!(shown["mailbox"]["host"], "127.0.0.1");
+    assert_eq!(shown["passwordKept"], true);
+    assert!(
+        !shown.to_string().contains(SECRET.as_str()),
+        "the password came back: {shown}"
+    );
+
+    ready
+        .call(
+            &ready.manager,
+            "mail.set_alias",
+            serde_json::json!({
+                "local": "Desk",
+                "target": "channel",
+                "record": channel.id,
+            }),
+        )
+        .await?;
+    ready
+        .call(
+            &ready.manager,
+            "mail.set_alias",
+            serde_json::json!({ "local": "sales", "target": "lead" }),
+        )
+        .await?;
+    ready
+        .call(
+            &ready.manager,
+            "mail.set_alias",
+            serde_json::json!({ "local": "support", "target": "ticket" }),
+        )
+        .await?;
+
+    let fetched = ready
+        .call(&ready.owner, "mail.fetch", serde_json::json!({}))
+        .await?;
+    assert_eq!(fetched["landed"], 3, "{fetched}");
+    assert_eq!(fetched["unmatched"], 1, "{fetched}");
+    assert_eq!(fetched["skipped"], 0, "{fetched}");
+
+    let mut messages = ready
+        .handle
+        .conn()
+        .query("SELECT text FROM channel_message")
+        .await
+        .map_err(AppError::from)?;
+    let texts: Vec<serde_json::Value> = messages.take(0).map_err(AppError::from)?;
+    assert_eq!(texts.len(), 1, "{texts:?}");
+    let text = texts[0]["text"].as_str().unwrap_or("");
+    assert!(text.contains("About the desk"), "{text}");
+    assert!(text.contains("sam@example.com"), "{text}");
+
+    assert_eq!(
+        leads.lock().expect("leads").as_slice(),
+        ["A new press".to_string()]
+    );
+    assert_eq!(
+        tickets.lock().expect("tickets").as_slice(),
+        ["The door sticks".to_string()]
+    );
+
+    let mut files = ready
+        .handle
+        .conn()
+        .query("SELECT name, about FROM attachment")
+        .await
+        .map_err(AppError::from)?;
+    let files: Vec<serde_json::Value> = files.take(0).map_err(AppError::from)?;
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert_eq!(files[0]["name"], "note.txt");
+    assert_eq!(files[0]["about"], "crm_lead:L1");
+
+    let again = ready
+        .call(&ready.owner, "mail.fetch", serde_json::json!({}))
+        .await?;
+    assert_eq!(again["landed"], 0, "{again}");
+    assert_eq!(again["skipped"], 4, "{again}");
+    assert_eq!(leads.lock().expect("leads").len(), 1);
+    assert_eq!(tickets.lock().expect("tickets").len(), 1);
+
+    let mut secret = ready
+        .handle
+        .conn()
+        .query("SELECT sealed FROM mail_box_secret")
+        .await
+        .map_err(AppError::from)?;
+    let secret: Vec<serde_json::Value> = secret.take(0).map_err(AppError::from)?;
+    let sealed = secret[0]["sealed"].as_str().unwrap_or("");
+    assert!(!sealed.is_empty());
+    assert!(!sealed.contains(SECRET.as_str()), "{sealed}");
+
+    let mut audit = ready
+        .handle
+        .conn()
+        .query("SELECT * FROM audit")
+        .await
+        .map_err(AppError::from)?;
+    let audit: Vec<serde_json::Value> = audit.take(0).map_err(AppError::from)?;
+    let audit = serde_json::to_string(&audit).unwrap_or_default();
+    assert!(
+        !audit.contains(SECRET.as_str()),
+        "the password is in the chain"
+    );
+    Ok(())
+}
+
+/// Incoming IMAP signs in with XOAUTH2 from the workspace grant. A token still
+/// valid is not renewed; one within a minute of expiring is.
+#[tokio::test]
+async fn incoming_imap_signs_in_with_xoauth2_and_renews_before_the_token_expires() -> Result<()> {
+    let ready = ready().await?;
+    let heard = Heard::default();
+    let port = a_mailbox_holding(Vec::new(), heard.clone()).await;
+    incoming::allow_inside(&format!("127.0.0.1:{port}"))?;
+    TOKENS.lock().expect("answers").extend([
+        (
+            200_u16,
+            r#"{"access_token":"access-1","expires_in":100,"token_type":"Bearer"}"#.to_string(),
+        ),
+        (
+            200_u16,
+            r#"{"access_token":"access-2","expires_in":100,"token_type":"Bearer"}"#.to_string(),
+        ),
+    ]);
+    let asked: xlarge_platform::mail_server::Setting = serde_json::from_value(serde_json::json!({
+        "host": "127.0.0.1",
+        "port": 2525,
+        "security": "none",
+        "auth": "xoauth2",
+        "provider": "gmail",
+        "clientId": "client.inbox",
+        "clientSecret": "secret-inbox",
+        "refreshToken": "refresh-inbox",
+        "account": "inbox@acme.test",
+        "from": "inbox@acme.test",
+    }))
+    .expect("the server form");
+    xlarge_platform::mail_server::set(&ready.handle, asked).await?;
+    let shown = ready
+        .call(
+            &ready.owner,
+            "mail.set_box",
+            serde_json::json!({
+                "host": "127.0.0.1",
+                "port": port,
+                "security": "none",
+                "auth": "xoauth2",
+                "account": "inbox@acme.test",
+                "folder": "INBOX",
+            }),
+        )
+        .await?;
+    assert_eq!(shown["mailbox"]["auth"], "xoauth2");
+    assert_eq!(shown["passwordKept"], false, "{shown}");
+
+    ready
+        .owner
+        .db()
+        .set_clock(xlarge_platform::clock::Clock::fixed("2026-11-14T08:00:00Z").expect("a time"));
+    ready
+        .call(&ready.owner, "mail.fetch", serde_json::json!({}))
+        .await?;
+    ready
+        .owner
+        .db()
+        .set_clock(xlarge_platform::clock::Clock::fixed("2026-11-14T08:00:30Z").expect("a time"));
+    ready
+        .call(&ready.owner, "mail.fetch", serde_json::json!({}))
+        .await?;
+    assert_eq!(
+        TOKEN_CALLS.lock().expect("calls").len(),
+        1,
+        "a fresh token was bought again too soon"
+    );
+    ready
+        .owner
+        .db()
+        .set_clock(xlarge_platform::clock::Clock::fixed("2026-11-14T08:00:50Z").expect("a time"));
+    ready
+        .call(&ready.owner, "mail.fetch", serde_json::json!({}))
+        .await?;
+    assert_eq!(
+        TOKEN_CALLS.lock().expect("calls").len(),
+        2,
+        "the token was not renewed"
+    );
+
+    let lines = heard.auth.lock().expect("the auth line").clone();
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert_eq!(
+        lines[0],
+        xlarge_platform::mail::xoauth2_initial("inbox@acme.test", "access-1")
+    );
+    assert_eq!(lines[1], lines[0]);
+    assert_eq!(
+        lines[2],
+        xlarge_platform::mail::xoauth2_initial("inbox@acme.test", "access-2")
+    );
+    Ok(())
+}
+
+/// A message of about `size` bytes, to no alias.
+fn padded(id: &str, size: usize) -> String {
+    let text = letter(
+        "Sam <sam@example.com>",
+        "nobody@acme.test",
+        id,
+        "Padded",
+        "",
+    );
+    let pad = size.saturating_sub(text.len());
+    letter(
+        "Sam <sam@example.com>",
+        "nobody@acme.test",
+        id,
+        "Padded",
+        &"x".repeat(pad),
+    )
+}
+
+fn a_box(host: &str, port: u16, security: &str) -> serde_json::Value {
+    serde_json::json!({
+        "host": host,
+        "port": port,
+        "security": security,
+        "account": "inbox@acme.test",
+        "password": &*SECRET,
+        "folder": "INBOX",
+    })
+}
+
+/// A mailbox a workspace names is a place this server connects to: one inside
+/// its own network is refused when it is entered and again when it is read,
+/// a name that resolves inside included, unless the server's operator allowed
+/// that very place.
+#[tokio::test]
+async fn a_mailbox_inside_the_network_is_refused_unless_the_operator_allowed_that_place()
+-> Result<()> {
+    let ready = ready().await?;
+    let heard = Heard::default();
+    let port = a_mailbox_holding(
+        vec![Held::plain(letter(
+            "Sam <sam@example.com>",
+            "nobody@acme.test",
+            "inside-1@example.com",
+            "Hello",
+            "Hi.",
+        ))],
+        heard.clone(),
+    )
+    .await;
+
+    for (host, port, security) in [
+        ("127.0.0.1", port, "none"),
+        ("localhost", port, "none"),
+        ("inside.example", 993, "tls"),
+        ("mixed.example", 993, "tls"),
+        ("169.254.169.254", 143, "starttls"),
+        ("10.1.2.3", 993, "tls"),
+    ] {
+        let refused = ready
+            .call(&ready.owner, "mail.set_box", a_box(host, port, security))
+            .await
+            .expect_err("a place inside");
+        assert_eq!(refused.code, "mail.box_address_refused", "{host}");
+        assert_eq!(refused.field.as_deref(), Some("host"), "{host}");
+    }
+
+    // Another port on the same machine is not the place the operator named.
+    incoming::allow_inside("127.0.0.1:1")?;
+    let refused = ready
+        .call(
+            &ready.owner,
+            "mail.set_box",
+            a_box("127.0.0.1", port, "none"),
+        )
+        .await
+        .expect_err("another port");
+    assert_eq!(refused.code, "mail.box_address_refused");
+
+    // A row entered before the check is held to it when it is read.
+    ready
+        .handle
+        .conn()
+        .query(
+            "UPSERT type::record('mail_box', 'the') SET host = '127.0.0.1', port = $port,
+                 security = 'none', account = 'inbox@acme.test', auth = 'password',
+                 folder = 'INBOX', set_at = time::now(), version = 1;",
+        )
+        .bind(("port", i64::from(port)))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    let refused = ready
+        .call(&ready.owner, "mail.fetch", serde_json::json!({}))
+        .await
+        .expect_err("a row inside");
+    assert_eq!(refused.code, "mail.box_address_refused");
+    assert_eq!(
+        heard.connections.load(Ordering::SeqCst),
+        0,
+        "the server connected to a place inside"
+    );
+
+    assert!(incoming::allow_inside("no port here").is_err());
+    assert!(incoming::allow_inside("127.0.0.1:0").is_err());
+    incoming::allow_inside(&format!(" 127.0.0.1:{port} "))?;
+    let mut entered = a_box("127.0.0.1", port, "none");
+    entered["version"] = 1.into();
+    ready.call(&ready.owner, "mail.set_box", entered).await?;
+    let fetched = ready
+        .call(&ready.owner, "mail.fetch", serde_json::json!({}))
+        .await?;
+    assert_eq!(fetched["unmatched"], 1, "{fetched}");
+    assert_eq!(heard.connections.load(Ordering::SeqCst), 1);
+    Ok(())
+}
+
+/// A read takes one message at a time. A message larger than the limit by
+/// its own size is never fetched; one that says it is small and is not is cut
+/// off where the limit ends; past so many messages the rest waits for the
+/// next read; one already read is not fetched again.
+#[tokio::test]
+async fn a_mailbox_is_read_one_message_at_a_time_within_its_limits() -> Result<()> {
+    let ready = ready().await?;
+    let heard = Heard::default();
+    let liar = padded("liar-5@example.com", 200_000);
+    let held = vec![
+        Held::plain(padded("one-1@example.com", 400)),
+        Held {
+            text: padded("large-2@example.com", 400),
+            claimed: Some(9_000),
+        },
+        Held::plain(padded("three-3@example.com", 400)),
+        Held::plain(padded("four-4@example.com", 400)),
+        Held {
+            text: liar,
+            claimed: Some(400),
+        },
+        Held::plain(padded("six-6@example.com", 400)),
+    ];
+    let port = a_mailbox_holding(held, heard.clone()).await;
+    incoming::allow_inside(&format!("127.0.0.1:{port}"))?;
+    ready
+        .call(
+            &ready.owner,
+            "mail.set_box",
+            a_box("127.0.0.1", port, "none"),
+        )
+        .await?;
+    let limits = incoming::ReadLimits {
+        largest: 2_000,
+        messages: 2,
+        bytes: 1_000_000,
+        listed: 100,
+    };
+
+    let first = incoming::fetch_within(&ready.owner, &limits).await?;
+    assert_eq!(
+        (first.landed, first.skipped, first.unmatched, first.waiting),
+        (0, 0, 3, 3),
+        "{first:?}"
+    );
+    assert_eq!(heard.bodies_asked(), ["1", "3"]);
+
+    heard.forget();
+    let second = incoming::fetch_within(&ready.owner, &limits).await?;
+    assert_eq!(
+        (
+            second.landed,
+            second.skipped,
+            second.unmatched,
+            second.waiting
+        ),
+        (0, 3, 2, 1),
+        "{second:?}"
+    );
+    assert_eq!(heard.bodies_asked(), ["4", "5"]);
+
+    heard.forget();
+    let third = incoming::fetch_within(&ready.owner, &limits).await?;
+    assert_eq!(
+        (third.landed, third.skipped, third.unmatched, third.waiting),
+        (0, 5, 1, 0),
+        "{third:?}"
+    );
+    assert_eq!(heard.bodies_asked(), ["6"]);
+
+    heard.forget();
+    let fourth = incoming::fetch_within(&ready.owner, &limits).await?;
+    assert_eq!(
+        (fourth.skipped, fourth.unmatched, fourth.waiting),
+        (6, 0, 0),
+        "{fourth:?}"
+    );
+    assert!(heard.bodies_asked().is_empty());
+    Ok(())
+}
+
+/// One read takes so many bytes of messages, and the rest waits.
+#[tokio::test]
+async fn a_mailbox_read_stops_at_its_total() -> Result<()> {
+    let ready = ready().await?;
+    let heard = Heard::default();
+    let held = ["a-1@example.com", "b-2@example.com", "c-3@example.com"]
+        .into_iter()
+        .map(|id| Held::plain(padded(id, 600)))
+        .collect();
+    let port = a_mailbox_holding(held, heard.clone()).await;
+    incoming::allow_inside(&format!("127.0.0.1:{port}"))?;
+    ready
+        .call(
+            &ready.owner,
+            "mail.set_box",
+            a_box("127.0.0.1", port, "none"),
+        )
+        .await?;
+    let limits = incoming::ReadLimits {
+        largest: 2_000,
+        messages: 10,
+        bytes: 1_500,
+        listed: 100,
+    };
+    let first = incoming::fetch_within(&ready.owner, &limits).await?;
+    assert_eq!((first.unmatched, first.waiting), (2, 1), "{first:?}");
+    assert_eq!(heard.bodies_asked(), ["1", "2"]);
+    heard.forget();
+    let second = incoming::fetch_within(&ready.owner, &limits).await?;
+    assert_eq!(
+        (second.skipped, second.unmatched, second.waiting),
+        (2, 1, 0),
+        "{second:?}"
+    );
+    assert_eq!(heard.bodies_asked(), ["3"]);
+
+    // The night's read takes the limits a server keeps.
+    let nightly = incoming::ReadLimits::default();
+    assert_eq!(nightly.largest, 8_000_000);
+    assert!(nightly.messages > 0 && nightly.bytes >= nightly.largest);
+    Ok(())
+}

@@ -1,0 +1,124 @@
+# The quotes (spec 013), newest first, each with what it comes to. A row opens
+# the quote; a new one starts from the form.
+
+surface = "sales.quotes"
+title = "sales.title.quotes"
+profile = "full"
+
+[query]
+action = "sales.quotes"
+key = "quotes"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "sales.title.quotes"
+
+# This year's quotes in figures, where the workspace is.
+[[reads]]
+action = "sales.figures"
+key = "figures"
+
+[[components]]
+id = "total"
+type = "Metric"
+parent = "root"
+value = "/figures/total"
+label = "sales.metric.total"
+format = "number"
+icon = "file-text"
+accent = "blue"
+
+[[components]]
+id = "waiting"
+type = "Metric"
+parent = "root"
+value = "/figures/sent"
+label = "sales.metric.waiting"
+format = "number"
+icon = "inbox"
+accent = "purple"
+
+[[components]]
+id = "win_rate"
+type = "Metric"
+parent = "root"
+value = "/figures/winRate"
+label = "sales.metric.win_rate"
+format = "decimal"
+icon = "check-circle"
+accent = "teal"
+
+[[components]]
+id = "won"
+type = "Metric"
+parent = "root"
+value = "/figures/acceptedValueText"
+label = "sales.metric.won"
+icon = "star"
+accent = "indigo"
+
+[[components]]
+id = "add"
+type = "Button"
+parent = "root"
+label = "sales.action.create_quote"
+variant = "primary"
+icon = "plus"
+action = "screen:sales.quote_form"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "sales.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "sales.field.state"
+input = "choice"
+options = ["all", "draft", "sent", "accepted", "rejected", "superseded"]
+option_prefix = "sales.quote_state."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/quotes"
+search = true
+row_action = "screen:sales.quote"
+
+[[components.columns]]
+field = "label"
+label = "sales.field.code"
+
+[[components.columns]]
+field = "partner_name"
+label = "sales.field.partner"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "sales.field.state"
+enum_prefix = "sales.quote_state."
+tones = { draft = "neutral", sent = "info", accepted = "success", rejected = "danger", superseded = "neutral" }
+
+[[components.columns]]
+field = "valid_until"
+label = "sales.field.valid_until"
+format = "date"
+
+[[components.columns]]
+field = "gross"
+label = "sales.field.gross"
+format = "decimal"
+
+[[components.columns]]
+field = "currency"
+label = "sales.field.currency"

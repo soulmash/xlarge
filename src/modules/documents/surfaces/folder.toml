@@ -1,0 +1,77 @@
+# One folder (spec 021): what is filed in it and the folders under it. It is
+# renamed or moved by clicking; deleted, its subfolders move to the root and a
+# document filed only here is left in no folder, never lost.
+
+surface = "documents.folder"
+title = "documents.title.folder"
+profile = "full"
+about = "id"
+
+[query]
+action = "documents.folder"
+key = "folder"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.folder"
+heading = "/folder/name"
+
+[[components]]
+id = "delete"
+type = "Button"
+parent = "root"
+label = "documents.action.delete_folder"
+action = "documents.delete_folder"
+version = "/folder/version"
+after = "screen:documents.folders"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/folder"
+update = "documents.update_folder"
+rows = [
+  { field = "name", label = "documents.field.folder_name", edit = { input = "text", example = "documents.example.folder_name" } },
+  { field = "parent_name", label = "documents.field.parent", edit = { input = "record", field = "parent", from = "documents.folders", show = "name", value = "id" } },
+]
+
+[[components]]
+id = "documents"
+type = "Table"
+parent = "root"
+rows = "/folder/documents"
+row_action = "screen:documents.document"
+
+[[components.columns]]
+field = "number"
+label = "documents.field.number"
+
+[[components.columns]]
+field = "title"
+label = "documents.field.title"
+grow = true
+
+[[components.columns]]
+field = "revision"
+label = "documents.field.revision"
+format = "number"
+
+[[components.columns]]
+field = "state"
+label = "documents.field.state"
+enum_prefix = "documents.state."
+
+[[components]]
+id = "folders"
+type = "Table"
+parent = "root"
+rows = "/folder/folders"
+row_action = "screen:documents.folder"
+
+[[components.columns]]
+field = "name"
+label = "documents.field.subfolder"
+grow = true

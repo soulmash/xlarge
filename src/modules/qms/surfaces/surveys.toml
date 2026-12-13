@@ -1,0 +1,59 @@
+# The satisfaction surveys (spec 102). Newest day first.
+surface = "qms.surveys"
+title = "qms.title.surveys"
+profile = "full"
+
+[query]
+action = "qms.surveys"
+key = "surveys"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.surveys"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.add_survey"
+submit = "qms.add_survey"
+submit_label = "qms.action.add_survey"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "add"
+field = "title"
+label = "qms.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "asked"
+type = "Field"
+parent = "add"
+field = "askedOn"
+label = "qms.field.asked_on"
+input = "date"
+example = "2026-10-01"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/surveys"
+row_action = "screen:qms.survey"
+
+[[components.columns]]
+field = "title"
+label = "qms.field.title"
+grow = true
+
+[[components.columns]]
+field = "askedOn"
+label = "qms.field.asked_on"
+format = "date"

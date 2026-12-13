@@ -1,0 +1,167 @@
+key = "pos"
+name = "Point of sale"
+group = "commercial"
+edition = "community"
+schema_version = 15
+# A till sells a shelf's goods at their list price and VAT rate, to a partner
+# where one is named, in the workspace's currency.
+depends_on = ["partners", "products", "tax", "currency", "sales", "stock"]
+# Modules reached only where the workspace has them (spec 081); see
+# docs/module-contract.md, rule 10.
+uses = ["invoice", "communication"]
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = ["invoice"]  # the sale an invoice was written from (spec 088)
+actions = [
+  "pos.tills", "pos.add_till", "pos.update_till", "pos.sales", "pos.sale", "pos.receipt", "pos.day",
+  "pos.session", "pos.current_session", "pos.open_session", "pos.close_session", "pos.z",
+  "pos.open_sale", "pos.add_line", "pos.variant_choices", "pos.remove_line", "pos.complete", "pos.reverse", "pos.invoice",
+  "pos.discount", "pos.discount_approved", "pos.quick_keys", "pos.add_quick_key",
+  "pos.remove_quick_key", "pos.enroll_cashier", "pos.cashiers", "pos.sign_in",
+  # The restaurant floor, its kitchen and its guest orders (spec 178, A51, A52).
+  "pos.floors", "pos.add_floor", "pos.tables", "pos.add_table", "pos.table",
+  "pos.open_table", "pos.set_course", "pos.tip", "pos.send_to_kitchen",
+  "pos.kitchen_tickets", "pos.advance_ticket", "pos.split_bill",
+  "pos.guest_orders", "pos.guest_order", "pos.accept_guest_order", "pos.refuse_guest_order",
+  "pos.open_kiosk",
+  "pos.flush_offline", "pos.offline_receipt", "pos.customer_display",
+  "pos.open_pay_link", "pos.settle_pay", "pos.sms_receipt", "pos.scale",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = ["pos.discount_approved"]  # a discount above the till's cashier limit
+surfaces = [
+  "pos.tills", "pos.sales", "pos.sale_form", "pos.sale", "pos.receipt",
+  "pos.floor", "pos.tables", "pos.kitchen", "pos.guest_orders", "pos.guest_order",
+  "pos.session",
+  "pos.customer_display",
+]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = ["pos.floor"]
+i18n = ["en", "tr", "de"]
+# Reading the day is everybody's who reads; selling is the operators' and up;
+# tills, a price other than the list's and a reversal are a manager's and the
+# owner's.
+permissions = ["pos.read", "pos.write", "pos.admin"]
+
+[[extends.nav]]
+surface = "pos.sales"
+label = "pos.nav.sales"
+group = "commercial"
+icon = "inbox"
+order = 27
+
+[[extends.nav]]
+surface = "pos.tills"
+label = "pos.nav.tills"
+group = "commercial"
+icon = "monitor"
+order = 28
+
+[[extends.nav]]
+surface = "pos.floor"
+label = "pos.nav.floor"
+group = "commercial"
+icon = "map-pin"
+order = 32
+
+[[extends.nav]]
+surface = "pos.kitchen"
+label = "pos.nav.kitchen"
+group = "commercial"
+icon = "clipboard-list"
+order = 33
+
+[[extends.nav]]
+surface = "pos.guest_orders"
+label = "pos.nav.guest_orders"
+group = "commercial"
+icon = "inbox"
+order = 34
+
+# The customer display is a second screen of one till's sale, opened from a
+# till's row on the tills screen. It is not a menu entry: opened from the menu
+# it has no till to follow, and its screen cannot draw.
+
+# The customer display follows the till's current sale (spec 178).
+[[follows]]
+table = "pos_display"
+reads = ["pos.customer_display"]
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+# The cashier's PIN hash, cleared when the person is erased (spec 030, spec 178
+# A50). The action input calls it `pin`; only the hash is kept.
+[[personal]]
+table = "pos_cashier"
+fields = ["pin_hash"]
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table names this module is the home of.
+legacy_tables = ["pos_sales", "pos_sale_lines"]
+# Rule numbers enforced here today, each with a test that tries to break it.
+held = [
+  # A refused sale leaves the shelf as it was, and a sale never takes the
+  # shelf below nought; a sale's total is its lines'. The ledger's 898 (a cash
+  # sale posts one balanced entry) also names accounting's tables and 1060 (its
+  # goods leave the shelf when it is completed) stock's, so both stay deferred
+  # until accounting and stock claim them too; `tests/rules.rs` tests them all
+  # the same.
+  243, 256, 1048,
+]
+quantities = [
+  "pos_till.version", "pos_sale.version", "pos_session.version",
+  # What a line sold, at what list price and what price, at which VAT per cent,
+  # and its own discount (spec 178, A47).
+  "pos_sale.sold.*.qty", "pos_sale.sold.*.list_price", "pos_sale.sold.*.price",
+  "pos_sale.sold.*.rate", "pos_sale.sold.*.discount",
+  # What was paid by each, the change given back, and the receipt's discount.
+  "pos_sale.cash", "pos_sale.card", "pos_sale.transfer", "pos_sale.change",
+  "pos_sale.discount",
+  # The cashier's own discount limit, the button's default percent, and the
+  # quick keys' order (spec 196).
+  "pos_till.discount_limit", "pos_till.discount_percent", "pos_quick_key.position",
+  # The session's counted and expected cash, its difference, its receipts.
+  "pos_session.opening_cash", "pos_session.counted_cash", "pos_session.expected_cash",
+  "pos_session.difference", "pos_session.receipts",
+  # The Z report's figures, kept once (spec 178, A46).
+  "pos_z.opening_cash", "pos_z.expected_cash", "pos_z.counted_cash",
+  "pos_z.difference", "pos_z.net", "pos_z.vat", "pos_z.gross", "pos_z.receipts",
+  "pos_z.methods.*.amount",
+  "pos_z.rates.*.rate", "pos_z.rates.*.net", "pos_z.rates.*.vat",
+  # Five wrong PIN tries lock a cashier for fifteen minutes (spec 178, A50).
+  "pos_cashier.failed_attempts",
+  # The restaurant's tables, their seats, and the tip and loyalty discount on
+  # a sale (spec 178, A51, A54).
+  "pos_table.seats", "pos_table.version",
+  "pos_floor.version",
+  "pos_sale.tip", "pos_sale.loyalty_discount",
+  # A kitchen ticket's line quantities and its version.
+  "pos_kitchen_ticket.lines.*.qty", "pos_kitchen_ticket.lines.*.position",
+  "pos_kitchen_ticket.version",
+  # A guest's lines, their quantities and prices, and its version.
+  "pos_guest_order.lines.*.qty", "pos_guest_order.lines.*.price",
+  "pos_guest_order.lines.*.rate", "pos_guest_order.version",
+  "pos_guest_order.amount_kurus",
+  # The kiosk's order numbers, one counter per till (spec 178).
+  "pos_kiosk_number.last",
+  "pos_display.version",
+  # The pay link's amount, in whole kurus (spec 178).
+  "pos_pay_link.amount_kurus",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): a receipt sent by SMS leaves
+# the workspace. An agent under a lending is refused it with
+# `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["pos.sms_receipt"]

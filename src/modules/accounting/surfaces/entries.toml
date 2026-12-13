@@ -1,0 +1,205 @@
+# The journal (spec 027): entries newest first, by number or description; an
+# entry of two lines is written here by hand, and opens next. An entry of more
+# lines is written through the action API.
+
+surface = "accounting.entries"
+title = "accounting.title.entries"
+profile = "full"
+
+[query]
+action = "accounting.entries"
+key = "entries"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.entries"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "accounting.action.add_entry"
+submit = "accounting.add_simple_entry"
+submit_label = "accounting.action.add_entry"
+
+[[components]]
+id = "day"
+type = "Field"
+parent = "add"
+field = "day"
+label = "accounting.field.day"
+input = "date"
+example = "accounting.example.day"
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "add"
+field = "description"
+label = "accounting.field.description"
+input = "text"
+example = "accounting.example.description"
+checks = ["required"]
+
+[[components]]
+id = "debit"
+type = "Field"
+parent = "add"
+field = "debitAccount"
+label = "accounting.field.debit_account"
+input = "record"
+from = "accounting.accounts"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "credit"
+type = "Field"
+parent = "add"
+field = "creditAccount"
+label = "accounting.field.credit_account"
+input = "record"
+from = "accounting.accounts"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "amount"
+type = "Field"
+parent = "add"
+field = "amount"
+label = "accounting.field.amount"
+input = "decimal"
+example = "100"
+checks = ["required"]
+
+# A future day, held until then. The entry is numbered only when the daily
+# job posts it (spec 196).
+[[components]]
+id = "hold"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "calendar"
+title = "accounting.action.hold_entry"
+submit = "accounting.hold_entry"
+submit_label = "accounting.action.hold_entry"
+after = "screen:accounting.entries"
+
+[[components]]
+id = "hold_day"
+type = "Field"
+parent = "hold"
+field = "day"
+label = "accounting.field.day"
+input = "date"
+example = "accounting.example.day"
+checks = ["required"]
+
+[[components]]
+id = "hold_description"
+type = "Field"
+parent = "hold"
+field = "description"
+label = "accounting.field.description"
+input = "text"
+example = "accounting.example.description"
+checks = ["required"]
+
+[[components]]
+id = "hold_debit"
+type = "Field"
+parent = "hold"
+field = "debitAccount"
+label = "accounting.field.debit_account"
+input = "record"
+from = "accounting.accounts"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "hold_credit"
+type = "Field"
+parent = "hold"
+field = "creditAccount"
+label = "accounting.field.credit_account"
+input = "record"
+from = "accounting.accounts"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "hold_amount"
+type = "Field"
+parent = "hold"
+field = "amount"
+label = "accounting.field.amount"
+input = "decimal"
+example = "100"
+checks = ["required"]
+
+# The journal reads one ledger at a time, VUK unless the accountant switches
+# (spec 204). A screen without a selection is VUK.
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "accounting.action.show"
+
+[[components]]
+id = "ledger"
+type = "Field"
+parent = "filter"
+field = "ledger"
+label = "accounting.field.ledger"
+input = "choice"
+options = ["VUK", "TFRS_IFRS"]
+option_prefix = "accounting.ledger."
+default = "VUK"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/entries"
+search = true
+row_action = "screen:accounting.entry"
+
+[[components.columns]]
+field = "number"
+label = "accounting.field.number"
+
+[[components.columns]]
+field = "day"
+label = "accounting.field.day"
+format = "date"
+
+[[components.columns]]
+field = "description"
+label = "accounting.field.description"
+grow = true
+
+[[components.columns]]
+field = "journal"
+label = "accounting.field.journal"
+enum_prefix = "accounting.journal."
+
+[[components.columns]]
+field = "source"
+label = "accounting.field.source"
+enum_prefix = "accounting.source."
+
+[[components.columns]]
+field = "debit"
+label = "accounting.field.debit"
+format = "money"

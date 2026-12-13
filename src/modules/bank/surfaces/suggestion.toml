@@ -1,0 +1,42 @@
+# One suggestion (spec 028): a line and the open invoice it may pay; confirmed
+# here, which records the payment on the invoice.
+
+surface = "bank.suggestion"
+title = "bank.title.suggestion"
+profile = "full"
+about = "id"
+
+[query]
+action = "bank.suggestion"
+key = "suggestion"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "bank.title.suggestion"
+heading = "/suggestion/customerName"
+
+[[components]]
+id = "confirm"
+type = "Button"
+parent = "root"
+label = "bank.action.confirm"
+variant = "primary"
+action = "bank.confirm_suggestion"
+version = "/suggestion/version"
+after = "screen:bank.lines"
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/suggestion"
+rows = [
+  { field = "number", label = "bank.field.invoice" },
+  { field = "customer_name", label = "bank.field.customer" },
+  { field = "amount", label = "bank.field.amount", format = "money", currency_field = "currency" },
+  { field = "day", label = "bank.field.day", format = "date" },
+  { field = "counterparty", label = "bank.field.counterparty" },
+  { field = "score", label = "bank.field.score" },
+]

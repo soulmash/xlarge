@@ -1,0 +1,128 @@
+# One job opening (spec 119): what it is for and how many are sought, closed
+# by hand or once filled; its applicants, one added here with their CV.
+
+surface = "recruitment.opening"
+title = "recruitment.title.opening"
+profile = "full"
+about = "id"
+
+[query]
+action = "recruitment.opening"
+key = "opening"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "recruitment.title.opening"
+heading = "/opening/code"
+subtitle = "/opening/title"
+state = "/opening/state"
+enum_prefix = "recruitment.state."
+tones = { open = "info", closed = "neutral" }
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "recruitment.action.close_opening"
+action = "recruitment.close_opening"
+version = "/opening/version"
+when = "/opening/open"
+after = "screen:recruitment.opening"
+icon = "x"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/opening"
+rows = [
+  { field = "departmentName", label = "recruitment.field.department" },
+  { field = "position", label = "recruitment.field.position" },
+  { field = "sought", label = "recruitment.field.sought", format = "number" },
+  { field = "hired", label = "recruitment.field.hired", format = "number" },
+  { field = "closedOn", label = "recruitment.field.closed_on", format = "date" },
+  { field = "description", label = "recruitment.field.description" },
+  { field = "aliasAddress", label = "recruitment.field.alias" },
+]
+
+[[components]]
+id = "applicants_card"
+type = "Card"
+parent = "root"
+title = "recruitment.title.applicants"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "applicants_card"
+dialog = true
+icon = "plus"
+title = "recruitment.action.add_applicant"
+submit = "recruitment.add_applicant"
+submit_label = "recruitment.action.add_applicant"
+when = "/opening/open"
+
+[[components]]
+id = "add_name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "recruitment.field.name"
+input = "text"
+example = "recruitment.example.name"
+checks = ["required"]
+
+[[components]]
+id = "add_email"
+type = "Field"
+parent = "add"
+field = "email"
+label = "recruitment.field.email"
+input = "email"
+example = "recruitment.example.email"
+
+[[components]]
+id = "add_phone"
+type = "Field"
+parent = "add"
+field = "phone"
+label = "recruitment.field.phone"
+input = "text"
+example = "recruitment.example.phone"
+
+[[components]]
+id = "add_cv"
+type = "Field"
+parent = "add"
+field = "cv"
+label = "recruitment.field.cv"
+input = "file"
+accept = "application/pdf,image/*"
+retention = "ordinary"
+
+[[components]]
+id = "add_notes"
+type = "Field"
+parent = "add"
+field = "notes"
+label = "recruitment.field.notes"
+input = "note"
+example = "recruitment.example.notes"
+
+[[components]]
+id = "applicants"
+type = "Table"
+parent = "applicants_card"
+rows = "/opening/items"
+row_action = "screen:recruitment.applicant"
+
+[[components.columns]]
+field = "name"
+label = "recruitment.field.name"
+grow = true
+
+[[components.columns]]
+field = "stageLabel"
+label = "recruitment.field.stage"
+enum_prefix = ""

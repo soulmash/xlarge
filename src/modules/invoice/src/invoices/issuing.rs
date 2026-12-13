@@ -1,0 +1,364 @@
+use super::*;
+
+/// Issue a draft: its profile, its number from that profile's series, its day,
+/// and for another currency the Central Bank's buying rate typed in.
+/// The event an issued invoice writes, in the same transaction, for whoever
+/// listens — a webhook among them (spec 023).
+pub const ISSUED: &str = "invoice.issued";
+
+pub async fn issue(ctx: &Ctx, input: Issuing) -> Result<Invoice> {
+    issue_on(ctx, input, None).await
+}
+
+/// Issue on `on` when the daily job posts a draft dated that day. None is
+/// the workspace's today, which is what a person issuing by hand means.
+/// The number's year is that day's year, including when the job runs late.
+pub async fn issue_on(ctx: &Ctx, input: Issuing, on: Option<&str>) -> Result<Invoice> {
+    let handle = ctx.handle();
+    let found = get(handle, &input.id).await?;
+    stale(&found.row, input.version)?;
+    if found.row.state != "draft" {
+        return Err(AppError::new("invoice.not_a_draft").on_field("state"));
+    }
+    if found.lines.is_empty() {
+        return Err(AppError::new("invoice.empty").on_field("lines"));
+    }
+    if found.row.kind != "down_payment" {
+        crate::fiscal::apply_draft(handle, &found).await?;
+    }
+    let found = get(handle, &input.id).await?;
+    let fiscal = crate::identity::partner_fiscal(handle, &found.row.partner).await?;
+    let profile = if found.row.customer_country != "TR" {
+        "export"
+    } else if found.row.customer_e_invoice {
+        match fiscal.e_profile.as_str() {
+            "ticari" => "ticari",
+            "kamu" => "kamu",
+            _ => "efatura",
+        }
+    } else {
+        "earsiv"
+    };
+    if profile == "export" && found.lines.iter().any(|line| !line.row.vat_rate.is_zero()) {
+        return Err(AppError::new("invoice.export_has_no_vat").on_field("lines"));
+    }
+    // An export line keeps exemption 301. It does not also carry withholding
+    // (spec 163). The database refuses the pair as well, when the exemption
+    // is written onto a line that already names a code.
+    if profile == "export"
+        && found
+            .lines
+            .iter()
+            .any(|line| line.row.withholding_code.is_some())
+    {
+        return Err(AppError::new("invoice.withholding_and_exemption").on_field("withholdingCode"));
+    }
+    let today = match on {
+        Some(day) => {
+            chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d")
+                .map_err(|_| AppError::new("invoice.bad_post_on").on_field("postOn"))?;
+            day.to_string()
+        }
+        None => ctx.today().to_string(),
+    };
+    let (rate, rate_day) = if found.row.currency == found.row.base_currency {
+        (None, None)
+    } else if let Some(typed) = input.rate {
+        if typed <= Decimal::ZERO {
+            return Err(AppError::new("invoice.needs_a_rate").on_field("rate"));
+        }
+        // Six places at most (403).
+        (
+            Some(xlarge_platform::money::Rounding::HalfUp.apply(typed, 6)),
+            Some(today.clone()),
+        )
+    } else {
+        // None typed: the Central Bank's buying rate the daily job read for
+        // the issue day, or for the last working day before it (spec 023).
+        let rate_on = chrono::NaiveDate::parse_from_str(&today, "%Y-%m-%d")
+            .map_err(|_| AppError::new("invoice.bad_post_on").on_field("postOn"))?;
+        let bank = bank_rate(handle, &found.row.currency, rate_on).await?;
+        let bank = bank.ok_or_else(|| {
+            AppError::new("invoice.needs_a_rate")
+                .with("currency", &found.row.currency)
+                .on_field("rate")
+        })?;
+        (Some(bank.rate), Some(bank.day))
+    };
+    let identity = crate::identity::get(handle).await?;
+    let letters = match profile {
+        "efatura" | "ticari" | "kamu" => identity.efatura_letters,
+        "export" => identity.export_letters,
+        _ => identity.earsiv_letters,
+    };
+    // The first company keeps the series already printed. Another company
+    // counts from one, on its own key.
+    let company = company_of(handle, &found.row.id).await?;
+    // The seller account its e-invoice files name: the company's own account
+    // in this currency, copied now and never moved.
+    let seller_iban = crate::payee::ask(ctx, &company, &found.row.currency).await?;
+    // B's bill is written before the issue, so a failed issue can be retried
+    // and the unique index keeps one bill (spec 189). An ordinary customer
+    // writes nothing.
+    crate::intercompany::mirror_if_company(handle, &found.row.id, &today).await?;
+    let key = company::series_key(series_of(profile), &company);
+    the_series(handle, &key).await?;
+    // The year of the number is the year of the issue day, read from one clock.
+    let period = match on {
+        Some(day) => day.chars().take(4).collect::<String>(),
+        None => series::period_at(series::Reset::Yearly, ctx.now(), ctx.timezone()),
+    };
+    let take = series::taking(&key, &period, "sequence")?;
+    let _one_at_a_time = series::hold(handle).await;
+    let outbox = xlarge_platform::event::statement();
+    // An export line says why it carries no VAT (301) and what it is at the
+    // border (the product's customs code).
+    let mut customs: Vec<serde_json::Value> = Vec::new();
+    if profile == "export" {
+        for line in &found.lines {
+            let code = match &line.row.product {
+                Some(sku) => match xlarge_module_products::published::by_sku(handle, sku).await? {
+                    Some(product) => {
+                        xlarge_module_products::published::customs_code_of(handle, &product.id)
+                            .await?
+                    }
+                    None => None,
+                },
+                None => None,
+            };
+            customs.push(serde_json::json!({ "id": line.row.id, "customs": code }));
+        }
+    }
+    let places = u32::try_from(found.row.places).unwrap_or(2);
+    let (plug, plug_account) =
+        crate::rounding::plug_for(handle, &found.row.kind, found.gross, places).await?;
+    let (open, companies) = company::bound(handle);
+    handle
+        .guarded(format!(
+            "{take}
+             LET $number = $letters + $year + $sequence;
+             FOR $line IN $customs {{
+                 UPDATE type::record('invoice_line', $line.id) SET
+                     exemption_code = exemption_code ?? '301',
+                     customs_code = $line.customs ?? NONE;
+             }};
+             {KEEP_FIGURES}
+             UPDATE type::record('invoice', $id) SET state = 'issued', number = $number,
+                 profile = $profile, issued_on = $today,
+                 rate = IF ($rate ?? NONE) = NONE THEN NONE ELSE type::decimal($rate) END,
+                 rate_kind = IF ($rate ?? NONE) = NONE THEN NONE ELSE 'tcmb_forex_buying' END,
+                 rate_day = $rate_day ?? NONE,
+                 rounding = type::decimal($rounding),
+                 rounding_account = $rounding_account ?? NONE,
+                 seller_account = {{ iban: $seller_iban ?? NONE }},
+                 version = version + 1
+             WHERE {READ_IN};
+             LET $event_payload = {{
+                 invoice: $id, number: $number, profile: $profile, partner: $partner,
+                 customer: $customer, currency: $currency, gross: $gross, issuedOn: $today,
+                 dueOn: $due_on
+             }};
+             {outbox};"
+        ))
+        .bind("id", found.row.id.clone())
+        .bind("xl_open", open)
+        .bind("xl_companies", companies)
+        .bind("letters", letters)
+        .bind("year", period.chars().take(4).collect::<String>())
+        .bind("profile", profile.to_string())
+        .bind("today", today)
+        .bind("rate", rate.map(|rate| rate.to_string()))
+        .bind("rate_day", rate_day)
+        .bind("customs", customs)
+        .bind("figures", figures_of(&found.lines))
+        .bind("event_name", ISSUED)
+        .bind(
+            "script_depth",
+            i64::from(xlarge_platform::event::script_depth()),
+        )
+        .bind("partner", found.row.partner.clone())
+        .bind("customer", found.row.customer_name.clone())
+        .bind("currency", found.row.currency.clone())
+        .bind("gross", (found.gross + plug).to_string())
+        .bind("rounding", plug.to_string())
+        .bind("rounding_account", plug_account)
+        .bind("seller_iban", seller_iban)
+        .bind("due_on", found.row.due_on.clone())
+        .run()
+        .await?;
+    let issued = get(handle, &found.row.id).await?;
+    // A product's own letter, once, now that the invoice is issued (spec 178).
+    // No letter, or a customer with no e-mail, leaves the issue as it is.
+    crate::letters::on_issued(ctx, &issued).await?;
+    Ok(issued)
+}
+
+/// Opt a draft in to posting on a chosen day, or turn that off. Issued
+/// invoices are frozen, so this refuses them.
+pub async fn set_autopost(ctx: &Ctx, input: crate::model::Autopost) -> Result<Invoice> {
+    let handle = ctx.handle();
+    let found = get(handle, &input.id).await?;
+    stale(&found.row, input.version)?;
+    if found.row.state != "draft" {
+        return Err(AppError::new("invoice.frozen").on_field("state"));
+    }
+    let mode = input.auto_post.trim();
+    if mode != "no" && mode != "at_date" {
+        return Err(AppError::new("invoice.bad_autopost").on_field("autoPost"));
+    }
+    let post_on = if mode == "at_date" {
+        let day = input
+            .post_on
+            .as_deref()
+            .map(str::trim)
+            .filter(|day| !day.is_empty())
+            .ok_or_else(|| AppError::new("invoice.autopost_needs_a_day").on_field("postOn"))?;
+        chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d")
+            .map_err(|_| AppError::new("invoice.bad_post_on").on_field("postOn"))?;
+        Some(day.to_string())
+    } else {
+        None
+    };
+    let (open, companies) = company::bound(handle);
+    handle
+        .guarded(format!(
+            "UPDATE type::record('invoice', $id) SET
+                 auto_post = $auto_post, post_on = $post_on, version = version + 1
+             WHERE state = 'draft' AND {READ_IN};"
+        ))
+        .bind("id", found.row.id.clone())
+        .bind("xl_open", open)
+        .bind("xl_companies", companies)
+        .bind("auto_post", mode.to_string())
+        .bind("post_on", post_on)
+        .run()
+        .await?;
+    get(handle, &found.row.id).await
+}
+
+#[derive(Debug, Deserialize, SurrealValue)]
+struct DueDraft {
+    id: String,
+    version: i64,
+    post_on: String,
+}
+
+/// Post drafts whose day has arrived, when the document and its partner both
+/// opted in. A late job still dates the invoice on `post_on`. One that
+/// cannot be issued stops the run, so a bug is not swallowed.
+pub async fn autopost_due(ctx: &Ctx) -> Result<u32> {
+    let handle = ctx.handle();
+    let today = ctx.today().to_string();
+    let (open, companies) = company::bound(handle);
+    let mut response = handle
+        .company_read()
+        .conn()
+        .query(format!(
+            "SELECT record::id(id) AS id, version, post_on FROM invoice
+             WHERE state = 'draft' AND (auto_post ?? 'no') = 'at_date'
+               AND post_on != NONE AND post_on <= $today
+               AND (partner.auto_post ?? false) = true
+               AND {READ_IN}"
+        ))
+        .bind(("today", today))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies))
+        .await
+        .map_err(AppError::from)?;
+    let due: Vec<DueDraft> = response.take(0).map_err(AppError::from)?;
+    let mut posted = 0u32;
+    for row in due {
+        issue_on(
+            ctx,
+            crate::model::Issuing {
+                id: row.id,
+                version: row.version,
+                rate: None,
+            },
+            Some(&row.post_on),
+        )
+        .await?;
+        posted += 1;
+    }
+    Ok(posted)
+}
+
+/// The longest a bulletin is taken for a later day: a long weekend with a
+/// holiday beside it, when the bank publishes nothing.
+const BANK_DAYS_BACK: i64 = 4;
+
+/// The Central Bank's buying rate for `day`: the bulletin the daily job read
+/// for it, or for the last day before it the bank published one — a rate a
+/// person typed, or one older than a long weekend, is not taken for them.
+async fn bank_rate(
+    handle: &Handle,
+    currency: &str,
+    day: chrono::NaiveDate,
+) -> Result<Option<xlarge_module_currency::published::RateOn>> {
+    let found =
+        xlarge_module_currency::published::rate_on(handle, currency, &day.to_string()).await?;
+    Ok(found.filter(|rate| {
+        rate.source == "tcmb"
+            && chrono::NaiveDate::parse_from_str(&rate.day, "%Y-%m-%d")
+                .is_ok_and(|on| (day - on).num_days() <= BANK_DAYS_BACK)
+    }))
+}
+
+/// An invoice's number is the law's sixteen characters (three letters, the
+/// year, nine digits): the series is declared fixed, so the owner's screen
+/// raises its count and never changes its padding (spec 133).
+pub(crate) async fn the_series(handle: &Handle, key: &str) -> Result<()> {
+    series::ensure_fixed(
+        handle,
+        series::NewSeries {
+            key: key.into(),
+            prefix: String::new(),
+            padding: 9,
+            reset: series::Reset::Yearly,
+            show_period: false,
+        },
+    )
+    .await
+    .map(|_| ())
+}
+
+/// Cancel an issued invoice before it is sent: only its state moves, and its
+/// number stays (397, 398).
+pub async fn cancel(ctx: &Ctx, at: At) -> Result<Invoice> {
+    let handle = ctx.handle();
+    let whole = get(handle, &at.id).await?;
+    let found = &whole.row;
+    stale(found, at.version)?;
+    if found.state != "issued" {
+        return Err(AppError::new("invoice.cannot_move").on_field("state"));
+    }
+    // Something paid or returned against it is voided first (spec 026).
+    if whole.payments.iter().any(|payment| payment.live)
+        || whole.returns.iter().any(|back| back.live)
+    {
+        return Err(AppError::new("invoice.has_payments").on_field("state"));
+    }
+    // A price note already reversed this invoice's revenue (spec 178).
+    if crate::notes::stands_against(handle, &found.id).await? {
+        return Err(AppError::new("invoice.has_a_price_note").on_field("state"));
+    }
+    // The other company's draft is cancelled first. A posted bill stays, and
+    // the warning rides on the answer. A failed cancel leaves this invoice
+    // issued, so the cancel can be retried (spec 189).
+    let warning = crate::intercompany::on_cancelled(handle, &found.id).await?;
+    let (open, companies) = company::bound(handle);
+    handle
+        .guarded(format!(
+            "UPDATE type::record('invoice', $id) SET state = 'cancelled', cancelled_on = $today,
+                 version = version + 1 WHERE {READ_IN};",
+        ))
+        .bind("id", found.id.clone())
+        .bind("xl_open", open)
+        .bind("xl_companies", companies)
+        .bind("today", ctx.today().to_string())
+        .run()
+        .await?;
+    let mut invoice = get(handle, &found.id).await?;
+    invoice.intercompany_warning = warning;
+    Ok(invoice)
+}

@@ -1,0 +1,14 @@
+"__KEY__.nav.__KEY__" = "__KEY__"
+"__KEY__.module_name" = "__KEY__"
+"__KEY__.module_about" = "Wofür __KEY__ da ist, in einer Zeile."
+"__KEY__.title.list" = "__KEY__"
+"__KEY__.field.name" = "Name"
+"__KEY__.not_found" = "Dieser Datensatz existiert nicht."
+"__KEY__.not_created" = "Der Datensatz konnte nicht angelegt werden."
+"__KEY__.stale" = "Jemand anderes hat diesen Datensatz geändert, während Sie ihn bearbeitet haben."
+# What the audit log says each write did (spec 008). Every write needs one;
+# `every_write_says_in_every_language_what_it_did` refuses a build without.
+"audit.action.__KEY__.create" = "__KEY__ hinzugefügt"
+"audit.action.__KEY__.update" = "__KEY__ geändert"
+"audit.action.__KEY__.archive" = "__KEY__ archiviert"
+"audit.action.__KEY__.restore" = "__KEY__ wiederhergestellt"

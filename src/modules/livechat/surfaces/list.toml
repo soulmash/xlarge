@@ -1,0 +1,140 @@
+# The site chats (spec 178, B42): newest first, by state, searched by the name
+# or address a visitor gave. One opened here, and answered on its own screen.
+
+surface = "livechat.list"
+title = "livechat.title.list"
+profile = "full"
+
+[query]
+action = "livechat.conversations"
+key = "livechat"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "livechat.title.list"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "livechat.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "livechat.field.state"
+input = "choice"
+options = ["all", "open", "offline", "closed"]
+option_prefix = "livechat.state."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/livechat"
+search = true
+row_action = "screen:livechat.chat"
+
+[[components.columns]]
+field = "name"
+label = "livechat.field.name"
+grow = true
+
+[[components.columns]]
+field = "email"
+label = "livechat.field.email"
+
+[[components.columns]]
+field = "state"
+label = "livechat.field.state"
+enum_prefix = "livechat.state."
+tones = { open = "success", offline = "warning", closed = "neutral" }
+
+[[components.columns]]
+field = "lastAt"
+label = "livechat.field.last_at"
+format = "datetime"
+
+[[components.columns]]
+field = "messages"
+label = "livechat.field.messages"
+format = "number"
+
+[[components.columns]]
+field = "tagLine"
+label = "livechat.field.tags"
+
+[[components.columns]]
+field = "rating"
+label = "livechat.field.rating"
+enum_prefix = "livechat.rating."
+tones = { good = "success", fine = "neutral", bad = "danger" }
+
+[[reads]]
+action = "livechat.settings"
+key = "settings"
+
+[[components]]
+id = "settings_card"
+type = "Card"
+parent = "root"
+title = "livechat.title.settings"
+
+[[components]]
+id = "settings"
+type = "Detail"
+parent = "settings_card"
+record = "/settings"
+update = "livechat.set_settings"
+rows = [
+  { field = "online", label = "livechat.field.online", format = "flag", edit = { input = "flag" } },
+  { field = "welcome", label = "livechat.field.welcome", edit = { input = "note" } },
+  { field = "offlineText", label = "livechat.field.offline_text", edit = { input = "note" } },
+  { field = "bot", label = "livechat.field.bot", edit = { input = "note" } },
+]
+
+[[reads]]
+action = "livechat.report"
+key = "report"
+
+[[components]]
+id = "report_card"
+type = "Card"
+parent = "root"
+title = "livechat.title.report"
+
+[[components]]
+id = "report"
+type = "Table"
+parent = "report_card"
+rows = "/report"
+
+[[components.columns]]
+field = "name"
+label = "livechat.field.operator"
+grow = true
+
+[[components.columns]]
+field = "chats"
+label = "livechat.field.chats"
+format = "number"
+
+[[components.columns]]
+field = "good"
+label = "livechat.rating.good"
+format = "number"
+
+[[components.columns]]
+field = "fine"
+label = "livechat.rating.fine"
+format = "number"
+
+[[components.columns]]
+field = "bad"
+label = "livechat.rating.bad"
+format = "number"

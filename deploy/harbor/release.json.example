@@ -1,0 +1,17 @@
+{
+  "version": "0.1.0",
+  "images": {
+    "database": {
+      "image": "surrealdb/surrealdb",
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "server": {
+      "image": "ghcr.io/example/xlarge-server",
+      "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "caddy": {
+      "image": "caddy",
+      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  }
+}

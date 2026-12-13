@@ -1,0 +1,118 @@
+# The tickets (spec 121): newest first, by state, searched by number, subject
+# and customer; one opened here for a customer.
+
+surface = "helpdesk.tickets"
+title = "helpdesk.title.tickets"
+profile = "full"
+
+[query]
+action = "helpdesk.tickets"
+key = "tickets"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "helpdesk.title.tickets"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "helpdesk.action.create"
+submit = "helpdesk.create"
+submit_label = "helpdesk.action.create"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "create"
+field = "partner"
+label = "helpdesk.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "subject"
+type = "Field"
+parent = "create"
+field = "title"
+label = "helpdesk.field.subject"
+input = "text"
+example = "helpdesk.example.subject"
+checks = ["required"]
+
+[[components]]
+id = "priority"
+type = "Field"
+parent = "create"
+field = "priority"
+label = "helpdesk.field.priority"
+input = "choice"
+options = ["low", "normal", "high", "urgent"]
+option_prefix = "helpdesk.priority."
+default = "normal"
+
+[[components]]
+id = "body"
+type = "Field"
+parent = "create"
+field = "body"
+label = "helpdesk.field.body"
+input = "note"
+example = "helpdesk.example.body"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "helpdesk.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "helpdesk.field.state"
+input = "choice"
+options = ["unsettled", "all", "open", "in_progress", "waiting", "solved", "closed"]
+option_prefix = "helpdesk.state."
+default = "unsettled"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/tickets"
+search = true
+row_action = "screen:helpdesk.ticket"
+
+[[components.columns]]
+field = "code"
+label = "helpdesk.field.code"
+
+[[components.columns]]
+field = "title"
+label = "helpdesk.field.subject"
+grow = true
+
+[[components.columns]]
+field = "partnerName"
+label = "helpdesk.field.partner"
+
+[[components.columns]]
+field = "dueOn"
+label = "helpdesk.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "helpdesk.field.state"
+enum_prefix = "helpdesk.state."
+tones = { open = "info", in_progress = "warning", waiting = "neutral", solved = "success", closed = "neutral" }

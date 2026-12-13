@@ -1,0 +1,195 @@
+# One report sent on a schedule (spec 133): changed at the version read,
+# paused, started again or removed, with the times it ran.
+surface = "reports.schedule"
+title = "reports.title.schedule"
+profile = "full"
+about = "id"
+
+[query]
+action = "reports.schedule"
+key = "schedule"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "reports.title.schedule"
+heading = "/schedule/title"
+
+[[components]]
+id = "change"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "reports.action.change_schedule"
+submit = "reports.write_schedule"
+submit_label = "reports.action.change_schedule"
+version = "/schedule/version"
+after = "screen:reports.schedule"
+
+[[components]]
+id = "change_title"
+type = "Field"
+parent = "change"
+field = "title"
+label = "reports.field.schedule_title"
+input = "text"
+example = "reports.example.schedule_title"
+checks = ["required"]
+default = "/schedule/title"
+
+[[components]]
+id = "change_period"
+type = "Field"
+parent = "change"
+field = "period"
+label = "reports.field.period"
+input = "choice"
+options = ["own", "today", "this_week", "this_month", "last_month", "this_quarter", "this_year"]
+option_prefix = "reports.period."
+default = "/schedule/period"
+
+[[components]]
+id = "change_language"
+type = "Field"
+parent = "change"
+field = "language"
+label = "reports.field.language"
+input = "choice"
+options = ["tr", "en", "de"]
+option_prefix = "reports.language."
+default = "/schedule/language"
+
+[[components]]
+id = "change_recipients"
+type = "Field"
+parent = "change"
+field = "recipients"
+label = "reports.field.addresses"
+input = "note"
+example = "reports.example.addresses"
+checks = ["required"]
+default = "/schedule/recipients"
+
+[[components]]
+id = "change_every"
+type = "Field"
+parent = "change"
+field = "every"
+label = "reports.field.every"
+input = "choice"
+options = ["day", "week", "month"]
+option_prefix = "reports.every."
+default = "/schedule/every"
+
+[[components]]
+id = "change_hour"
+type = "Field"
+parent = "change"
+field = "hour"
+label = "reports.field.hour"
+input = "number"
+example = "reports.example.hour"
+default = "/schedule/hour"
+checks = ["required"]
+
+[[components]]
+id = "change_weekday"
+type = "Field"
+parent = "change"
+field = "weekday"
+label = "reports.field.weekday"
+input = "choice"
+options = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+option_prefix = "reports.weekday."
+default = "/schedule/weekdayName"
+
+[[components]]
+id = "change_day"
+type = "Field"
+parent = "change"
+field = "day"
+label = "reports.field.day"
+input = "number"
+example = "reports.example.day"
+default = "/schedule/day"
+
+[[components]]
+id = "pause"
+type = "Button"
+parent = "root"
+label = "reports.action.pause"
+action = "reports.pause_schedule"
+version = "/schedule/version"
+when = "/schedule/active"
+icon = "ban"
+after = "screen:reports.schedule"
+
+[[components]]
+id = "resume"
+type = "Button"
+parent = "root"
+label = "reports.action.resume"
+action = "reports.resume_schedule"
+version = "/schedule/version"
+unless = "/schedule/active"
+icon = "check"
+after = "screen:reports.schedule"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "reports.action.remove_schedule"
+action = "reports.remove_schedule"
+version = "/schedule/version"
+confirm = true
+icon = "trash"
+after = "screen:reports.schedules"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/schedule"
+rows = [
+  { field = "screen", label = "reports.field.screen", enum_prefix = "" },
+  { field = "period", label = "reports.field.period", enum_prefix = "reports.period." },
+  { field = "language", label = "reports.field.language", enum_prefix = "reports.language." },
+  { field = "recipients", label = "reports.field.addresses" },
+  { field = "every", label = "reports.field.every", enum_prefix = "reports.every." },
+  { field = "weekdayName", label = "reports.field.weekday", enum_prefix = "reports.weekday." },
+  { field = "day", label = "reports.field.day", format = "number" },
+  { field = "hour", label = "reports.field.hour", format = "number" },
+  { field = "active", label = "reports.field.active", format = "flag" },
+  { field = "nextAt", label = "reports.field.next_at", format = "datetime" },
+  { field = "lastAt", label = "reports.field.last_at", format = "datetime" },
+  { field = "madeByEmail", label = "reports.field.made_by" },
+]
+
+[[components]]
+id = "runs"
+type = "Table"
+parent = "root"
+rows = "/schedule/runs"
+
+[[components.columns]]
+field = "at"
+label = "reports.field.ran_at"
+format = "datetime"
+
+[[components.columns]]
+field = "state"
+label = "reports.field.last_state"
+enum_prefix = "reports.run."
+
+[[components.columns]]
+field = "why"
+label = "reports.field.why"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "bytes"
+label = "reports.field.bytes"
+format = "number"

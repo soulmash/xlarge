@@ -1,0 +1,83 @@
+# A website visitor's company (spec 192, `website_crm_iap_reveal`): the
+# owner's switch, and the country-and-page rules that decide when a visitor is
+# looked up. The address itself is never shown or kept here.
+
+surface = "crm.reveal"
+title = "crm.title.reveal"
+profile = "full"
+
+[query]
+action = "crm.reveal"
+key = "reveal"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.reveal"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "crm.text.reveal_about"
+
+[[components]]
+id = "switch"
+type = "Detail"
+parent = "root"
+record = "/reveal"
+update = "crm.set_reveal"
+rows = [
+  { field = "open", label = "crm.field.open", format = "flag", edit = { input = "flag" } },
+]
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "crm.action.add_reveal_rule"
+submit = "crm.add_reveal_rule"
+submit_label = "crm.action.add_reveal_rule"
+after = "screen:crm.reveal"
+
+[[components]]
+id = "country"
+type = "Field"
+parent = "add"
+field = "country"
+label = "crm.field.country"
+input = "text"
+example = "crm.example.country"
+
+[[components]]
+id = "page"
+type = "Field"
+parent = "add"
+field = "page"
+label = "crm.field.page"
+input = "text"
+example = "crm.example.page"
+
+[[components]]
+id = "rules"
+type = "Table"
+parent = "root"
+rows = "/reveal/rules"
+
+[[components.columns]]
+field = "country"
+label = "crm.field.country"
+enum_prefix = ""
+
+[[components.columns]]
+field = "page"
+label = "crm.field.page"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "enabled"
+label = "crm.field.enabled"
+format = "flag"

@@ -1,0 +1,165 @@
+# The workspace's own figures (spec 079): a name, a unit and whether more or
+# less is better; for a month, the target and the value reached, entered by
+# the owner or a manager and shown against each other here and on the
+# management overview.
+
+surface = "accounting.kpis"
+title = "accounting.title.kpis"
+profile = "full"
+
+[query]
+action = "accounting.kpis"
+key = "kpis"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.kpis"
+
+[[components]]
+id = "which"
+type = "Form"
+parent = "root"
+submit = "screen:accounting.kpis"
+submit_label = "accounting.action.show"
+row = true
+
+[[components]]
+id = "month"
+type = "Field"
+parent = "which"
+field = "month"
+label = "accounting.field.month"
+input = "text"
+example = "2026-10"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "accounting.action.add_kpi"
+submit = "accounting.add_kpi"
+submit_label = "accounting.action.add_kpi"
+after = "screen:accounting.kpis"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "accounting.field.kpi"
+input = "text"
+example = "accounting.example.kpi"
+checks = ["required"]
+
+[[components]]
+id = "unit"
+type = "Field"
+parent = "add"
+field = "unit"
+label = "accounting.field.unit"
+input = "text"
+example = "accounting.example.unit"
+checks = ["required"]
+
+[[components]]
+id = "direction"
+type = "Field"
+parent = "add"
+field = "direction"
+label = "accounting.field.direction"
+input = "choice"
+options = ["up", "down"]
+option_prefix = "accounting.direction."
+checks = ["required"]
+
+[[components]]
+id = "set"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "accounting.action.set_kpi"
+submit = "accounting.set_kpi"
+submit_label = "accounting.action.set_kpi"
+after = "screen:accounting.kpis"
+
+[[components]]
+id = "kpi"
+type = "Field"
+parent = "set"
+field = "kpi"
+label = "accounting.field.kpi"
+input = "record"
+from = "accounting.kpis"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "set_month"
+type = "Field"
+parent = "set"
+field = "month"
+label = "accounting.field.month"
+input = "text"
+example = "2026-10"
+
+[[components]]
+id = "target"
+type = "Field"
+parent = "set"
+field = "target"
+label = "accounting.field.target"
+input = "decimal"
+example = "95"
+
+[[components]]
+id = "value"
+type = "Field"
+parent = "set"
+field = "value"
+label = "accounting.field.reached"
+input = "decimal"
+example = "97"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/kpis"
+
+[[components.columns]]
+field = "name"
+label = "accounting.field.kpi"
+grow = true
+
+[[components.columns]]
+field = "month"
+label = "accounting.field.month"
+
+[[components.columns]]
+field = "unit"
+label = "accounting.field.unit"
+
+[[components.columns]]
+field = "direction"
+label = "accounting.field.direction"
+enum_prefix = "accounting.direction."
+
+[[components.columns]]
+field = "target"
+label = "accounting.field.target"
+format = "decimal"
+
+[[components.columns]]
+field = "value"
+label = "accounting.field.reached"
+format = "decimal"
+
+[[components.columns]]
+field = "reached"
+label = "accounting.field.met"
+format = "flag"

@@ -1,0 +1,107 @@
+-- edocument, schema version 4: one sent Peppol invoice is one row. A second
+-- send of the same invoice finds that row. Versions 1 to 3 stay.
+--
+-- edocument, schema version 3 (spec 192): a Peppol document and the response
+-- messages about it. Versions 1 and 2 stay.
+--
+-- edocument, schema version 2 (spec 178). The draft is spec 184; the
+-- despatch number is spec 178.
+-- Applying this twice must change nothing. Write every definition OVERWRITE.
+-- An incoming UBL is a draft this module owns. It is not a purchase invoice
+-- until a person confirms it onto an order. The file itself is not stored.
+
+DEFINE TABLE OVERWRITE edocument_draft SCHEMAFULL PERMISSIONS FOR select FULL;
+DEFINE FIELD OVERWRITE supplier_name ON edocument_draft TYPE string
+    ASSERT string::len(string::trim($value)) > 0;
+DEFINE FIELD OVERWRITE supplier_tax ON edocument_draft TYPE option<string>;
+DEFINE FIELD OVERWRITE number ON edocument_draft TYPE string
+    ASSERT string::len(string::trim($value)) > 0;
+DEFINE FIELD OVERWRITE day ON edocument_draft TYPE string;
+DEFINE FIELD OVERWRITE currency ON edocument_draft TYPE string;
+DEFINE FIELD OVERWRITE net_kurus ON edocument_draft TYPE int ASSERT $value >= 0;
+DEFINE FIELD OVERWRITE vat_kurus ON edocument_draft TYPE int ASSERT $value >= 0;
+DEFINE FIELD OVERWRITE uuid ON edocument_draft TYPE string
+    ASSERT string::len(string::trim($value)) > 0;
+-- The purchase order a person named, as text. Not a record link: this module
+-- does not own that table, and a draft may exist before any order is named.
+DEFINE FIELD OVERWRITE order_id ON edocument_draft TYPE option<string>;
+DEFINE FIELD OVERWRITE confirmed ON edocument_draft TYPE bool DEFAULT false;
+DEFINE FIELD OVERWRITE purchase_invoice ON edocument_draft TYPE option<string>;
+DEFINE FIELD OVERWRITE created_at ON edocument_draft TYPE datetime DEFAULT time::now() READONLY;
+DEFINE FIELD OVERWRITE updated_at ON edocument_draft TYPE datetime
+    DEFAULT time::now()
+    VALUE time::now();
+DEFINE FIELD OVERWRITE archived ON edocument_draft TYPE bool DEFAULT false;
+DEFINE FIELD OVERWRITE version ON edocument_draft TYPE int DEFAULT 1;
+
+DEFINE INDEX OVERWRITE edocument_draft_uuid ON edocument_draft FIELDS uuid UNIQUE;
+
+DEFINE EVENT OVERWRITE edocument_draft_version_moves ON TABLE edocument_draft
+    WHEN $event = "UPDATE" AND $after.version != $before.version + 1
+    THEN { THROW '{"code":"edocument.stale","field":"version"}' };
+
+DEFINE TABLE OVERWRITE edocument_draft_line SCHEMAFULL PERMISSIONS FOR select FULL;
+DEFINE FIELD OVERWRITE draft ON edocument_draft_line TYPE record<edocument_draft>;
+DEFINE FIELD OVERWRITE position ON edocument_draft_line TYPE int;
+DEFINE FIELD OVERWRITE name ON edocument_draft_line TYPE string
+    ASSERT string::len(string::trim($value)) > 0;
+DEFINE FIELD OVERWRITE qty ON edocument_draft_line TYPE decimal;
+DEFINE FIELD OVERWRITE net_kurus ON edocument_draft_line TYPE int ASSERT $value >= 0;
+DEFINE FIELD OVERWRITE vat_kurus ON edocument_draft_line TYPE int ASSERT $value >= 0;
+
+DEFINE INDEX OVERWRITE edocument_draft_line_of ON edocument_draft_line FIELDS draft, position UNIQUE;
+
+-- The number of one delivery's e-İrsaliye file (spec 178). The delivery's id
+-- is the record id, so a second download keeps the number and the plate.
+-- No amounts are stored. Sending the file stays enterprise.
+DEFINE TABLE OVERWRITE edocument_despatch SCHEMAFULL PERMISSIONS FOR select FULL;
+DEFINE FIELD OVERWRITE number ON edocument_despatch TYPE string
+    ASSERT string::matches($value, '^[A-Z]{3}[0-9]{13}$');
+DEFINE FIELD OVERWRITE plate ON edocument_despatch TYPE option<string>
+    ASSERT $value = NONE OR (
+        string::len(string::trim($value)) > 0 AND string::len($value) <= 20);
+
+-- ─────────────────────── Peppol documents ───────────────────────
+--
+-- One row for each document this workspace sent or received over Peppol
+-- (spec 192, group G). A sent row names the invoice it came from; a received
+-- row names the supplier invoice draft it became. The participant ids are the
+-- partner's electronic address (spec 191), scheme and id kept apart.
+DEFINE TABLE OVERWRITE account_peppol SCHEMAFULL PERMISSIONS FOR select FULL;
+DEFINE FIELD OVERWRITE direction ON account_peppol TYPE string
+    ASSERT $value IN ['sent', 'received'];
+DEFINE FIELD OVERWRITE document_id ON account_peppol TYPE string
+    ASSERT string::len(string::trim($value)) > 0;
+DEFINE FIELD OVERWRITE sender_scheme ON account_peppol TYPE string;
+DEFINE FIELD OVERWRITE sender_id ON account_peppol TYPE string
+    ASSERT string::len(string::trim($value)) > 0;
+DEFINE FIELD OVERWRITE receiver_scheme ON account_peppol TYPE string;
+DEFINE FIELD OVERWRITE receiver_id ON account_peppol TYPE string
+    ASSERT string::len(string::trim($value)) > 0;
+DEFINE FIELD OVERWRITE document_type ON account_peppol TYPE string;
+DEFINE FIELD OVERWRITE state ON account_peppol TYPE string
+    ASSERT string::len(string::trim($value)) > 0;
+DEFINE FIELD OVERWRITE invoice ON account_peppol TYPE option<string>;
+DEFINE FIELD OVERWRITE draft ON account_peppol TYPE option<string>;
+DEFINE FIELD OVERWRITE created_at ON account_peppol TYPE datetime DEFAULT time::now() READONLY;
+DEFINE FIELD OVERWRITE version ON account_peppol TYPE int DEFAULT 1 ASSERT $value >= 1;
+DEFINE INDEX OVERWRITE account_peppol_document ON account_peppol FIELDS document_id, direction UNIQUE;
+-- One sent row per invoice. Empty for a received document, and a unique
+-- index holds none of those (ADR 0014, idiom 10).
+DEFINE FIELD OVERWRITE sent_key ON account_peppol
+    VALUE IF direction = 'sent' AND invoice != NONE THEN invoice ELSE NONE END;
+DEFINE INDEX OVERWRITE account_peppol_sent_once ON account_peppol FIELDS sent_key UNIQUE;
+
+-- One row for each response message: acknowledged, accepted, or rejected with
+-- its reason. `direction` says whether this workspace sent it or read it.
+DEFINE TABLE OVERWRITE account_peppol_response SCHEMAFULL PERMISSIONS FOR select FULL;
+DEFINE FIELD OVERWRITE document ON account_peppol_response TYPE record<account_peppol>;
+DEFINE FIELD OVERWRITE direction ON account_peppol_response TYPE string
+    ASSERT $value IN ['sent', 'received'];
+DEFINE FIELD OVERWRITE status ON account_peppol_response TYPE string
+    ASSERT $value IN ['acknowledged', 'accepted', 'rejected'];
+DEFINE FIELD OVERWRITE reason ON account_peppol_response TYPE option<string>;
+DEFINE FIELD OVERWRITE created_at ON account_peppol_response TYPE datetime DEFAULT time::now() READONLY;
+DEFINE FIELD OVERWRITE version ON account_peppol_response TYPE int DEFAULT 1 ASSERT $value >= 1;
+DEFINE INDEX OVERWRITE account_peppol_response_of ON account_peppol_response
+    FIELDS document, status, created_at;

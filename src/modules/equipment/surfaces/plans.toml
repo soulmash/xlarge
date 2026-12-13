@@ -1,0 +1,69 @@
+# Routine work on a schedule, soonest due first. The hourly run raises a
+# request for every plan that has come due, once.
+
+surface = "equipment.plans"
+title = "equipment.title.plans"
+profile = "full"
+
+[query]
+action = "equipment.plans"
+key = "plans"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "equipment.title.plans"
+
+[[components]]
+id = "add"
+type = "Button"
+parent = "root"
+label = "equipment.action.create_plan"
+action = "screen:equipment.plan_form"
+
+# The day is the workspace's. A press raises each plan that has come due, once.
+[[components]]
+id = "raise"
+type = "Button"
+parent = "root"
+label = "equipment.action.raise_due"
+action = "equipment.raise_due_requests"
+after = "screen:equipment.plans"
+icon = "calendar"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/plans"
+search = true
+
+[[components.columns]]
+field = "title"
+label = "equipment.field.title"
+grow = true
+
+[[components.columns]]
+field = "equipment"
+label = "equipment.field.equipment"
+
+[[components.columns]]
+field = "intervalDays"
+label = "equipment.field.interval_days"
+format = "number"
+
+[[components.columns]]
+field = "nextDueOn"
+label = "equipment.field.next_due_on"
+format = "date"
+
+[[components.columns]]
+field = "intervalMeter"
+label = "equipment.field.interval_meter"
+format = "decimal"
+
+[[components.columns]]
+field = "nextMeterDue"
+label = "equipment.field.next_meter_due"
+format = "decimal"

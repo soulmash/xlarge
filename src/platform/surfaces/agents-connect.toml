@@ -1,0 +1,94 @@
+# A program asking to act for a person (spec 036): who is asking, where the
+# person is sent back, which sets of their rights it would hold and how much of
+# an answer it is shown. Reading is ticked; each module the program asked to
+# write in is offered with none chosen, so the person may grant less than was
+# asked (spec 211). Agreeing lends what was ticked and sends the browser back
+# to the program with a code; refusing sends it back with a no. Reached from
+# the program's own sign-in, never from the menu.
+
+surface = "agents.connect"
+title = "agents.title.connect"
+profile = "full"
+about = "id"
+
+[query]
+action = "agents.connect_request"
+key = "asking"
+
+# The modules it asked to write in, under the key the picker reads them from.
+[[reads]]
+action = "agents.connect_scopes"
+key = "agents.connect_scopes"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "agents.title.connect"
+heading = "/asking/client"
+
+[[components]]
+id = "what"
+type = "Text"
+parent = "root"
+code = "agents.connect.text"
+
+# Only this machine can be sent the answer, and any program on it can claim
+# to be the one that asked.
+[[components]]
+id = "loopback"
+type = "Text"
+parent = "root"
+code = "agents.connect.loopback"
+when = "/asking/loopback"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/asking"
+rows = [
+  { field = "client", label = "agents.field.client" },
+  { field = "redirectHost", label = "agents.field.redirect_host" },
+  { field = "level", label = "agents.field.connector_level", enum_prefix = "agents.connector_level." },
+  { field = "expiresAt", label = "agents.field.expires_at", format = "datetime" },
+]
+
+[[components]]
+id = "agree"
+type = "Form"
+parent = "root"
+submit = "agents.connect"
+submit_label = "agents.action.connect"
+
+# Reading what the person may read, ticked unless they untick it.
+[[components]]
+id = "reading"
+type = "Field"
+parent = "agree"
+field = "reading"
+label = "agents.field.connect_reading"
+input = "flag"
+default = true
+
+# Each module the program asked to write in, none chosen: what is chosen is
+# lent, and nothing else.
+[[components]]
+id = "writes"
+type = "Field"
+parent = "agree"
+field = "writes"
+label = "agents.field.connect_writes"
+input = "records"
+from = "agents.connect_scopes"
+show = "scope"
+value = "scope"
+default = []
+when = "/asking/asksToWrite"
+
+[[components]]
+id = "refuse"
+type = "Button"
+parent = "root"
+label = "agents.action.refuse_connect"
+action = "agents.refuse_connect"
+icon = "ban"

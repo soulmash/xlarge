@@ -1,0 +1,54 @@
+# Activity plans (spec 178): a named list of steps, each an activity type
+# due a number of days after the plan is launched on a record.
+
+surface = "activities.plans"
+title = "activities.title.plans"
+profile = "full"
+
+[query]
+action = "activities.plans"
+key = "plans"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "activities.title.plans"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "activities.text.plans"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "activities.action.add_plan"
+submit = "activities.add_plan"
+submit_label = "activities.action.add_plan"
+after = "screen:activities.plans"
+
+[[components]]
+id = "add_name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "activities.field.name"
+input = "text"
+example = "activities.example.plan"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/plans"
+row_action = "screen:activities.plan"
+
+[[components.columns]]
+field = "name"
+label = "activities.field.name"
+grow = true

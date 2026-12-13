@@ -1,0 +1,68 @@
+# The batch records (spec 144): one open record against a manufacturing order.
+
+surface = "manufacturing.batches"
+title = "manufacturing.title.batches"
+profile = "full"
+
+[query]
+action = "manufacturing.batches"
+key = "batches"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.batches"
+
+[[components]]
+id = "open"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "manufacturing.action.open_batch"
+submit = "manufacturing.open_batch"
+submit_label = "manufacturing.action.open_batch"
+after = "screen:manufacturing.batch"
+
+[[components]]
+id = "order"
+type = "Field"
+parent = "open"
+field = "order"
+label = "manufacturing.field.order"
+input = "text"
+example = "URT-2026-0001"
+checks = ["required"]
+
+[[components]]
+id = "procedure"
+type = "Field"
+parent = "open"
+field = "procedure"
+label = "manufacturing.field.procedure"
+input = "text"
+example = "manufacturing.example.procedure"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/batches"
+search = true
+row_action = "screen:manufacturing.batch"
+
+[[components.columns]]
+field = "order_code"
+label = "manufacturing.field.order"
+
+[[components.columns]]
+field = "procedure_code"
+label = "manufacturing.field.procedure"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "manufacturing.field.state"
+enum_prefix = "manufacturing.batch_state."

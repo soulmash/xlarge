@@ -1,0 +1,214 @@
+# Mail server (spec 076): the owner's, on a server of their own. The mail
+# server the workspace's mail goes through — where it is, how the connection
+# is encrypted, the account and the address mail comes from — and a test mail
+# to the owner. The password is never shown again, only that one is kept.
+# Changed by filling the form again: an empty password keeps the one kept, for
+# the same account. Where the operator named a mail server, that one carries
+# every mail and the screen says so.
+
+surface = "mail.server"
+title = "mail.title.server"
+profile = "full"
+
+[query]
+action = "mail.server"
+key = "shown"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "mail.title.server"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "mail.text.server"
+
+[[components]]
+id = "by_the_operator"
+type = "Text"
+parent = "root"
+code = "mail.text.server_by_the_operator"
+when = "/shown/setByTheOperator"
+
+[[components]]
+id = "not_here"
+type = "Text"
+parent = "root"
+code = "mail.text.server_not_here"
+when = "/shown/operatorsAlone"
+
+[[components]]
+id = "no_key"
+type = "Text"
+parent = "root"
+code = "mail.text.server_no_key"
+unless = "/shown/canKeepAPassword"
+
+[[components]]
+id = "try"
+type = "Button"
+parent = "root"
+label = "mail.action.try_server"
+action = "mail.try_server"
+icon = "inbox"
+when = "/shown/canTry"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "mail.action.remove_server"
+action = "mail.remove_server"
+after = "screen:mail.server"
+icon = "trash"
+when = "/shown/server"
+
+[[components]]
+id = "server"
+type = "Detail"
+parent = "root"
+record = "/shown/server"
+when = "/shown/server"
+rows = [
+  { field = "host", label = "mail.field.host" },
+  { field = "port", label = "mail.field.port" },
+  { field = "security", label = "mail.field.security", enum_prefix = "mail.security." },
+  { field = "auth", label = "mail.field.auth", enum_prefix = "mail.auth." },
+  { field = "provider", label = "mail.field.provider", enum_prefix = "mail.provider." },
+  { field = "clientId", label = "mail.field.client_id" },
+  { field = "account", label = "mail.field.account" },
+  { field = "from", label = "mail.field.from" },
+  { field = "setAt", label = "mail.field.set_at", format = "datetime" },
+]
+
+[[components]]
+id = "kept"
+type = "Detail"
+parent = "root"
+record = "/shown"
+when = "/shown/server"
+rows = [
+  { field = "passwordKept", label = "mail.field.password_kept", format = "flag" },
+  { field = "grantKept", label = "mail.field.grant_kept", format = "flag" },
+]
+
+[[components]]
+id = "enter"
+type = "Form"
+parent = "root"
+submit = "mail.set_server"
+submit_label = "action.save"
+version = "/shown/server/version"
+after = "screen:mail.server"
+when = "/shown/offered"
+
+[[components]]
+id = "host"
+type = "Field"
+parent = "enter"
+field = "host"
+label = "mail.field.host"
+input = "text"
+example = "mail.example.host"
+checks = ["required"]
+
+[[components]]
+id = "port"
+type = "Field"
+parent = "enter"
+field = "port"
+label = "mail.field.port"
+input = "number"
+default = "587"
+example = "587"
+checks = ["required"]
+
+[[components]]
+id = "security"
+type = "Field"
+parent = "enter"
+field = "security"
+label = "mail.field.security"
+input = "choice"
+options = ["starttls", "tls", "none"]
+option_prefix = "mail.security."
+default = "starttls"
+
+[[components]]
+id = "account"
+type = "Field"
+parent = "enter"
+field = "account"
+label = "mail.field.account"
+input = "text"
+example = "mail.example.account"
+
+[[components]]
+id = "auth"
+type = "Field"
+parent = "enter"
+field = "auth"
+label = "mail.field.auth"
+input = "choice"
+options = ["password", "xoauth2"]
+option_prefix = "mail.auth."
+default = "/shown/server/auth"
+
+[[components]]
+id = "provider"
+type = "Field"
+parent = "enter"
+field = "provider"
+label = "mail.field.provider"
+input = "choice"
+options = ["gmail", "outlook"]
+option_prefix = "mail.provider."
+default = "/shown/server/provider"
+
+[[components]]
+id = "client_id"
+type = "Field"
+parent = "enter"
+field = "clientId"
+label = "mail.field.client_id"
+input = "text"
+example = "mail.example.client_id"
+default = "/shown/server/clientId"
+
+[[components]]
+id = "client_secret"
+type = "Field"
+parent = "enter"
+field = "clientSecret"
+label = "mail.field.client_secret"
+input = "password"
+
+[[components]]
+id = "refresh_token"
+type = "Field"
+parent = "enter"
+field = "refreshToken"
+label = "mail.field.refresh_token"
+input = "password"
+example = "mail.example.refresh_token"
+
+[[components]]
+id = "password"
+type = "Field"
+parent = "enter"
+field = "password"
+label = "mail.field.password"
+input = "password"
+example = "mail.example.password"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "enter"
+field = "from"
+label = "mail.field.from"
+input = "email"
+example = "mail.example.from"
+checks = ["required", "email"]

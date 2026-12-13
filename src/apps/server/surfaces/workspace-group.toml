@@ -1,0 +1,155 @@
+# A group of workspaces on one server (spec 083), as its owner sees it from
+# this workspace: none yet, and a form that makes one with this workspace at
+# its head; asked to join one, and the two answers; at its head, the members,
+# a form that asks another workspace in, the group's figures and the end of
+# the group; a member, and the way out. Every step is this workspace's
+# owner's, and is in its history.
+
+surface = "workspace.group"
+title = "workspace.title.group"
+profile = "full"
+
+[query]
+action = "workspace.group"
+key = "group"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workspace.title.group"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "workspace.text.group"
+
+[[components]]
+id = "figures"
+type = "Button"
+parent = "root"
+label = "workspace.action.group_figures"
+variant = "primary"
+action = "screen:workspace.group_figures"
+when = "/group/isHead"
+icon = "layers"
+
+[[components]]
+id = "agree"
+type = "Button"
+parent = "root"
+label = "workspace.action.group_agree"
+variant = "primary"
+action = "workspace.group_agree"
+after = "screen:workspace.group"
+when = "/group/isAsked"
+icon = "check"
+
+[[components]]
+id = "refuse"
+type = "Button"
+parent = "root"
+label = "workspace.action.group_refuse"
+action = "workspace.group_leave"
+after = "screen:workspace.group"
+when = "/group/isAsked"
+icon = "x"
+
+[[components]]
+id = "leave"
+type = "Button"
+parent = "root"
+label = "workspace.action.group_leave"
+action = "workspace.group_leave"
+after = "screen:workspace.group"
+when = "/group/isMember"
+icon = "log-out"
+
+[[components]]
+id = "end"
+type = "Button"
+parent = "root"
+label = "workspace.action.group_end"
+variant = "danger"
+action = "workspace.group_end"
+after = "screen:workspace.group"
+when = "/group/isHead"
+icon = "trash"
+
+[[components]]
+id = "which"
+type = "Detail"
+parent = "root"
+record = "/group"
+when = "/group/name"
+rows = [
+  { field = "name", label = "workspace.field.group_name" },
+  { field = "headName", label = "workspace.field.group_head" },
+]
+
+# Not in a group: a name, and this workspace at its head.
+[[components]]
+id = "form"
+type = "Form"
+parent = "root"
+submit = "workspace.group_form"
+submit_label = "workspace.action.group_form"
+after = "screen:workspace.group"
+when = "/group/mayForm"
+
+[[components]]
+id = "form_name"
+type = "Field"
+parent = "form"
+field = "name"
+label = "workspace.field.group_name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "members"
+type = "Table"
+parent = "root"
+rows = "/group/members"
+when = "/group/name"
+
+[[components.columns]]
+field = "name"
+label = "workspace.field.workspace"
+grow = true
+
+[[components.columns]]
+field = "address"
+label = "workspace.field.group_address"
+
+[[components.columns]]
+field = "state"
+label = "workspace.field.group_state"
+enum_prefix = "workspace.group_state."
+tones = { head = "info", member = "success", asked = "warning" }
+
+[[components.columns]]
+field = "joinedAt"
+label = "workspace.field.joined_at"
+format = "datetime"
+
+# At the head: another workspace of this server, by its address; its own
+# owner agrees from inside it.
+[[components]]
+id = "ask"
+type = "Form"
+parent = "root"
+submit = "workspace.group_ask"
+submit_label = "workspace.action.group_ask"
+after = "screen:workspace.group"
+when = "/group/mayAsk"
+
+[[components]]
+id = "ask_workspace"
+type = "Field"
+parent = "ask"
+field = "workspace"
+label = "workspace.field.group_address"
+input = "text"
+example = "workspace.example.group_address"
+checks = ["required"]

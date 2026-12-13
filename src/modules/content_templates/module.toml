@@ -1,0 +1,58 @@
+key = "content_templates"
+name = "Ready texts"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "system"
+edition = "community"
+schema_version = 2
+depends_on = []
+# Each kind's placeholders are read from the module that holds that record,
+# where the workspace has it.
+uses = ["partners", "sales", "invoice", "lab_samples", "employees"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["content_templates.texts", "content_templates.text", "content_templates.write", "content_templates.archive", "content_templates.restore", "content_templates.fill"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["content_templates.texts", "content_templates.text"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the texts, offered in a box and filled. write: a text written and put
+# away.
+permissions = ["content_templates.read", "content_templates.write"]
+
+[[extends.nav]]
+surface = "content_templates.texts"
+label = "content_templates.nav.texts"
+group = "system"
+icon = "file-text"
+order = 76
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's content templates.
+legacy_tables = ["content_templates"]
+held = [
+  # One workspace's texts are another's never.
+  32, 35,
+  # A placeholder nothing fills is left as written.
+  55,
+  # A new text is in use.
+  57,
+]
+quantities = ["ready_text.version"]
+
+[invariants.later]
+
+[invariants.refuted]
+7 = "a ready text is never deleted (contract rule 16): it is put away, and putting it away again is its own write at the version read"
+34 = "a request that names no workspace opens no database (ADR 0008): there is no query that runs with no tenant, or an empty one, and could return rows; another workspace's rows are 35"

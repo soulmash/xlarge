@@ -1,0 +1,425 @@
+# One expense claim (spec 113): its card, changed in place while a draft;
+# its lines, added by hand or read from a receipt's picture where the
+# workspace has a model; submitted by its person, approved by somebody else
+# or sent back with a reason, and paid; and what it posts, by category.
+
+surface = "expense.claim"
+title = "expense.title.claim"
+profile = "full"
+about = "id"
+
+[query]
+action = "expense.get"
+key = "claim"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "expense.title.claim"
+heading = "/claim/code"
+subtitle = "/claim/title"
+state = "/claim/standing"
+enum_prefix = "expense.state."
+tones = { draft = "info", refused = "danger", submitted = "warning", approved = "success", paid = "neutral" }
+
+[[components]]
+id = "submit"
+type = "Button"
+parent = "root"
+label = "expense.action.submit"
+action = "expense.submit"
+variant = "primary"
+version = "/claim/version"
+when = "/claim/maySubmit"
+after = "screen:expense.claim"
+icon = "check"
+
+[[components]]
+id = "approve"
+type = "Button"
+parent = "root"
+label = "expense.action.approve"
+action = "expense.approve"
+variant = "primary"
+version = "/claim/version"
+when = "/claim/mayDecide"
+after = "screen:expense.claim"
+icon = "check-circle"
+
+[[components]]
+id = "refuse"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "history"
+title = "expense.action.refuse"
+submit = "expense.refuse"
+submit_label = "expense.action.refuse"
+version = "/claim/version"
+when = "/claim/mayDecide"
+after = "screen:expense.claim"
+
+[[components]]
+id = "refuse_reason"
+type = "Field"
+parent = "refuse"
+field = "reason"
+label = "expense.field.reason"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "pay"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "stamp"
+title = "expense.action.pay"
+submit = "expense.pay"
+submit_label = "expense.action.pay"
+version = "/claim/version"
+when = "/claim/mayPay"
+after = "screen:expense.claim"
+
+[[components]]
+id = "pay_account"
+type = "Field"
+parent = "pay"
+field = "account"
+label = "expense.field.paid_from"
+input = "text"
+example = "102"
+default = "102"
+checks = ["required"]
+
+[[components]]
+id = "pay_day"
+type = "Field"
+parent = "pay"
+field = "day"
+label = "expense.field.paid_on"
+input = "date"
+example = "2026-10-31"
+
+# A draft paid by a company card, and a claim re-invoiced to a customer
+# (spec 178).
+[[components]]
+id = "set_card"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "id-card"
+title = "expense.action.set_card"
+submit = "expense.set_card"
+submit_label = "expense.action.set_card"
+version = "/claim/version"
+when = "/claim/draft"
+after = "screen:expense.claim"
+
+[[components]]
+id = "on_card"
+type = "Field"
+parent = "set_card"
+field = "card"
+label = "expense.field.card"
+input = "text"
+example = "expense.example.card"
+
+[[components]]
+id = "reinvoice"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "file-text"
+title = "expense.action.reinvoice"
+submit = "expense.reinvoice"
+submit_label = "expense.action.reinvoice"
+when = "/claim/mayPay"
+after = "screen:expense.claim"
+
+[[components]]
+id = "bill_to"
+type = "Field"
+parent = "reinvoice"
+field = "customer"
+label = "expense.field.customer"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "project"
+type = "Field"
+parent = "reinvoice"
+field = "project"
+label = "expense.field.project"
+input = "text"
+example = "expense.example.project"
+
+[[components]]
+id = "onto_order"
+type = "Field"
+parent = "reinvoice"
+field = "order"
+label = "expense.field.order"
+input = "text"
+example = "expense.example.order"
+
+# Sent back: why, until it is submitted again.
+[[components]]
+id = "sent_back"
+type = "Card"
+parent = "root"
+title = "expense.title.sent_back"
+when = "/claim/sentBack"
+
+[[components]]
+id = "sent_back_said"
+type = "Text"
+parent = "sent_back"
+code = "expense.text.sent_back"
+
+[[components]]
+id = "sent_back_detail"
+type = "Detail"
+parent = "sent_back"
+record = "/claim"
+rows = [
+  { field = "reason", label = "expense.field.reason" },
+  { field = "refused_by", label = "expense.field.refused_by" },
+  { field = "refused_at", label = "expense.field.refused_at", format = "datetime" },
+]
+
+# While a draft, its title and month are corrected by clicking them.
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/claim"
+update = "expense.update"
+when = "/claim/draft"
+rows = [
+  { field = "title", label = "expense.field.title", edit = { input = "text", checks = ["required"], example = "expense.example.title" } },
+  { field = "period", label = "expense.field.period", edit = { input = "text", checks = ["required"], example = "2026-10" } },
+  { field = "email", label = "expense.field.person" },
+  { field = "currency", label = "expense.field.currency" },
+  { field = "net", label = "expense.field.net", format = "money", currency_field = "currency" },
+  { field = "vat", label = "expense.field.vat", format = "money", currency_field = "currency" },
+  { field = "gross", label = "expense.field.gross", format = "money", currency_field = "currency" },
+]
+
+# Once submitted, as it was asked for, and what became of it.
+[[components]]
+id = "as_submitted"
+type = "Detail"
+parent = "root"
+record = "/claim"
+unless = "/claim/draft"
+rows = [
+  { field = "title", label = "expense.field.title" },
+  { field = "period", label = "expense.field.period" },
+  { field = "email", label = "expense.field.person" },
+  { field = "currency", label = "expense.field.currency" },
+  { field = "net", label = "expense.field.net", format = "money", currency_field = "currency" },
+  { field = "vat", label = "expense.field.vat", format = "money", currency_field = "currency" },
+  { field = "asked", label = "expense.field.asked", format = "money", currency_field = "currency" },
+  { field = "submitted_at", label = "expense.field.submitted_at", format = "datetime" },
+  { field = "approved_by", label = "expense.field.approved_by" },
+  { field = "approved_on", label = "expense.field.approved_on", format = "date" },
+  { field = "paid_on", label = "expense.field.paid_on", format = "date" },
+  { field = "paid_from", label = "expense.field.paid_from" },
+  { field = "card", label = "expense.field.card" },
+  { field = "bill_to", label = "expense.field.customer" },
+  { field = "project", label = "expense.field.project" },
+  { field = "reinvoice", label = "expense.field.invoice" },
+]
+
+[[components]]
+id = "lines_card"
+type = "Card"
+parent = "root"
+title = "expense.title.lines"
+
+[[components]]
+id = "add_line"
+type = "Form"
+parent = "lines_card"
+dialog = true
+icon = "plus"
+title = "expense.action.add_line"
+submit = "expense.add_line"
+submit_label = "expense.action.add_line"
+when = "/claim/draft"
+after = "screen:expense.claim"
+
+[[components]]
+id = "line_day"
+type = "Field"
+parent = "add_line"
+field = "day"
+label = "expense.field.day"
+input = "date"
+example = "2026-10-03"
+checks = ["required"]
+
+[[components]]
+id = "line_category"
+type = "Field"
+parent = "add_line"
+field = "category"
+label = "expense.field.category"
+input = "record"
+from = "expense.category_choices"
+show = "name"
+value = "id"
+option_prefix = ""
+checks = ["required"]
+
+[[components]]
+id = "line_gross"
+type = "Field"
+parent = "add_line"
+field = "gross"
+label = "expense.field.gross"
+input = "decimal"
+example = "240"
+checks = ["required"]
+
+[[components]]
+id = "line_vat"
+type = "Field"
+parent = "add_line"
+field = "vatCode"
+label = "expense.field.vat_code"
+input = "record"
+from = "tax.for_purchase"
+show = "code"
+value = "code"
+
+[[components]]
+id = "line_note"
+type = "Field"
+parent = "add_line"
+field = "note"
+label = "expense.field.note"
+input = "note"
+example = "expense.example.note"
+
+[[components]]
+id = "line_file"
+type = "Field"
+parent = "add_line"
+field = "file"
+label = "expense.field.receipt"
+input = "file"
+accept = "image/*,application/pdf"
+retention = "ordinary"
+
+# A receipt's picture read by the workspace's model into a line, for its
+# person to check; no model, no form.
+[[components]]
+id = "read"
+type = "Form"
+parent = "lines_card"
+dialog = true
+icon = "upload"
+title = "expense.action.read_receipt"
+submit = "expense.read_receipt"
+submit_label = "expense.action.read_receipt"
+when = "/claim/mayRead"
+after = "screen:expense.claim"
+
+[[components]]
+id = "read_file"
+type = "Field"
+parent = "read"
+field = "file"
+label = "expense.field.receipt_picture"
+input = "file"
+accept = "image/jpeg,image/png,image/webp,image/gif"
+retention = "ordinary"
+checks = ["required"]
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "lines_card"
+rows = "/claim/items"
+row_action = "screen:expense.line"
+
+[[components.columns]]
+field = "day"
+label = "expense.field.day"
+format = "date"
+
+[[components.columns]]
+field = "category_name"
+label = "expense.field.category"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "gross"
+label = "expense.field.gross"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "vat_code"
+label = "expense.field.vat_code"
+
+[[components.columns]]
+field = "vat"
+label = "expense.field.vat"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "net"
+label = "expense.field.net"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "read"
+label = "expense.field.read"
+format = "flag"
+
+[[components]]
+id = "totals_card"
+type = "Card"
+parent = "root"
+title = "expense.title.by_category"
+
+[[components]]
+id = "totals"
+type = "Table"
+parent = "totals_card"
+rows = "/claim/byCategory"
+
+[[components.columns]]
+field = "category_name"
+label = "expense.field.category"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "account"
+label = "expense.field.account"
+
+[[components.columns]]
+field = "net"
+label = "expense.field.net"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "vat"
+label = "expense.field.vat"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "gross"
+label = "expense.field.gross"
+format = "money"
+currency_field = "currency"

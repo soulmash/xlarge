@@ -1,0 +1,25 @@
++++
+id = "accounting.closing"
+module = "accounting"
+lang = "en"
+title = "Posting documents and closing a month"
+screens = ["accounting.periods", "accounting.findings", "accounting.profiles"]
+asks = ["how to do month end close", "invoice not showing in the books yet", "reopen a closed period"]
++++
+Issued invoices, payments and returns are posted to the ledger every night. When a month is over, the ledger is checked and the month is closed; nothing more is posted into it.
+
+## How to do it
+1. In the menu, under **Commercial**, open **Ledger check**. Documents not posted, posted at another amount, or waiting because their month is closed are listed here, errors first.
+2. To post without waiting for the night, click **Post now**.
+3. See on **Posting profiles** which accounts each kind of document moves. To send a line to another account, click **Change an account** and choose the **Document**, **Line** and **Account**.
+4. To close a month, open **Periods**, type it into **Month** (such as 2026-09) and click **Close the month**.
+5. To open a closed month again, type the **Month** and **Why**, then click **Reopen the month**.
+6. For a narrow exception, the owner chooses the **Ledger**, person, closing month, last allowed day and reason under **Grant a lock exception**. The grant is kept and cannot be edited or deleted.
+
+## Good to know
+- Only the owner closes and reopens a month; the reason for reopening stays on the record.
+- A lock exception opens only its named ledger for that person until the chosen day. A single-ledger adjustment needs only that ledger's grant; an ordinary base pair needs a grant for both VUK and TFRS/IFRS.
+- Posting again never posts a document twice. A posted invoice that is cancelled is reversed.
+- A document whose day falls in a closed month is not posted; it waits as a finding on the check. Reopen the month, or ask the accountant.
+- A profile change applies to postings from then on; entries already written stay. The owner or a manager changes profiles.
+- The ledger is checked twice a day; when errors are found, the owner and the accountant are told.

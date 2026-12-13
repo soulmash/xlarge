@@ -1,0 +1,63 @@
+# One action item (spec 124): closed with the day, reopened, or deleted
+# while it is open.
+surface = "meetings.action"
+title = "meetings.title.action"
+profile = "full"
+about = "id"
+
+[query]
+action = "meetings.action"
+key = "action"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "meetings.title.action"
+heading = "/action/text"
+subtitle = "/action/meetingTitle"
+state = "/action/standing"
+enum_prefix = "meetings.standing."
+tones = { open = "info", overdue = "danger", closed = "success" }
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "meetings.action.close_action"
+action = "meetings.close_action"
+version = "/action/version"
+when = "/action/open"
+after = "screen:meetings.action"
+icon = "check"
+
+[[components]]
+id = "reopen"
+type = "Button"
+parent = "root"
+label = "meetings.action.reopen_action"
+action = "meetings.reopen_action"
+version = "/action/version"
+when = "/action/closed"
+after = "screen:meetings.action"
+icon = "history"
+
+[[components]]
+id = "delete"
+type = "Button"
+parent = "root"
+label = "meetings.action.delete_action"
+action = "meetings.delete_action"
+when = "/action/open"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/action"
+rows = [
+  { field = "meetingCode", label = "meetings.field.meeting" },
+  { field = "email", label = "meetings.field.responsible" },
+  { field = "dueOn", label = "meetings.field.due_on", format = "date" },
+  { field = "closedOn", label = "meetings.field.closed_on", format = "date" },
+]

@@ -1,0 +1,355 @@
+//! What a caller may do with a payment provider (spec 185).
+
+use xlarge_platform::error::AppError;
+use xlarge_platform::registry::{ActionDef, ActionKind, SubjectDef};
+
+use crate::cards;
+use crate::credits;
+use crate::engine;
+use crate::model::{NoticeIn, OpenIn, Save};
+use crate::settings;
+use crate::terminal;
+
+/// What each write is about, for the chain (spec 008). The provider's id is
+/// its kind.
+pub const SUBJECTS: &[SubjectDef] = &[
+    SubjectDef {
+        action: "payment.save",
+        kind: "payment_provider",
+        id: "kind",
+    },
+    SubjectDef {
+        action: "payment.iyzico_webhook",
+        kind: "payment_transaction",
+        id: "id",
+    },
+    SubjectDef {
+        action: "payment.open_link",
+        kind: "payment_transaction",
+        id: "id",
+    },
+    SubjectDef {
+        action: "payment.confirm",
+        kind: "payment_transaction",
+        id: "id",
+    },
+    SubjectDef {
+        action: "payment.refund",
+        kind: "payment_transaction",
+        id: "id",
+    },
+];
+
+pub fn definitions() -> Vec<ActionDef> {
+    vec![
+        ActionDef {
+            name: "payment.settings",
+            permission: "payment.read",
+            kind: ActionKind::Read,
+            confirm: false,
+            // Money, and whether a sealed key is kept. A script is not granted
+            // it: only a daily-work module may mark an action safe (spec 135).
+            script_safe: false,
+            summary: "The workspace's payment providers, and whether a secret is kept",
+            personal: &[],
+            handler: |ctx, _input| {
+                Box::pin(async move {
+                    let shown = settings::shown(&ctx).await?;
+                    serde_json::to_value(shown).map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        ActionDef {
+            name: "payment.save",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: false,
+            script_safe: false,
+            summary: "Turn one payment provider on or off, and seal an iyzico key",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let input: Save =
+                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
+                    let kind = settings::kind_of(&input.kind)?;
+                    if let Some(before) = settings::provider(ctx.handle(), kind).await? {
+                        ctx.remember(&before);
+                    }
+                    let shown = settings::save(&ctx, input).await?;
+                    serde_json::to_value(shown).map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        ActionDef {
+            name: "payment.iyzico_webhook",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: false,
+            script_safe: false,
+            summary: "A signed iyzico notice for one payment",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    // The signature is checked inside, before any write. A
+                    // before-image here would record a notice that was refused.
+                    let notice: NoticeIn =
+                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
+                    let attempt = engine::webhook(&ctx, notice).await?;
+                    serde_json::to_value(attempt)
+                        .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        ActionDef {
+            name: "payment.for_document",
+            permission: "payment.read",
+            kind: ActionKind::Read,
+            confirm: false,
+            script_safe: false,
+            summary: "The pay link already opened for one quote or invoice",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let rows = engine::for_document(&ctx, &input).await?;
+                    serde_json::to_value(rows).map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        ActionDef {
+            name: "payment.open_link",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: false,
+            script_safe: false,
+            summary: "Open the pay link for one quote or invoice",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let input: OpenIn =
+                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
+                    let attempt = engine::open_link(
+                        &ctx,
+                        &input.provider,
+                        &input.document_kind,
+                        &input.document_id,
+                    )
+                    .await?;
+                    serde_json::to_value(attempt)
+                        .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        // Spec 185: a transfer stays pending until a person confirms it, and
+        // a refund is that person recording the kuruş returned. Both are
+        // writes through this door.
+        ActionDef {
+            name: "payment.confirm",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Confirm a pending bank transfer",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    #[derive(serde::Deserialize)]
+                    struct At {
+                        id: String,
+                    }
+                    let at: At =
+                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
+                    let attempt = engine::confirm(&ctx, &at.id).await?;
+                    serde_json::to_value(attempt)
+                        .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        ActionDef {
+            name: "payment.refund",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Record the kuruş given back on a payment",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    #[derive(serde::Deserialize)]
+                    #[serde(rename_all = "camelCase")]
+                    struct Asked {
+                        id: String,
+                        amount_kurus: i64,
+                    }
+                    let asked: Asked =
+                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
+                    let attempt = engine::refund(&ctx, &asked.id, asked.amount_kurus).await?;
+                    serde_json::to_value(attempt)
+                        .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        // Stored cards and the till's terminal (spec 192, group F): the card
+        // number goes to the provider once and only its token is kept.
+        ActionDef {
+            name: "payment.cards",
+            permission: "payment.read",
+            kind: ActionKind::Read,
+            confirm: false,
+            script_safe: false,
+            summary: "The cards this workspace keeps, by token, brand and last four digits",
+            personal: &[],
+            handler: |ctx, _input| {
+                Box::pin(async move {
+                    let rows = cards::listed(ctx.handle()).await?;
+                    serde_json::to_value(serde_json::json!({
+                        "cards": rows,
+                        "missingKey": cards::keys_missing(),
+                    }))
+                    .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        ActionDef {
+            name: "payment.store_card",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Hand a card number to the provider once and keep only its token",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let card: cards::CardIn =
+                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
+                    let stored = cards::store(&ctx, card).await?;
+                    serde_json::to_value(cards::shown_of(&stored))
+                        .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        ActionDef {
+            name: "payment.charge_card",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Charge a stored card by its token, in whole kuruş",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let asking: cards::Charging =
+                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
+                    serde_json::to_value(cards::charge(&ctx, asking).await?)
+                        .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        ActionDef {
+            name: "payment.delete_card",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Forget a stored card here and at the provider",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    #[derive(serde::Deserialize)]
+                    struct At {
+                        id: String,
+                    }
+                    let at: At =
+                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
+                    let forgotten = cards::delete(&ctx, &at.id).await?;
+                    serde_json::to_value(cards::shown_of(&forgotten))
+                        .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        ActionDef {
+            name: "payment.terminal_start",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: false,
+            script_safe: false,
+            summary: "Start a payment on the till's card terminal",
+            personal: &[],
+            handler: |_ctx, input| {
+                Box::pin(async move {
+                    let asked: terminal::Starting =
+                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
+                    serde_json::to_value(terminal::start(asked).await?)
+                        .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        ActionDef {
+            name: "payment.terminal_read",
+            permission: "payment.read",
+            kind: ActionKind::Read,
+            confirm: false,
+            script_safe: false,
+            summary: "Read where a terminal payment stands",
+            personal: &[],
+            handler: |_ctx, input| {
+                Box::pin(async move {
+                    let at: terminal::At =
+                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
+                    serde_json::to_value(terminal::read(&at.id).await?)
+                        .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        ActionDef {
+            name: "payment.terminal_reverse",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Reverse a terminal payment",
+            personal: &[],
+            handler: |_ctx, input| {
+                Box::pin(async move {
+                    let at: terminal::At =
+                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
+                    serde_json::to_value(terminal::reverse(&at.id).await?)
+                        .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        // The credit wallet (spec 192, the `iap` row): bought through this
+        // engine, spent by the services that call outside.
+        ActionDef {
+            name: "payment.credits",
+            permission: "payment.read",
+            kind: ActionKind::Read,
+            confirm: false,
+            script_safe: false,
+            summary: "The workspace's credit wallet, its packages and its ledger",
+            personal: &[],
+            handler: |ctx, _input| {
+                Box::pin(async move {
+                    serde_json::to_value(credits::shown(&ctx).await?)
+                        .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+        ActionDef {
+            name: "payment.buy_credits",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Buy one credit package through a payment provider",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let buy: credits::Buy =
+                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
+                    serde_json::to_value(credits::buy(&ctx, buy).await?)
+                        .map_err(|_| AppError::internal("action.bad_output"))
+                })
+            },
+        },
+    ]
+}

@@ -1,0 +1,288 @@
+//! Putaway (spec 181, slice 4). A received product goes to the shelf its rule
+//! names, a full shelf is skipped for the next one, and a category rule covers
+//! a product that has no rule of its own.
+
+use rust_decimal::Decimal;
+use xlarge_module_products::model::{Change, NewCategory, NewRecord};
+use xlarge_module_stock::model::NewLocation;
+use xlarge_module_stock::putaway::{self, NewPutaway, NewStorageCategory};
+use xlarge_module_stock::routes;
+use xlarge_platform::clock::Clock;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::error::Result;
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::tenant;
+
+struct World {
+    _db: Db,
+    handle: Handle,
+    keeper: String,
+}
+
+fn d(text: &str) -> Decimal {
+    Decimal::from_str_exact(text).expect("a number")
+}
+
+async fn world() -> Result<World> {
+    let db = Db::in_memory()
+        .await?
+        .with_clock(Clock::fixed("2026-10-02T09:00:00Z").expect("an instant"));
+    tenant::create(
+        &db,
+        tenant::NewTenant {
+            key: "acme".into(),
+            name: "Acme".into(),
+            timezone: None,
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await?;
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    identity::migrate(&handle).await?;
+    xlarge_module_partners::migrate(&handle).await?;
+    xlarge_module_uom::migrate(&handle).await?;
+    xlarge_module_uom::actions::seed(&handle).await?;
+    xlarge_module_tax::migrate(&handle).await?;
+    xlarge_module_tax::actions::seed(&handle).await?;
+    xlarge_module_currency::migrate(&handle).await?;
+    xlarge_module_currency::actions::seed(&handle).await?;
+    xlarge_module_products::migrate(&handle).await?;
+    xlarge_module_sales::migrate(&handle).await?;
+    xlarge_module_sales::extend(&handle).await?;
+    xlarge_module_stock::migrate(&handle).await?;
+    xlarge_module_stock::extend(&handle).await?;
+    xlarge_module_stock::actions::seed(&handle).await?;
+    let keeper = identity::create_user(
+        &handle,
+        NewUser {
+            email: "keeper@example.com".into(),
+            name: "Keeper".into(),
+            role: Role::Manager,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    for module in ["sales", "stock"] {
+        xlarge_platform::entitlement::grant(&db, "acme", module, None, None).await?;
+    }
+    let grant = identity::sign_in(&handle, "keeper@example.com", "a long enough password").await?;
+    let _ctx = Ctx::open(&db, &Store::in_memory(), "acme", &grant.token).await?;
+    for (sku, name) in [("ACID", "Sulphuric acid"), ("BASE", "Caustic soda")] {
+        xlarge_module_products::actions::create(
+            &handle,
+            NewRecord {
+                sku: sku.into(),
+                name: name.into(),
+                barcode: None,
+                customs_code: None,
+                unit: "KG".into(),
+                kind: Some("stocked".into()),
+            },
+        )
+        .await?;
+    }
+    Ok(World {
+        _db: db,
+        handle,
+        keeper: keeper.id,
+    })
+}
+
+async fn on_hand(world: &World, sku: &str, place: &str) -> Result<Decimal> {
+    let id = xlarge_module_products::published::by_sku(&world.handle, sku)
+        .await?
+        .expect("the product")
+        .id;
+    let mut response = world
+        .handle
+        .conn()
+        .query(
+            "SELECT VALUE qty FROM stock_on_hand
+             WHERE product = type::record('product', $product) AND location.code = $place",
+        )
+        .bind(("product", id))
+        .bind(("place", place.to_string()))
+        .await
+        .map_err(xlarge_platform::error::AppError::from)?;
+    let rows: Vec<Decimal> = response
+        .take(0)
+        .map_err(xlarge_platform::error::AppError::from)?;
+    Ok(rows.into_iter().sum())
+}
+
+async fn shelf(world: &World, code: &str) -> Result<()> {
+    xlarge_module_stock::actions::add_location(
+        &world.handle,
+        NewLocation {
+            code: code.into(),
+            name: code.into(),
+            kind: "internal".into(),
+            issues_to_work: false,
+            parent: Some("STOCK".into()),
+        },
+    )
+    .await?;
+    Ok(())
+}
+
+async fn category_of(world: &World, name: &str, max: &str) -> Result<String> {
+    let row = putaway::add_storage_category(
+        &world.handle,
+        NewStorageCategory {
+            name: name.into(),
+            max_qty: Some(d(max)),
+        },
+    )
+    .await?;
+    Ok(row.id)
+}
+
+#[tokio::test]
+async fn a_receipt_lands_on_the_rack_and_a_full_rack_is_skipped() -> Result<()> {
+    let world = world().await?;
+    shelf(&world, "SMALL").await?;
+    shelf(&world, "BIG").await?;
+    let small = category_of(&world, "Small bins", "4").await?;
+    let big = category_of(&world, "Floor", "100").await?;
+    putaway::set_storage(&world.handle, "SMALL", &small).await?;
+    putaway::set_storage(&world.handle, "BIG", &big).await?;
+    putaway::add_putaway_rule(
+        &world.handle,
+        NewPutaway {
+            product: Some("ACID".into()),
+            category: None,
+            location: "SMALL".into(),
+            sequence: Some(1),
+        },
+    )
+    .await?;
+    putaway::add_putaway_rule(
+        &world.handle,
+        NewPutaway {
+            product: Some("ACID".into()),
+            category: None,
+            location: "BIG".into(),
+            sequence: Some(2),
+        },
+    )
+    .await?;
+    routes::receive_in(&world.handle, &world.keeper, "ACID", d("10"), "2026-10-02").await?;
+    assert_eq!(on_hand(&world, "ACID", "BIG").await?, d("10"));
+    assert_eq!(on_hand(&world, "ACID", "SMALL").await?, Decimal::ZERO);
+    assert_eq!(on_hand(&world, "ACID", "STOCK").await?, Decimal::ZERO);
+    routes::receive_in(&world.handle, &world.keeper, "ACID", d("3"), "2026-10-02").await?;
+    assert_eq!(on_hand(&world, "ACID", "SMALL").await?, d("3"));
+    assert_eq!(on_hand(&world, "ACID", "BIG").await?, d("10"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_shelf_refuses_a_new_product_until_its_rule_allows_a_mix() -> Result<()> {
+    let world = world().await?;
+    shelf(&world, "BIN").await?;
+    let category = putaway::add_storage_category(
+        &world.handle,
+        NewStorageCategory {
+            name: "Strict".into(),
+            max_qty: None,
+        },
+    )
+    .await?;
+    assert_eq!(category.allow_new, "mixed");
+    putaway::set_storage(&world.handle, "BIN", &category.id).await?;
+    putaway::set_allow_new(&world.handle, &category.id, "empty").await?;
+    routes::receive_in(&world.handle, &world.keeper, "ACID", d("2"), "2026-10-02").await?;
+    routes::receive_in(&world.handle, &world.keeper, "BASE", d("1"), "2026-10-02").await?;
+    move_to(&world, "ACID", "1").await?;
+    let refused = move_to(&world, "ACID", "1").await;
+    match refused {
+        Err(err) => assert_eq!(err.code, "stock.shelf_not_empty"),
+        Ok(answer) => panic!("expected an empty shelf, got {answer:?}"),
+    }
+    putaway::set_allow_new(&world.handle, &category.id, "same").await?;
+    move_to(&world, "ACID", "1").await?;
+    let refused = move_to(&world, "BASE", "1").await;
+    match refused {
+        Err(err) => assert_eq!(err.code, "stock.shelf_same_product"),
+        Ok(answer) => panic!("expected the same product, got {answer:?}"),
+    }
+    putaway::set_allow_new(&world.handle, &category.id, "mixed").await?;
+    move_to(&world, "BASE", "1").await?;
+    assert_eq!(on_hand(&world, "ACID", "BIN").await?, d("2"));
+    assert_eq!(on_hand(&world, "BASE", "BIN").await?, d("1"));
+    Ok(())
+}
+
+async fn move_to(
+    world: &World,
+    sku: &str,
+    qty: &str,
+) -> Result<Vec<xlarge_module_stock::model::Move>> {
+    xlarge_module_stock::actions::move_stock(
+        &world.handle,
+        &world.keeper,
+        "transfer",
+        xlarge_module_stock::model::Moving {
+            sku: sku.into(),
+            lot: None,
+            from: "STOCK".into(),
+            to: "BIN".into(),
+            qty: d(qty),
+            unit: None,
+            value: None,
+            reference: None,
+        },
+        "2026-10-02",
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_category_rule_sends_a_product_that_has_no_rule_of_its_own() -> Result<()> {
+    let world = world().await?;
+    shelf(&world, "CHEM").await?;
+    let base_id = xlarge_module_products::published::by_sku(&world.handle, "BASE")
+        .await?
+        .expect("base")
+        .id;
+    let base = xlarge_module_products::actions::get(&world.handle, &base_id).await?;
+    let category = xlarge_module_products::categories::add(
+        &world.handle,
+        NewCategory {
+            name: "Chemicals".into(),
+            income_account: None,
+            expense_account: None,
+            tax: None,
+        },
+    )
+    .await?;
+    xlarge_module_products::actions::update(
+        &world.handle,
+        &base.id,
+        Change {
+            version: base.version,
+            category: Some(Some(category.id.clone())),
+            ..Change::default()
+        },
+    )
+    .await?;
+    putaway::add_putaway_rule(
+        &world.handle,
+        NewPutaway {
+            product: None,
+            category: Some(category.id),
+            location: "CHEM".into(),
+            sequence: Some(1),
+        },
+    )
+    .await?;
+    routes::receive_in(&world.handle, &world.keeper, "BASE", d("2"), "2026-10-02").await?;
+    routes::receive_in(&world.handle, &world.keeper, "ACID", d("2"), "2026-10-02").await?;
+    assert_eq!(on_hand(&world, "BASE", "CHEM").await?, d("2"));
+    assert_eq!(on_hand(&world, "ACID", "STOCK").await?, d("2"));
+    assert_eq!(on_hand(&world, "ACID", "CHEM").await?, Decimal::ZERO);
+    Ok(())
+}

@@ -1,0 +1,148 @@
+# Reception (spec 127): today's visitors, those in the building, those
+# expected, or all; one expected here, one opened; and how long they are
+# kept, the owner's.
+surface = "visitors.list"
+title = "visitors.title.list"
+profile = "full"
+
+[query]
+action = "visitors.list"
+key = "visits"
+
+[[reads]]
+action = "visitors.settings"
+key = "settings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "visitors.title.list"
+
+[[components]]
+id = "expect"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "visitors.action.expect"
+submit = "visitors.expect"
+submit_label = "visitors.action.expect"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "expect"
+field = "name"
+label = "visitors.field.name"
+input = "text"
+example = "visitors.example.name"
+checks = ["required"]
+
+[[components]]
+id = "company"
+type = "Field"
+parent = "expect"
+field = "company"
+label = "visitors.field.company"
+input = "text"
+example = "visitors.example.company"
+
+[[components]]
+id = "host"
+type = "Field"
+parent = "expect"
+field = "host"
+label = "visitors.field.host"
+input = "record"
+from = "visitors.people"
+show = "email"
+value = "email"
+
+[[components]]
+id = "purpose"
+type = "Field"
+parent = "expect"
+field = "purpose"
+label = "visitors.field.purpose"
+input = "text"
+example = "visitors.example.purpose"
+
+[[components]]
+id = "expected_on"
+type = "Field"
+parent = "expect"
+field = "expectedOn"
+label = "visitors.field.expected_on"
+input = "date"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "visitors.action.show"
+
+[[components]]
+id = "show"
+type = "Field"
+parent = "filter"
+field = "show"
+label = "visitors.field.show"
+input = "choice"
+options = ["today", "inside", "expected", "all"]
+option_prefix = "visitors.show."
+default = "today"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/visits"
+search = true
+row_action = "screen:visitors.visit"
+
+[[components.columns]]
+field = "name"
+label = "visitors.field.name"
+grow = true
+
+[[components.columns]]
+field = "company"
+label = "visitors.field.company"
+
+[[components.columns]]
+field = "hostEmail"
+label = "visitors.field.host"
+
+[[components.columns]]
+field = "expectedOn"
+label = "visitors.field.expected_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "visitors.field.state"
+enum_prefix = "visitors.state."
+tones = { expected = "info", in = "success", out = "neutral", cancelled = "neutral" }
+
+[[components]]
+id = "keeping"
+type = "Card"
+parent = "root"
+title = "visitors.title.keeping"
+
+[[components]]
+id = "keeping_text"
+type = "Text"
+parent = "keeping"
+code = "visitors.text.keeping"
+
+[[components]]
+id = "keeping_days"
+type = "Detail"
+parent = "keeping"
+record = "/settings"
+update = "visitors.set_settings"
+rows = [
+  { field = "keepDays", label = "visitors.field.keep_days", format = "number", edit = { input = "number", example = "90" } },
+]

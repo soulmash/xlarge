@@ -1,0 +1,110 @@
+key = "expense"
+name = "Expenses"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "commercial"
+edition = "community"
+schema_version = 8
+# A line's VAT is a purchase rate. A re-invoiced expense (spec 178, A40) names
+# a product, a customer, a sales order or a draft invoice, and whether that
+# order is invoiced yet. Each of those is downward: expense calls their
+# published doors.
+depends_on = ["tax", "products", "partners", "sales", "invoice"]
+uses = []
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["expense.list", "expense.everybody", "expense.get", "expense.create", "expense.update", "expense.add_line", "expense.read_receipt", "expense.line", "expense.receipt", "expense.update_line", "expense.remove_line", "expense.submit", "expense.approve", "expense.refuse", "expense.pay", "expense.categories", "expense.category", "expense.category_choices", "expense.add_category", "expense.update_category", "expense.archive_category", "expense.restore_category", "expense.cards", "expense.add_card", "expense.set_card", "expense.reinvoice", "expense.advances", "expense.grant_advance", "expense.settle_advance"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["expense.list", "expense.review", "expense.claim", "expense.line", "expense.categories", "expense.category", "expense.receipt", "expense.advances"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+# The six categories, each posting to 770 (spec 113, decision 3).
+seeds = ["expense.categories"]
+i18n = ["en", "tr", "de"]
+# own: one's own claims, which everybody who signs in may write, staff
+# included. admin: anybody's, approving, sending back and paying, and the
+# categories — managers and the owner.
+permissions = ["expense.own", "expense.admin"]
+
+[[extends.nav]]
+surface = "expense.list"
+label = "expense.nav.mine"
+group = "account"
+icon = "file-text"
+order = 62
+
+[[extends.nav]]
+surface = "expense.review"
+label = "expense.nav.review"
+group = "commercial"
+icon = "stamp"
+order = 90
+
+[[extends.nav]]
+surface = "expense.advances"
+label = "expense.nav.advances"
+group = "account"
+icon = "id-card"
+order = 63
+
+[[extends.nav]]
+surface = "expense.categories"
+label = "expense.nav.categories"
+group = "system"
+icon = "layers"
+order = 70
+
+# A line's note is its person's (spec 030), erased with them.
+[[personal]]
+table = "expense_line"
+fields = ["note"]
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table: its claims, one amount each; here a claim has
+# lines.
+legacy_tables = ["expenses"]
+held = [
+  # New is a draft; draft, submitted, approved, paid, each move from the
+  # state it names and at the version read; approved once and paid once, so
+  # posted once.
+  524, 525, 526, 527,
+  # Approved, a claim's lines no longer change.
+  496,
+  # Approved, its expenses against what is owed to the person; paid, what was
+  # owed against the cash or the bank.
+  478, 479, 559,
+  # One workspace's claims are another's never.
+  545,
+]
+quantities = [
+  "expense_claim.asked", "expense_claim.version",
+  "expense_line.gross", "expense_line.vat_rate", "expense_line.vat", "expense_line.net",
+  "expense_category.position", "expense_category.version",
+  "expense_card.version",
+  "expense_reinvoice.amount", "expense_reinvoice.version",
+  "expense_advance.amount", "expense_advance.remaining", "expense_advance.version",
+  "expense_advance_use.amount",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): a claim
+# approved is due to the books, a claim paid, an advance given or settled,
+# and a claim billed on to a customer are money. An agent's call to one is
+# kept as a proposal a person approves, and a script is never granted one.
+[gates]
+money = [
+  "expense.approve", "expense.pay", "expense.grant_advance", "expense.settle_advance",
+  "expense.reinvoice",
+]

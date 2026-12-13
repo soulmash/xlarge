@@ -1,0 +1,63 @@
+key = "livechat"
+name = "Live chat"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "commercial"
+edition = "community"
+schema_version = 6
+depends_on = []
+# The staff side of a conversation is the talk screen's channel (spec 178, B41),
+# which the platform publishes; the site host answers the widget.
+uses = []
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []
+actions = ["livechat.settings", "livechat.set_settings", "livechat.conversations", "livechat.get", "livechat.reply", "livechat.close", "livechat.transcript", "livechat.report", "livechat.rules", "livechat.add_rule", "livechat.remove_rule", "livechat.tag_chat", "livechat.expertises", "livechat.add_expertise", "livechat.grant_expertise"]
+hooks = []
+events = []
+approvals = []
+surfaces = ["livechat.list", "livechat.chat", "livechat.rules"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+permissions = ["livechat.read", "livechat.write", "livechat.admin"]
+
+[[extends.nav]]
+surface = "livechat.list"
+label = "livechat.nav.chats"
+group = "commercial"
+icon = "message-circle"
+order = 34
+
+[[extends.nav]]
+surface = "livechat.rules"
+label = "livechat.nav.rules"
+group = "commercial"
+icon = "settings"
+order = 35
+
+# A visitor's name and address are that person's. Erased, each becomes a label;
+# the words they wrote stay in the channel, as a channel's words do.
+[[personal]]
+table = "livechat_conversation"
+fields = ["name", "email"]
+kept_from = "opened_at"
+
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = []
+held = []
+quantities = ["livechat_setting.version", "livechat_conversation.sent", "livechat_conversation.version", "livechat_conversation.bot_step", "livechat_rule.position", "livechat_open_gate.opened"]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): a transcript mailed to the
+# visitor leaves the workspace. An agent under a lending is refused it with
+# `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["livechat.transcript"]

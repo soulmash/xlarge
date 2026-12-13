@@ -1,0 +1,268 @@
+key = "sales"
+name = "Sales"
+group = "commercial"
+edition = "community"
+schema_version = 20
+# Partners are who a quote is for; products are what it offers; tax gives
+# each line its VAT rate and currency the quote its currency.
+depends_on = ["partners", "products", "tax", "currency"]
+# A test panel too, where the laboratory's methods are on (spec 081): a shop
+# quotes products and words, and is never handed a laboratory's module for it.
+uses = ["lab_methods"]
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+  "sales.quotes", "sales.quote", "sales.line", "sales.quote_sheet", "sales.figures", "sales.create_quote", "sales.update_quote",
+  "sales.add_line", "sales.update_line", "sales.remove_line",
+  "sales.create_template", "sales.add_template_line", "sales.apply_template", "sales.include_line",
+  "sales.add_extra_page", "sales.order_extra_pages",
+  "sales.send", "sales.accept", "sales.reject", "sales.revise",
+  "sales.price_of", "sales.set_price",
+  "sales.orders", "sales.order", "sales.order_line", "sales.create_order", "sales.order_from_quote",
+  "sales.update_order", "sales.add_order_line", "sales.update_order_line", "sales.remove_order_line",
+  "sales.order_matrix", "sales.apply_matrix",
+  "sales.confirm_order", "sales.cancel_order",
+  "sales.subscriptions", "sales.subscription_figures", "sales.subscription", "sales.create_subscription",
+  "sales.update_subscription", "sales.activate_subscription", "sales.cancel_subscription",
+  "sales.write_subscription_order", "sales.renew_subscriptions",
+  "sales.salespeople", "sales.performance", "sales.set_target",
+  "sales.teams", "sales.team_of", "sales.add_team", "sales.update_team",
+  "sales.set_team_members", "sales.assign_team",
+  "sales.price_rules", "sales.set_price_rule",
+  "sales.save_price_list", "sales.save_partner_level", "sales.set_customer_level",
+  "sales.add_combo", "sales.add_order_combo",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = [
+  "sales.quotes", "sales.quote", "sales.quote_form", "sales.quote_line", "sales.quote_sheet", "sales.partner_quotes",
+  "sales.product_price", "sales.panel_price",
+  "sales.orders", "sales.order", "sales.order_form", "sales.order_line",
+  "sales.subscriptions", "sales.subscription", "sales.performance",
+  "sales.teams", "sales.price_rules",
+]
+# What a product and a test panel sell for, on their own screens.
+slots = ["sales.product_price", "sales.panel_price", "sales.partner_quotes"]
+# The quote number series, TKF-2026-0001.
+seeds = ["sales.series"]
+i18n = ["en", "tr", "de"]
+permissions = ["sales.read", "sales.write"]
+
+[[extends.nav]]
+surface = "sales.quotes"
+label = "sales.nav.quotes"
+group = "commercial"
+icon = "file-text"
+order = 10
+
+[[extends.nav]]
+surface = "sales.subscriptions"
+label = "sales.nav.subscriptions"
+group = "commercial"
+icon = "calendar-clock"
+order = 21
+
+[[extends.nav]]
+surface = "sales.performance"
+label = "sales.nav.performance"
+group = "commercial"
+icon = "gauge"
+order = 22
+
+[[extends.nav]]
+surface = "sales.orders"
+label = "sales.nav.orders"
+group = "commercial"
+icon = "package"
+order = 20
+
+[[extends.nav]]
+surface = "sales.teams"
+label = "sales.nav.teams"
+group = "commercial"
+icon = "users"
+order = 23
+
+[[extends.nav]]
+surface = "sales.price_rules"
+label = "sales.nav.price_rules"
+group = "commercial"
+icon = "scale"
+order = 24
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10).
+# What a person may lend an agent of their own rights here (spec 033, ADR
+# 0013). Drafting quotes: find the customer, the products and their prices,
+# start a quote and add its lines. Never send, accept, revise or delete: the
+# person opens the draft, checks it and sends it themselves.
+[[lends]]
+name = "sales.drafting_quotes"
+summary = "Draft quotes: find customers, products and prices, start a quote and add its lines"
+actions = [
+  "partners.list", "partners.get",
+  "products.list", "products.get",
+  "sales.price_of", "sales.quotes", "sales.quote",
+  "sales.create_quote", "sales.add_line",
+]
+rate = 60
+days = 30
+
+[publishes]
+# What a laboratory request opened from a quote shows of it, and what
+# invoice reads of a line once the order is invoiced (spec 178 A40): the
+# order the line belongs to, and the VAT a confirmed line may still change.
+# `sales_order.company` is what stock's reservation and the delivery note
+# read, so a promise stays on that company's shelves (spec 189, ADR 0050).
+fields = ["quote.code", "quote.revision", "quote.state", "sales_order.code", "sales_order.state", "sales_order.partner", "sales_order.company", "sales_order_line.sales_order", "sales_order_line.vat_code", "sales_order_line.vat_rate"]
+
+[invariants]
+legacy_tables = ["quotes"]
+# Rules 207 and 208 are tax's, about its rates, and held here in a test: a
+# line's VAT is its rate applied to its net amount, worked out and never typed
+# (`a_quote_comes_to_the_sum_of_its_rounded_lines`).
+# 344  the win rate is none, not nought, while nothing was decided;
+# 345  the year's figures are worked out from the quotes themselves;
+# 360  and they are the workspace's own (`a_year_s_quotes_in_figures`).
+# 858  a draft quote is not in the customer's portal, nor another customer's
+#      (`a_customer_is_shown_no_draft_and_no_one_else_s_quote`, spec 018).
+held = [344, 345, 360, 858]
+# The inputs a line was priced with, and counters. Every amount and total is
+# worked out where it is read and stored nowhere (contract rule 3).
+quantities = [
+  "quote.revision", "quote.version", "quote.loyalty_discount",
+  "quote.prepayment_percent",
+  "quote_line.position", "quote_line.qty", "quote_line.unit_price",
+  "quote_line.discount", "quote_line.vat_rate", "quote_line.version",
+  # A template's lines, its validity in days, and the counters beside them.
+  "quote_template.validity_days", "quote_template.version",
+  "quote_template.prepayment_percent",
+  "quote_template_line.position", "quote_template_line.qty",
+  "quote_template_line.unit_price", "quote_template_line.discount",
+  "quote_template_line.vat_rate", "quote_template_line.version",
+  # Extra PDF pages on a printed quote, and how many pages each file holds.
+  "quote_extra_page.position", "quote_extra_page.pages",
+  "list_price.price",
+  "sales_order.version", "sales_order.loyalty_discount",
+  "sales_order.prepayment_percent",
+  "sales_order_line.position", "sales_order_line.qty", "sales_order_line.unit_price",
+  "sales_order_line.discount", "sales_order_line.vat_rate", "sales_order_line.version",
+  "sales_payment_intent.accepted_version", "sales_payment_intent.amount_minor",
+  # A subscription's terms (spec 018), the periods it has written, which its
+  # next day is worked out from, and its version.
+  "sales_subscription.qty", "sales_subscription.unit_price",
+  "sales_subscription.periods", "sales_subscription.version",
+  # A salesperson's target for a month and the commission rate on it.
+  "sales_target.amount", "sales_target.commission_rate", "sales_target.version",
+  # A sales team's version (spec 178).
+  "sales_team.version",
+  # A price rule's place in the user's order, its break, its price or percent,
+  # the minimum margin in whole kurus, and its version (spec 178, A27).
+  "sale_price_rule.sequence", "sale_price_rule.min_qty", "sale_price_rule.amount",
+  "sale_price_rule.min_margin_kurus", "sale_price_rule.version",
+  # A price list, the partner level that names it, and the customer's level
+  # (spec 191, round 3). A rule with no price list is the default list.
+  "sale_price_list.version",
+  "sale_partner_level.sequence", "sale_partner_level.version",
+  "sale_customer_level.version",
+]
+
+# Saving a price list or a partner level configures the workspace. It is not
+# a question about one record, so an agent is not offered it (spec 193 keeps
+# the tool list).
+[agent]
+not_a_tool = [
+  "sales.save_price_list",
+  "sales.save_partner_level",
+  "sales.set_customer_level",
+]
+
+[invariants.later]
+# 586  a quote's accepted work is opened once: by the laboratory, from the
+#      acceptance's event (`an_accepted_quote_opens_one_request`).
+586 = "lab-samples"
+
+
+[invariants.refuted]
+
+# What a report may read here (spec 148, part D): the orders, which are the
+# sale before its invoice. A quote or a subscription is its own screen. A sale
+# belongs to the day it was confirmed, which is the day the business counts it
+# and the day the seed can place in the past (spec 148, test 3).
+[[reportable]]
+name = "sales"
+table = "sales_order"
+date = "confirmed_on"
+
+[[reportable.fields]]
+name = "code"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "partner"
+kind = "ref:partner"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "currency"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "state"
+kind = "enum"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "note"
+kind = "text"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "confirmed_on"
+kind = "date"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "cancelled_on"
+kind = "date"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "created_at"
+kind = "datetime"
+filter = true
+sort = true
+show = true
+
+# What an automation rule may name here (spec 178). Anything else is closed.
+[[automation]]
+table = "quote"
+company = "company"
+
+[[automation]]
+table = "sales_order"
+company = "company"

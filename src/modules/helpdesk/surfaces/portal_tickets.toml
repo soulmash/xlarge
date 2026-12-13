@@ -1,0 +1,66 @@
+# A customer's own tickets in the portal (spec 121): newest first; one opened
+# here.
+
+surface = "helpdesk.portal_tickets"
+title = "helpdesk.title.portal_tickets"
+profile = "full"
+
+[query]
+action = "helpdesk.portal_tickets"
+key = "tickets"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "helpdesk.title.portal_tickets"
+
+[[components]]
+id = "open"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "helpdesk.action.portal_open"
+submit = "helpdesk.portal_open"
+submit_label = "helpdesk.action.portal_open"
+
+[[components]]
+id = "subject"
+type = "Field"
+parent = "open"
+field = "title"
+label = "helpdesk.field.subject"
+input = "text"
+example = "helpdesk.example.subject"
+checks = ["required"]
+
+[[components]]
+id = "body"
+type = "Field"
+parent = "open"
+field = "body"
+label = "helpdesk.field.body"
+input = "note"
+example = "helpdesk.example.body"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/tickets"
+row_action = "screen:helpdesk.portal_ticket"
+
+[[components.columns]]
+field = "code"
+label = "helpdesk.field.code"
+
+[[components.columns]]
+field = "title"
+label = "helpdesk.field.subject"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "helpdesk.field.state"
+enum_prefix = "helpdesk.state."

@@ -1,0 +1,150 @@
+# The counter's day (spec 088): today's sales at every till, newest first,
+# with what they came to and how they were paid; a sale started from here.
+
+surface = "pos.sales"
+title = "pos.title.sales"
+profile = "full"
+
+[query]
+action = "pos.sales"
+key = "sales"
+page_size = 50
+
+[[reads]]
+action = "pos.day"
+key = "day"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "pos.title.sales"
+
+[[components]]
+id = "okc"
+type = "Text"
+parent = "root"
+code = "pos.text.okc"
+
+[[components]]
+id = "start"
+type = "Button"
+parent = "root"
+label = "pos.action.open_sale"
+action = "screen:pos.sale_form"
+variant = "primary"
+icon = "plus"
+
+[[components]]
+id = "open_session"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "pos.action.open_session"
+submit = "pos.open_session"
+submit_label = "pos.action.open_session"
+
+[[components]]
+id = "session_till"
+type = "Field"
+parent = "open_session"
+field = "till"
+label = "pos.field.till"
+input = "record"
+from = "pos.tills"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "opening_cash"
+type = "Field"
+parent = "open_session"
+field = "opening_cash"
+label = "pos.field.opening_cash"
+input = "decimal"
+example = "0"
+checks = ["required"]
+
+[[components]]
+id = "count"
+type = "Metric"
+parent = "root"
+label = "pos.metric.sales"
+value = "/day/sales"
+icon = "inbox"
+accent = "blue"
+
+[[components]]
+id = "gross"
+type = "Metric"
+parent = "root"
+label = "pos.metric.gross"
+value = "/day/gross"
+format = "money"
+icon = "layers"
+accent = "teal"
+
+[[components]]
+id = "cash"
+type = "Metric"
+parent = "root"
+label = "pos.metric.cash"
+value = "/day/cash"
+format = "money"
+icon = "layers"
+accent = "indigo"
+
+[[components]]
+id = "card"
+type = "Metric"
+parent = "root"
+label = "pos.metric.card"
+value = "/day/card"
+format = "money"
+icon = "layers"
+accent = "purple"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/sales"
+search = true
+row_action = "screen:pos.sale"
+
+[[components.columns]]
+field = "code"
+label = "pos.field.code"
+
+[[components.columns]]
+field = "till_name"
+label = "pos.field.till"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "pos.field.state"
+enum_prefix = "pos.state."
+
+[[components.columns]]
+field = "completed_at"
+label = "pos.field.completed_at"
+format = "datetime"
+
+# The till's offline queue (spec 178). Hidden; the client draws it.
+[[components]]
+id = "offline_queue"
+type = "Button"
+parent = "root"
+label = "pos.offline.waiting"
+action = "pos.flush_offline"
+icon = "inbox"
+when = "/offline/held"
+away = "pos.offline.away"
+queue = "pos.action.queue_sale"
+till = "pos.field.till"
+product = "pos.field.product"
+qty = "pos.field.qty"
+cash = "pos.field.cash"
+add = "pos.action.add_line"

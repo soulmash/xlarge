@@ -1,0 +1,47 @@
+# The workspace's number series, the owner's (spec 133): every series of the
+# modules it has, with its next number as it will be printed.
+surface = "series.list"
+title = "series.title.list"
+profile = "full"
+
+[query]
+action = "series.list"
+key = "series"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "series.title.list"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "series.text.list"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/series"
+row_action = "screen:series.one"
+
+[[components.columns]]
+field = "name"
+label = "series.field.name"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "moduleName"
+label = "series.field.module"
+enum_prefix = ""
+
+[[components.columns]]
+field = "nextNumber"
+label = "series.field.next_number"
+
+[[components.columns]]
+field = "reset"
+label = "series.field.reset"
+enum_prefix = "series.reset."

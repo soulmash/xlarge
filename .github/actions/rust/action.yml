@@ -1,0 +1,27 @@
+# The Rust toolchain deploy/Dockerfile names. The runner has
+# rustup; the version is explicit, so no branch or tag can move it.
+#
+# rust-toolchain.toml says `stable` (a decision about contributors' machines,
+# written in that file), and rustup obeys it over `rustup default`. So the pin
+# is held by RUSTUP_TOOLCHAIN, which rustup obeys over the file: exported for
+# this step and written to GITHUB_ENV for every later step of the job. The step
+# stops unless rustc then says it is the pinned version.
+name: rust 1.100.1
+description: Install the pinned Rust toolchain with rustfmt and clippy.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        rustup toolchain install 1.100.1 --profile minimal --no-self-update \
+          --component rustfmt,clippy
+        rustup default 1.100.1
+        export RUSTUP_TOOLCHAIN=1.100.1
+        echo "RUSTUP_TOOLCHAIN=1.100.1" >> "$GITHUB_ENV"
+        said="$(rustc --version)"
+        echo "$said"
+        case "$said" in
+          "rustc 1.100.1 "*) ;;
+          *) echo "rustc says '$said', not the pinned 1.100.1" >&2; exit 1 ;;
+        esac
+        cargo --version

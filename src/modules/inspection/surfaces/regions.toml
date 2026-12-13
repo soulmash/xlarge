@@ -1,0 +1,46 @@
+# The regions an inspector may be authorised for (spec 158).
+
+surface = "inspection.regions"
+title = "inspection.title.regions"
+profile = "full"
+
+[query]
+action = "inspection.regions"
+key = "regions"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "inspection.title.regions"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "inspection.action.add_region"
+submit = "inspection.add_region"
+submit_label = "inspection.action.add_region"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "inspection.field.name"
+input = "text"
+example = "inspection.example.name"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/regions"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "inspection.field.name"
+grow = true

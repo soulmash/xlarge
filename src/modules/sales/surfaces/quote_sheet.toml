@@ -1,0 +1,64 @@
+# A quote as a printed document (spec 013): the same quote, its lines as the
+# table, and what it says about itself and comes to printed above and under
+# them (`printed` in the answer), in the reader's language on the workspace's
+# own paper. Asked for from the quote's screen as a PDF.
+
+surface = "sales.quote_sheet"
+title = "sales.title.quote"
+profile = "full"
+about = "id"
+
+[query]
+action = "sales.quote_sheet"
+key = "lines"
+# Printed with the workspace's own words in the language it is printed in
+# (spec 133).
+language = true
+
+[[components]]
+id = "root"
+type = "Card"
+title = "sales.title.quote"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/lines"
+
+[[components.columns]]
+field = "position"
+label = "sales.field.position"
+
+[[components.columns]]
+field = "description"
+label = "sales.field.description"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "sales.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unit"
+label = "sales.field.unit"
+
+[[components.columns]]
+field = "unit_price"
+label = "sales.field.unit_price"
+format = "decimal"
+
+[[components.columns]]
+field = "discount"
+label = "sales.field.discount"
+format = "decimal"
+
+[[components.columns]]
+field = "vat_code"
+label = "sales.field.vat"
+
+[[components.columns]]
+field = "net"
+label = "sales.field.net"
+format = "decimal"

@@ -1,0 +1,153 @@
+# Subscriptions (spec 018): what the active ones bring in a month, how many
+# are active and how many are drafts, every subscription newest first, and a
+# new one started as a draft, whose own screen opens next.
+
+surface = "sales.subscriptions"
+title = "sales.title.subscriptions"
+profile = "full"
+
+[query]
+action = "sales.subscriptions"
+key = "subscriptions"
+page_size = 50
+
+[[reads]]
+action = "sales.subscription_figures"
+key = "figures"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "sales.title.subscriptions"
+
+[[components]]
+id = "figures"
+type = "Detail"
+parent = "root"
+record = "/figures"
+rows = [
+  { field = "mrr", label = "sales.field.mrr", format = "decimal" },
+  { field = "currency", label = "sales.field.currency" },
+  { field = "active", label = "sales.field.active_subscriptions" },
+  { field = "draft", label = "sales.field.draft_subscriptions" },
+]
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "sales.action.new_subscription"
+submit = "sales.create_subscription"
+submit_label = "sales.action.new_subscription"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "new"
+field = "partner"
+label = "sales.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "new"
+field = "product"
+label = "sales.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "new"
+field = "qty"
+label = "sales.field.qty"
+input = "decimal"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "unit_price"
+type = "Field"
+parent = "new"
+field = "unitPrice"
+label = "sales.field.unit_price"
+input = "decimal"
+example = "1500"
+
+[[components]]
+id = "vat"
+type = "Field"
+parent = "new"
+field = "vatCode"
+label = "sales.field.vat"
+input = "record"
+from = "tax.for_sale"
+show = "code"
+value = "code"
+
+[[components]]
+id = "period"
+type = "Field"
+parent = "new"
+field = "period"
+label = "sales.field.period"
+input = "choice"
+options = ["monthly", "yearly"]
+option_prefix = "sales.period."
+default = "monthly"
+
+[[components]]
+id = "start_on"
+type = "Field"
+parent = "new"
+field = "startOn"
+label = "sales.field.start_on"
+input = "date"
+example = "2026-11-01"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/subscriptions"
+search = true
+row_action = "screen:sales.subscription"
+
+[[components.columns]]
+field = "code"
+label = "sales.field.subscription_code"
+
+[[components.columns]]
+field = "partner_name"
+label = "sales.field.partner"
+grow = true
+
+[[components.columns]]
+field = "description"
+label = "sales.field.description"
+
+[[components.columns]]
+field = "period"
+label = "sales.field.period"
+enum_prefix = "sales.period."
+
+[[components.columns]]
+field = "next_on"
+label = "sales.field.next_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "sales.field.state"
+enum_prefix = "sales.subscription_state."

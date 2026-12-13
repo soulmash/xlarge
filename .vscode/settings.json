@@ -1,0 +1,7 @@
+{
+  "files.exclude": {
+    ".archive": true,
+    ".snapshots": true,
+    "graphify-out": true
+  }
+}

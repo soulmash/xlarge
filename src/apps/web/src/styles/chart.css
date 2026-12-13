@@ -1,0 +1,78 @@
+/* A chart's marks (spec 213, 3B): the ring a focused mark wears, the readout
+   of the mark under the pointer or the keyboard, and the donut's key.
+
+   Imported by components/chart.tsx, as table.css is by table.tsx. Not in a
+   layer: every class here is this file's own. Colours are the tokens of
+   index.css: a mark's own colour comes from its series or its tone, the ring
+   from the focus token, the readout from the muted text. */
+
+.xl-chart-mark {
+  outline: none;
+}
+
+/* A larger, clear shape under each mark, so a small point is easy to reach
+   with a pointer. It draws nothing. */
+.xl-chart-hit {
+  fill: transparent;
+  stroke: none;
+}
+
+/* The focus ring of spec 213 (1A), drawn around the mark itself, because an
+   outline on a shape inside an SVG is drawn round its box, or not at all. */
+.xl-chart-ring {
+  fill: none;
+  stroke: var(--color-xl-focus);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The ring of a point or a bar: the ring's own width on the screen, whatever
+   the drawing is scaled to. A donut's ring is an arc a little wider than its
+   share, so its width stays in the drawing's units. */
+.xl-chart-ring-thin {
+  stroke-width: var(--xl-focus-width);
+  vector-effect: non-scaling-stroke;
+}
+
+.xl-chart-mark:focus-visible .xl-chart-ring {
+  visibility: visible;
+}
+
+/* A point of a line: a ring of the card's colour between it and the line. */
+.xl-chart-dot {
+  stroke: var(--color-xl-card);
+  stroke-width: 2;
+}
+
+/* The value of the mark under the pointer or the keyboard, over the drawing.
+   It keeps its line when empty, so the drawing does not jump. */
+.xl-chart-readout {
+  min-height: 1.25rem;
+  margin: 0.25rem 0 0.5rem;
+  color: var(--color-xl-muted);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* The donut's key: the share under the pointer or the keyboard. */
+.xl-chart-key {
+  border-radius: 0.375rem;
+  padding: 0 0.25rem;
+  transition: background-color 120ms ease-out;
+}
+
+.xl-chart-key[data-active] {
+  background: var(--color-xl-field);
+}
+
+/* Nothing moves for more than 200 ms (the key's 120), and nothing at all for
+   a person who asks the computer for less motion (spec 213). */
+@media (prefers-reduced-motion: reduce) {
+  .xl-chart,
+  .xl-chart * {
+    transition: none;
+    animation: none;
+  }
+}

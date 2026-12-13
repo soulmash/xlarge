@@ -1,0 +1,65 @@
+# One checklist and the items a new inspection will copy (spec 158).
+
+surface = "inspection.template"
+title = "inspection.title.template"
+profile = "full"
+about = "id"
+
+[query]
+action = "inspection.template"
+key = "template"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "inspection.title.template"
+heading = "/template/name"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "inspection.action.add_item"
+submit = "inspection.add_item"
+submit_label = "inspection.action.add_item"
+after = "screen:inspection.template"
+
+[[components]]
+id = "text"
+type = "Field"
+parent = "add"
+field = "text"
+label = "inspection.field.text"
+input = "text"
+example = "inspection.example.text"
+checks = ["required"]
+
+[[components]]
+id = "required"
+type = "Field"
+parent = "add"
+field = "required"
+label = "inspection.field.required"
+input = "flag"
+default = true
+
+[[components]]
+id = "items"
+type = "Table"
+parent = "root"
+rows = "/template/items"
+
+[[components.columns]]
+field = "position"
+label = "inspection.field.position"
+
+[[components.columns]]
+field = "text"
+label = "inspection.field.text"
+grow = true
+
+[[components.columns]]
+field = "required"
+label = "inspection.field.required"

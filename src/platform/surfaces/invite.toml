@@ -1,0 +1,44 @@
+# Inviting a colleague.
+#
+# No password is set here and none is ever sent. The invitation is an address
+# and a role; the person proves the address with a code and chooses a password
+# afterwards, or never chooses one at all.
+
+surface = "identity.invite"
+title = "identity.title.invite"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "identity.invite"
+submit_label = "identity.action.invite"
+after = "screen:identity.people"
+
+[[components]]
+id = "email"
+type = "Field"
+parent = "root"
+field = "email"
+label = "identity.field.email"
+input = "email"
+checks = ["required", "email"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "root"
+field = "name"
+label = "identity.field.name"
+input = "text"
+
+[[components]]
+id = "role"
+type = "Field"
+parent = "root"
+field = "role"
+label = "identity.field.role"
+input = "choice"
+options = ["owner", "manager", "operator", "accountant", "staff"]
+option_prefix = "identity.role."
+default = "staff"

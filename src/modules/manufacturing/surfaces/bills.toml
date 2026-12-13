@@ -1,0 +1,82 @@
+# The bills of materials (spec 092): what each product is made of; a manager
+# adds one for a product and opens it to give it its components and steps.
+
+surface = "manufacturing.bills"
+title = "manufacturing.title.bills"
+profile = "full"
+
+[query]
+action = "manufacturing.bills"
+key = "bills"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.bills"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "manufacturing.action.add_bill"
+submit = "manufacturing.add_bill"
+submit_label = "manufacturing.action.add_bill"
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "add"
+field = "product"
+label = "manufacturing.field.product"
+input = "text"
+example = "manufacturing.example.product"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "manufacturing.field.name"
+input = "text"
+example = "manufacturing.example.bill_name"
+checks = ["required"]
+
+[[components]]
+id = "yields"
+type = "Field"
+parent = "add"
+field = "yields"
+label = "manufacturing.field.yields"
+input = "decimal"
+example = "10"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/bills"
+search = true
+row_action = "screen:manufacturing.bill"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.name"
+grow = true
+
+[[components.columns]]
+field = "sku"
+label = "manufacturing.field.product"
+
+[[components.columns]]
+field = "yields"
+label = "manufacturing.field.yields"
+format = "decimal"
+
+[[components.columns]]
+field = "active"
+label = "manufacturing.field.active"
+format = "flag"

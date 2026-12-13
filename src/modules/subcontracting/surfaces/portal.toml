@@ -1,0 +1,91 @@
+# The subcontractor's own screen (spec 178, C27): the orders sent to them,
+# and what they say came back. Only the link they were given opens it.
+
+surface = "subcontracting.portal"
+title = "subcontracting.title.portal"
+profile = "full"
+
+[query]
+action = "subcontracting.portal_orders"
+key = "orders"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "subcontracting.title.portal"
+
+[[components]]
+id = "record"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "download"
+title = "subcontracting.action.record_return"
+submit = "subcontracting.portal_return"
+submit_label = "subcontracting.action.record_return"
+after = "screen:subcontracting.portal"
+
+[[components]]
+id = "order"
+type = "Field"
+parent = "record"
+field = "id"
+label = "subcontracting.field.order"
+input = "record"
+from = "subcontracting.portal_orders"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "record"
+field = "qty"
+label = "subcontracting.field.returned_qty"
+input = "decimal"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "lot"
+type = "Field"
+parent = "record"
+field = "lot"
+label = "subcontracting.field.returned_lot"
+input = "text"
+example = "subcontracting.example.returned_lot"
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "record"
+field = "note"
+label = "subcontracting.field.returned_note"
+input = "note"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/orders"
+
+[[components.columns]]
+field = "code"
+label = "subcontracting.field.code"
+
+[[components.columns]]
+field = "sku"
+label = "subcontracting.field.sku"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "subcontracting.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "state"
+label = "subcontracting.field.state"
+enum_prefix = "subcontracting.state."
+tones = { sent = "warning", received = "success", cancelled = "neutral" }

@@ -1,0 +1,117 @@
+# One checklist template (spec 022): its items in order, each required or not,
+# its runs, newest first; a run copies the items as they are now. Put away, it
+# is offered for no new run.
+
+surface = "quality.template"
+title = "quality.title.template"
+profile = "full"
+about = "id"
+
+[query]
+action = "quality.template"
+key = "template"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "quality.title.template"
+heading = "/template/name"
+
+[[components]]
+id = "start"
+type = "Button"
+parent = "root"
+label = "quality.action.start_run"
+variant = "primary"
+action = "quality.start_run"
+when = "/template/active"
+icon = "list-checks"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/template"
+update = "quality.update_template"
+rows = [
+  { field = "name", label = "quality.field.template_name", edit = { input = "text", example = "quality.example.template_name" } },
+  { field = "description", label = "quality.field.description", edit = { input = "note", example = "quality.example.description" } },
+  { field = "active", label = "quality.field.active", format = "flag", edit = { input = "flag" } },
+]
+
+[[components]]
+id = "add_item"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "quality.action.add_item"
+submit = "quality.add_item"
+submit_label = "quality.action.add_item"
+after = "screen:quality.template"
+
+[[components]]
+id = "text"
+type = "Field"
+parent = "add_item"
+field = "text"
+label = "quality.field.item"
+input = "text"
+example = "quality.example.item"
+checks = ["required"]
+
+[[components]]
+id = "required"
+type = "Field"
+parent = "add_item"
+field = "required"
+label = "quality.field.required"
+input = "flag"
+default = true
+
+[[components]]
+id = "items"
+type = "Table"
+parent = "root"
+rows = "/template/items"
+
+[[components.columns]]
+field = "position"
+label = "quality.field.position"
+
+[[components.columns]]
+field = "text"
+label = "quality.field.item"
+grow = true
+
+[[components.columns]]
+field = "required"
+label = "quality.field.required"
+format = "flag"
+
+[[components]]
+id = "runs"
+type = "Table"
+parent = "root"
+rows = "/template/runs"
+row_action = "screen:quality.run"
+
+[[components.columns]]
+field = "started_at"
+label = "quality.field.started_at"
+format = "datetime"
+
+[[components.columns]]
+field = "started_by"
+label = "quality.field.started_by"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "quality.field.state"
+enum_prefix = "quality.run_state."
+
+[[components.columns]]
+field = "completed_at"
+label = "quality.field.completed_at"
+format = "datetime"

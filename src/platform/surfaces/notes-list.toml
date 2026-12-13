@@ -1,0 +1,86 @@
+# The owner's notes on the modules' screens (spec 131): one a module, shown
+# at the top of every screen of it to everybody, the managers or only the
+# owner.
+surface = "module_notes.list"
+title = "module_notes.title.list"
+profile = "full"
+
+[query]
+action = "module_notes.list"
+key = "notes"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "module_notes.title.list"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "module_notes.text.list"
+
+[[components]]
+id = "write"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "module_notes.action.write"
+submit = "module_notes.write"
+submit_label = "module_notes.action.write"
+after = "screen:module_notes.list"
+
+[[components]]
+id = "write_module"
+type = "Field"
+parent = "write"
+field = "module"
+label = "module_notes.field.module"
+input = "record"
+from = "module_notes.modules"
+show = "name"
+value = "key"
+checks = ["required"]
+
+[[components]]
+id = "write_text"
+type = "Field"
+parent = "write"
+field = "text"
+label = "module_notes.field.text"
+input = "note"
+example = "module_notes.example.text"
+checks = ["required"]
+
+[[components]]
+id = "write_audience"
+type = "Field"
+parent = "write"
+field = "audience"
+label = "module_notes.field.audience"
+input = "choice"
+options = ["everybody", "managers", "owner"]
+option_prefix = "module_notes.audience."
+default = "everybody"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/notes"
+row_action = "screen:module_notes.note"
+
+[[components.columns]]
+field = "id"
+label = "module_notes.field.module"
+
+[[components.columns]]
+field = "text"
+label = "module_notes.field.text"
+grow = true
+
+[[components.columns]]
+field = "audience"
+label = "module_notes.field.audience"
+enum_prefix = "module_notes.audience."

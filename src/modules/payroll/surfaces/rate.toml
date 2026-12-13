@@ -1,0 +1,44 @@
+# One payroll rate (spec 130): its value, its days, where it was read, and
+# who accepted it; taken back while no closed run used it.
+surface = "payroll.rate"
+title = "payroll.title.rate"
+profile = "full"
+about = "id"
+
+[query]
+action = "payroll.rate"
+key = "rate"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "payroll.title.rate"
+heading = "/rate/key"
+
+[[components]]
+id = "delete"
+type = "Button"
+parent = "root"
+label = "payroll.action.delete_rate"
+action = "payroll.delete_rate"
+confirm = true
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/rate"
+rows = [
+  { field = "key", label = "payroll.field.key", enum_prefix = "payroll.key." },
+  { field = "value", label = "payroll.field.value", format = "decimal" },
+  { field = "firstDay", label = "payroll.field.first_day", format = "date" },
+  { field = "lastDay", label = "payroll.field.last_day", format = "date" },
+  { field = "kind", label = "payroll.field.kind", enum_prefix = "payroll.kind." },
+  { field = "source", label = "payroll.field.source" },
+  { field = "secondary", label = "payroll.field.secondary", format = "flag" },
+  { field = "file", label = "payroll.field.file" },
+  { field = "note", label = "payroll.field.note" },
+  { field = "acceptedByEmail", label = "payroll.field.accepted_by" },
+  { field = "acceptedAt", label = "payroll.field.accepted_at", format = "datetime" },
+]

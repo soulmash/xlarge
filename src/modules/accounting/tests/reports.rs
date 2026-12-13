@@ -1,0 +1,455 @@
+//! Spec 204 round 4: every journal-driven report reads and labels one ledger,
+//! and statutory output stays VUK.
+
+use rust_decimal::Decimal;
+use xlarge_module_accounting::analytic::{self, ReportQuery};
+use xlarge_module_accounting::ledger;
+use xlarge_module_accounting::model::{
+    AdjustmentLine, LedgerKind, NewAdjustment, NewEntry, NewLine,
+};
+use xlarge_module_accounting::profit;
+use xlarge_module_accounting::statements::{self, At, OfPartner, Range};
+use xlarge_platform::clock::Period;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::error::Result;
+use xlarge_platform::files::Store;
+use xlarge_platform::identity;
+use xlarge_platform::page::Page;
+use xlarge_platform::registry::Registry;
+use xlarge_platform::tenant;
+
+pub(super) struct World {
+    pub(super) handle: Handle,
+    pub(super) ctx: Ctx,
+}
+
+pub(super) async fn ready() -> Result<World> {
+    let db = Db::in_memory().await?;
+    tenant::create(
+        &db,
+        tenant::NewTenant {
+            key: "acme".into(),
+            name: "Acme".into(),
+            timezone: Some("Europe/Istanbul".into()),
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await?;
+    xlarge_platform::entitlement::grant(&db, "acme", "accounting", None, None).await?;
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    identity::migrate(&handle).await?;
+    xlarge_module_currency::migrate(&handle).await?;
+    xlarge_module_currency::actions::seed(&handle).await?;
+    xlarge_module_partners::migrate(&handle).await?;
+    xlarge_module_uom::migrate(&handle).await?;
+    xlarge_module_uom::actions::seed(&handle).await?;
+    xlarge_module_tax::migrate(&handle).await?;
+    xlarge_module_products::migrate(&handle).await?;
+    xlarge_module_sales::migrate(&handle).await?;
+    xlarge_module_invoice::migrate(&handle).await?;
+    xlarge_module_accounting::migrate(&handle).await?;
+    ledger::seed(&handle).await?;
+    let ctx = Ctx::system(&db, &Store::in_memory(), "acme").await?;
+    Ok(World { handle, ctx })
+}
+
+fn d(amount: &str) -> Decimal {
+    Decimal::from_str_exact(amount).expect("an amount")
+}
+
+fn line(account: &str, partner: Option<&str>, debit: &str, credit: &str) -> NewLine {
+    NewLine {
+        account: account.into(),
+        partner: partner.map(str::to_string),
+        debit: (!debit.is_empty()).then(|| d(debit)),
+        credit: (!credit.is_empty()).then(|| d(credit)),
+        note: None,
+    }
+}
+
+fn adjustment_line(
+    account: &str,
+    partner: Option<&str>,
+    debit_minor: Option<i64>,
+    credit_minor: Option<i64>,
+) -> AdjustmentLine {
+    AdjustmentLine {
+        account: account.into(),
+        partner: partner.map(str::to_string),
+        debit_minor,
+        credit_minor,
+        note: None,
+    }
+}
+
+fn days() -> Range {
+    Range {
+        from: Some("2026-09-01".into()),
+        to: Some("2026-09-30".into()),
+        ..Range::default()
+    }
+}
+
+fn json<T: serde::Serialize>(value: &T) -> serde_json::Value {
+    serde_json::to_value(value).expect("report JSON")
+}
+
+fn printed_ledger(printed: &serde_json::Value) -> &str {
+    printed["heading"]
+        .as_array()
+        .and_then(|rows| rows.last())
+        .and_then(|row| row.get("value"))
+        .and_then(|value| value.as_str())
+        .expect("the report's ledger label")
+}
+
+#[tokio::test]
+async fn every_report_reads_and_labels_one_ledger() -> Result<()> {
+    let world = ready().await?;
+    world
+        .handle
+        .conn()
+        .query(
+            "CREATE partner:customer SET code = 'C1', name = 'Ledger Customer', kind = 'customer';",
+        )
+        .await?
+        .check()?;
+
+    let base = ledger::add_entry(
+        &world.ctx,
+        NewEntry {
+            day: Some("2026-09-10".into()),
+            description: "Invoice base".into(),
+            lines: vec![
+                line("120", Some("customer"), "10.00", ""),
+                line("600", None, "", "10.00"),
+            ],
+        },
+    )
+    .await?;
+
+    // A TFRS-only reclassification and a VUK-only reversal of the same base.
+    ledger::adjust(
+        &world.ctx,
+        NewAdjustment {
+            id: base.id.clone(),
+            ledger: LedgerKind::TfrsIfrs,
+            key: "tfrs-one".into(),
+            day: Some("2026-09-11".into()),
+            reason: "TFRS reclassification".into(),
+            lines: vec![
+                adjustment_line("600", None, Some(200), None),
+                adjustment_line("120", Some("customer"), None, Some(200)),
+            ],
+        },
+    )
+    .await?;
+    ledger::adjust(
+        &world.ctx,
+        NewAdjustment {
+            id: base.id.clone(),
+            ledger: LedgerKind::VUK,
+            key: "vuk-one".into(),
+            day: Some("2026-09-11".into()),
+            reason: "VUK correction".into(),
+            lines: vec![
+                adjustment_line("600", None, Some(100), None),
+                adjustment_line("120", Some("customer"), None, Some(100)),
+            ],
+        },
+    )
+    .await?;
+
+    let vuk = statements::trial_balance(
+        &world.ctx,
+        Range {
+            ledger: LedgerKind::VUK,
+            ..days()
+        },
+    )
+    .await?;
+    let tfrs = statements::trial_balance(
+        &world.ctx,
+        Range {
+            ledger: LedgerKind::TfrsIfrs,
+            ..days()
+        },
+    )
+    .await?;
+    assert_eq!(vuk.ledger, LedgerKind::VUK);
+    assert_eq!(tfrs.ledger, LedgerKind::TfrsIfrs);
+    let default_trial = statements::trial_balance(&world.ctx, days()).await?;
+    assert_eq!(json(&default_trial), json(&vuk));
+    let side = |report: &statements::TrialBalance, code: &str| {
+        report
+            .rows
+            .iter()
+            .find(|row| row.code == code && row.kind != "total")
+            .map(|row| (row.debit, row.credit))
+            .expect(code)
+    };
+    assert_eq!(side(&vuk, "600"), (d("1.00"), d("10.00")));
+    assert_eq!(side(&tfrs, "600"), (d("2.00"), d("10.00")));
+    assert_eq!(side(&vuk, "120"), (d("10.00"), d("1.00")));
+    assert_eq!(side(&tfrs, "120"), (d("10.00"), d("2.00")));
+    assert_eq!(printed_ledger(&vuk.printed), "VUK");
+    assert_eq!(printed_ledger(&tfrs.printed), "TFRS/IFRS");
+
+    let vuk_income = statements::income_statement(
+        &world.ctx,
+        Range {
+            ledger: LedgerKind::VUK,
+            ..days()
+        },
+    )
+    .await?;
+    let tfrs_income = statements::income_statement(
+        &world.ctx,
+        Range {
+            ledger: LedgerKind::TfrsIfrs,
+            ..days()
+        },
+    )
+    .await?;
+    assert_eq!((vuk_income.net, tfrs_income.net), (d("9.00"), d("8.00")));
+    assert_eq!(vuk_income.ledger, LedgerKind::VUK);
+    assert_eq!(tfrs_income.ledger, LedgerKind::TfrsIfrs);
+    assert_eq!(printed_ledger(&vuk_income.printed), "VUK");
+    assert_eq!(printed_ledger(&tfrs_income.printed), "TFRS/IFRS");
+    let default_income = statements::income_statement(&world.ctx, days()).await?;
+    assert_eq!(json(&default_income), json(&vuk_income));
+
+    let vuk_sheet = statements::balance_sheet(
+        &world.ctx,
+        At {
+            at: Some("2026-09-30".into()),
+            ledger: LedgerKind::VUK,
+        },
+    )
+    .await?;
+    let tfrs_sheet = statements::balance_sheet(
+        &world.ctx,
+        At {
+            at: Some("2026-09-30".into()),
+            ledger: LedgerKind::TfrsIfrs,
+        },
+    )
+    .await?;
+    assert_eq!(
+        (vuk_sheet.assets, tfrs_sheet.assets),
+        (d("9.00"), d("8.00"))
+    );
+    assert_eq!(vuk_sheet.ledger, LedgerKind::VUK);
+    assert_eq!(tfrs_sheet.ledger, LedgerKind::TfrsIfrs);
+    assert_eq!(printed_ledger(&vuk_sheet.printed), "VUK");
+    assert_eq!(printed_ledger(&tfrs_sheet.printed), "TFRS/IFRS");
+    let default_sheet = statements::balance_sheet(
+        &world.ctx,
+        At {
+            at: Some("2026-09-30".into()),
+            ..At::default()
+        },
+    )
+    .await?;
+    assert_eq!(json(&default_sheet), json(&vuk_sheet));
+
+    let vuk_partner = statements::partner_statement(
+        &world.ctx,
+        OfPartner {
+            id: Some("customer".into()),
+            from: Some("2026-09-01".into()),
+            to: Some("2026-09-30".into()),
+            ledger: LedgerKind::VUK,
+        },
+    )
+    .await?;
+    let tfrs_partner = statements::partner_statement(
+        &world.ctx,
+        OfPartner {
+            id: Some("customer".into()),
+            from: Some("2026-09-01".into()),
+            to: Some("2026-09-30".into()),
+            ledger: LedgerKind::TfrsIfrs,
+        },
+    )
+    .await?;
+    assert_eq!(
+        (vuk_partner.closing, tfrs_partner.closing),
+        (d("9.00"), d("8.00"))
+    );
+    assert_eq!(vuk_partner.ledger, LedgerKind::VUK);
+    assert_eq!(tfrs_partner.ledger, LedgerKind::TfrsIfrs);
+    assert_eq!(printed_ledger(&vuk_partner.printed), "VUK");
+    assert_eq!(printed_ledger(&tfrs_partner.printed), "TFRS/IFRS");
+    let default_partner = statements::partner_statement(
+        &world.ctx,
+        OfPartner {
+            id: Some("customer".into()),
+            from: Some("2026-09-01".into()),
+            to: Some("2026-09-30".into()),
+            ..OfPartner::default()
+        },
+    )
+    .await?;
+    assert_eq!(json(&default_partner), json(&vuk_partner));
+
+    let period = Period::asked(
+        "between",
+        Some("2026-09-01"),
+        Some("2026-09-30"),
+        world.ctx.today().date,
+    )?;
+    let vuk_profit = profit::profitability_in(&world.ctx, period.clone(), LedgerKind::VUK).await?;
+    let tfrs_profit =
+        profit::profitability_in(&world.ctx, period.clone(), LedgerKind::TfrsIfrs).await?;
+    assert_eq!(
+        (vuk_profit.revenue, tfrs_profit.revenue),
+        (d("9.00"), d("8.00"))
+    );
+    assert_eq!(vuk_profit.ledger, LedgerKind::VUK);
+    assert_eq!(tfrs_profit.ledger, LedgerKind::TfrsIfrs);
+    let default_profit = profit::profitability(&world.ctx, period.clone()).await?;
+    assert_eq!(json(&default_profit), json(&vuk_profit));
+
+    // The journal lists one ledger, and its rows open in that same ledger.
+    let vuk_page =
+        ledger::entries_page_in_ledger(&world.handle, Page::default(), LedgerKind::VUK).await?;
+    let default_page = ledger::entries(&world.handle, Page::default()).await?;
+    assert_eq!(json(&default_page), json(&vuk_page));
+    let tfrs_page =
+        ledger::entries_page_in_ledger(&world.handle, Page::default(), LedgerKind::TfrsIfrs)
+            .await?;
+    assert_eq!(vuk_page.rows.len(), 2);
+    assert_eq!(tfrs_page.rows.len(), 2);
+    assert!(
+        vuk_page
+            .rows
+            .iter()
+            .all(|row| row.ledger == LedgerKind::VUK)
+    );
+    assert!(
+        tfrs_page
+            .rows
+            .iter()
+            .all(|row| row.ledger == LedgerKind::TfrsIfrs)
+    );
+    for row in &tfrs_page.rows {
+        assert_eq!(
+            ledger::entry(&world.handle, &row.id).await?.ledger,
+            LedgerKind::TfrsIfrs
+        );
+    }
+
+    // Statutory output is VUK even when a shared report query asks for TFRS.
+    let statutory = statements::statutory_trial_balance(
+        &world.ctx,
+        Range {
+            ledger: LedgerKind::TfrsIfrs,
+            ..days()
+        },
+    )
+    .await?;
+    assert_eq!(statutory.ledger, LedgerKind::VUK);
+    assert_eq!(statutory.debit, vuk.debit);
+    assert_eq!(statutory.credit, vuk.credit);
+    assert_eq!(printed_ledger(&statutory.printed), "VUK");
+    assert_eq!(json(&statutory), json(&vuk));
+    Ok(())
+}
+
+#[tokio::test]
+async fn analytic_report_reads_one_ledger() -> Result<()> {
+    let world = ready().await?;
+    let cash = ledger::by_code(&world.handle, "100")
+        .await?
+        .expect("cash")
+        .id;
+    let income = ledger::by_code(&world.handle, "600")
+        .await?
+        .expect("income")
+        .id;
+    world
+        .handle
+        .conn()
+        .query(
+            "CREATE journal_entry:vuk_analytic SET ledger = 'VUK', number = 'AN-VUK-1',
+                 day = '2026-09-20', period = '2026-09', description = 'VUK analytic',
+                 source = 'manual', journal = 'general',
+                 lines = [
+                     { account: type::record('account', $cash), debit: 5dec, credit: 0dec,
+                       analytic: [{ account: 'project', kurus: 500 }] },
+                     { account: type::record('account', $income), debit: 0dec, credit: 5dec }
+                 ], created_by = 'owner@example.com';
+             CREATE journal_entry:tfrs_analytic SET ledger = 'TFRS_IFRS', number = 'AN-TFRS-1',
+                 day = '2026-09-20', period = '2026-09', description = 'TFRS analytic',
+                 source = 'manual', journal = 'general',
+                 lines = [
+                     { account: type::record('account', $cash), debit: 7dec, credit: 0dec,
+                       analytic: [{ account: 'project', kurus: 700 }] },
+                     { account: type::record('account', $income), debit: 0dec, credit: 7dec }
+                 ], created_by = 'owner@example.com';",
+        )
+        .bind(("cash", cash))
+        .bind(("income", income))
+        .await?
+        .check()?;
+
+    let vuk = analytic::report(
+        &world.ctx,
+        ReportQuery {
+            from: Some("2026-09-01".into()),
+            to: Some("2026-09-30".into()),
+            ledger: LedgerKind::VUK,
+        },
+    )
+    .await?;
+    let tfrs = analytic::report(
+        &world.ctx,
+        ReportQuery {
+            from: Some("2026-09-01".into()),
+            to: Some("2026-09-30".into()),
+            ledger: LedgerKind::TfrsIfrs,
+        },
+    )
+    .await?;
+    assert_eq!(
+        vuk.iter().map(|row| row.kurus).collect::<Vec<_>>(),
+        vec![500]
+    );
+    assert_eq!(
+        tfrs.iter().map(|row| row.kurus).collect::<Vec<_>>(),
+        vec![700]
+    );
+    let default = analytic::report(
+        &world.ctx,
+        ReportQuery {
+            from: Some("2026-09-01".into()),
+            to: Some("2026-09-30".into()),
+            ..ReportQuery::default()
+        },
+    )
+    .await?;
+    assert_eq!(
+        default.iter().map(|row| row.kurus).collect::<Vec<_>>(),
+        vuk.iter().map(|row| row.kurus).collect::<Vec<_>>()
+    );
+
+    let mut registry = Registry::new();
+    registry.add(xlarge_module_accounting::actions::definitions())?;
+    let through = registry
+        .call(
+            &world.ctx,
+            "accounting.analytic_report",
+            serde_json::json!({
+                "from": "2026-09-01",
+                "to": "2026-09-30",
+                "ledger": "TFRS_IFRS"
+            }),
+        )
+        .await?;
+    assert_eq!(through["ledger"], "TFRS_IFRS");
+    assert_eq!(through["rows"][0]["kurus"], 700);
+    Ok(())
+}

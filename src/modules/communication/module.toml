@@ -1,0 +1,85 @@
+key = "communication"
+name = "Announcements"
+group = "organisation"
+edition = "community"
+schema_version = 3
+# The SMS wallet is partners' (spec 192, the `iap` row).
+depends_on = ["partners"]
+# An announcement's audience, where the workspace has them.
+uses = ["employees", "departments", "teams"]
+
+[extends]
+schema = []
+actions = [
+  "communication.list", "communication.get", "communication.pinned", "communication.create",
+  "communication.update", "communication.withdraw", "communication.receipts", "communication.tell",
+  "communication.sms_settings", "communication.set_sms_settings", "communication.sms_send",
+  "communication.sms_send_many", "communication.sms_report", "communication.sms_counter",
+  "communication.sms_opt_out", "communication.sms_opt_in", "communication.sms_opt_outs",
+  "communication.social_accounts", "communication.social_post",
+  "communication.log_mail", "communication.partner_mails",
+]
+hooks = []
+events = []       # domain events this module subscribes to
+approvals = []
+surfaces = ["communication.list", "communication.announcement", "communication.pinned_card", "communication.receipts", "communication.sms", "communication.social"]
+slots = ["communication.pinned_card"]
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the board, each person their own audience's. write: announcements,
+# one's own; a manager's anybody's (the role's `admin` verb, asked in the
+# code). admin: the hourly bell.
+permissions = ["communication.read", "communication.write", "communication.admin"]
+
+[[extends.nav]]
+surface = "communication.list"
+label = "communication.nav.board"
+group = "organisation"
+icon = "bell"
+order = 30
+
+[[extends.nav]]
+surface = "communication.sms"
+label = "communication.nav.sms"
+group = "organisation"
+icon = "message-circle"
+order = 31
+
+[[extends.nav]]
+surface = "communication.social"
+label = "communication.nav.social"
+group = "organisation"
+icon = "network"
+order = 32
+
+# A message's number and an opt-out's are a person's: erased with them. The
+# counter keeps the day it happened and never the words.
+[[personal]]
+table = "sms_message"
+fields = ["phone"]
+
+[[personal]]
+table = "sms_opt_out"
+fields = ["phone"]
+kept_from = "withdrawn_on"
+legal_years = 3
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's announcements and who read them. None of their rules
+# is this edition's to owe; tests/rules.rs tries 912, 923, 943, 994 and 1035.
+legacy_tables = ["announcements", "announcement_reads"]
+held = []
+quantities = ["announcement.version", "sms_settings.version", "sms_opt_out.version", "logged_mail.version"]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): an SMS or a social post
+# leaves the workspace. An agent under a lending is refused it with
+# `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["communication.sms_send", "communication.sms_send_many", "communication.social_post"]

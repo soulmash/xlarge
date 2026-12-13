@@ -1,0 +1,175 @@
+# The deals (spec 174): newest first. Active unless the filter asks for won
+# or lost. One pipeline at a time when that filter says so.
+
+surface = "crm.deals"
+title = "crm.title.deals"
+profile = "full"
+
+[query]
+action = "crm.deals"
+key = "deals"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.deals"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "crm.action.open_deal"
+submit = "crm.open_deal"
+submit_label = "crm.action.open_deal"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "add"
+field = "title"
+label = "crm.field.title"
+input = "text"
+example = "crm.example.deal"
+checks = ["required"]
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "add"
+field = "partner"
+label = "crm.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "pipeline"
+type = "Field"
+parent = "add"
+field = "pipeline"
+label = "crm.field.pipeline"
+input = "record"
+from = "crm.pipelines"
+show = "name"
+value = "id"
+option_prefix = ""
+
+[[components]]
+id = "amount"
+type = "Field"
+parent = "add"
+field = "amount"
+label = "crm.field.amount"
+input = "money"
+example = "25000"
+
+[[components]]
+id = "contact"
+type = "Field"
+parent = "add"
+field = "contact"
+label = "crm.field.contact"
+input = "text"
+example = "crm.example.contact"
+
+[[components]]
+id = "email"
+type = "Field"
+parent = "add"
+field = "email"
+label = "crm.field.email"
+input = "email"
+
+[[components]]
+id = "phone"
+type = "Field"
+parent = "add"
+field = "phone"
+label = "crm.field.phone"
+input = "text"
+example = "crm.example.phone"
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "add"
+field = "note"
+label = "crm.field.note"
+input = "text"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "crm.action.show"
+
+[[components]]
+id = "which"
+type = "Field"
+parent = "filter"
+field = "pipeline"
+label = "crm.field.pipeline"
+input = "record"
+from = "crm.pipelines"
+show = "name"
+value = "id"
+option_prefix = ""
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "crm.field.state"
+input = "choice"
+options = ["active", "won", "lost"]
+option_prefix = "crm.state."
+default = "active"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/deals"
+search = true
+row_action = "screen:crm.deal"
+
+[[components.columns]]
+field = "title"
+label = "crm.field.title"
+grow = true
+
+[[components.columns]]
+field = "partnerName"
+label = "crm.field.partner"
+
+[[components.columns]]
+field = "pipelineName"
+label = "crm.field.pipeline"
+enum_prefix = ""
+
+[[components.columns]]
+field = "stageName"
+label = "crm.field.stage"
+enum_prefix = ""
+
+[[components.columns]]
+field = "amount"
+label = "crm.field.amount"
+format = "money"
+
+[[components.columns]]
+field = "enteredOn"
+label = "crm.field.entered_on"
+format = "date"
+
+[[components.columns]]
+field = "nextMeeting"
+label = "crm.field.next_meeting"
+grow = true

@@ -1,0 +1,199 @@
+# The months (spec 027): open until the owner closes one, and then nothing is
+# posted into it; reopened only by the owner, with a reason.
+
+surface = "accounting.periods"
+title = "accounting.title.periods"
+profile = "full"
+
+[query]
+action = "accounting.periods"
+key = "periods"
+
+[[reads]]
+action = "accounting.exceptions"
+key = "exceptions"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.periods"
+
+[[components]]
+id = "close"
+type = "Form"
+parent = "root"
+submit = "accounting.close_period"
+submit_label = "accounting.action.close_period"
+after = "screen:accounting.periods"
+
+[[components]]
+id = "closed"
+type = "Field"
+parent = "close"
+field = "id"
+label = "accounting.field.period"
+input = "text"
+example = "accounting.example.period"
+checks = ["required"]
+
+[[components]]
+id = "reopen"
+type = "Form"
+parent = "root"
+submit = "accounting.reopen_period"
+submit_label = "accounting.action.reopen_period"
+after = "screen:accounting.periods"
+
+[[components]]
+id = "reopened"
+type = "Field"
+parent = "reopen"
+field = "id"
+label = "accounting.field.period"
+input = "text"
+example = "accounting.example.period"
+checks = ["required"]
+
+[[components]]
+id = "why"
+type = "Field"
+parent = "reopen"
+field = "reopenReason"
+label = "accounting.field.reason"
+input = "text"
+example = "accounting.example.reason"
+checks = ["required"]
+
+[[components]]
+id = "grant"
+type = "Form"
+parent = "root"
+submit = "accounting.grant_exception"
+submit_label = "accounting.action.grant_exception"
+after = "screen:accounting.periods"
+
+[[components]]
+id = "grant_period"
+type = "Field"
+parent = "grant"
+field = "period"
+label = "accounting.field.period"
+input = "text"
+example = "accounting.example.period"
+checks = ["required"]
+
+[[components]]
+id = "grant_person"
+type = "Field"
+parent = "grant"
+field = "person"
+label = "accounting.field.person"
+input = "text"
+example = "accounting.example.person"
+checks = ["required"]
+
+[[components]]
+id = "grant_ledger"
+type = "Field"
+parent = "grant"
+field = "ledger"
+label = "accounting.field.ledger"
+input = "choice"
+options = ["VUK", "TFRS_IFRS"]
+option_prefix = "accounting.ledger."
+default = "VUK"
+checks = ["required"]
+
+[[components]]
+id = "grant_until"
+type = "Field"
+parent = "grant"
+field = "until"
+label = "accounting.field.until"
+input = "date"
+example = "accounting.example.until"
+checks = ["required"]
+
+[[components]]
+id = "grant_reason"
+type = "Field"
+parent = "grant"
+field = "reason"
+label = "accounting.field.reason"
+input = "text"
+example = "accounting.example.reason"
+checks = ["required"]
+
+[[components]]
+id = "seal"
+type = "Form"
+parent = "root"
+submit = "accounting.check_seal"
+submit_label = "accounting.action.check_seal"
+after = "screen:accounting.periods"
+
+[[components]]
+id = "seal_journal"
+type = "Field"
+parent = "seal"
+field = "journal"
+label = "accounting.field.journal"
+input = "text"
+example = "accounting.example.journal"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/periods"
+
+[[components.columns]]
+field = "id"
+label = "accounting.field.period"
+
+[[components.columns]]
+field = "state"
+label = "accounting.field.state"
+enum_prefix = "accounting.period_state."
+
+[[components.columns]]
+field = "closedBy"
+label = "accounting.field.closed_by"
+
+[[components.columns]]
+field = "reopenReason"
+label = "accounting.field.reason"
+grow = true
+
+[[components]]
+id = "exceptions"
+type = "Table"
+parent = "root"
+rows = "/exceptions"
+
+[[components.columns]]
+field = "period"
+label = "accounting.field.period"
+
+[[components.columns]]
+field = "ledger"
+label = "accounting.field.ledger"
+enum_prefix = "accounting.ledger."
+
+[[components.columns]]
+field = "person"
+label = "accounting.field.person"
+
+[[components.columns]]
+field = "untilOn"
+label = "accounting.field.until"
+
+[[components.columns]]
+field = "reason"
+label = "accounting.field.reason"
+grow = true
+
+[[components.columns]]
+field = "grantedBy"
+label = "accounting.field.granted_by"

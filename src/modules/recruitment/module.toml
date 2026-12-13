@@ -1,0 +1,135 @@
+key = "recruitment"
+name = "Recruitment"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "organisation"
+edition = "community"
+schema_version = 11
+# A hire is a staff card, made through employees' door; an opening names a
+# department.
+depends_on = ["employees", "departments"]
+uses = []
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["recruitment.openings", "recruitment.opening", "recruitment.create_opening", "recruitment.close_opening", "recruitment.applicant", "recruitment.add_applicant", "recruitment.reply", "recruitment.advance", "recruitment.reject", "recruitment.hire", "recruitment.stages", "recruitment.add_stage", "recruitment.update_stage", "recruitment.archive_stage", "recruitment.restore_stage", "recruitment.settings", "recruitment.set_settings", "recruitment.sweep", "recruitment.pool_consent", "recruitment.pool_withdraw", "recruitment.applicant_skills", "recruitment.set_applicant_skill", "recruitment.take_off_applicant_skill", "recruitment.set_interviewers", "recruitment.add_interview", "recruitment.calendar", "recruitment.rate", "recruitment.sources", "recruitment.add_source", "recruitment.tags", "recruitment.add_tag", "recruitment.set_tags", "recruitment.degrees", "recruitment.add_degree", "recruitment.set_particulars", "recruitment.pool", "recruitment.opening_survey", "recruitment.set_survey", "recruitment.send_survey", "recruitment.survey_open", "recruitment.survey_answer"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["recruitment.openings", "recruitment.opening", "recruitment.applicant", "recruitment.stages", "recruitment.sources", "recruitment.tags", "recruitment.degrees", "recruitment.pool"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+# The stages: applied, screening, interview, offer, hired and rejected.
+seeds = ["recruitment.stages"]
+i18n = ["en", "tr", "de"]
+# read: the openings, which anybody may see. write: an opening written, its
+# applicants added, read and moved — those who recruit, not staff. admin:
+# closing, hiring, the stages and how long an applicant is kept — managers
+# and the owner, the keeping the owner's alone.
+permissions = ["recruitment.read", "recruitment.write", "recruitment.admin"]
+
+# Interviews, on the month (spec 111). The title is the applicant's name,
+# so the action is for those who recruit.
+[[calendar]]
+action = "recruitment.calendar"
+label = "recruitment.calendar.interview"
+
+[[extends.nav]]
+surface = "recruitment.openings"
+label = "recruitment.nav.openings"
+group = "organisation"
+icon = "briefcase"
+order = 16
+
+[[extends.nav]]
+surface = "recruitment.stages"
+label = "recruitment.nav.stages"
+group = "system"
+icon = "list-checks"
+order = 74
+
+[[extends.nav]]
+surface = "recruitment.pool"
+label = "recruitment.nav.pool"
+group = "organisation"
+icon = "users"
+order = 17
+
+[[extends.nav]]
+surface = "recruitment.sources"
+label = "recruitment.nav.sources"
+group = "system"
+icon = "link"
+order = 75
+
+[[extends.nav]]
+surface = "recruitment.tags"
+label = "recruitment.nav.tags"
+group = "system"
+icon = "list-checks"
+order = 76
+
+[[extends.nav]]
+surface = "recruitment.degrees"
+label = "recruitment.nav.degrees"
+group = "system"
+icon = "book-open"
+order = 77
+
+# An applicant is a person (spec 030, spec 201): erased by request at once
+# through the platform's erasure, and by this module's nightly sweep once their
+# opening closed more than the keeping period ago. Survey responses and reply
+# bodies go with them, as do their ordinary attachments and the address and
+# words of their mails in the outbox. The rows stay for anonymous pipeline
+# counts; changing the link digest retires the old survey.
+[[personal]]
+table = "applicant"
+fields = ["name", "email", "phone", "notes", "reason", "cv", "expected_kurus", "offered_kurus", "survey_score", "survey_passed", "survey_answered_at"]
+
+[[personal]]
+table = "applicant_survey"
+of = "applicant"
+fields = ["sent_to", "link_hash", "answered_at", "score", "passed"]
+
+[[personal]]
+table = "applicant_reply"
+of = "applicant"
+fields = ["body"]
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's applicants and openings.
+legacy_tables = ["applicants", "job_positions"]
+# Its four rules (974 to 976, 1012) are not owed in this edition by the
+# rule list; the module keeps them anyway, each tested in tests/rules.rs:
+# a move from the stage read, an opening open when made and closed by an
+# act, and one workspace's never another's.
+held = []
+quantities = [
+  "job_opening.sought", "job_opening.hired", "job_opening.version",
+  "recruitment_stage.position", "recruitment_stage.version",
+  "applicant.version", "applicant.expected_kurus", "applicant.offered_kurus",
+  "recruitment_settings.keep_days", "recruitment_settings.version",
+  "applicant_skill.version", "applicant_skill.level",
+  "applicant_source.version", "applicant_tag.version", "applicant_degree.version",
+  "interview.version", "interview_rating.rating", "interview_rating.version",
+  "opening_survey.pass_score", "opening_survey.questions.*.points",
+  "opening_survey.version", "applicant_survey.score", "applicant_survey.version",
+  "applicant_survey.pass_asked", "applicant_survey.asked.*.points",
+  "applicant.survey_score",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): a survey or a reply mailed to
+# an applicant leaves the workspace. An agent under a lending is refused it
+# with `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["recruitment.send_survey", "recruitment.reply"]

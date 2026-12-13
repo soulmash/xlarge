@@ -1,0 +1,138 @@
+# Course results (spec 168): who is enrolled, who passed, who is late, and
+# how many accounts were skipped because they had no staff card. Assigning
+# is an administrator's. The lists can be empty, so the walk opens them
+# with nothing assigned.
+
+surface = "trainings.course_results"
+title = "trainings.title.course_results"
+profile = "full"
+
+[query]
+action = "trainings.course_results"
+key = "results"
+
+[[reads]]
+action = "trainings.assignments"
+key = "assignments"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "trainings.title.course_results"
+
+[[components]]
+id = "assign"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "clipboard-list"
+title = "trainings.action.assign"
+submit = "trainings.assign"
+submit_label = "trainings.action.assign"
+after = "screen:trainings.course_results"
+
+[[components]]
+id = "assign_course"
+type = "Field"
+parent = "assign"
+field = "course"
+label = "trainings.field.course"
+input = "record"
+from = "trainings.course"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "assign_target"
+type = "Field"
+parent = "assign"
+field = "target"
+label = "trainings.field.target"
+input = "text"
+example = "trainings.example.target"
+checks = ["required"]
+
+[[components]]
+id = "assign_due"
+type = "Field"
+parent = "assign"
+field = "dueOn"
+label = "trainings.field.due_on"
+input = "date"
+example = "trainings.example.due_on"
+checks = ["required"]
+
+[[components]]
+id = "assign_note"
+type = "Field"
+parent = "assign"
+field = "note"
+label = "trainings.field.note"
+input = "note"
+example = "trainings.example.note"
+
+[[components]]
+id = "assignments"
+type = "Table"
+parent = "root"
+rows = "/assignments"
+search = true
+# The row is the assignment. The results below are enrolments, not attempts.
+row_action = "screen:trainings.assignment_history"
+
+[[components.columns]]
+field = "code"
+label = "trainings.field.code"
+
+[[components.columns]]
+field = "title"
+label = "trainings.field.title"
+grow = true
+
+[[components.columns]]
+field = "target"
+label = "trainings.field.target"
+
+[[components.columns]]
+field = "dueOn"
+label = "trainings.field.due_on"
+
+[[components.columns]]
+field = "skipped"
+label = "trainings.field.skipped"
+format = "number"
+
+[[components]]
+id = "results"
+type = "Table"
+parent = "root"
+rows = "/results"
+search = true
+
+[[components.columns]]
+field = "code"
+label = "trainings.field.code"
+
+[[components.columns]]
+field = "name"
+label = "trainings.field.employee"
+
+[[components.columns]]
+field = "dueOn"
+label = "trainings.field.due_on"
+
+[[components.columns]]
+field = "passed"
+label = "trainings.field.passed"
+format = "flag"
+
+[[components.columns]]
+field = "late"
+label = "trainings.field.late"
+format = "flag"
+
+[[components.columns]]
+field = "score"
+label = "trainings.field.score"
+format = "number"

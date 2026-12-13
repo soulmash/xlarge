@@ -1,0 +1,72 @@
+# Redirects an admin manages (spec 197). 301, 302, 404 or 308.
+
+surface = "website.redirects"
+title = "website.title.redirects"
+profile = "full"
+
+[query]
+action = "website.redirects"
+key = "redirects"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "website.title.redirects"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/redirects"
+search = true
+
+[[components.columns]]
+field = "fromPath"
+label = "website.field.from_path"
+grow = true
+
+[[components.columns]]
+field = "toPath"
+label = "website.field.to_path"
+
+[[components.columns]]
+field = "code"
+label = "website.field.code"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+submit = "website.add_redirect"
+submit_label = "website.action.add_redirect"
+after = "screen:website.redirects"
+
+[[components]]
+id = "from_path"
+type = "Field"
+parent = "add"
+field = "fromPath"
+label = "website.field.from_path"
+input = "text"
+example = "/OLD"
+checks = ["required"]
+
+[[components]]
+id = "to_path"
+type = "Field"
+parent = "add"
+field = "toPath"
+label = "website.field.to_path"
+input = "text"
+example = "/NEW"
+checks = ["required"]
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "add"
+field = "code"
+label = "website.field.code"
+input = "choice"
+options = ["301", "302", "404", "308"]
+default = "301"

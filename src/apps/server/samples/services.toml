@@ -1,0 +1,26 @@
+# A demo sandbox's sample data for a services firm: its customers (spec 132): each step one of the
+# product's own actions, called as the visitor, the words in Turkish, English and
+# German. A step of a module the workspace has not got is left out.
+
+# turkish-on-purpose: sample data a visitor reads in Turkish, beside its English and its German.
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Marmara Danışmanlık", en = "Marmara Consulting", de = "Marmara Beratung" }, kind = "customer" }
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Bosphorus Teknoloji", en = "Bosphorus Technology", de = "Bosporus Technologie" }, kind = "customer" }
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Karadeniz Otelcilik", en = "Black Sea Hotels", de = "Schwarzmeer Hotels" }, kind = "customer" }
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Ahmet Yılmaz", en = "Ahmet Yılmaz", de = "Ahmet Yılmaz" }, kind = "customer" }
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Anadolu Tedarik Ltd.", en = "Anatolia Supply Ltd", de = "Anatolien Lieferungen GmbH" }, kind = "supplier" }
+[[step]]
+action = "products.create"
+context = { sku = "DANISMANLIK", name = { tr = "Danışmanlık saati", en = "Consulting hour", de = "Beratungsstunde" }, unit = "PCS" }
+[[step]]
+action = "products.create"
+context = { sku = "DENETIM", name = { tr = "Denetim paketi", en = "Audit package", de = "Prüfungspaket" }, unit = "PCS" }

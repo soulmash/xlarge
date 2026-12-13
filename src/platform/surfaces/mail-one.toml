@@ -1,0 +1,97 @@
+# One mail (spec 076): its words and where it stands. A draft is corrected, then
+# sent, here, at the version read; a mail given up or held back is sent again,
+# its address allowed again.
+
+surface = "mail.one"
+title = "mail.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "mail.one"
+key = "mail"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "mail.title.one"
+heading = "/mail/title"
+state = "/mail/state"
+enum_prefix = "mail.state."
+tones = { draft = "neutral", waiting = "info", sending = "info", sent = "success", given_up = "danger", held = "warning" }
+
+[[components]]
+id = "again"
+type = "Form"
+parent = "root"
+submit = "mail.again"
+submit_label = "mail.action.again"
+version = "/mail/version"
+after = "screen:mail.one"
+icon = "check"
+variant = "primary"
+when = "/mail/maySendAgain"
+
+[[components]]
+id = "correct"
+type = "Form"
+parent = "root"
+dialog = true
+title = "mail.action.correct"
+submit = "mail.correct"
+submit_label = "action.save"
+version = "/mail/version"
+after = "screen:mail.one"
+when = "/mail/isDraft"
+
+[[components]]
+id = "correct_address"
+type = "Field"
+parent = "correct"
+field = "address"
+label = "mail.field.address"
+input = "email"
+checks = ["email"]
+
+[[components]]
+id = "correct_subject"
+type = "Field"
+parent = "correct"
+field = "title"
+label = "mail.field.subject"
+input = "text"
+
+[[components]]
+id = "correct_body"
+type = "Field"
+parent = "correct"
+field = "body"
+label = "mail.field.body"
+input = "note"
+
+[[components]]
+id = "send"
+type = "Form"
+parent = "root"
+submit = "mail.send_draft"
+submit_label = "mail.action.send"
+version = "/mail/version"
+after = "screen:mail.one"
+icon = "check"
+variant = "primary"
+when = "/mail/isDraft"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/mail"
+rows = [
+  { field = "address", label = "mail.field.address" },
+  { field = "kind", label = "mail.field.kind", enum_prefix = "" },
+  { field = "attempts", label = "mail.field.attempts", format = "number" },
+  { field = "lastError", label = "mail.field.last_error", enum_prefix = "" },
+  { field = "createdAt", label = "mail.field.created_at", format = "datetime" },
+  { field = "sentAt", label = "mail.field.sent_at", format = "datetime" },
+  { field = "body", label = "mail.field.body" },
+]

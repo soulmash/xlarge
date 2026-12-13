@@ -1,0 +1,21 @@
++++
+id = "identity.people"
+module = "identity"
+lang = "tr"
+title = "Kişileri davet etmek ve roller"
+screens = ["identity.people", "identity.invite"]
+asks = ["yeni kullanıcı nasıl eklenir", "operatör ile personel rolü arasındaki fark", "davet ettiğim kişi hâlâ davetli görünüyor"]
++++
+**Kişiler** ekranı çalışma alanına girebilen herkesi, rolünü ve durumunu gösterir. Sahip ve yöneticiler yeni kişileri buradan davet eder.
+
+## Nasıl yapılır
+1. Menüde **Sistem** grubundan **Kişiler**'i açın ve **Davet et** düğmesine basın.
+2. Kişinin **E-posta** adresini, **Ad**ını ve **Rol**ünü yazıp **Davet et** deyin.
+3. Davet edilen kişi e-posta adresine gelen kodla ilk kez girdiğinde durumu **Davetli**'den **Etkin**'e geçer.
+
+## Bilmeniz gerekenler
+- Roller: **Sahip** her şeyi yapar; **Yönetici** işi yürütür ve kişi davet eder ama çalışma alanının sahibi değildir; **Operatör** ve **Muhasebe** işlerini yapar, kişileri görür ama değiştiremez; **Personel** yalnız bakar.
+- Yalnız bir sahip başka birini sahip yapabilir.
+- Bir kişinin rolü değişince açık oturumları kapanır; yeni rolüyle yeniden girer.
+- Durumu **Kapalı** olan biri giremez; hatırlatma postası ve tarayıcı bildirimi almaz.
+- Son sahip, rolü düşürülemez ve kapatılamaz.

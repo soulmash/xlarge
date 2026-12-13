@@ -1,0 +1,330 @@
+//! The real providers, through rig, against a stand-in for the network (spec
+//! 033): an OpenAI-compatible model in the building and Anthropic's API in a
+//! cloud, each answered as the provider would, so the adapter's requests and
+//! its reading of the answers are tested without a call leaving this machine.
+//! A provider is called only at the address the workspace chose, or the one
+//! the operator allowed; the key goes only there; and no log line holds the
+//! words of either side.
+
+use std::sync::{Arc, LazyLock, Mutex};
+
+use xlarge_platform::agents::provider::Provider;
+use xlarge_platform::agents::turn::{self, Outcome};
+use xlarge_platform::agents::{self, LocalModel, Settings, Shape};
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, TenantId};
+use xlarge_platform::egress::{self, Answer, Egress, Outgoing};
+use xlarge_platform::error::Result;
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::lending;
+use xlarge_platform::manifest::LendsDecl;
+use xlarge_platform::registry::{ActionDef, ActionKind, Registry};
+use xlarge_platform::second_step::Key;
+use xlarge_platform::tenant::{self, NewTenant};
+
+type Future<T> = futures::future::BoxFuture<'static, Result<T>>;
+
+/// One call that reached the stand-in: where it went, the headers it carried,
+/// and its body.
+type Called = (String, Vec<(String, String)>, serde_json::Value);
+
+/// Every call that reached the stand-in.
+static CALLED: LazyLock<Mutex<Vec<Called>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+
+const ASKED: &str = "find quietly-asked-person-7k";
+const SAID: &str = "quietly-said-words-4r";
+/// The provider key, drawn for this run.
+static KEY: LazyLock<String> =
+    LazyLock::new(|| format!("sk-ant-{}", xlarge_platform::ids::new_id()));
+
+/// What a provider answers: a tool call the first time, and once it has been
+/// sent what the tool answered, words.
+fn answered(outgoing: &Outgoing) -> Answer {
+    let body: serde_json::Value = serde_json::from_slice(&outgoing.body).expect("JSON sent");
+    CALLED.lock().expect("calls").push((
+        outgoing.url.clone(),
+        outgoing.headers.clone(),
+        body.clone(),
+    ));
+    let text = body.to_string();
+    let reply = if outgoing.url.ends_with("/chat/completions") {
+        if text.contains("\"role\":\"tool\"") {
+            serde_json::json!({
+                "id": "chatcmpl-2", "object": "chat.completion", "created": 1, "model": "qwen",
+                "choices": [{ "index": 0, "finish_reason": "stop",
+                    "message": { "role": "assistant", "content": SAID } }],
+                "usage": { "prompt_tokens": 40, "completion_tokens": 6, "total_tokens": 46 }
+            })
+        } else {
+            serde_json::json!({
+                "id": "chatcmpl-1", "object": "chat.completion", "created": 1, "model": "qwen",
+                "choices": [{ "index": 0, "finish_reason": "tool_calls",
+                    "message": { "role": "assistant", "content": null, "tool_calls": [{
+                        "id": "call_one", "type": "function",
+                        "function": { "name": "book__find", "arguments": "{\"words\":\"Mira\"}" }
+                    }] } }],
+                "usage": { "prompt_tokens": 30, "completion_tokens": 9, "total_tokens": 39 }
+            })
+        }
+    } else if outgoing.url.ends_with("/v1/messages") {
+        if text.contains("\"tool_result\"") {
+            serde_json::json!({
+                "id": "msg_2", "type": "message", "role": "assistant", "model": "claude",
+                "content": [{ "type": "text", "text": SAID }],
+                "stop_reason": "end_turn", "stop_sequence": null,
+                "usage": { "input_tokens": 40, "output_tokens": 6 }
+            })
+        } else {
+            serde_json::json!({
+                "id": "msg_1", "type": "message", "role": "assistant", "model": "claude",
+                "content": [{ "type": "tool_use", "id": "toolu_one", "name": "book__find",
+                    "input": { "words": "Mira" } }],
+                "stop_reason": "tool_use", "stop_sequence": null,
+                "usage": { "input_tokens": 30, "output_tokens": 9 }
+            })
+        }
+    } else {
+        panic!("a provider was called somewhere else: {}", outgoing.url);
+    };
+    Answer {
+        status: 200,
+        body: reply.to_string().into_bytes(),
+    }
+}
+
+fn configured() {
+    agents::configure(Settings {
+        sealing: Some(Arc::new(Key::generate())),
+        cloud_closed: false,
+        local: vec![LocalModel {
+            name: "in-the-building".into(),
+            base_url: "http://ollama.internal:11434/v1".into(),
+            shape: Shape::Openai,
+        }],
+        company: None,
+    });
+    let resolve: egress::Resolve = Arc::new(|_host: String| -> Future<Vec<std::net::IpAddr>> {
+        Box::pin(async { Ok(vec!["93.184.216.34".parse().expect("an address")]) })
+    });
+    let send: egress::Deliver = Arc::new(|outgoing: Outgoing| -> Future<Answer> {
+        Box::pin(async move { Ok(answered(&outgoing)) })
+    });
+    egress::stand_in_for_this_process(Egress::stand_in(resolve, send));
+    // Every line this process logs, from every test in it: a scoped
+    // subscriber misses the lines of a callsite another thread reached first.
+    // Everything, at TRACE, but what the server never logs
+    // (`agents::NEVER_LOGGED`), as the server's own filter has it.
+    use tracing_subscriber::layer::SubscriberExt;
+    let mut targets =
+        tracing_subscriber::filter::Targets::new().with_default(tracing::Level::TRACE);
+    for target in agents::NEVER_LOGGED {
+        targets = targets.with_target(target, tracing_subscriber::filter::LevelFilter::OFF);
+    }
+    let _ = tracing::subscriber::set_global_default(
+        tracing_subscriber::registry()
+            .with(
+                tracing_subscriber::fmt::layer()
+                    .with_ansi(false)
+                    .with_writer(|| Lines(LOGGED.clone())),
+            )
+            .with(targets),
+    );
+}
+
+/// Everything this process logged.
+static LOGGED: LazyLock<Arc<Mutex<Vec<u8>>>> = LazyLock::new(|| Arc::new(Mutex::new(Vec::new())));
+
+fn book() -> Vec<ActionDef> {
+    vec![ActionDef {
+        name: "book.find",
+        permission: "book.read",
+        kind: ActionKind::Read,
+        confirm: false,
+        script_safe: true,
+        summary: "The people in the book whose name has these words",
+        personal: &[],
+        handler: |_, _| {
+            Box::pin(async { Ok(serde_json::json!({ "items": [{ "id": "book:one" }] })) })
+        },
+    }]
+}
+
+async fn ready() -> Result<(Ctx, Registry)> {
+    configured();
+    let db = Db::in_memory().await?;
+    tenant::create(
+        &db,
+        NewTenant {
+            key: "acme".into(),
+            name: "Acme".into(),
+            timezone: None,
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await?;
+    xlarge_platform::entitlement::grant(&db, "acme", "book", None, None).await?;
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    identity::migrate(&handle).await?;
+    identity::create_user(
+        &handle,
+        NewUser {
+            email: "owner@example.com".into(),
+            name: "Owner".into(),
+            role: Role::Owner,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    let grant = identity::sign_in(&handle, "owner@example.com", "a long enough password").await?;
+    let owner = Ctx::open(&db, &Store::in_memory(), "acme", &grant.token).await?;
+    let mut registry = Registry::new();
+    registry.add(agents::definitions())?;
+    registry.add(lending::definitions())?;
+    registry.add(book())?;
+    registry.lendable(
+        "book",
+        &[],
+        &[LendsDecl {
+            name: "book.helper".into(),
+            summary: "Find people in the book".into(),
+            actions: vec!["book.find".into()],
+            rate: 60,
+            days: 30,
+        }],
+    )?;
+    registry
+        .call(
+            &owner,
+            "agents.lend",
+            serde_json::json!({ "rights": "book.helper" }),
+        )
+        .await?;
+    Ok((owner, registry))
+}
+
+fn calls_to(prefix: &str) -> Vec<Called> {
+    CALLED
+        .lock()
+        .expect("calls")
+        .iter()
+        .filter(|(url, _, _)| url.starts_with(prefix))
+        .cloned()
+        .collect()
+}
+
+/// A model in the building, OpenAI-compatible: called at the operator's
+/// address and under it, its tool call read as the action it names, and the
+/// tool's answer sent back as the answer to that call.
+#[tokio::test]
+async fn a_local_model_is_asked_at_the_operator_s_address() -> Result<()> {
+    let (owner, registry) = ready().await?;
+    registry
+        .call(
+            &owner,
+            "agents.set_model",
+            serde_json::json!({ "place": "local", "endpoint": "in-the-building", "model": "qwen" }),
+        )
+        .await?;
+    let provider: Box<dyn Provider> = agents::provider_for(owner.handle()).await?;
+    let answered = turn::ask(&registry, &owner, provider.as_ref(), ASKED, "book.helper").await?;
+    assert_eq!(answered.words.as_deref(), Some(SAID));
+    assert_eq!(answered.steps.len(), 1);
+    assert_eq!(answered.steps[0].action, "book.find");
+    assert!(matches!(answered.steps[0].outcome, Outcome::Done { .. }));
+
+    let calls = calls_to("http://ollama.internal:11434/v1/");
+    assert_eq!(calls.len(), 2, "two turns, at the operator's address");
+    for (url, _, _) in &calls {
+        assert_eq!(url, "http://ollama.internal:11434/v1/chat/completions");
+    }
+    let (_, _, first) = &calls[0];
+    assert_eq!(first["model"], "qwen");
+    // The first request is the fixed set. `book.find` is not on it; the
+    // script calls it anyway, which still runs (spec 193: an unloaded action
+    // is not refused).
+    let names: Vec<&str> = first["tools"]
+        .as_array()
+        .expect("tools")
+        .iter()
+        .filter_map(|tool| tool["function"]["name"].as_str())
+        .collect();
+    assert_eq!(names, ["screen__open", "tools__load"]);
+    let (_, _, second) = &calls[1];
+    let tool_message = second["messages"]
+        .as_array()
+        .expect("messages")
+        .iter()
+        .find(|message| message["role"] == "tool")
+        .expect("the tool's answer sent back");
+    assert_eq!(tool_message["tool_call_id"], "call_one");
+    assert!(
+        tool_message["content"].to_string().contains("records"),
+        "blind: told it was done and how many records: {tool_message}"
+    );
+    assert!(
+        !second.to_string().contains("book:one"),
+        "no value at blind"
+    );
+    Ok(())
+}
+
+/// A cloud provider (Anthropic's API) is called only at the address the
+/// owner chose, with the workspace's key there and nowhere else; and no log
+/// line holds the person's words, the model's or the key.
+#[tokio::test]
+async fn a_cloud_provider_is_called_only_where_the_owner_chose_and_logs_no_words() -> Result<()> {
+    let (owner, registry) = ready().await?;
+    registry
+        .call(
+            &owner,
+            "agents.set_model",
+            serde_json::json!({
+                "place": "cloud", "shape": "anthropic", "model": "claude",
+                "endpoint": "https://models.example.com", "apiKey": KEY.as_str(),
+            }),
+        )
+        .await?;
+    let provider = agents::provider_for(owner.handle()).await?;
+    let answered = turn::ask(&registry, &owner, provider.as_ref(), ASKED, "book.helper").await?;
+    assert_eq!(answered.words.as_deref(), Some(SAID));
+    assert_eq!(answered.steps[0].action, "book.find");
+
+    let calls = calls_to("https://models.example.com");
+    assert_eq!(calls.len(), 2);
+    for (url, headers, _) in &calls {
+        assert_eq!(url, "https://models.example.com/v1/messages");
+        assert!(
+            headers
+                .iter()
+                .any(|(name, value)| name == "x-api-key" && value == KEY.as_str()),
+            "the key, to the provider: {headers:?}"
+        );
+    }
+    let (_, _, second) = &calls[1];
+    assert!(
+        second.to_string().contains("toolu_one"),
+        "the answer names its call"
+    );
+
+    let logs = String::from_utf8(LOGGED.lock().expect("logs").clone()).expect("text");
+    assert!(logs.contains("a model was called"), "{logs}");
+    for words in [ASKED, SAID, KEY.as_str(), "Mira"] {
+        let lines: Vec<&str> = logs.lines().filter(|line| line.contains(words)).collect();
+        assert!(lines.is_empty(), "{words} in the log: {lines:#?}");
+    }
+    Ok(())
+}
+
+struct Lines(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Lines {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().expect("logs").extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}

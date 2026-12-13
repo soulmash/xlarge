@@ -1,0 +1,70 @@
+key = "esign"
+name = "Electronic signatures"
+group = "quality"
+edition = "community"
+schema_version = 3
+# A report is signed through the report source a host wires (`reports`,
+# spec 207 step 3.2), so this module depends on no vertical.
+depends_on = []
+uses = []
+
+[extends]
+schema = []
+actions = [
+  "esign.list",
+  "esign.get",
+  "esign.generate_key",
+  "esign.public_key",
+  "esign.sign",
+  "esign.grant",
+  "esign.revoke",
+  "esign.rights",
+  "esign.verify",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = ["esign.list", "esign.one", "esign.rights"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the signatures. sign: the person's own. admin: the key and the matrix.
+# public: the verification and the published key, with no session.
+permissions = ["esign.read", "esign.sign", "esign.admin", "esign.public"]
+
+# Signatures are quality records: who approved which document, with which
+# meaning (spec 098). It sat under a vertical's heading in the commercial tier
+# until it joined the core (spec 207 step 3.B).
+[[extends.nav]]
+surface = "esign.list"
+label = "esign.nav.signatures"
+group = "quality"
+icon = "key"
+order = 74
+
+[publishes]
+fields = []
+
+[invariants]
+# The signature, the key and the matrix are this module's. Nothing is
+# written onto a report.
+legacy_tables = []
+held = []
+# How many times signing was refused in a row, for the fifteen-minute lock.
+quantities = ["signing_lock.failures"]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): every write is a signature,
+# or a key or right to make one. An agent under a lending is refused each with
+# `agent.needs_the_person`, a script is never granted one, and the boot test
+# fails if a write of this module is left out.
+[gates]
+legal = [
+  "esign.generate_key",
+  "esign.sign",
+  "esign.grant",
+  "esign.revoke",
+]

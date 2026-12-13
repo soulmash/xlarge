@@ -1,0 +1,66 @@
+# What has been loaded, and what is waiting to be.
+#
+# A row leads to its own screen, where the rows that did not go in are listed
+# and where the loading is pressed.
+
+surface = "imports.jobs"
+title = "imports.title.jobs"
+profile = "full"
+
+[query]
+action = "imports.list"
+key = "imports"
+page_size = 20
+
+[[components]]
+id = "root"
+type = "Card"
+title = "imports.title.jobs"
+
+[[components]]
+id = "new"
+type = "Button"
+parent = "root"
+label = "imports.action.new"
+action = "screen:imports.new"
+variant = "primary"
+
+# Or the rows themselves, pasted from a spreadsheet (spec 010).
+[[components]]
+id = "paste"
+type = "Button"
+parent = "root"
+label = "imports.action.paste"
+action = "screen:imports.paste"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/imports"
+search = true
+row_action = "screen:imports.job"
+
+[[components.columns]]
+field = "fileName"
+label = "imports.field.file"
+grow = true
+
+[[components.columns]]
+field = "waiting"
+label = "imports.field.waiting"
+format = "number"
+
+[[components.columns]]
+field = "done"
+label = "imports.field.done"
+format = "number"
+
+[[components.columns]]
+field = "failed"
+label = "imports.field.failed"
+format = "number"
+
+[[components.columns]]
+field = "ignoredColumns"
+label = "imports.field.ignored_columns"

@@ -1,0 +1,171 @@
+# The jobs (spec 110): newest first, by state, kind and person, searched by
+# number and title, the overdue ones banded; a new one written here, and one
+# opened.
+
+surface = "work_orders.list"
+title = "work_orders.title.list"
+profile = "full"
+
+[query]
+action = "work_orders.list"
+key = "jobs"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "work_orders.title.list"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "work_orders.action.create"
+submit = "work_orders.create"
+submit_label = "work_orders.action.create"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "work_orders.field.title"
+input = "text"
+example = "work_orders.example.title"
+checks = ["required"]
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "create"
+field = "kind"
+label = "work_orders.field.kind"
+input = "choice"
+options = ["general", "test", "calibration", "inspection"]
+option_prefix = "work_orders.kind."
+default = "general"
+checks = ["required"]
+
+[[components]]
+id = "priority"
+type = "Field"
+parent = "create"
+field = "priority"
+label = "work_orders.field.priority"
+input = "choice"
+options = ["low", "normal", "high", "urgent"]
+option_prefix = "work_orders.priority."
+default = "normal"
+
+[[components]]
+id = "due"
+type = "Field"
+parent = "create"
+field = "dueOn"
+label = "work_orders.field.due_on"
+input = "date"
+example = "work_orders.example.due_on"
+
+[[components]]
+id = "person"
+type = "Field"
+parent = "create"
+field = "person"
+label = "work_orders.field.person"
+input = "record"
+from = "work_orders.people"
+show = "email"
+value = "email"
+
+[[components]]
+id = "instrument"
+type = "Field"
+parent = "create"
+field = "instrument"
+label = "work_orders.field.instrument"
+input = "record"
+from = "equipment.list"
+show = "code"
+value = "id"
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "create"
+field = "description"
+label = "work_orders.field.description"
+input = "note"
+draft = true
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "work_orders.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "work_orders.field.state"
+input = "choice"
+options = ["all", "open", "in_progress", "waiting", "closed", "cancelled"]
+option_prefix = "work_orders.state."
+default = "all"
+
+[[components]]
+id = "of_kind"
+type = "Field"
+parent = "filter"
+field = "kind"
+label = "work_orders.field.kind"
+input = "choice"
+options = ["all", "general", "test", "calibration", "inspection"]
+option_prefix = "work_orders.kind."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/jobs"
+search = true
+row_action = "screen:work_orders.order"
+
+[[components.columns]]
+field = "code"
+label = "work_orders.field.code"
+
+[[components.columns]]
+field = "title"
+label = "work_orders.field.title"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "work_orders.field.kind"
+enum_prefix = "work_orders.kind."
+
+[[components.columns]]
+field = "priority"
+label = "work_orders.field.priority"
+enum_prefix = "work_orders.priority."
+
+[[components.columns]]
+field = "due_on"
+label = "work_orders.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "who"
+label = "work_orders.field.people"
+
+[[components.columns]]
+field = "standing"
+label = "work_orders.field.state"
+enum_prefix = "work_orders.state."
+tones = { overdue = "danger", open = "info", in_progress = "warning", waiting = "warning", closed = "success", cancelled = "neutral" }

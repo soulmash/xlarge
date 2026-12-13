@@ -1,0 +1,139 @@
+# One nonconformity (spec 022): what went wrong and where it came from,
+# corrected while it is open; under investigation, then closed with what was
+# done, or cancelled with why — each step from the state on the screen.
+
+surface = "quality.nonconformity"
+title = "quality.title.nonconformity"
+profile = "full"
+about = "id"
+
+[query]
+action = "quality.nonconformity"
+key = "nonconformity"
+
+# Its conversation (spec 077): whoever may read this nonconformity's history talks
+# on it here, and the people they name are told.
+[[reads]]
+action = "talk.on"
+key = "talk"
+about = "id"
+with = { kind = "nonconformity" }
+page_size = 20
+
+[[reads]]
+action = "talk.about"
+key = "talk_about"
+about = "id"
+with = { kind = "nonconformity" }
+
+[[components]]
+id = "root"
+type = "Card"
+title = "quality.title.nonconformity"
+heading = "/nonconformity/title"
+subtitle = "/nonconformity/number"
+
+[[components]]
+id = "investigate"
+type = "Button"
+parent = "root"
+label = "quality.action.investigate"
+variant = "primary"
+action = "quality.investigate"
+version = "/nonconformity/version"
+when = "/nonconformity/open"
+after = "screen:quality.nonconformity"
+icon = "search"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/nonconformity"
+update = "quality.update_nonconformity"
+unless = "/nonconformity/done"
+rows = [
+  { field = "number", label = "quality.field.number" },
+  { field = "state", label = "quality.field.state", enum_prefix = "quality.nonconformity_state." },
+  { field = "source", label = "quality.field.source", enum_prefix = "quality.source." },
+  { field = "from_incident_number", label = "quality.field.from_incident" },
+  { field = "title", label = "quality.field.title", edit = { input = "text", example = "quality.example.nonconformity_title" } },
+  { field = "description", label = "quality.field.description", edit = { input = "note", example = "quality.example.description" } },
+  { field = "severity", label = "quality.field.severity", enum_prefix = "quality.severity.", edit = { input = "choice", options = ["minor", "major", "critical"], option_prefix = "quality.severity." } },
+  { field = "owner", label = "quality.field.owner", edit = { input = "record", from = "quality.people", show = "email", value = "email" } },
+  { field = "created_at", label = "quality.field.created_at", format = "datetime" },
+]
+
+[[components]]
+id = "as_done"
+type = "Detail"
+parent = "root"
+record = "/nonconformity"
+when = "/nonconformity/done"
+rows = [
+  { field = "number", label = "quality.field.number" },
+  { field = "state", label = "quality.field.state", enum_prefix = "quality.nonconformity_state." },
+  { field = "source", label = "quality.field.source", enum_prefix = "quality.source." },
+  { field = "severity", label = "quality.field.severity", enum_prefix = "quality.severity." },
+  { field = "owner", label = "quality.field.owner" },
+  { field = "closing_note", label = "quality.field.closing_note" },
+  { field = "closed_at", label = "quality.field.closed_at", format = "datetime" },
+]
+
+[[components]]
+id = "close"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "quality.action.close_nonconformity"
+submit = "quality.close_nonconformity"
+submit_label = "quality.action.close_nonconformity"
+version = "/nonconformity/version"
+unless = "/nonconformity/done"
+after = "screen:quality.nonconformity"
+
+[[components]]
+id = "outcome"
+type = "Field"
+parent = "close"
+field = "state"
+label = "quality.field.outcome"
+input = "choice"
+options = ["closed", "cancelled"]
+option_prefix = "quality.nonconformity_state."
+default = "closed"
+
+[[components]]
+id = "closing_note"
+type = "Field"
+parent = "close"
+field = "closingNote"
+label = "quality.field.closing_note"
+input = "note"
+example = "quality.example.closing_note"
+checks = ["required"]
+
+# Where enterprise qms hangs "open a CAPA" (ADR 0027, spec 100). Empty in community.
+[[components]]
+id = "capa"
+type = "Card"
+parent = "root"
+plain = true
+slot = "capa"
+
+[[components]]
+id = "talk_card"
+type = "Card"
+parent = "root"
+title = "talk.title"
+
+[[components]]
+id = "talk"
+type = "Conversation"
+parent = "talk_card"
+rows = "/talk"
+around = "/talk_about"
+kind = "nonconformity"
+screen = "quality.nonconformity"
+called = "/nonconformity/title"

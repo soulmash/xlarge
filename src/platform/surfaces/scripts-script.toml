@@ -1,0 +1,144 @@
+# One script: its versions, a draft against the approved text, its runs,
+# approval, a run by hand, and an event it listens to (spec 135, 136).
+
+surface = "scripts.script"
+title = "scripts.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "scripts.script"
+key = "script"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "scripts.title.one"
+heading = "/script/script/name"
+
+[[components]]
+id = "reading"
+type = "Detail"
+parent = "root"
+record = "/script"
+rows = [
+  { field = "text", label = "scripts.field.text" },
+  { field = "grants", label = "scripts.field.grants" },
+]
+
+[[components]]
+id = "approve"
+type = "Button"
+parent = "root"
+label = "scripts.action.approve"
+action = "scripts.approve"
+digest = "/script/digest"
+after = "screen:scripts.script"
+icon = "check"
+
+[[components]]
+id = "run"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "cpu"
+title = "scripts.title.run"
+submit = "scripts.run"
+submit_label = "scripts.action.run"
+
+[[components]]
+id = "input"
+type = "Field"
+parent = "run"
+field = "input"
+label = "scripts.field.input"
+input = "note"
+example = "scripts.example.input"
+
+[[components]]
+id = "subscribe"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "bell"
+title = "scripts.title.subscribe"
+submit = "scripts.subscribe"
+submit_label = "scripts.action.subscribe"
+
+[[components]]
+id = "event"
+type = "Field"
+parent = "subscribe"
+field = "event"
+label = "scripts.field.event"
+input = "text"
+example = "scripts.example.event"
+checks = ["required"]
+
+[[components]]
+id = "edit"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "scripts.title.edit"
+submit = "scripts.edit"
+submit_label = "scripts.action.edit"
+after = "screen:scripts.script"
+
+[[components]]
+id = "edit_text"
+type = "Field"
+parent = "edit"
+field = "text"
+label = "scripts.field.text"
+input = "note"
+checks = ["required"]
+
+[[components]]
+id = "edit_grants"
+type = "Field"
+parent = "edit"
+field = "grants"
+label = "scripts.field.grants"
+input = "note"
+
+[[components]]
+id = "versions"
+type = "Table"
+parent = "root"
+rows = "/script/versions"
+title = "scripts.title.versions"
+
+[[components.columns]]
+field = "n"
+label = "scripts.field.n"
+
+[[components.columns]]
+field = "status"
+label = "scripts.field.status"
+enum_prefix = "scripts.status."
+
+[[components.columns]]
+field = "digest"
+label = "scripts.field.digest"
+
+[[components]]
+id = "runs"
+type = "Table"
+parent = "root"
+rows = "/script/runs"
+title = "scripts.title.runs"
+
+[[components.columns]]
+field = "ended"
+label = "scripts.field.ended"
+enum_prefix = "scripts.ended."
+
+[[components.columns]]
+field = "who"
+label = "scripts.field.who"
+
+[[components.columns]]
+field = "elapsedMs"
+label = "scripts.field.elapsed"

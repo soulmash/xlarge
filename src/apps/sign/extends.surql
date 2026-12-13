@@ -1,0 +1,2 @@
+-- This module adds no column to another module's table.
+-- The report shows the signature through the marks slot.

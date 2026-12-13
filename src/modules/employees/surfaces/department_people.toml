@@ -1,0 +1,87 @@
+# A department's head and its people, hung in the department's own screen
+# (ADR 0025, spec 009). The cards are this module's, so this module reads them:
+# the department's screen asks for nothing it does not own.
+#
+# Everybody who may read the directory sees who heads the department and who
+# is in it, through the directory's allow-list; an owner or a manager names
+# the head, and a row leads them to the person's card.
+
+surface = "employees.department_people"
+title = "employees.title.department_people"
+fills = "departments.department#people"
+
+# Who heads it: the card and its name, or neither.
+[[reads]]
+action = "employees.head_of"
+key = "head"
+about = "inDepartment"
+
+# Who is in it, as the directory shows them.
+[[reads]]
+action = "employees.directory"
+key = "people"
+about = "inDepartment"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "head"
+type = "Detail"
+parent = "root"
+record = "/head"
+rows = [
+  { field = "head_name", label = "employees.field.head" },
+]
+
+# The head is one of the people here, or anybody else on the staff; nobody
+# takes the headship away.
+[[components]]
+id = "name_head"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "employees.action.name_head"
+submit = "employees.name_head"
+submit_label = "employees.action.name_head"
+after = "screen:departments.department"
+
+[[components]]
+id = "head_picked"
+type = "Field"
+parent = "name_head"
+field = "head"
+label = "employees.field.head"
+input = "record"
+from = "employees.directory"
+show = "name"
+value = "id"
+
+[[components]]
+id = "people"
+type = "Table"
+parent = "root"
+rows = "/people"
+row_action = "screen:employees.card"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "employees.field.name"
+grow = true
+
+[[components.columns]]
+field = "position"
+label = "employees.field.position"
+
+[[components.columns]]
+field = "manager"
+label = "employees.field.manager"
+
+[[components.columns]]
+field = "phone"
+label = "employees.field.phone"

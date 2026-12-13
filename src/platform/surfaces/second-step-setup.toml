@@ -1,0 +1,52 @@
+# Setting an authenticator app up (spec 031), once, for an account that has
+# none: the QR code an app scans and the link it holds, then the first code
+# the app shows, which is what keeps the app. An account that has an app is
+# never shown this; only the operator's command takes one away.
+
+surface = "auth.second-step-setup"
+title = "auth.title.second_step_setup"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "auth.title.second_step_setup"
+
+[[components]]
+id = "what"
+type = "Text"
+parent = "root"
+code = "auth.text.second_step_setup"
+
+[[components]]
+id = "qr"
+type = "QrCode"
+parent = "root"
+src = "/setup/qr"
+link = "/setup/link"
+label = "auth.field.second_step_qr"
+
+[[components]]
+id = "enter"
+type = "Form"
+parent = "root"
+submit = "auth.second_step"
+submit_label = "auth.action.second_step_set_up"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "enter"
+field = "code"
+label = "auth.field.second_step_first_code"
+input = "text"
+autofill = "one-time-code"
+example = "123456"
+checks = ["required"]
+
+[[components]]
+id = "again"
+type = "Button"
+parent = "root"
+label = "auth.action.start_again"
+action = "screen:auth.sign-in"

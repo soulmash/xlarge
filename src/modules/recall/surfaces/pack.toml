@@ -1,0 +1,36 @@
+# One traceability pack (spec 108). The link is kept seven days, then the
+# files go. The token itself stays off this screen: it is long, and a phone
+# cannot fit an unbroken line of it.
+surface = "recall.pack"
+title = "recall.title.pack"
+profile = "full"
+about = "id"
+
+[query]
+action = "recall.pack"
+key = "pack"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "recall.title.pack"
+heading = "/pack/code"
+subtitle = "/pack/lotCode"
+
+[[components]]
+id = "kept"
+type = "Text"
+parent = "root"
+code = "recall.text.link"
+
+[[components]]
+id = "facts"
+type = "Detail"
+parent = "root"
+record = "/pack"
+rows = [
+  { field = "code", label = "recall.field.code" },
+  { field = "lotCode", label = "recall.field.lot" },
+  { field = "state", label = "recall.field.state", enum_prefix = "recall.state." },
+  { field = "until", label = "recall.field.until", format = "datetime" },
+]

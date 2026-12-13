@@ -1,0 +1,54 @@
+# One booking (spec 034): what it holds and for whom, whether its instrument
+# has stopped since, and cancelling it at the version this screen read. A
+# booker somebody else cancelled for is told.
+
+surface = "equipment.booking"
+title = "equipment.title.booking"
+profile = "full"
+about = "id"
+
+[query]
+action = "equipment.booking"
+key = "booking"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "equipment.title.booking"
+heading = "/booking/purpose"
+subtitle = "/booking/equipment"
+state = "/booking/state"
+enum_prefix = "equipment.booking_state."
+tones = { booked = "success", cancelled = "neutral" }
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "equipment.action.cancel_booking"
+action = "equipment.cancel_booking"
+version = "/booking/version"
+when = "/booking/live"
+after = "screen:equipment.booking"
+icon = "ban"
+
+[[components]]
+id = "stopped"
+type = "Text"
+parent = "root"
+code = "equipment.text.booking_out_of_service"
+when = "/booking/outOfService"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/booking"
+rows = [
+  { field = "equipment_name", label = "equipment.field.name" },
+  { field = "starts_at", label = "equipment.field.starts_at", format = "datetime" },
+  { field = "ends_at", label = "equipment.field.ends_at", format = "datetime" },
+  { field = "booked_by_name", label = "equipment.field.booked_by" },
+  { field = "note", label = "equipment.field.note" },
+  { field = "cancelled_at", label = "equipment.field.cancelled_at", format = "datetime" },
+]

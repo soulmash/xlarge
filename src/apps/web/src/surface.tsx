@@ -1,0 +1,1395 @@
+// A surface: the messages for one screen, and the state that belongs to the
+// browser rather than the server.
+//
+// Typing stays here. The server hears about a form only when it is submitted,
+// and then only as an action name and its data. This is the difference between
+// a screen that feels local and one that waits for a round trip per keystroke.
+//
+// The host holds whichever screen arrived last. Opening another screen is an
+// action like any other, so navigation needs no router and no route table: the
+// previous system required two manual edits per screen with nothing checking
+// that they agreed.
+
+import { createMemo, createSignal } from "solid-js";
+import { Errored, Show, type JSX } from "@solidjs/web";
+import { Page, type RenderContext, type Section } from "./renderer";
+import { Icon } from "./icons";
+import {
+  atPath,
+  BACK,
+  CATALOG_ID,
+  FOLLOW,
+  MORE,
+  PERIOD,
+  PROTOCOL_VERSION,
+  askedBody,
+  errorOf,
+  fromWire,
+  type AppError,
+  type ClientMessage,
+  type Component,
+  type ServerMessage,
+  type WireComponent,
+} from "./protocol";
+import { language, loadScreenWords, t } from "./i18n";
+import { headers, setToken, token } from "./session";
+import { describe } from "./workspace";
+import { toServer } from "./door";
+import { isRead, request } from "./request";
+import { PosOffline } from "./pos-offline";
+import {
+  answerKept,
+  attemptOf,
+  intentHolder,
+  intentSlot,
+  isRepeated,
+  payloadOf,
+  withRetryKey,
+  type Attempt,
+} from "./write-key";
+import { newKey } from "./pos-queue";
+import { runPasskey } from "./passkey";
+
+/** One in-flight stored-card charge. A second click of the same form sends
+ *  the same key, so the charge is taken once. Cleared when that charge is
+ *  answered, so a later charge of the same card is a new one. */
+const chargeKeys = new Map<string, string>();
+
+function chargeSlot(context: unknown): string {
+  const row = (context ?? {}) as Record<string, unknown>;
+  return `${String(row.card ?? "")}\0${String(row.amountKurus ?? "")}`;
+}
+
+function keyForCharge(context: unknown): string {
+  const slot = chargeSlot(context);
+  const have = chargeKeys.get(slot);
+  if (have) return have;
+  const key = newKey();
+  chargeKeys.set(slot, key);
+  return key;
+}
+
+/** The screen a stranger is shown. It is a surface like any other; the server
+ *  builds it, and it is the only one that needs no session. */
+const SIGN_IN = "screen:auth.sign-in";
+
+/** The door's own screens: signing in, with a password or a code, and the
+ *  second step. A person never goes back to one of them. */
+const DOOR_SCREENS = new Set([
+  SIGN_IN,
+  "screen:auth.sign-in-with-code",
+  "screen:auth.second-step",
+  "screen:auth.second-step-setup",
+]);
+
+/** Where a stranger is met: the product's own front screen when the server
+ *  names one with its "no session" (spec 029), else the door. Never the front
+ *  screen again when that screen is what was refused, so nobody is sent round
+ *  in a circle. */
+function wayIn(body: unknown, asked: string): string {
+  // The address that asks for the door opens the door: where a product's own
+  // front page sends somebody who wants to sign in.
+  if (askedForTheDoor()) return SIGN_IN;
+  const front = (body as AppError | null)?.params?.front;
+  const screen = typeof front === "string" && front ? `screen:${front}` : null;
+  return screen && screen !== asked ? screen : SIGN_IN;
+}
+
+/** Whether the address asks for the door itself: `/#sign-in`. */
+function askedForTheDoor(): boolean {
+  return window.location.hash === "#sign-in";
+}
+
+/** The product's own page a stranger is sent to (Yerly's spec 027), when the
+ *  server names one and it is a path on this client's own server; never one
+ *  a browser would take to another site. */
+function frontPage(body: unknown): string | null {
+  const page = (body as AppError | null)?.params?.frontPage;
+  return typeof page === "string" && /^\/(?![\/\\])[^\s\\]*$/.test(page) ? page : null;
+}
+
+/** What marks a button's action as a file to take away (the catalog's
+ *  `EXPORT`): `export:repair.label?shape=label`. */
+const EXPORT = "export:";
+
+/** Where a tab keeps a single sign-on's sealed flow while it is at the
+ *  provider (spec 074); `main.tsx` reads it back at `/sso`. */
+export const SIGN_IN_FLOW = "xlarge.sign-in-flow";
+
+/** A picker's page: the largest the server hands out (`page::MAX_LIMIT`), which
+ *  is what the screen's own picker was filled with. */
+const PICKER_PAGE = 200;
+
+/** What the shell wants to hear about. The surface knows when somebody has
+ *  just signed in; the shell knows what has to start when they do. */
+export type SurfaceEvents = {
+  signedIn?: () => void;
+  /** The server stopped honouring the session: revoked, run out, or ended
+   *  somewhere else. Everything drawn for that person goes with it. */
+  signedOut?: () => void;
+  /** An action went through: the bell listens for its own (`notify.*`), so a
+   *  notice marked read on a page does not go on ringing in the bar. */
+  acted?: (action: string) => void;
+};
+
+/** What an action says it did, in the reader's words (spec 008). */
+export type Told = { code: string; params?: Record<string, string> };
+
+/**
+ * @param home Where this client opens, asked for rather than held: the menu
+ *   arrives from the server and the first screen is whatever it put first, so
+ *   this is read at the moment it is needed rather than at module load. It used
+ *   to be a string, and the string was one module's screen name.
+ * @param section The menu entry the screen on display belongs to, for its
+ *   header's icon and colour; the shell works it out from the menu.
+ */
+/** How long a follow stream that ended waits before it is opened again. */
+const FOLLOW_AGAIN_AFTER_MS = 5000;
+
+export function createSurface(
+  home: () => string,
+  events: SurfaceEvents = {},
+  section: () => Section | null = () => null,
+  /** A panel beside the main screen. It does not write history and does not
+   *  listen for back, so three of them do not fight the main screen's step. */
+  quiet = false,
+) {
+  const [surfaceId, setSurfaceId] = createSignal<string | null>(null);
+  const [components, setComponents] = createSignal<Component[]>([]);
+  const [model, setModel] = createSignal<unknown>({});
+  const [draft, setDraftState] = createSignal<Record<string, unknown>>({});
+  /** The dialog a filled open asked to show, once its screen is the one on
+   *  display. Empty while the person opened a dialog themselves. */
+  const [openedDialog, setOpenedDialog] = createSignal<string | null>(null);
+  /** The component a guide is ringing. The ring focuses it and does not press it. */
+  const [highlight, setHighlight] = createSignal<string | null>(null);
+  /** Display names for draft record fields the picker has not loaded. */
+  const [draftNames, setDraftNames] = createSignal<Record<string, string>>({});
+  const [errors, setErrors] = createSignal<Record<string, AppError>>({});
+  // A refusal the server did not pin to a field belongs to the whole screen.
+  // Without this it lands nowhere and the person is left looking at a form that
+  // simply did not do anything, which is the worst kind of failure there is.
+  const [notice, setNotice] = createSignal<AppError | null>(null);
+  /** A list search that failed, by the rows' key. The first page stays; this
+   *  is why, so the empty state is not read as "nothing matched". */
+  const [faults, setFaults] = createSignal<Record<string, AppError>>({});
+  /** What was typed into each list's search box, by the rows' key. It lives
+   *  here rather than in the table because the screen is drawn again when its
+   *  answer arrives: a table drawn again with its own empty signal emptied the
+   *  box, and the words a person typed while the answer was on its way were
+   *  gone. A search still inside the typing pause is asked on the way out; the
+   *  words stay here so the box shows them when it is drawn again. */
+  const [searched, setSearched] = createSignal<Record<string, string>>({});
+  const [told, setTold] = createSignal<Told | null>(null);
+  /** The last record an action answered with, for a form that shows part of
+   *  its answer once (`answer = "<field>"`): a portal link, which is never
+   *  shown again. Forgotten when another screen is opened. */
+  const [answer, setAnswer] = createSignal<Record<string, unknown> | null>(null);
+  // Something this screen is waiting for: a file on its way up. Cleared with
+  // the screen, because a half-finished upload belongs to the screen that
+  // asked for it and to no other.
+  const [busy, setBusy] = createSignal(false);
+
+  // The id of the surface being drawn, kept outside the signal as well.
+  // A2UI sends three messages for one screen, and the ones after the first ask
+  // "is this the screen on display?" — a question this code used to put to the
+  // signal it had just written. Solid 2 batches, so the answer was the previous
+  // screen and every component was dropped on the floor.
+  // Same for the components and the model: `updateComponents` merges into what
+  // is already there, and reading that back from a signal written a moment ago
+  // gave the previous screen's components — so a form kept the field before it.
+  // What the screen now on the display was opened about: the context the
+  // `screen:` dispatch carried. A table row leads to a screen by sending its
+  // own id, and a button on that screen has to act on the same thing without
+  // asking the person to name it a second time.
+  let about: unknown = {};
+  /** What the drawing on screen was opened about, as it was then, so a read
+   *  of the same screen keeps what was typed into its lists and another record
+   *  starts clean. */
+  let drawnAbout = "";
+  /** Whether the screen being drawn now was chosen from the palette. Its
+   *  words are the search a person chose, so they replace a list's older
+   *  typing even when the screen and the about are the same; a plain reread
+   *  is not a palette open and keeps the words. */
+  let openedFromPalette = false;
+  let drawing: string | null = null;
+  let drawn: Component[] = [];
+  /** The surface's components as they arrived, merged by id: `drawn` is made
+   *  from all of them at once, since a child's parent is named on the parent
+   *  (A2UI 1.0, spec 208) and may have arrived in an earlier message. */
+  let arrived: WireComponent[] = [];
+  /** A filled open, held until its screen arrives. The screen's own message
+   *  clears the draft, so the values are put back when that screen is the
+   *  one being drawn. A later, different screen drops them. */
+  type HeldOpen = {
+    screen: string;
+    dialog?: string;
+    draft?: Record<string, string>;
+    names?: Record<string, string>;
+  };
+  let heldOpen: HeldOpen | null = null;
+  let heldApplied = false;
+
+  function bare(id: string): string {
+    return id.startsWith("screen:") ? id.slice("screen:".length) : id;
+  }
+
+  function dropHeld(): void {
+    heldOpen = null;
+    heldApplied = false;
+    setOpenedDialog(null);
+    setDraftNames({});
+    setDraftState({});
+  }
+
+  function holdOpen(open: {
+    screen: string;
+    dialog?: string;
+    draft?: Record<string, string>;
+    draftNames?: Record<string, string>;
+  }): void {
+    heldApplied = false;
+    heldOpen = {
+      screen: open.screen,
+      dialog: open.dialog,
+      draft: open.draft,
+      names: open.draftNames,
+    };
+  }
+
+  function placeHeld(shown: string): void {
+    const held = heldOpen;
+    if (!held) {
+      setOpenedDialog(null);
+      return;
+    }
+    if (bare(shown) !== bare(held.screen)) {
+      setOpenedDialog(null);
+      if (heldApplied) dropHeld();
+      return;
+    }
+    setDraftState({ ...(held.draft ?? {}) });
+    setDraftNames({ ...(held.names ?? {}) });
+    setOpenedDialog(held.dialog ?? null);
+    heldApplied = true;
+  }
+
+  // The browser's history: one entry for every screen a person opens (spec
+  // 078), so the phone's back button and the browser's go back a screen
+  // instead of leaving the app. The entry is the history's own state — the
+  // screen and what it is about — and the address stays as it is. Going back
+  // reads the screen again from the server, as opening it does.
+  type Step = { xlarge: 1; screen: string; about: unknown };
+  /** The next screen takes the place of the entry rather than adding one: the
+   *  first after the page opens or a person signs in, so back from it leaves
+   *  the app, which is what an app's shell expects of its first screen. */
+  let replaceNext = true;
+  /** A screen opened because the history moved, which is written nowhere. */
+  let fromHistory = false;
+  /** Screens the person opened, refreshes aside. An action still being saved
+   *  does not follow its next screen once this has moved: they have gone
+   *  somewhere, and that next screen would be drawn over the one they went to. */
+  let opened = 0;
+  function remember(screen: string, context: unknown): void {
+    // The door is not a step: nobody goes back to a sign-in form. Its screens
+    // alone, by name: every `auth.` screen was left out until spec 080, so
+    // back from a session went past My account and out of the app.
+    // A panel is not a step either: one undo belongs to the shell.
+    if (quiet || fromHistory || DOOR_SCREENS.has(screen)) return;
+    const step: Step = { xlarge: 1, screen, about: context ?? {} };
+    const now = window.history.state as Partial<Step> | null;
+    try {
+      if (replaceNext || now?.xlarge !== 1) {
+        window.history.replaceState(step, "");
+      } else if (now.screen !== screen || JSON.stringify(now.about ?? {}) !== JSON.stringify(step.about)) {
+        window.history.pushState(step, "");
+      }
+    } catch {
+      // A state the browser will not keep is no step; the screen is open.
+    }
+    replaceNext = false;
+  }
+  /** Tell the server this screen opened, once it is already drawn. No token
+   *  means there is nobody to count. The response is ignored, including a
+   *  failure: the screen stays as it is and no notice is set (spec 153). */
+  function noteOpen(screen: string): void {
+    if (!token()) return;
+    const payload: ClientMessage = {
+      version: PROTOCOL_VERSION,
+      action: {
+        name: "shell.opened",
+        surfaceId: surfaceId() ?? "",
+        sourceComponentId: "",
+        timestamp: new Date().toISOString(),
+        context: { screen },
+      },
+    };
+    void request(toServer("/api/v1/action"), {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify(payload),
+    }).catch(() => null);
+  }
+  if (!quiet) {
+    window.addEventListener("popstate", (event) => {
+      const step = event.state as Partial<Step> | null;
+      if (step?.xlarge !== 1 || typeof step.screen !== "string") return;
+      fromHistory = true;
+      void dispatch(step.screen, step.about).finally(() => {
+        fromHistory = false;
+      });
+    });
+  }
+
+  /** Show a dialog on the screen already open. A guide step that only moves
+   *  the ring uses this, so the draft the person typed is not replaced. */
+  function showDialog(dialog: string | null): void {
+    setOpenedDialog(dialog);
+  }
+  let bound: unknown = {};
+
+  /** Apply one server message. A2UI names each one by its key. */
+  function apply(message: ServerMessage): void {
+    if ("createSurface" in message) {
+      // The surface arrives empty; what is on it follows in its own message.
+      // Read again because its record changed (spec 032), the same screen
+      // keeps what the person was typing into it and what it said to them.
+      const wasDrawn = surfaceId();
+      const aboutNow = JSON.stringify(about ?? {});
+      // A list's search box belongs to the list it was typed into. Another
+      // screen, or the same one about another record, starts with an empty
+      // box; reading this screen again keeps the words, which is what a person
+      // typing while the answer is on its way has just written. A palette open
+      // starts clean too, even on the same screen and about: the words it was
+      // opened with are the ones it must show.
+      if (
+        openedFromPalette ||
+        message.createSurface.surfaceId !== wasDrawn ||
+        aboutNow !== drawnAbout
+      ) {
+        setSearched({});
+      }
+      drawnAbout = aboutNow;
+      const same = applyingRefresh && message.createSurface.surfaceId === surfaceId();
+      drawing = message.createSurface.surfaceId;
+      drawn = [];
+      arrived = [];
+      bound = {};
+      if (message.createSurface.surfaceId !== surfaceId()) setAnswer(null);
+      setSurfaceId(message.createSurface.surfaceId);
+      if (same) return;
+      setComponents([]);
+      setModel({});
+      setDraftState({});
+      setErrors({});
+      setFaults({});
+      setBusy(false);
+      placeHeld(message.createSurface.surfaceId);
+      return;
+    }
+    if ("updateComponents" in message) {
+      const update = message.updateComponents;
+      if (update.surfaceId !== (drawing ?? surfaceId())) return;
+      const byId = new Map(arrived.map((c) => [c.id, c]));
+      for (const next of update.components) byId.set(next.id, next);
+      arrived = [...byId.values()];
+      drawn = fromWire(arrived);
+      setComponents(drawn);
+      return;
+    }
+    if ("updateDataModel" in message) {
+      const update = message.updateDataModel;
+      if (update.surfaceId !== (drawing ?? surfaceId())) return;
+      // A path of "/" is the whole model, which is how a screen arrives.
+      bound =
+        update.path === "/" || update.path === ""
+          ? (update.value ?? {})
+          : writeAt(bound, update.path, update.value);
+      setModel(bound as Record<string, unknown>);
+      return;
+    }
+    if ("deleteSurface" in message) {
+      if (message.deleteSurface.surfaceId !== (drawing ?? surfaceId())) return;
+      drawing = null;
+      drawn = [];
+      arrived = [];
+      bound = {};
+      setSurfaceId(null);
+      setComponents([]);
+      setModel({});
+      setFaults({});
+    }
+  }
+
+  /** Where to go once there is a session again, when it is somewhere the
+   *  person had asked for, and what about. Nothing means home, read after the
+   *  menu has arrived rather than before. A program asking for a person's
+   *  consent (spec 036) is about one request, and lands on it after sign-in. */
+  let pending: { screen: string; about?: unknown } | null = null;
+
+  /** Keys for writes this surface has not seen answered yet (spec 032). */
+  const intents = intentHolder();
+
+  /** The headers for one send. A read carries none: the door ignores a key
+   *  on a read, and a write draws one only for its own intent. */
+  function retryHeaders(
+    action: string,
+    from: string | undefined,
+    context: unknown,
+    lang?: string,
+  ): { headers: Record<string, string>; finish: (attempt: Attempt) => void } {
+    const base = headers(lang);
+    if (isRead(action)) return { headers: base, finish: () => {} };
+    const slot = intentSlot(action, from);
+    const payload = payloadOf(context ?? {});
+    const key = intents.key(slot, payload);
+    return {
+      headers: withRetryKey(base, key),
+      finish: (attempt) => intents.settle(slot, payload, attempt),
+    };
+  }
+
+  /** Send an action, then follow wherever the screen said to go next.
+   *  Answers whether it went through: false when it was refused, whether on a
+   *  field, on the screen or at the door. */
+  async function dispatch(
+    action: string,
+    context?: unknown,
+    after?: string,
+    from?: string,
+    fromPalette = false,
+  ): Promise<boolean> {
+    // Every screen asked for is numbered, and a refresh is known by its own
+    // number rather than by a flag: a person who pressed back while their
+    // screen was being read again is going somewhere, not refreshing.
+    const turn = action.startsWith("screen:") ? ++screenTurn : 0;
+    const asRefresh = turn !== 0 && turn === refreshTurn;
+    if (turn !== 0 && !asRefresh) opened += 1;
+    // Where the person was when this action started. A screen opened while it
+    // was being saved — back, a row, the menu — moves `opened`.
+    const generation = opened;
+    if (!asRefresh) {
+      setErrors({});
+      setNotice(null);
+      setTold(null);
+    }
+    if (action === "auth.passkey_register" || action === "auth.passkey_start") {
+      return runPasskey(action, context, after, from, {
+        ask,
+        send: dispatch,
+        tell: (error) => setNotice(error),
+      });
+    }
+    // A file to take away is not a message to send: the browser asks the
+    // export route for it and saves what comes back.
+    if (action.startsWith(EXPORT)) {
+      return download(action, context);
+    }
+    // Going to the door is leaving. A screen sends a person here when their
+    // session has just ended, as choosing a password does, and the door drawn
+    // inside the shell of a session that no longer exists would be a lie.
+    if (action === SIGN_IN) events.signedOut?.();
+    // The words of the screen about to be drawn, never of one that is not
+    // opened (spec 170). A dictionary that does not answer leaves what is
+    // already here rather than keeping the screen shut.
+    if (action.startsWith("screen:")) {
+      try {
+        await loadScreenWords(action);
+      } catch {
+        // The screen is still asked for; a label it has no word for shows its
+        // code, which is what the client does with any word it was not given.
+      }
+    }
+    // What A2UI describes: a version and an action, with the component that was
+    // pressed and the moment it happened.
+    // A form marked `once` is one write. The same key goes with every click
+    // until the server accepts it. The action's name stays on the server;
+    // this only reads the flag the surface drew.
+    const once = drawn.some((component) => {
+      const props = component.properties;
+      return (
+        component.componentType === "Form" &&
+        props?.submit === action &&
+        props?.once === true
+      );
+    });
+    let sent: unknown = context ?? {};
+    if (once) {
+      const key = keyForCharge(context);
+      sent = {
+        ...((context ?? {}) as Record<string, unknown>),
+        idempotencyKey: key,
+      };
+    }
+    const payload: ClientMessage = {
+      version: PROTOCOL_VERSION,
+      action: {
+        name: action,
+        surfaceId: surfaceId() ?? "",
+        sourceComponentId: from ?? "",
+        timestamp: new Date().toISOString(),
+        context: sent,
+      },
+    };
+    const retry = retryHeaders(action, from, context ?? {});
+    const read = await askedBody(() =>
+      request(toServer("/api/v1/action"), {
+        method: "POST",
+        headers: retry.headers,
+        body: JSON.stringify(payload),
+      }),
+    );
+    if ("failed" in read) {
+      // The answer never arrived. The same press sends the same key.
+      retry.finish("uncertain");
+      setNotice({ code: read.failed });
+      return false;
+    }
+    const { response, body } = read;
+    retry.finish(response.ok ? "landed" : attemptOf(response.status));
+
+    // No session, or one the server no longer honours. Whatever was being
+    // asked for is remembered, so that signing in lands where the person was
+    // going rather than on a home page they did not ask for.
+    //
+    // A refusal at the door is not that. Answering a wrong password by showing
+    // the sign-in screen again would wipe the very message that says what went
+    // wrong, which is how a person ends up clicking a button that appears to do
+    // nothing at all.
+    const atTheDoor = action === SIGN_IN || action.startsWith("auth.") || action === wayIn(body, "");
+    if (response.status === 401 && !atTheDoor) {
+      // The token alone was dropped before, and the sign-in form was drawn
+      // inside the previous person's menu, e-mail address and bell, for
+      // whoever sat down next.
+      setToken(null);
+      events.signedOut?.();
+      // Home is not somewhere they asked for: they were sent there. Remembering
+      // it would pin the destination to the screen this client guessed at
+      // before the server had said which one is first.
+      if (action.startsWith("screen:") && action !== home()) pending = { screen: action, about: context };
+      // A product with a page of its own meets a stranger there, unless the
+      // address asks for the door; the page leads back with `/#sign-in`.
+      const page = frontPage(body);
+      if (page && !askedForTheDoor()) {
+        window.location.replace(page);
+        return false;
+      }
+      await dispatch(wayIn(body, action));
+      return false;
+    }
+
+    if (!response.ok) {
+      const error = body as AppError;
+      // Being told "you may not" is not an error to apologise for in small red
+      // text: it is a screen, with what to do about it.
+      if (response.status === 403 && action.startsWith("screen:")) {
+        for (const message of refusal(error)) apply(message);
+        return false;
+      }
+      // A refusal lands on the field that caused it when that field has a box
+      // on this screen, and on the screen itself when it has not.
+      //
+      // Only a `Field` of that name reads `errors()`, and the server names
+      // fields no screen has a box for: `unit` and `qty` from inside an
+      // approval, `version` on anything stale, `plan`, `reason`, `user`. Those
+      // refusals used to be written into a signal nobody read — no mark, no
+      // sentence, no notice — and the person was left pressing a button that
+      // did nothing at all.
+      const named = error.field;
+      if (
+        named !== undefined &&
+        drawn.some(
+          (component) =>
+            component.componentType === "Field" && component.properties?.field === named,
+        )
+      ) {
+        setErrors({ [named]: error });
+      } else {
+        setNotice(error);
+      }
+      return false;
+    }
+
+    if (once) chargeKeys.delete(chargeSlot(context));
+
+    // A screen answers with messages; a record answers with itself.
+    if (Array.isArray(body)) {
+      // A screen asked for before another one was is not drawn over it: a
+      // refresh of the sample still on its way when the person pressed back
+      // drew the sample again on top of the list they went back to.
+      if (turn !== 0 && turn !== screenTurn) return false;
+      // And this is what that screen is about, until another one is opened.
+      // Set here rather than before the request, so a refused screen does not
+      // leave the last one's subject behind for the next button to act on.
+      about = action.startsWith("screen:") ? (context ?? {}) : about;
+      applyingRefresh = asRefresh;
+      openedFromPalette = fromPalette;
+      try {
+        for (const message of body as ServerMessage[]) apply(message);
+      } finally {
+        applyingRefresh = false;
+        openedFromPalette = false;
+      }
+      followIfAsked();
+      // A screen opened is a step back to; one read again because its record
+      // changed is the same step (spec 078).
+      if (action.startsWith("screen:") && !asRefresh) {
+        remember(action, context);
+        // The count is written after the screen is open. A failed write is
+        // dropped: it does not set a notice and it does not stop the screen
+        // (spec 153).
+        noteOpen(action);
+      }
+      return true;
+    }
+
+    // A write sent again after it had already landed (spec 032). The door
+    // kept the id, not the first answer. A session's secret was that answer,
+    // so it cannot be finished from here; the next press is a new intent.
+    if (isRepeated(body)) {
+      const record = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+      setAnswer(record);
+      events.acted?.(action);
+      if (!answerKept(action)) {
+        setNotice({ code: "shell.failed" });
+        return false;
+      }
+      if (opened === generation) {
+        if (after === BACK) {
+          window.history.back();
+        } else if (after) {
+          const onwards =
+            after.startsWith("screen:") && typeof about === "object" && about !== null
+              ? (about as Record<string, unknown>)
+              : undefined;
+          await dispatch(after, onwards);
+        } else {
+          await again();
+        }
+      }
+      return true;
+    }
+    // A sign-in that waits for its second step (spec 031) answers with a
+    // token that can take that step and nothing else, and the screen to take
+    // it on: the app's code, or setting the app up. Nothing of the shell is
+    // asked for with it.
+    // An action that did its work and has nothing to say answers `null`
+    // (taking a delegation back). Reading `.token` on that threw, and the
+    // screen named in `after` never opened.
+    const answered = typeof body === "object" && body !== null ? (body as { token?: unknown; next?: unknown }) : {};
+    const granted = answered.token;
+    const waiting = answered.next;
+    if (typeof granted === "string" && typeof waiting === "string") {
+      setToken(granted);
+      await dispatch(`screen:${waiting}`);
+      return true;
+    }
+    // A session answers with a token. The client keeps it and goes on to
+    // whatever it was trying to reach.
+    if (typeof granted === "string") {
+      setToken(granted);
+      // The shell is drawn from what the server says this person may see, so it
+      // is asked for before the screen they were going to.
+      await describe();
+      // The bell and anything else that needs a session start now, not at the
+      // next reload. Before this, a person who signed in heard nothing until
+      // they refreshed the page.
+      events.signedIn?.();
+      const going = pending;
+      pending = null;
+      replaceNext = true;
+      await (going ? dispatch(going.screen, going.about) : dispatch(home()));
+      return true;
+    }
+
+    // A record, kept for a form that shows part of its answer once.
+    const record = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+    setAnswer(record);
+    events.acted?.(action);
+    // What the action says it did, shown once the next screen is up.
+    const said = record.said as Told | undefined;
+    // A program's own address, with its answer in it (spec 036): the person
+    // agreed or refused, and the browser goes back to the program that asked.
+    // Only `https`, or a program on this machine; the address is not kept.
+    if (record.away === true && typeof record.secretLink === "string") {
+      if (/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/])/.test(record.secretLink)) {
+        // A single sign-on (spec 074): this tab keeps the sign-in's sealed
+        // flow until the provider sends it back, and only this tab can
+        // finish it. Without the storage there is no way back, so no going.
+        if (typeof record.signInFlow === "string") {
+          try {
+            window.sessionStorage.setItem(SIGN_IN_FLOW, record.signInFlow);
+          } catch {
+            setNotice({ code: "auth.single_sign_on_refused" });
+            return false;
+          }
+        }
+        window.location.assign(record.secretLink);
+      }
+      return true;
+    }
+    // Where the action itself says to go next (spec 008): a notice opened
+    // goes to what it points at, which no screen can know in advance, so it
+    // wins over the screen's own `after`. Not when the person has already
+    // opened another screen: back from a kind of business, pressed while
+    // applying it was still being saved, was painted over by the kind again.
+    if (opened === generation) {
+      const next = record.next as { screen?: unknown; about?: unknown } | undefined;
+      if (next && typeof next.screen === "string" && next.screen.startsWith("screen:")) {
+        await dispatch(next.screen, next.about ?? undefined);
+      } else if (after === BACK) {
+        // Back to the screen this one was opened from (spec 080), which the
+        // history opens again, read afresh (spec 078).
+        window.history.back();
+      } else if (after) {
+        // Where the screen says to go afterwards — and, when that is a screen,
+        // about the same thing this one was about. Booking a sample in for a
+        // test lands back on that sample's tests; without this the `after`
+        // arrived with no subject at all and a screen that is about one record
+        // refused itself the moment somebody saved on it.
+        const onwards =
+          after.startsWith("screen:") && typeof about === "object" && about !== null
+            ? (about as Record<string, unknown>)
+            : undefined;
+        await dispatch(after, onwards);
+      }
+    }
+    if (said && typeof said.code === "string") setTold(said);
+    return true;
+  }
+
+  /**
+   * A screen taken away as a file: `export:<screen>?shape=<shape>`.
+   *
+   * The same route a person could type, with the session's own token, in the
+   * language they are reading, about the record this screen is about. Saved
+   * under the name the server gave it. A refusal lands where any other one
+   * does, as a notice on the screen: a download that silently did nothing is a
+   * button that looks broken.
+   */
+  async function download(action: string, context: unknown): Promise<boolean> {
+    const [screen, query = ""] = action.slice(EXPORT.length).split("?");
+    const asked = new URLSearchParams(query);
+    asked.set("language", language());
+    const subject = (context as { id?: unknown } | null | undefined)?.id;
+    if (typeof subject === "string") asked.set("about", subject);
+    // A screen read for a period is taken away for the period on display
+    // (spec 038): the one it was opened for, or the one it opens on.
+    const held = atPath(bound, `/${PERIOD}`) as { preset?: unknown; from?: unknown; to?: unknown } | undefined;
+    if (held && typeof held.preset === "string") {
+      asked.set("period", held.preset);
+      if (held.preset === "between" && typeof held.from === "string" && typeof held.to === "string") {
+        asked.set("from", held.from);
+        asked.set("to", held.to);
+      }
+    }
+    const response = await fetch(toServer(`/api/v1/export/${screen}?${asked}`), { headers: headers() });
+    if (!response.ok) {
+      setNotice((await response.json()) as AppError);
+      return false;
+    }
+    const named = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = named?.[1] ?? `${screen}.pdf`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(link.href);
+    return true;
+  }
+
+  /**
+   * A file from the person's machine, put where the product keeps files.
+   *
+   * The bytes go through `POST /api/v1/files`, which is the same door
+   * `files.attach` guards, and what comes back — and what the form then sends —
+   * is the attachment's id. A video goes to `POST /api/v1/media`, whose limit
+   * is its own, so a PDF stays on the ordinary one (spec 168). A screen never
+   * carries bytes: a save refused for some other reason costs nothing to
+   * repeat, and the file is already in the store rather than in a form
+   * somebody has to fill in again.
+   */
+  async function upload(file: File, retention: string): Promise<string> {
+    const type = file.type.toLowerCase();
+    const name = file.name.toLowerCase();
+    const video =
+      type === "video/mp4" ||
+      type === "video/webm" ||
+      name.endsWith(".mp4") ||
+      name.endsWith(".webm");
+    const response = await fetch(video ? toServer("/api/v1/media") : toServer("/api/v1/files"), {
+      method: "POST",
+      headers: {
+        ...headers(),
+        // The file's own type, not the JSON `headers()` carries by default.
+        "content-type": file.type || "application/octet-stream",
+        // A header cannot carry a Turkish letter, so the name travels
+        // percent-encoded, which is what the server decodes.
+        "x-file-name": encodeURIComponent(file.name),
+        "x-file-retention": retention,
+      },
+      body: file,
+    });
+    const body = (await response.json()) as { id?: unknown } & AppError;
+    if (!response.ok) throw body;
+    return String(body.id);
+  }
+
+  /** Where a list stopped: the action that fills it, what that action was
+   *  asked, and the server's cursor. */
+  type Stopped = { action: string; input?: Record<string, unknown>; cursor: string };
+  type Page = { rows?: unknown[]; nextCursor?: string | null };
+
+  /** The lists whose next page is on its way, so a second click waits. */
+  const fetching = new Set<string>();
+
+  /** The newest search asked of each picker. */
+  const searching = new Map<string, number>();
+
+  /**
+   * One page of a list, asked of its own action through the same door and the
+   * same permission check as everything else. `null` is a session that has
+   * ended, which has then been said. A failure is returned, not drawn: the
+   * caller keeps it only when this question is still the newest one.
+   */
+  async function askForPage(
+    action: string,
+    key: string,
+    context: Record<string, unknown>,
+  ): Promise<{ page: Page } | { error: AppError } | null> {
+    setNotice(null);
+    const payload: ClientMessage = {
+      version: PROTOCOL_VERSION,
+      action: {
+        name: action,
+        surfaceId: surfaceId() ?? "",
+        sourceComponentId: key,
+        timestamp: new Date().toISOString(),
+        context,
+      },
+    };
+    try {
+      const response = await request(toServer("/api/v1/action"), {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify(payload),
+      });
+      const body = await response.json();
+      if (response.status === 401) {
+        setToken(null);
+        events.signedOut?.();
+        await dispatch(wayIn(body, ""));
+        return null;
+      }
+      if (!response.ok) return { error: errorOf(body) };
+      return { page: body as Page };
+    } catch {
+      return { error: { code: "list.could_not_ask" } };
+    }
+  }
+
+  /** The rows under `key`, and where their list now stops — or that it does
+   *  not, which is what takes the "more" button away. */
+  function settle(key: string, rows: unknown[], stopped: Stopped | null): void {
+    let model = writeAt(bound, `/${key}`, rows);
+    const remaining = { ...((atPath(model, `/${MORE}`) as Record<string, unknown>) ?? {}) };
+    if (stopped) remaining[key] = stopped;
+    else delete remaining[key];
+    model = writeAt(model, `/${MORE}`, remaining);
+    bound = model;
+    setModel(bound as Record<string, unknown>);
+  }
+
+  /**
+   * The next page of the list whose rows sit under `key`, appended.
+   *
+   * The screen said which action filled the list, what it was asked with and
+   * where it stopped; this asks the same action for what comes after. Nothing
+   * here is a query: the cursor is the server's, handed back as it was given.
+   *
+   * A page arriving after the person has moved to another screen is dropped —
+   * appending it would put one list's rows into another. So is one arriving
+   * after a search replaced the rows it would follow. And a second click
+   * while a page is on its way does nothing, because two requests with the
+   * same cursor answer with the same rows, and appending both is a list that
+   * shows the same fifty rows twice.
+   */
+  async function more(key: string): Promise<void> {
+    const next = atPath(bound, `/${MORE}/${key}`) as Stopped | undefined;
+    if (!next || fetching.has(key)) return;
+    fetching.add(key);
+    const asked = drawing;
+    try {
+      const answer = await askForPage(next.action, key, {
+        ...(next.input ?? {}),
+        cursor: next.cursor,
+      });
+      if (drawing !== asked || atPath(bound, `/${MORE}/${key}`) !== next) return;
+      if (!answer) return;
+      if ("error" in answer) {
+        setNotice(answer.error);
+        return;
+      }
+      const page = answer.page;
+      const have = (atPath(bound, `/${key}`) as unknown[] | undefined) ?? [];
+      settle(
+        key,
+        [...have, ...(page.rows ?? [])],
+        page.nextCursor ? { ...next, cursor: page.nextCursor } : null,
+      );
+    } finally {
+      fetching.delete(key);
+    }
+  }
+
+  /**
+   * The picker filled from `action`, holding what somebody typed into it.
+   *
+   * A picker is one page of its list, so looking only through the rows already
+   * here would still leave the two-hundred-and-first product out of reach. The
+   * list's own action is asked with `query` instead — every list a picker reads
+   * answers it, and the server's tests say so — and the answer replaces the
+   * rows and says where *it* stopped, so "more" carries on inside the search.
+   * An empty box asks again with nothing typed: the list the screen came with.
+   *
+   * Answers can overtake one another, and typing `acm` asks three times. Only
+   * the newest question's answer is drawn.
+   */
+  async function search(action: string, typed: string, about?: Record<string, unknown>): Promise<void> {
+    const turn = (searching.get(action) ?? 0) + 1;
+    searching.set(action, turn);
+    const asked = drawing;
+    const text = typed.trim();
+    // What the screen's read of these rows was asked with, when a read filled
+    // them — the record they are about — and the largest page there is, as
+    // the screen's own picker was filled; the server clamps to it whatever is
+    // asked.
+    const input: Record<string, unknown> = { ...(about ?? {}), limit: PICKER_PAGE };
+    delete input.query;
+    if (text) input.query = text;
+    const answer = await askForPage(action, action, input);
+    if (drawing !== asked || searching.get(action) !== turn) return;
+    if (!answer) return;
+    if ("error" in answer) {
+      setNotice(answer.error);
+      return;
+    }
+    const page = answer.page;
+    settle(
+      action,
+      page.rows ?? [],
+      page.nextCursor ? { action, input, cursor: page.nextCursor } : null,
+    );
+  }
+
+  /**
+   * A value corrected where it is shown (spec 009): the one field, with the
+   * record's id and the version the screen read, sent to the action the detail
+   * names.
+   *
+   * When it goes through, the screen is read again rather than patched, so
+   * everything that shows the value — the heading, the history, a name read
+   * through a link — says the new one, and the next correction carries the
+   * new version. A refusal is handed back to the box instead of being put on
+   * the screen: it belongs beside the value that was refused, and the box
+   * stays open with what the person typed.
+   */
+  async function correct(action: string, context: Record<string, unknown>): Promise<AppError | null> {
+    setNotice(null);
+    setTold(null);
+    const retry = retryHeaders(action, "correct", context);
+    const payload: ClientMessage = {
+      version: PROTOCOL_VERSION,
+      action: {
+        name: action,
+        surfaceId: surfaceId() ?? "",
+        sourceComponentId: "",
+        timestamp: new Date().toISOString(),
+        context,
+      },
+    };
+    let settled = false;
+    try {
+      const response = await request(toServer("/api/v1/action"), {
+        method: "POST",
+        headers: retry.headers,
+        body: JSON.stringify(payload),
+      });
+      const body = await response.json();
+      retry.finish(response.ok ? "landed" : attemptOf(response.status));
+      settled = true;
+      if (response.status === 401) {
+        setToken(null);
+        events.signedOut?.();
+        await dispatch(SIGN_IN);
+        return null;
+      }
+      if (!response.ok) return body as AppError;
+      events.acted?.(action);
+      await again();
+      return null;
+    } finally {
+      if (!settled) retry.finish("uncertain");
+    }
+  }
+
+  /** An answer for a box rather than for the screen (spec 095): nothing
+   *  shown is read again. */
+  async function ask(
+    action: string,
+    context: Record<string, unknown>,
+    surface?: string | null,
+    lang?: string,
+  ): Promise<{ answer?: Record<string, unknown>; refused?: AppError }> {
+    const payload: ClientMessage = {
+      version: PROTOCOL_VERSION,
+      action: {
+        name: action,
+        surfaceId: surface === undefined ? (surfaceId() ?? "") : (surface ?? ""),
+        sourceComponentId: "",
+        timestamp: new Date().toISOString(),
+        context,
+      },
+    };
+    const retry = retryHeaders(action, "ask", context, lang);
+    try {
+      const response = await request(toServer("/api/v1/action"), {
+        method: "POST",
+        headers: retry.headers,
+        body: JSON.stringify(payload),
+      });
+      const body = (await response.json()) as Record<string, unknown>;
+      retry.finish(response.ok ? "landed" : attemptOf(response.status));
+      if (response.status === 401) {
+        setToken(null);
+        events.signedOut?.();
+        await dispatch(SIGN_IN);
+        return { refused: body as AppError };
+      }
+      return response.ok ? { answer: body } : { refused: body as AppError };
+    } catch {
+      retry.finish("uncertain");
+      return { refused: { code: "shell.failed" } as AppError };
+    }
+  }
+
+  /** The screen on display, read again about the same thing. */
+  async function again(): Promise<void> {
+    const shown = surfaceId();
+    if (shown) await dispatch(`screen:${shown}`, about);
+  }
+
+  // Following the record a screen is about (spec 032). One stream at a time,
+  // for the screen on display: another screen closes it.
+  let following: EventSource | null = null;
+  let followed: string | null = null;
+  /** What the screen last drawn saw of what it follows (spec 140). */
+  let followSeen: string | null = null;
+  /** A refresh is under way; another change asked for one more after it. */
+  let refreshing = false;
+  let refreshAgain = false;
+  /** The number of the newest screen asked for, and of the refresh's own. */
+  let screenTurn = 0;
+  let refreshTurn = 0;
+  /** A refresh's answer is being drawn: the screen keeps what was typed. */
+  let applyingRefresh = false;
+
+  /** Open, keep or close the follow stream for what the screen now says. */
+  function followIfAsked(): void {
+    const asked = atPath(bound, `/${FOLLOW}`) as
+      | { record?: unknown; read?: unknown; seen?: unknown }
+      | undefined;
+    const record = typeof asked?.record === "string" ? asked.record : null;
+    const read = typeof asked?.read === "string" ? asked.read : null;
+    const key = record && read ? `${read} ${record}` : null;
+    // Kept from every drawing, so a stream opened again compares with the
+    // screen as it now is.
+    followSeen = typeof asked?.seen === "string" ? asked.seen : null;
+    if (key === followed) return;
+    following?.close();
+    following = null;
+    followed = key;
+    if (record && read && key) void listenTo(record, read, key);
+  }
+
+  /** The stream itself, opened with a one-minute ticket as the bell is: a
+   *  session token never travels in an address. One that ends — a proxy that
+   *  dropped it, a laptop that slept, a ticket already spent — is opened again
+   *  with a new ticket a little later, while the screen still follows it. */
+  async function listenTo(record: string, read: string, key: string): Promise<void> {
+    const ticket = await request(toServer("/api/v1/action"), {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ surfaceId: "", action: "notify.ticket", context: {} }),
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+    if (followed !== key || following || typeof ticket?.ticket !== "string") return;
+    // What the screen saw goes with it: a change made before the stream was
+    // listening is told as its first event (spec 140).
+    const seen = followSeen ? `&seen=${encodeURIComponent(followSeen)}` : "";
+    const opened = new EventSource(
+      toServer(`/api/v1/follow?record=${encodeURIComponent(record)}&read=${encodeURIComponent(read)}`) +
+        `&ticket=${encodeURIComponent(ticket.ticket)}${seen}`,
+    );
+    following = opened;
+    opened.addEventListener("changed", () => void refresh());
+    opened.addEventListener("error", () => {
+      if (following !== opened) return;
+      opened.close();
+      following = null;
+      setTimeout(() => {
+        if (followed === key && !following) void listenTo(record, read, key);
+      }, FOLLOW_AGAIN_AFTER_MS);
+    });
+  }
+
+  /** The screen read again because its record changed: once at a time, and
+   *  once more if it changed again meanwhile, keeping what was being typed. */
+  async function refresh(): Promise<void> {
+    if (refreshing) {
+      refreshAgain = true;
+      return;
+    }
+    const shown = surfaceId();
+    if (!shown) return;
+    refreshing = true;
+    try {
+      do {
+        refreshAgain = false;
+        // The next number `dispatch` gives is this refresh's.
+        refreshTurn = screenTurn + 1;
+        await dispatch(`screen:${shown}`, about);
+      } while (refreshAgain && surfaceId() === shown);
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  /** The newest narrowing asked of each list on this screen. */
+  const narrowing = new Map<string, number>();
+
+  function clearFault(key: string): void {
+    setFaults((current) => {
+      if (!(key in current)) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }
+
+  /**
+   * The list whose rows sit under `key`, asked again the way the screen first
+   * asked it and narrowed by what was typed or filled in (spec 008).
+   *
+   * The same door as every other read, so a person is shown only what the
+   * list would show them. The answer replaces the rows and says where it
+   * stopped, so "more" goes on inside the narrowing. An answer overtaken by a
+   * newer question, or arriving after the person moved on, is dropped — a
+   * failure as much as a page, so an older timeout cannot cover a newer list.
+   * The next keystroke asks again and clears the failure as it goes.
+   */
+  async function narrow(key: string, action: string, input: Record<string, unknown>): Promise<void> {
+    const turn = (narrowing.get(key) ?? 0) + 1;
+    narrowing.set(key, turn);
+    clearFault(key);
+    const asked = drawing;
+    const answer = await askForPage(action, key, input);
+    if (drawing !== asked || narrowing.get(key) !== turn) return;
+    if (!answer) return;
+    if ("error" in answer) {
+      setFaults((current) => ({ ...current, [key]: answer.error }));
+      return;
+    }
+    const page = answer.page;
+    settle(key, page.rows ?? [], page.nextCursor ? { action, input, cursor: page.nextCursor } : null);
+  }
+
+  const ctx: RenderContext = {
+    model,
+    dispatch: (action, context, after) => void dispatch(action, context, after),
+    send: (action, context, after, from) => dispatch(action, context, after, from),
+    section,
+    about: () => about,
+    upload,
+    busy,
+    setBusy,
+    more: (key) => void more(key),
+    search: (action, typed, asked) => void search(action, typed, asked),
+    narrow: (key, action, input) => void narrow(key, action, input),
+    listFault: (key) => faults()[key] ?? null,
+    surface: () => surfaceId(),
+    searchText: (key) => searched()[key],
+    setSearchText: (key, text) => setSearched((current) => ({ ...current, [key]: text })),
+    correct,
+    ask,
+    tell: (error) => setNotice(error),
+    again: () => void again(),
+    find: (id) => components().find((component) => component.id === id),
+    draft,
+    setDraft: (field, value) => setDraftState({ ...draft(), [field]: value }),
+    openedDialog,
+    closeOpenedDialog: dropHeld,
+    highlight,
+    draftNames,
+    errors,
+    refuse: (refused) => {
+      setErrors(refused);
+      // A refusal that lands on a box takes the person there and says why.
+      // The box is marked by the drawing, so this asks for it after the mark
+      // is there (the accessibility audit).
+      queueMicrotask(() => {
+        const marked = Array.from(document.querySelectorAll<HTMLElement>('[aria-invalid="true"]'));
+        (marked.find((element) => element.offsetParent !== null) ?? marked[0])?.focus();
+      });
+    },
+    answer,
+    t,
+    childrenOf: (id) =>
+      components().filter((c) => (c.properties?.parent as string | undefined) === id && offered(c)),
+  };
+
+  /** Whether what the screen read offers this component now (spec 009):
+   *  `when` shows it while the value at that path is set, `unless` while it
+   *  is not — leaving is offered to somebody who is here, coming back to
+   *  somebody who has left. */
+  function offered(component: Component): boolean {
+    const p = component.properties ?? {};
+    if (typeof p.when === "string" && !isSet(atPath(model(), p.when))) return false;
+    if (typeof p.unless === "string" && isSet(atPath(model(), p.unless))) return false;
+    return true;
+  }
+
+  const root = createMemo(() => components().find((c) => c.id === "root"));
+
+  // `keyed` is what makes a new screen a new tree. Without it Solid keeps the
+  // component it already has and only updates its props, so a list that becomes
+  // a form would go on rendering a list: the branch on component type inside
+  // Render runs once, as every Solid component body does.
+  //
+  // Each screen inside a boundary of its own, and inside the keyed branch so
+  // the next screen starts with a new one. A screen that fails while it is
+  // drawn used to take the whole client down with it — menu, bell and all —
+  // and leave a white page that only a reload got out of.
+  const view = () => (
+    <>
+      <PosOffline screen={surfaceId} model={model} components={components} />
+      <Show when={root()} keyed>
+        {(component) => (
+          <Errored fallback={(err, reset) => <ScreenFailed error={err()} retry={reset} />}>
+            <Page root={component} ctx={ctx} />
+          </Errored>
+        )}
+      </Show>
+    </>
+  );
+
+  /** Open the screen this client calls home, or the door if it is locked. */
+  async function start(): Promise<void> {
+    await dispatch(home());
+  }
+
+  return {
+    apply,
+    dispatch,
+    start,
+    view,
+    notice,
+    told,
+    model,
+    components,
+    surfaceId,
+    // What the screen on display is about, for drawing it again: the
+    // language switch asks for the same screen about the same record.
+    about: () => about,
+    /** Remember a filled open before its screen is asked for. */
+    holdOpen,
+    /** Undo, or the dialog closing: the draft is not shown again. */
+    clearOpened: dropHeld,
+    /** The component a guide rings. Focusing it does not press it. */
+    setHighlight,
+    clearHighlight: () => setHighlight(null),
+    /** Open or close a dialog on the screen that is already showing. */
+    showDialog,
+    /** Fill fields after the screen has been drawn. A reset token arrives in
+     *  the address and is kept here, rather than being sent to be drawn. */
+    prefill(fields: Record<string, unknown>) {
+      setDraftState({ ...draft(), ...fields });
+    },
+  };
+}
+
+/**
+ * Where a screen that failed while it was drawn would have been.
+ *
+ * The person is told in their own language and can try again; the menu around
+ * it goes on working, so any other screen is one click away. What failed is
+ * written to the console for whoever is looking there, because a person cannot
+ * act on a stack trace and a developer cannot act on "something went wrong".
+ */
+function ScreenFailed(props: { error: unknown; retry: () => void }): JSX.Element {
+  console.error("a screen failed while it was being drawn", props.error);
+  return (
+    <div role="alert" class="xl-card flex items-start gap-3 p-5 text-sm">
+      <span class="grid size-9 shrink-0 place-items-center rounded-full bg-xl-danger-tint text-xl-danger">
+        <Icon name="x" class="size-4" />
+      </span>
+      <div>
+        <p class="text-xl-navy">{t("shell.screen_failed")}</p>
+        <button type="button" class="xl-button mt-3" onClick={() => props.retry()}>
+          {t("shell.try_again")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The screen a person sees when they may not see the one they asked for.
+ *
+ * Built here rather than fetched, because the server has already said no and
+ * asking it again for a picture of the no would be a second refusal.
+ */
+function refusal(error: AppError): ServerMessage[] {
+  return [
+    {
+      version: PROTOCOL_VERSION,
+      createSurface: { surfaceId: "shell.refused", catalogId: CATALOG_ID },
+    },
+    {
+      version: PROTOCOL_VERSION,
+      updateComponents: {
+        surfaceId: "shell.refused",
+        components: [
+          { id: "root", component: "Refusal", code: error.code, hint: "shell.refused_hint" },
+        ],
+      },
+    },
+  ];
+}
+
+/** A value that says yes: anything but nothing, no, empty or none. */
+function isSet(value: unknown): boolean {
+  if (Array.isArray(value)) return value.length > 0;
+  return value !== undefined && value !== null && value !== false && value !== "" && value !== 0;
+}
+
+/** Write a value at a JSON Pointer, returning a new object. */
+function writeAt(model: unknown, path: string, value: unknown): unknown {
+  if (!path || path === "/") return value;
+  const segments = path.replace(/^\//, "").split("/");
+  const last = segments.pop();
+  if (last === undefined) return value;
+  const copy = structuredClone(model) as Record<string, unknown>;
+  let cursor: Record<string, unknown> = copy;
+  for (const segment of segments) {
+    const next = cursor[segment];
+    if (next === null || typeof next !== "object") cursor[segment] = {};
+    cursor = cursor[segment] as Record<string, unknown>;
+  }
+  cursor[last] = value;
+  return copy;
+}
+
+export { atPath };

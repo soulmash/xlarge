@@ -1,0 +1,52 @@
+[package]
+name = "xlarge-module-customer-portal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+# A module writes SurrealQL; pretending otherwise would be a fiction. The
+# platform owns the connection, the module owns its own statements.
+surrealdb = { workspace = true }
+xlarge-platform = { workspace = true }
+chrono = { workspace = true }
+# The portal shows a customer's samples and reports through the platform's
+# lookups by name (spec 207 step 1.4); it names no laboratory crate.
+# The customer's quotes and their decision, through sales' door, and the
+# address on file a decision's code goes to, through partners' (spec 018).
+xlarge-module-sales = { path = "../sales" }
+xlarge-module-partners = { path = "../partners" }
+# The customer's issued invoices, through invoice's door (spec 020).
+xlarge-module-invoice = { path = "../invoice" }
+# A project shared with the customer, through project's door (spec 178, C54).
+xlarge-module-project = { path = "../project" }
+# Whether an order's goods have left, through stock's door (spec 178, B14).
+xlarge-module-stock = { path = "../stock" }
+rust_decimal = { workspace = true }
+# The development delivery of a decision's code writes to the log, as a
+# sign-in code's does.
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+xlarge-catalog = { workspace = true }
+# A sales desk: the quotes a customer answers need taxes, currencies, units
+# and products (spec 018).
+xlarge-module-tax = { path = "../tax" }
+xlarge-module-currency = { path = "../currency" }
+xlarge-module-products = { path = "../products" }
+xlarge-module-uom = { path = "../uom" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

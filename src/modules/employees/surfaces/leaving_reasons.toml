@@ -1,0 +1,51 @@
+# Why somebody left (spec 178). A reason is kept; a card names one when they go.
+
+surface = "employees.leaving_reasons"
+title = "employees.title.leaving_reasons"
+profile = "full"
+
+[query]
+action = "employees.leaving_reasons"
+key = "reasons"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "employees.title.leaving_reasons"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "employees.action.add_leaving_reason"
+submit = "employees.add_leaving_reason"
+submit_label = "employees.action.add_leaving_reason"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "create"
+field = "name"
+label = "employees.field.name"
+input = "text"
+checks = ["required"]
+example = "RESIGN"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/reasons"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "employees.field.name"
+grow = true
+
+[[components.columns]]
+field = "archived"
+label = "employees.field.archived"
+format = "flag"

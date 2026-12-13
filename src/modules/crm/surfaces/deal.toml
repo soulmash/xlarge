@@ -1,0 +1,382 @@
+# One deal (spec 174): its card, won or lost apart from its stage, a move
+# while it is active, and the to-dos written on it. The quote, when there
+# is one, stays a draft until a person sends it.
+
+surface = "crm.deal"
+title = "crm.title.deal"
+profile = "full"
+about = "id"
+
+[query]
+action = "crm.deal"
+key = "deal"
+
+[[reads]]
+action = "crm.open_deal_stages"
+key = "crm.open_deal_stages"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.deal"
+heading = "/deal/title"
+subtitle = "/deal/partnerName"
+state = "/deal/state"
+enum_prefix = "crm.state."
+tones = { active = "info", won = "success", lost = "neutral" }
+
+[[components]]
+id = "win"
+type = "Button"
+parent = "root"
+label = "crm.action.win"
+action = "crm.win_deal"
+variant = "primary"
+version = "/deal/version"
+when = "/deal/active"
+after = "screen:crm.deal"
+icon = "check"
+
+[[components]]
+id = "reopen"
+type = "Button"
+parent = "root"
+label = "crm.action.reopen"
+action = "crm.reopen_deal"
+version = "/deal/version"
+when = "/deal/decided"
+after = "screen:crm.deal"
+icon = "history"
+
+[[components]]
+id = "move"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "chevron-right"
+title = "crm.action.move_deal"
+submit = "crm.move_deal"
+submit_label = "crm.action.move_deal"
+version = "/deal/version"
+when = "/deal/active"
+after = "screen:crm.deal"
+
+[[components]]
+id = "stage"
+type = "Field"
+parent = "move"
+field = "stage"
+label = "crm.field.stage"
+input = "record"
+from = "crm.open_deal_stages"
+show = "name"
+value = "id"
+option_prefix = ""
+checks = ["required"]
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/deal"
+rows = [
+  { field = "title", label = "crm.field.title" },
+  { field = "partnerName", label = "crm.field.partner" },
+  { field = "pipelineName", label = "crm.field.pipeline", enum_prefix = "" },
+  { field = "stageName", label = "crm.field.stage", enum_prefix = "" },
+  { field = "amount", label = "crm.field.amount", format = "money" },
+  { field = "recurring_plan_name", label = "crm.field.recurring_plan", enum_prefix = "" },
+  { field = "recurring_kurus", label = "crm.field.recurring_kurus", format = "number" },
+  { field = "monthly_kurus", label = "crm.field.monthly_kurus", format = "number" },
+  { field = "salesperson", label = "crm.field.salesperson" },
+  { field = "contact", label = "crm.field.contact" },
+  { field = "email", label = "crm.field.email" },
+  { field = "phone", label = "crm.field.phone" },
+  { field = "enteredOn", label = "crm.field.entered_on", format = "date" },
+  { field = "nextMeeting", label = "crm.field.next_meeting" },
+  { field = "decidedOn", label = "crm.field.decided_on", format = "date" },
+  { field = "lost_reason_name", label = "crm.field.lost_reason", enum_prefix = "" },
+  { field = "lost_note", label = "crm.field.lost_note" },
+  { field = "note", label = "crm.field.note" },
+]
+
+[[components]]
+id = "lose"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "ban"
+title = "crm.action.lose"
+submit = "crm.lose_deal"
+submit_label = "crm.action.lose"
+version = "/deal/version"
+when = "/deal/active"
+after = "screen:crm.deal"
+
+[[components]]
+id = "reason"
+type = "Field"
+parent = "lose"
+field = "reason"
+label = "crm.field.lost_reason"
+input = "record"
+from = "crm.reasons"
+show = "name"
+value = "id"
+option_prefix = ""
+checks = ["required"]
+
+[[components]]
+id = "lost_note"
+type = "Field"
+parent = "lose"
+field = "note"
+label = "crm.field.lost_note"
+input = "text"
+example = "crm.example.lost_note"
+
+[[components]]
+id = "recurring"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "history"
+title = "crm.action.set_recurring_plan"
+submit = "crm.set_recurring_plan"
+submit_label = "crm.action.set_recurring_plan"
+version = "/deal/version"
+after = "screen:crm.deal"
+
+[[components]]
+id = "recurring_plan"
+type = "Field"
+parent = "recurring"
+field = "plan"
+label = "crm.field.recurring_plan"
+input = "record"
+from = "crm.recurring_plans"
+show = "name"
+value = "id"
+option_prefix = ""
+
+[[components]]
+id = "recurring_amount"
+type = "Field"
+parent = "recurring"
+field = "amount"
+label = "crm.field.recurring_amount"
+input = "money"
+example = "crm.example.recurring_amount"
+
+[[components]]
+id = "activities_card"
+type = "Card"
+parent = "root"
+title = "crm.title.activities"
+
+[[components]]
+id = "activities"
+type = "Table"
+parent = "activities_card"
+rows = "/deal/items"
+
+[[components.columns]]
+field = "kind"
+label = "crm.field.kind"
+enum_prefix = "crm.kind."
+
+[[components.columns]]
+field = "text"
+label = "crm.field.text"
+grow = true
+
+[[components.columns]]
+field = "dueOn"
+label = "crm.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "person"
+label = "crm.field.person"
+
+[[components]]
+id = "meetings_card"
+type = "Card"
+parent = "root"
+title = "crm.title.meetings"
+
+[[components]]
+id = "schedule_meeting"
+type = "Form"
+parent = "meetings_card"
+dialog = true
+icon = "calendar"
+title = "crm.action.schedule_meeting"
+submit = "crm.schedule_meeting"
+submit_label = "crm.action.schedule_meeting"
+after = "screen:crm.deal"
+when = "/deal/active"
+
+[[components]]
+id = "meeting_title"
+type = "Field"
+parent = "schedule_meeting"
+field = "title"
+label = "crm.field.meeting_title"
+input = "text"
+example = "crm.example.meeting_title"
+checks = ["required"]
+
+[[components]]
+id = "meeting_starts"
+type = "Field"
+parent = "schedule_meeting"
+field = "startsAt"
+label = "crm.field.meeting_starts_at"
+input = "text"
+example = "crm.example.meeting_starts_at"
+checks = ["required"]
+
+[[components]]
+id = "meeting_ends"
+type = "Field"
+parent = "schedule_meeting"
+field = "endsAt"
+label = "crm.field.meeting_ends_at"
+input = "text"
+example = "crm.example.meeting_starts_at"
+
+[[components]]
+id = "meeting_attendees"
+type = "Field"
+parent = "schedule_meeting"
+field = "attendees"
+label = "crm.field.attendees"
+input = "text"
+example = "crm.example.attendees"
+
+[[components]]
+id = "meetings"
+type = "Table"
+parent = "meetings_card"
+rows = "/deal/meetings"
+
+[[components.columns]]
+field = "when"
+label = "crm.field.meeting_when"
+grow = true
+
+[[components.columns]]
+field = "title"
+label = "crm.field.meeting_title"
+
+[[components.columns]]
+field = "state"
+label = "crm.field.meeting_state"
+enum_prefix = "crm.meeting_state."
+
+[[components.columns]]
+field = "attendees"
+label = "crm.field.attendees"
+format = "list"
+
+[[reads]]
+action = "crm.whatsapp_thread"
+key = "whatsapp"
+about = "deal"
+
+[[reads]]
+action = "crm.whatsapp_status"
+key = "whatsapp_status"
+about = "deal"
+
+[[components]]
+id = "whatsapp_card"
+type = "Card"
+parent = "root"
+title = "crm.title.whatsapp_thread"
+
+[[components]]
+id = "whatsapp"
+type = "Table"
+parent = "whatsapp_card"
+rows = "/whatsapp"
+
+[[components.columns]]
+field = "direction"
+label = "crm.field.whatsapp_direction"
+enum_prefix = "crm.whatsapp."
+
+[[components.columns]]
+field = "body"
+label = "crm.field.whatsapp"
+grow = true
+
+[[components.columns]]
+field = "at"
+label = "crm.field.whatsapp_at"
+format = "datetime"
+
+[[components.columns]]
+field = "state"
+label = "crm.field.whatsapp_state"
+enum_prefix = "crm.whatsapp."
+
+[[components]]
+id = "whatsapp_profile"
+type = "Text"
+parent = "whatsapp_card"
+code = "crm.text.whatsapp_profile"
+params = { name = "/whatsapp_status/profileName" }
+when = "/whatsapp_status/noNumber"
+
+[[components]]
+id = "whatsapp_time_left"
+type = "Text"
+parent = "whatsapp_card"
+code = "crm.text.whatsapp_window_left"
+params = { hours = "/whatsapp_status/windowLeftHours", minutes = "/whatsapp_status/windowLeftMinutes" }
+when = "/whatsapp_status/open"
+
+[[components]]
+id = "whatsapp_closed"
+type = "Text"
+parent = "whatsapp_card"
+code = "crm.text.whatsapp_window_closed"
+when = "/whatsapp_status/windowClosed"
+
+[[components]]
+id = "whatsapp_off"
+type = "Text"
+parent = "whatsapp_card"
+code = "crm.text.whatsapp_off_channel"
+when = "/whatsapp_status/channelOff"
+
+[[components]]
+id = "whatsapp_link"
+type = "Detail"
+parent = "whatsapp_card"
+record = "/whatsapp_status"
+when = "/whatsapp_status/link"
+rows = [
+  { field = "link", label = "crm.field.write_whatsapp", format = "link" },
+]
+
+[[components]]
+id = "whatsapp_send"
+type = "Form"
+parent = "whatsapp_card"
+title = "crm.action.whatsapp_send"
+submit = "crm.send_whatsapp"
+submit_label = "crm.action.whatsapp_send"
+after = "screen:crm.deal"
+when = "/whatsapp_status/canSend"
+
+[[components]]
+id = "whatsapp_text"
+type = "Field"
+parent = "whatsapp_send"
+field = "text"
+label = "crm.field.whatsapp"
+input = "text"
+checks = ["required"]

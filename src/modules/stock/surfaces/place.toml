@@ -1,0 +1,30 @@
+# One place (spec 016): its path, renamed or moved inside another by clicking.
+
+surface = "stock.place"
+title = "stock.title.place"
+profile = "full"
+about = "id"
+
+[query]
+action = "stock.location"
+key = "place"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.place"
+heading = "/place/path"
+subtitle = "/place/name"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/place"
+update = "stock.update_location"
+rows = [
+  { field = "code", label = "stock.field.code" },
+  { field = "name", label = "stock.field.name", edit = { input = "text", checks = ["required"], example = "stock.example.place_name" } },
+  { field = "kind", label = "stock.field.kind", enum_prefix = "stock.location_kind." },
+  { field = "parent", label = "stock.field.inside", edit = { input = "record", from = "stock.shelves", show = "path", value = "code" } },
+]

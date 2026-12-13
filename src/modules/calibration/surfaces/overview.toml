@@ -1,0 +1,51 @@
+# Calibration on the management overview (spec 038): the instruments overdue
+# and those falling due within a month, now; the calibrations done in the
+# period, against the period before.
+
+surface = "calibration.overview_card"
+title = "calibration.title.overview"
+fills = "shell.overview#figures"
+order = 40
+
+[[reads]]
+action = "calibration.overview"
+key = "calibration_overview"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "calibration.title.overview"
+
+[[components]]
+id = "overdue"
+type = "Metric"
+parent = "root"
+label = "calibration.metric.overdue"
+value = "/calibration_overview/overdue"
+format = "number"
+hint = "overview.now"
+icon = "gauge"
+accent = "rose"
+
+[[components]]
+id = "due_soon"
+type = "Metric"
+parent = "root"
+label = "calibration.metric.due_soon"
+value = "/calibration_overview/dueSoon"
+format = "number"
+hint = "overview.now"
+icon = "calendar-clock"
+accent = "info"
+
+[[components]]
+id = "done"
+type = "Metric"
+parent = "root"
+label = "calibration.metric.done"
+value = "/calibration_overview/done"
+change = "/calibration_overview/doneChange"
+format = "number"
+hint = "overview.in_period"
+icon = "check-circle"
+accent = "teal"

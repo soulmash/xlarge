@@ -1,0 +1,46 @@
+# The shop floor (spec 116): every work centre in use with its state now and
+# the order on it; one opened to start and stop a run and to write its state.
+
+surface = "manufacturing.floors"
+title = "manufacturing.title.floors"
+profile = "full"
+
+[query]
+action = "manufacturing.floors"
+key = "floors"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.floors"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/floors"
+row_action = "screen:manufacturing.floor"
+
+[[components.columns]]
+field = "code"
+label = "manufacturing.field.code"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.name"
+grow = true
+
+[[components.columns]]
+field = "order_code"
+label = "manufacturing.field.order"
+
+[[components.columns]]
+field = "reason_name"
+label = "manufacturing.field.reason"
+enum_prefix = ""
+
+[[components.columns]]
+field = "state"
+label = "manufacturing.field.state"
+enum_prefix = "manufacturing.machine."
+tones = { running = "success", idle = "neutral", down = "danger" }

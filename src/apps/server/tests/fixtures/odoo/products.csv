@@ -1,0 +1,5 @@
+External ID,Internal Reference,Name,Barcode,Product Type,Unit of Measure
+product_bolt,BOLT,Bolt,8690000000001,Storable Product,kg
+product_service,,Visit,,Service,h
+product_dozen,DOZEN,Dozen,,Consumable,Dozen
+product_copy,COPY,Copy,8690000000001,Consumable,kg

@@ -1,0 +1,79 @@
+# The workspace's own instructions to the assistant (spec 095): the owner's,
+# added after the product's own and never instead of them, every version kept;
+# and how many days a conversation is kept, ninety unless the owner says.
+
+surface = "agents.instructions"
+title = "agents.title.instructions"
+profile = "full"
+
+[query]
+action = "agents.instructions"
+key = "instructions"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "agents.title.instructions"
+
+[[components]]
+id = "write"
+type = "Form"
+parent = "root"
+submit = "agents.set_instructions"
+submit_label = "agents.action.set_instructions"
+version = "/instructions/version"
+after = "screen:agents.instructions"
+
+[[components]]
+id = "text"
+type = "Field"
+parent = "write"
+field = "text"
+label = "agents.field.instructions"
+input = "note"
+default = "/instructions/text"
+example = "agents.example.instructions"
+
+[[components]]
+id = "keeping"
+type = "Form"
+parent = "root"
+submit = "agents.set_keeping"
+submit_label = "agents.action.set_keeping"
+after = "screen:agents.instructions"
+
+[[components]]
+id = "days"
+type = "Field"
+parent = "keeping"
+field = "days"
+label = "agents.field.days"
+input = "number"
+default = "/instructions/days"
+example = "agents.example.days"
+checks = ["required"]
+
+[[components]]
+id = "versions"
+type = "Table"
+parent = "root"
+rows = "/instructions/versions"
+
+[[components.columns]]
+field = "number"
+label = "agents.field.version"
+format = "number"
+
+[[components.columns]]
+field = "text"
+label = "agents.field.instructions"
+grow = true
+
+[[components.columns]]
+field = "by"
+label = "agents.field.by"
+
+[[components.columns]]
+field = "at"
+label = "agents.field.at"
+format = "datetime"

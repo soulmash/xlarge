@@ -1,0 +1,219 @@
+# One partner (spec 009), opened from the list: its details, each corrected by
+# clicking it, one field at a time at the version this screen read — a typo in
+# a customer's name is a click and a keystroke rather than a script — closing
+# and reopening it, and what the chain says was done to it. The code is what
+# documents name it by and is only read.
+
+surface = "partners.partner"
+title = "partners.title.partner"
+profile = "full"
+about = "id"
+
+[query]
+action = "partners.get"
+key = "partner"
+
+# Its conversation (spec 077): whoever may read this partner's history talks
+# on it here, and the people they name are told.
+[[reads]]
+action = "talk.on"
+key = "talk"
+about = "id"
+with = { kind = "partner" }
+page_size = 20
+
+[[reads]]
+action = "talk.about"
+key = "talk_about"
+about = "id"
+with = { kind = "partner" }
+
+[[reads]]
+action = "audit.history"
+key = "history"
+about = "id"
+with = { kind = "partner" }
+page_size = 20
+
+[[components]]
+id = "root"
+type = "Card"
+title = "partners.title.partner"
+heading = "/partner/name"
+subtitle = "/partner/code"
+state = "/partner/archived"
+enum_prefix = "partners.archived."
+tones = { true = "neutral", false = "success" }
+
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "partners.action.archive"
+action = "partners.archive"
+version = "/partner/version"
+unless = "/partner/archived"
+after = "screen:partners.partner"
+icon = "ban"
+
+[[components]]
+id = "restore"
+type = "Button"
+parent = "root"
+label = "partners.action.restore"
+action = "partners.restore"
+version = "/partner/version"
+when = "/partner/archived"
+after = "screen:partners.partner"
+icon = "check"
+
+# Fill the card from the company registry (spec 192), on this person's word:
+# by the tax number on the card, then the e-mail domain, then the name.
+[[components]]
+id = "fill_from_company"
+type = "Button"
+parent = "root"
+label = "partners.action.fill_from_company"
+action = "partners.fill_from_company"
+version = "/partner/version"
+unless = "/partner/archived"
+after = "screen:partners.partner"
+icon = "search"
+
+# Erasing this partner's personal data (spec 030): the owner asks, with the
+# reason, and a second person decides in the approvals inbox. Only the owner
+# sees it; the screen it leads to lists the request.
+[[components]]
+id = "erase"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-x"
+title = "erasure.action.ask"
+submit = "erasure.ask"
+submit_label = "erasure.action.ask"
+after = "screen:erasure.page"
+
+[[components]]
+id = "erase_who_decides"
+type = "Text"
+parent = "erase"
+code = "erasure.text.who_decides"
+
+[[components]]
+id = "erase_reason"
+type = "Field"
+parent = "erase"
+field = "reason"
+label = "erasure.field.reason"
+input = "choice"
+options = ["asked", "retention"]
+option_prefix = "erasure.reason."
+checks = ["required"]
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/partner"
+update = "partners.update"
+rows = [
+  { field = "code", label = "partners.field.code" },
+  { field = "name", label = "partners.field.name", edit = { input = "text", checks = ["required"] } },
+  { field = "kind", label = "partners.field.kind", enum_prefix = "partners.kind.", edit = { input = "choice", options = ["customer", "supplier", "both"], option_prefix = "partners.kind." } },
+  { field = "tax_number", label = "partners.field.tax_number", edit = { input = "text", example = "1234567890" } },
+  { field = "email", label = "partners.field.email", edit = { input = "email", checks = ["email"] } },
+  { field = "phone", label = "partners.field.phone", format = "tel", edit = { input = "text", example = "+902125550000" } },
+  { field = "address", label = "partners.field.address", edit = { input = "note", example = "partners.example.address" } },
+  { field = "city", label = "partners.field.city", edit = { input = "text", example = "partners.example.city" } },
+  { field = "street", label = "partners.field.street", edit = { input = "text" } },
+  { field = "street_number", label = "partners.field.street_number", edit = { input = "text" } },
+  { field = "unit", label = "partners.field.unit", edit = { input = "text" } },
+  { field = "zip", label = "partners.field.zip", edit = { input = "text" } },
+  { field = "country", label = "partners.field.country", edit = { input = "text" } },
+  { field = "province", label = "partners.field.province", edit = { input = "text" } },
+  { field = "gln", label = "partners.field.gln", edit = { input = "text" } },
+]
+
+# Future drafts of this partner post on their own day only when this is on
+# and the document itself opted in (spec 196). Off until somebody ticks it.
+[[components]]
+id = "autopost"
+type = "Form"
+parent = "root"
+submit = "partners.set_auto_post"
+submit_label = "partners.action.set_auto_post"
+version = "/partner/version"
+after = "screen:partners.partner"
+
+[[components]]
+id = "autopost_on"
+type = "Field"
+parent = "autopost"
+field = "autoPost"
+label = "partners.field.auto_post"
+input = "flag"
+default = "/partner/autoPost"
+
+# The work with this partner: sales hangs its quotes here and the laboratory
+# its requests and samples (ADR 0025, spec 013). Each is its own module's, so
+# a workspace without one shows nothing of it.
+[[components]]
+id = "work_card"
+type = "Card"
+parent = "root"
+title = "partners.title.work"
+slot = "work"
+
+
+[[components]]
+id = "talk_card"
+type = "Card"
+parent = "root"
+title = "talk.title"
+
+[[components]]
+id = "talk"
+type = "Conversation"
+parent = "talk_card"
+rows = "/talk"
+around = "/talk_about"
+kind = "partner"
+screen = "partners.partner"
+called = "/partner/name"
+
+# Its history: who did what to it and when, and which of its fields changed
+# (spec 008).
+[[components]]
+id = "history_card"
+type = "Card"
+parent = "root"
+title = "audit.title.history"
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "history_card"
+rows = "/history"
+
+[[components.columns]]
+field = "at"
+label = "audit.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "actor"
+label = "audit.field.actor"
+enum_prefix = ""
+
+[[components.columns]]
+field = "what"
+label = "audit.field.what"
+enum_prefix = ""
+
+[[components.columns]]
+field = "changed"
+label = "audit.field.changed"
+format = "list"
+enum_prefix = ""
+grow = true

@@ -1,0 +1,26 @@
++++
+id = "invoice.issue"
+module = "invoice"
+lang = "tr"
+title = "Fatura kesmek"
+screens = ["invoice.invoices", "invoice.invoice", "invoice.identity"]
+asks = ["e-fatura nasıl kesilir", "siparişten fatura oluşturmak", "yanlış kesilen faturayı iptal etmek"]
++++
+Fatura, müşteriye neyi faturaladığınızı söyler. Elle ya da onaylanmış bir satış siparişinden taslak olarak yazılır; kesildiğinde numarasını alır ve artık değişmez.
+
+## Nasıl yapılır
+1. Menüde **Ticari** altında **Faturalar**'ı açın.
+2. Siparişten fatura için **Satış siparişini faturala**'ya tıklayıp **Satış siparişi**'ni seçin; satırlar, para birimi ve not siparişten gelir. Elle fatura için **Yeni fatura**'ya tıklayın, **Müşteri** ve **Vade (gün)** girin.
+3. Taslakta **Satır ekle** ile **Ürün**, **Miktar**, **Birim fiyat** ve **KDV** girin.
+4. Fatura başka bir para birimindeyse **TCMB döviz alış kuru** alanına günün kurunu yazın.
+5. **Faturayı kes**'e tıklayıp **Evet, devam et** deyin. Fatura EAR2026000000001 gibi bir numara alır.
+6. Kesilen faturayı **PDF olarak indir** ya da **UBL-TR dosyasını indir** ile alın.
+
+## Bilmeniz gerekenler
+- Faturanın türü kendiliğinden seçilir: e-Fatura kullanıcısı olarak işaretli müşteriye **e-Fatura** (temel, ticari ya da kamu, caride ayarlanır), yurt dışındaki müşteriye **İhracat**, diğerlerine **e-Arşiv**. Bunu carinin ekranında **e-Fatura kullanıcısı**, **e-Fatura senaryosu** ve **Ülke** değerleriyle ayarlarsınız. **İhraç kayıtlı** işaretli taslak tipi IHRACKAYITLI olur.
+- İhracat faturasında KDV olmaz. İhracat mali konumu sıfır oranını yazar ve 301 istisna kodunu doldurur; bir cari ya da bir ülke başka bir konum adlandırabilir.
+- Kesilen fatura değişmez ve silinmez. Yanlışsa **Faturayı iptal et** ile iptal edilir ve numarasını korur; tahsilatı ya da iadesi olan fatura, bunlar iptal edilmeden iptal edilemez.
+- Kesilen fatura, her satırın netini, KDV'sini ve tevkifatını kesildiğinde gösterildiği gibi tutar; fiyatların KDV'yi içerip içermemesi, yuvarlama ya da bir ürün sonradan değişse bile faturada ve bildirdiği KDV'de hiçbir şey değişmez. Taslak bugünün ayarlarını izler.
+- Taslak **Taslağı sil** ile atılabilir; siparişi yeniden faturalanabilir.
+- Faturalarda yazan şirket bilgilerini sahip ya da yönetici **Sistem** altındaki **Fatura kimliği** ekranında girer.
+- Peppol, XRechnung, CII ve Factur-X dosyalarının müşteriye ödeme için gösterdiği banka hesabı şirketin kendi hesabıdır: **Banka hesapları** altında, faturanın para birimindeki arşivlenmemiş tek hesap; sahip ya da yönetici **Banka hesabı ekle** ile ekler. Fatura kesildiğinde faturaya kopyalanır ve sonra ne değişirse değişsin basıldığı gibi kalır. Bir cariye kaydedilen hesap hiçbir zaman satıcının hesabı olmaz. O para biriminde böyle iki hesap varsa ya da hiç yoksa dosyalar hesap göstermez.

@@ -1,0 +1,118 @@
+# Free-mail services (spec 084): anybody gets an address at these, so one says
+# nothing about a business behind it, and sign-up on the hosted service asks
+# for a company address. An address at one of these, or under one, is refused
+# before any code is sent. One domain a line, lower case; a line may be added
+# without touching anything else.
+#
+# Google
+gmail.com
+googlemail.com
+# Microsoft
+hotmail.com
+hotmail.com.tr
+hotmail.co.uk
+hotmail.de
+hotmail.fr
+hotmail.it
+hotmail.es
+outlook.com
+outlook.com.tr
+outlook.de
+outlook.fr
+live.com
+live.co.uk
+live.de
+live.fr
+msn.com
+windowslive.com
+# Yahoo
+yahoo.com
+yahoo.com.tr
+yahoo.co.uk
+yahoo.de
+yahoo.fr
+yahoo.it
+yahoo.es
+ymail.com
+rocketmail.com
+# Yandex
+yandex.com
+yandex.com.tr
+yandex.ru
+yandex.ua
+yandex.kz
+yandex.by
+ya.ru
+# Apple
+icloud.com
+me.com
+mac.com
+# AOL and Verizon
+aol.com
+aim.com
+verizon.net
+# GMX, Web.de, United Internet
+gmx.de
+gmx.net
+gmx.com
+gmx.at
+gmx.ch
+web.de
+mail.com
+email.com
+usa.com
+# Germany
+t-online.de
+freenet.de
+posteo.de
+mailbox.org
+# Russia
+mail.ru
+inbox.ru
+list.ru
+bk.ru
+rambler.ru
+# Turkey
+mynet.com
+ttmail.com
+superonline.com
+e-kolay.net
+turk.net
+# Private mail
+proton.me
+protonmail.com
+protonmail.ch
+pm.me
+tutanota.com
+tutanota.de
+tuta.io
+tuta.com
+hey.com
+fastmail.com
+zoho.com
+zohomail.com
+# Elsewhere
+qq.com
+163.com
+126.com
+sina.com
+naver.com
+hanmail.net
+daum.net
+rediffmail.com
+uol.com.br
+bol.com.br
+libero.it
+virgilio.it
+orange.fr
+wanadoo.fr
+laposte.net
+free.fr
+sfr.fr
+btinternet.com
+sky.com
+comcast.net
+att.net
+sbcglobal.net
+cox.net
+earthlink.net

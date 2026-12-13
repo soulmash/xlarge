@@ -1,0 +1,176 @@
+# The inspections (spec 158): by the day they are planned, each with its
+# customer, its item and its state. A manager plans one here.
+
+surface = "inspection.list"
+title = "inspection.title.list"
+profile = "full"
+
+[query]
+action = "inspection.list"
+key = "inspections"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "inspection.title.list"
+
+[[components]]
+id = "plan"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "inspection.action.plan"
+submit = "inspection.plan"
+submit_label = "inspection.action.plan"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "plan"
+field = "partner"
+label = "inspection.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "item"
+type = "Field"
+parent = "plan"
+field = "item"
+label = "inspection.field.item"
+input = "text"
+example = "inspection.example.item"
+checks = ["required"]
+
+[[components]]
+id = "site"
+type = "Field"
+parent = "plan"
+field = "site"
+label = "inspection.field.site"
+input = "text"
+example = "inspection.example.site"
+
+[[components]]
+id = "region"
+type = "Field"
+parent = "plan"
+field = "region"
+label = "inspection.field.region"
+input = "record"
+from = "inspection.regions"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "scheme"
+type = "Field"
+parent = "plan"
+field = "scheme"
+label = "inspection.field.scheme"
+input = "record"
+from = "inspection.schemes"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "template"
+type = "Field"
+parent = "plan"
+field = "template"
+label = "inspection.field.template"
+input = "record"
+from = "inspection.templates"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "planned_on"
+type = "Field"
+parent = "plan"
+field = "planned_on"
+label = "inspection.field.planned_on"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "inspector"
+type = "Field"
+parent = "plan"
+field = "inspector"
+label = "inspection.field.inspector"
+input = "record"
+from = "employees.directory"
+show = "name"
+value = "id"
+
+[[components]]
+id = "regions"
+type = "Button"
+parent = "root"
+label = "inspection.action.regions"
+action = "screen:inspection.regions"
+icon = "map-pin"
+
+[[components]]
+id = "schemes"
+type = "Button"
+parent = "root"
+label = "inspection.action.schemes"
+action = "screen:inspection.schemes"
+icon = "shield-check"
+
+[[components]]
+id = "templates"
+type = "Button"
+parent = "root"
+label = "inspection.action.templates"
+action = "screen:inspection.templates"
+icon = "list-checks"
+
+[[components]]
+id = "authorisations"
+type = "Button"
+parent = "root"
+label = "inspection.action.authorisations"
+action = "screen:inspection.authorisations"
+icon = "user-check"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/inspections"
+search = true
+row_action = "screen:inspection.one"
+
+[[components.columns]]
+field = "code"
+label = "inspection.field.code"
+
+[[components.columns]]
+field = "planned_on"
+label = "inspection.field.planned_on"
+format = "date"
+
+[[components.columns]]
+field = "partner_name"
+label = "inspection.field.partner"
+grow = true
+
+[[components.columns]]
+field = "item"
+label = "inspection.field.item"
+
+[[components.columns]]
+field = "state"
+label = "inspection.field.state"
+enum_prefix = "inspection.state."

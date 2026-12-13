@@ -1,0 +1,52 @@
+name: Bug
+description: Something in the community core does not do what it should.
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **If this is a security problem, stop.** Do not open a public issue.
+        Report it the way `SECURITY.md` says, through GitHub's private
+        vulnerability reporting.
+  - type: textarea
+    id: did
+    attributes:
+      label: What you did
+      description: The steps, one per line, from a screen or a command anybody can reach.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: The message on the screen or in the log, pasted as text rather than a picture.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: The release tag, or the commit the binary was built from (`git rev-parse --short HEAD`).
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it runs
+      options:
+        - On my own server (self-hosted)
+        - On my machine, from a clone (just dev)
+        - The hosted service
+    validations:
+      required: true
+  - type: input
+    id: part
+    attributes:
+      label: Which part
+      description: A module name (`src/modules/<name>`) or the screen, if you know it.

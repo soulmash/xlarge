@@ -1,0 +1,52 @@
+# A customer's own quotes in the portal (spec 018), newest first: every one
+# that left draft. A row opens the quote, where a sent one is decided.
+
+surface = "customer_portal.quotes"
+title = "customer_portal.title.quotes"
+profile = "full"
+
+[query]
+action = "customer_portal.quotes"
+key = "quotes"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "customer_portal.title.quotes"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/quotes"
+row_action = "screen:customer_portal.quote"
+
+[[components.columns]]
+field = "label"
+label = "customer_portal.field.quote"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "customer_portal.field.state"
+enum_prefix = "sales.quote_state."
+
+[[components.columns]]
+field = "sent_on"
+label = "customer_portal.field.sent_on"
+format = "date"
+
+[[components.columns]]
+field = "valid_until"
+label = "customer_portal.field.valid_until"
+format = "date"
+
+[[components.columns]]
+field = "gross"
+label = "customer_portal.field.gross"
+format = "decimal"
+
+[[components.columns]]
+field = "currency"
+label = "customer_portal.field.currency"

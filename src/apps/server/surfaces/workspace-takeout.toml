@@ -1,0 +1,48 @@
+# One of the owner's takeouts (spec 082): when it was asked and made, until
+# when it is kept, its size, and the button that downloads it while it is
+# ready. The download is written in the workspace's chain.
+
+surface = "workspace.takeout"
+title = "workspace.title.takeout"
+profile = "full"
+about = "id"
+
+[query]
+action = "workspace.takeout"
+key = "one"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workspace.title.takeout"
+
+[[components]]
+id = "download"
+type = "Button"
+parent = "root"
+label = "workspace.action.takeout_download"
+variant = "primary"
+action = "export:workspace.takeout_file?shape=file"
+when = "/one/ready"
+icon = "download"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/one"
+rows = [
+  { field = "state", label = "workspace.field.takeout_state", enum_prefix = "workspace.takeout_state.", tones = { waiting = "info", making = "info", ready = "success", failed = "danger", gone = "neutral" } },
+  { field = "askedAt", label = "workspace.field.asked_at", format = "datetime" },
+  { field = "madeAt", label = "workspace.field.made_at", format = "datetime" },
+  { field = "until", label = "workspace.field.until", format = "datetime" },
+  { field = "size", label = "workspace.field.size", format = "decimal", unit_field = "sizeUnit" },
+  { field = "files", label = "workspace.field.files", format = "number" },
+  { field = "downloads", label = "workspace.field.downloads", format = "number" },
+]
+
+[[components]]
+id = "note"
+type = "Text"
+parent = "root"
+code = "workspace.text.takeout"

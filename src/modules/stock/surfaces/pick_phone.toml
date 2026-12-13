@@ -1,0 +1,155 @@
+# The phone screen for one pick list (gap list C, task 16). The barcode is
+# typed or scanned. One scan picks one unit, or the quantity the code names.
+
+surface = "stock.pick_phone"
+title = "stock.title.pick_phone"
+profile = "full"
+about = "id"
+
+[query]
+action = "stock.pick_list"
+key = "batch"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.pick_phone"
+heading = "/batch/code"
+subtitle = "/batch/responsibleName"
+
+[[components]]
+id = "scan"
+type = "Form"
+parent = "root"
+title = "stock.action.scan_pick"
+submit = "stock.scan_pick"
+submit_label = "stock.action.scan_pick"
+when = "/batch/open"
+after = "screen:stock.pick_phone"
+
+[[components]]
+id = "barcode"
+type = "Field"
+parent = "scan"
+field = "barcode"
+label = "stock.field.barcode"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "plan"
+type = "Form"
+parent = "root"
+title = "stock.action.plan_dispatch"
+submit = "stock.plan_dispatch"
+submit_label = "stock.action.plan_dispatch"
+when = "/batch/open"
+after = "screen:stock.pick_phone"
+
+[[components]]
+id = "plan_vehicle"
+type = "Field"
+parent = "plan"
+field = "vehicle"
+label = "stock.field.vehicle"
+input = "text"
+example = "stock.example.vehicle"
+checks = ["required"]
+
+[[components]]
+id = "plan_driver"
+type = "Field"
+parent = "plan"
+field = "driver"
+label = "stock.field.driver"
+input = "text"
+example = "stock.example.driver"
+checks = ["required"]
+
+[[components]]
+id = "plan_dock"
+type = "Field"
+parent = "plan"
+field = "dock"
+label = "stock.field.dock"
+input = "text"
+example = "STOCK"
+checks = ["required"]
+
+[[components]]
+id = "plan_capacity_kg"
+type = "Field"
+parent = "plan"
+field = "capacity_kg"
+label = "stock.field.capacity_kg"
+input = "decimal"
+example = "1000"
+checks = ["required"]
+
+[[components]]
+id = "plan_capacity_m3"
+type = "Field"
+parent = "plan"
+field = "capacity_m3"
+label = "stock.field.capacity_m3"
+input = "decimal"
+example = "8"
+checks = ["required"]
+
+[[components]]
+id = "plan_load_kg"
+type = "Field"
+parent = "plan"
+field = "load_kg"
+label = "stock.field.load_kg"
+input = "decimal"
+example = "800"
+checks = ["required"]
+
+[[components]]
+id = "plan_load_m3"
+type = "Field"
+parent = "plan"
+field = "load_m3"
+label = "stock.field.load_m3"
+input = "decimal"
+example = "4"
+checks = ["required"]
+
+[[components]]
+id = "dispatch"
+type = "Detail"
+parent = "root"
+record = "/batch"
+rows = [
+  { field = "vehicle", label = "stock.field.vehicle" },
+  { field = "driver", label = "stock.field.driver" },
+  { field = "dock", label = "stock.field.dock" },
+  { field = "fill_weight", label = "stock.field.fill_weight", format = "decimal" },
+  { field = "fill_volume", label = "stock.field.fill_volume", format = "decimal" },
+]
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/batch/lines"
+
+[[components.columns]]
+field = "sku"
+label = "stock.field.sku"
+grow = true
+
+[[components.columns]]
+field = "source"
+label = "stock.field.source"
+
+[[components.columns]]
+field = "qty"
+label = "stock.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "picked"
+label = "stock.field.picked"
+format = "decimal"

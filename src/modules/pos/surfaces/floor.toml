@@ -1,0 +1,158 @@
+# The restaurant's floor plan (spec 178, A51): its floors, the tables on them,
+# and the door each table's QR token opens.
+
+surface = "pos.floor"
+title = "pos.title.floor"
+profile = "full"
+
+[query]
+action = "pos.floors"
+key = "floors"
+page_size = 50
+
+[[reads]]
+action = "pos.tables"
+key = "tables"
+page_size = 100
+
+[[components]]
+id = "root"
+type = "Card"
+title = "pos.title.floor"
+
+[[components]]
+id = "add_floor"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "pos.action.add_floor"
+submit = "pos.add_floor"
+submit_label = "pos.action.add_floor"
+after = "screen:pos.floor"
+
+[[components]]
+id = "floor_name"
+type = "Field"
+parent = "add_floor"
+field = "name"
+label = "pos.field.floor"
+input = "text"
+example = "pos.example.floor"
+checks = ["required"]
+
+[[components]]
+id = "floors"
+type = "Table"
+parent = "root"
+rows = "/floors"
+
+[[components.columns]]
+field = "name"
+label = "pos.field.floor"
+grow = true
+
+[[components.columns]]
+field = "active"
+label = "pos.field.active"
+format = "flag"
+
+[[components]]
+id = "add_table"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "pos.action.add_table"
+submit = "pos.add_table"
+submit_label = "pos.action.add_table"
+after = "screen:pos.floor"
+
+[[components]]
+id = "floor"
+type = "Field"
+parent = "add_table"
+field = "floor"
+label = "pos.field.floor"
+input = "record"
+from = "pos.floors"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "till"
+type = "Field"
+parent = "add_table"
+field = "till"
+label = "pos.field.till"
+input = "record"
+from = "pos.tills"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "table_name"
+type = "Field"
+parent = "add_table"
+field = "name"
+label = "pos.field.table"
+input = "text"
+example = "pos.example.table"
+checks = ["required"]
+
+[[components]]
+id = "seats"
+type = "Field"
+parent = "add_table"
+field = "seats"
+label = "pos.field.seats"
+input = "number"
+example = "4"
+
+[[components]]
+id = "tables"
+type = "Table"
+parent = "root"
+title = "pos.title.tables"
+rows = "/tables"
+row_opens = "pos.open_table"
+
+[[components.columns]]
+field = "name"
+label = "pos.field.table"
+grow = true
+
+[[components.columns]]
+field = "floor_name"
+label = "pos.field.floor"
+
+[[components.columns]]
+field = "till_name"
+label = "pos.field.till"
+
+[[components.columns]]
+field = "seats"
+label = "pos.field.seats"
+
+[[components.columns]]
+field = "qr_token"
+label = "pos.field.qr_token"
+
+# The till's offline queue (spec 178). Hidden; the client draws it.
+[[components]]
+id = "offline_queue"
+type = "Button"
+parent = "root"
+label = "pos.offline.waiting"
+action = "pos.flush_offline"
+icon = "inbox"
+when = "/offline/held"
+away = "pos.offline.away"
+queue = "pos.action.queue_sale"
+till = "pos.field.till"
+product = "pos.field.product"
+qty = "pos.field.qty"
+cash = "pos.field.cash"
+add = "pos.action.add_line"

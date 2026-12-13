@@ -1,0 +1,281 @@
+key = "accounting"
+name = "Accounting"
+group = "commercial"
+edition = "community"
+schema_version = 33
+# A journal line may name a partner; a tax rate names its ledger account; the
+# posting run reads what invoice issued, was paid and came back, and rounds
+# what goods cost to the places of the workspace's currency. What stock and
+# purchase moved reaches it through the platform's `books.entry_due`, so it
+# depends on neither (spec 079).
+depends_on = ["partners", "tax", "currency", "invoice"]
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = ["tax"] # a tax rate names its ledger account (docs/invariants.md 209, 210)
+actions = [
+  "accounting.accounts", "accounting.account", "accounting.add_account", "accounting.load_chart", "accounting.update_account",
+  "accounting.entries", "accounting.entry", "accounting.add_entry", "accounting.add_simple_entry",
+  "accounting.hold_entry", "accounting.autopost",
+  "accounting.reverse", "accounting.adjust",
+  "accounting.periods", "accounting.close_period", "accounting.reopen_period",
+  "accounting.exceptions", "accounting.grant_exception", "accounting.check_seal",
+  "accounting.deferrals", "accounting.add_deferral", "accounting.recognize_deferrals",
+  "accounting.accrual_start", "accounting.accrual_orders", "accounting.preview_accrual",
+  "accounting.accrual_preview", "accounting.post_accrual", "accounting.accrual_pair",
+  "accounting.profiles", "accounting.update_profile", "accounting.post",
+  "accounting.trial_balance", "accounting.statutory_trial_balance",
+  "accounting.consolidated_trial_balance",
+  "accounting.balance_sheet", "accounting.income_statement",
+  "accounting.partner_statement", "accounting.partner_balance", "accounting.receivables",
+  "accounting.findings", "accounting.check",
+  "accounting.profitability", "accounting.overview", "accounting.kpis", "accounting.add_kpi",
+  "accounting.set_kpi",
+  "accounting.payables",
+  "accounting.analytic_plans", "accounting.analytic_accounts", "accounting.add_analytic_plan", "accounting.add_analytic_account",
+  "accounting.set_distribution", "accounting.add_analytic_model", "accounting.analytic_report",
+  "accounting.budgets", "accounting.add_budget", "accounting.update_budget",
+  "accounting.archive_budget", "accounting.restore_budget",
+  "accounting.add_budget_line", "accounting.update_budget_line",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = ["accounting.keeps_what_the_books_are_due"]  # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = [
+  "accounting.accounts", "accounting.account", "accounting.entries", "accounting.entry",
+  "accounting.periods", "accounting.deferrals", "accounting.accrual_start",
+  "accounting.accrual_orders", "accounting.accrual_preview", "accounting.accrual_pair",
+  "accounting.profiles", "accounting.trial_balance",
+  "accounting.balance_sheet", "accounting.income_statement", "accounting.partner_statement",
+  "accounting.findings", "accounting.partner_balance", "accounting.receivables",
+  "accounting.profitability", "accounting.kpis", "accounting.overview_card",
+  "accounting.payables",
+  "accounting.analytic", "accounting.analytic_report", "accounting.invoice_analytic",
+  "accounting.budgets",
+]
+slots = ["accounting.partner_balance", "accounting.receivables", "accounting.overview_card", "accounting.payables", "accounting.invoice_analytic"]  # a partner's balance on their screen; customers' debt and what suppliers are owed, on the dashboard
+# The Turkish uniform chart (tdhp), every three-digit account the communiqué
+# lists, and the default posting profiles. Loaded again, only a missing code
+# is added; a name the workspace set stays (443).
+seeds = ["accounting.chart", "accounting.profiles"]
+i18n = ["en", "tr", "de"]
+# Reading the ledger is everybody's who reads; writing an entry is the
+# accountant's and above; the chart and the months are the owner's and a
+# manager's, and closing a month only the owner's.
+permissions = ["accounting.read", "accounting.write", "accounting.admin"]
+
+[[extends.nav]]
+surface = "accounting.profitability"
+label = "accounting.nav.profitability"
+group = "commercial"
+icon = "gauge"
+order = 69
+
+[[extends.nav]]
+surface = "accounting.kpis"
+label = "accounting.nav.kpis"
+group = "commercial"
+icon = "list-checks"
+order = 70
+
+[[extends.nav]]
+surface = "accounting.entries"
+label = "accounting.nav.entries"
+group = "commercial"
+icon = "notebook"
+order = 60
+
+[[extends.nav]]
+surface = "accounting.accrual_start"
+label = "accounting.nav.accrued_orders"
+group = "commercial"
+icon = "calendar"
+order = 60
+
+[[extends.nav]]
+surface = "accounting.accounts"
+label = "accounting.nav.accounts"
+group = "commercial"
+icon = "layers"
+order = 61
+
+[[extends.nav]]
+surface = "accounting.analytic"
+label = "accounting.nav.analytic"
+group = "commercial"
+icon = "layers"
+order = 62
+
+[[extends.nav]]
+surface = "accounting.analytic_report"
+label = "accounting.nav.analytic_report"
+group = "commercial"
+icon = "gauge"
+order = 63
+
+[[extends.nav]]
+surface = "accounting.trial_balance"
+label = "accounting.nav.trial_balance"
+group = "commercial"
+icon = "scale"
+order = 64
+
+[[extends.nav]]
+surface = "accounting.balance_sheet"
+label = "accounting.nav.balance_sheet"
+group = "commercial"
+icon = "layers"
+order = 65
+
+[[extends.nav]]
+surface = "accounting.income_statement"
+label = "accounting.nav.income_statement"
+group = "commercial"
+icon = "gauge"
+order = 66
+
+[[extends.nav]]
+surface = "accounting.partner_statement"
+label = "accounting.nav.partner_statement"
+group = "commercial"
+icon = "book-user"
+order = 67
+
+[[extends.nav]]
+surface = "accounting.findings"
+label = "accounting.nav.findings"
+group = "commercial"
+icon = "check-circle"
+order = 68
+
+[[extends.nav]]
+surface = "accounting.profiles"
+label = "accounting.nav.profiles"
+group = "commercial"
+icon = "settings"
+order = 63
+
+[[extends.nav]]
+surface = "accounting.periods"
+label = "accounting.nav.periods"
+group = "commercial"
+icon = "calendar"
+order = 62
+
+[[extends.nav]]
+surface = "accounting.deferrals"
+label = "accounting.nav.deferrals"
+group = "commercial"
+icon = "layers"
+order = 69
+
+[[extends.nav]]
+surface = "accounting.budgets"
+label = "accounting.nav.budgets"
+group = "commercial"
+icon = "gauge"
+order = 71
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check accounting` reads this and
+# refuses a rule that is neither held, deferred nor refused — a rule cannot be
+# lost by being left out of the list below.
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table names this module is the home of. The check works
+# from these rather than from the rules you thought to mention.
+legacy_tables = ["accounts", "journal_entries", "journal_lines"]
+# Rule numbers enforced here today. Each needs a test that tries to break it,
+# marked `// invariant <n>` in tests/.
+held = [
+  # A tax rate names its VAT account (the field this module adds to tax).
+  209, 210,
+  # The journal: balanced, whole, one side a line, never changed.
+  422, 426, 444, 459,
+  # The chart's seed: sown once, with what postings need.
+  443, 447,
+  # Statements worked out from the journal, never stored.
+  418, 428, 429, 432, 433, 434, 435, 436, 437, 439, 440, 450,
+  # Documents and the journal compared, errors first.
+  412, 430, 445,
+]
+# Every number this module stores, as table.column — the positive form of
+# "nothing derivable is stored". A line's debit and credit are what was
+# posted; a balance is never stored (432, 433).
+quantities = [
+  # The VAT inside a counter sale's amount (spec 088).
+  "posting_intake.vat",
+  # A part inside an entry's net (spec 130: a payroll's social security).
+  "posting_intake.other",
+  "kpi_month.target", "kpi_month.value",
+  "account.version", "fiscal_period.version", "posting_profile.version",
+  "journal_entry.lines.*.debit", "journal_entry.lines.*.credit",
+  "journal_entry.lines.*.analytic.*.kurus",
+  "accrual_line.quantity", "accrual_line.source_version",
+  "accrual_line.unit_price_minor", "accrual_line.amount_minor",
+  "analytic_distribution.base_kurus", "analytic_distribution.shares.*.percent",
+  "analytic_model.shares.*.percent",
+  "deferral.amount", "deferral.months", "deferral_slice.amount",
+  # A draft held until its day (spec 196). The lines are the same debit and
+  # credit a posted entry stores. `version` moves when the job posts it.
+  "journal_draft.lines.*.debit", "journal_draft.lines.*.credit", "journal_draft.version",
+  "posting_intake.amount", "posting_intake.lines.*.qty", "posting_intake.lines.*.cost",
+  # A period budget (schema version 33): the amount a line watches, and the
+  # counters the two tables move on every write.
+  "budget_line.amount", "budget_line.version", "budget.version",
+]
+
+# Rule number to the phase that will hold it, or to the module it really
+# belongs to.
+[invariants.later]
+438 = "P8"   # receivables are on the dashboard (spec 027); payables are the card beside them, from 32 (spec 142).
+# Banks and their matching (spec 028).
+460 = "bank"   # a match records the payment the posting run carries to the ledger.
+465 = "bank"   # a matched line is not confirmed twice.
+466 = "bank"   # undoing a match voids its payment; the run reverses it.
+467 = "bank"   # a line set aside posts nothing.
+# The agent layer, later in P6.
+875 = "P6"   # the assistant writes only its own tables, never the journal.
+# Held where the work is.
+221 = "purchase"   # a receipt values stock net of VAT; the posting half is 336.
+# Year two: cost of goods sold, stock valuation against 153, supplier payables
+# from purchases, and the modules that would post (the private legacy feature map).
+280 = "P8"   # manufacturing's scrap.
+336 = "P8"   # a receipt's journal entry.
+338 = "P8"   # cost of goods sold on delivery.
+413 = "P8"   # stock valuation equals 153.
+414 = "P8"
+415 = "P8"   # manufacturing's posting.
+416 = "P8"
+417 = "P8"   # repair's posting.
+419 = "P8"
+421 = "P8"   # a receipt's VAT and payable.
+423 = "P8"
+424 = "P8"
+425 = "P8"
+427 = "P8"   # statements consolidated across workspaces.
+431 = "P8"   # profitability, with cost of goods sold.
+446 = "P8"   # the same report writes nothing.
+478 = "P8"   # expense claims.
+479 = "P8"
+496 = "P8"
+525 = "P8"
+559 = "P8"
+1076 = "P8"  # repair.
+
+# Rule number to why it does not apply here. A reason, never a phase.
+[invariants.refuted]
+371 = "about a delivery posting revenue. Here revenue and VAT are posted from the issued invoice, not from the delivery note: the checklist's automatic revenue posting is replaced (the private legacy feature map), and a delivery carries no price of its own."
+420 = "about a delivery posting the receivable, revenue and VAT. Here the issued invoice posts them, as for 371."
+452 = "about one tenant's consistency report reading another's invoices through a shared table. Here a workspace is a database, so there is no other workspace's invoice to read; the seam is measured by tenant_boundary.rs."
+455 = "about one organisation's revenue appearing in another's report. Here a workspace is a database, as for 452."
+456 = "about one tenant asking for another tenant's partner statement through a shared table. Here a workspace is a database, as for 452."
+457 = "about one tenant seeing another's entries and accounts. Here a workspace is a database, as for 452."
+1113 = "about one tenant's dashboard reading another's rows. Here a workspace is a database, as for 452."

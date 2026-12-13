@@ -1,0 +1,109 @@
+key = "customer_portal"
+name = "Customer portal"
+# A general module every workspace may have, not the laboratory's own
+# (spec 207 §1.2).
+group = "portal"
+edition = "community"
+schema_version = 9
+# A link is a customer's. The portal lists that customer's samples, reports,
+# quotes, invoices, orders and addresses, each through the owning module's
+# door. Stock answers whether an order's goods have left (spec 178, B14).
+# The samples and reports are the laboratory's, where the workspace has it:
+# asked through the platform's lookups by name (spec 207 step 1.4).
+depends_on = ["partners", "sales", "invoice", "project", "stock"]
+uses = ["lab_samples", "lab_reports"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["customer_portal.issue", "customer_portal.withdraw", "customer_portal.links", "customer_portal.samples", "customer_portal.report", "customer_portal.quotes", "customer_portal.quote", "customer_portal.request_quote_code", "customer_portal.decide_quote", "customer_portal.invoices", "customer_portal.projects", "customer_portal.project_tasks", "customer_portal.orders", "customer_portal.addresses", "customer_portal.add_address", "customer_portal.edit_address", "customer_portal.prefer_address"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["customer_portal.links", "customer_portal.home", "customer_portal.report", "customer_portal.quotes", "customer_portal.quote", "customer_portal.invoices", "customer_portal.account"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = []
+i18n = ["en", "tr", "de"]
+# `portal` is the customer's own: an action that asks for it is for a portal
+# session only, and a portal session may call nothing else (the registry holds
+# that both ways).
+permissions = ["customer_portal.read", "customer_portal.write", "customer_portal.portal"]
+
+# Staff's list of the links they issued, with the customers (commercial). It
+# sat under the laboratory's heading until the laboratory left the core (spec
+# 207 step 2.5), whose words are its vertical's.
+[[extends.nav]]
+surface = "customer_portal.links"
+label = "customer_portal.nav.links"
+group = "commercial"
+icon = "link"
+order = 80
+
+# What a customer following their link sees: their samples. The menu is built
+# from what the session may open, so this is the only entry a portal session
+# has, and staff never see it.
+[[extends.nav]]
+surface = "customer_portal.home"
+label = "customer_portal.nav.home"
+group = "portal"
+icon = "test-tube"
+order = 1
+
+# The customer's quotes, the portal's second entry (spec 018).
+[[extends.nav]]
+surface = "customer_portal.quotes"
+label = "customer_portal.nav.quotes"
+group = "portal"
+icon = "file-text"
+order = 2
+
+# The customer's issued invoices, beside their quotes (spec 020).
+[[extends.nav]]
+surface = "customer_portal.invoices"
+label = "customer_portal.nav.invoices"
+group = "portal"
+icon = "notebook"
+order = 3
+
+# The customer's orders and addresses (spec 178, B14).
+[[extends.nav]]
+surface = "customer_portal.account"
+label = "customer_portal.nav.account"
+group = "portal"
+icon = "house"
+order = 4
+
+# The address a decision's code was mailed to is the customer's (spec 030).
+# Erasure of the partner clears it. The table stays PERMISSIONS NONE.
+[[personal]]
+table = "portal_code"
+fields = ["email"]
+of = "partner"
+
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = ["customer_portal_tokens"]
+held = [873, 859, 860, 861, 872]
+# A decision code's wrong tries (spec 018), counted up to five.
+quantities = [
+  "portal_code.tries",
+  # Nanoseconds of when a code was asked (ADR 0043): the index key.
+  "portal_code.requested_ns",
+  # The hourly claim's sequence and its nanosecond timestamp (invariant 872).
+  "portal_code_claim.seq",
+  "portal_code_claim.at_ns",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+20 = "The platform's reversal holds here too: the takeout is a backup of the workspace's own database, so its portal links travel with it — and what they keep is a SHA-256 digest of each link's secret, never the secret, so a copy of the table opens nothing. A laboratory restored from its takeout keeps its customers' links working."
+
+# What only a person may run here (spec 211 §3): a code mailed to the customer
+# leaves the workspace. An agent under a lending is refused it with
+# `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["customer_portal.request_quote_code"]

@@ -1,0 +1,4 @@
+# Issues go through the three templates beside this file. A vulnerability
+# never becomes a public issue: GitHub shows SECURITY.md's private route on
+# the template chooser once private vulnerability reporting is on.
+blank_issues_enabled: false

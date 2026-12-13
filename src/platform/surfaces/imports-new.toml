@@ -1,0 +1,66 @@
+# Loading a spreadsheet: choose what it is, choose the file, and see what the
+# product makes of it before a single row is written.
+#
+# Nothing is loaded here. `imports.start` reads the file, checks every row
+# against the form it names and writes a job — the rows go in from the job
+# screen, one press, so that a person sees what will happen before it does.
+
+surface = "imports.new"
+title = "imports.title.new"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "imports.start"
+submit_label = "imports.action.check"
+after = "screen:imports.jobs"
+
+[[components]]
+id = "action"
+type = "Field"
+parent = "root"
+field = "action"
+label = "imports.field.target"
+input = "record"
+from = "imports.targets"
+# The form's own title, which is a dictionary code, so it is read through the
+# dictionary rather than shown as `partners.title.form` to a person.
+show = "title"
+option_prefix = ""
+value = "action"
+checks = ["required"]
+
+[[components]]
+id = "file"
+type = "Field"
+parent = "root"
+field = "file"
+label = "imports.field.file"
+input = "file"
+accept = ".csv,text/csv"
+# Read once and thrown away: the import removes the file when the job ends.
+retention = "scratch"
+checks = ["required"]
+
+# The rows that do not go in, handed back as a file with their reasons, in
+# the language chosen (spec 133).
+[[components]]
+id = "partial"
+type = "Field"
+parent = "root"
+field = "partial"
+label = "imports.field.partial"
+input = "flag"
+default = true
+
+[[components]]
+id = "language"
+type = "Field"
+parent = "root"
+field = "language"
+label = "imports.field.language"
+input = "choice"
+options = ["tr", "en", "de"]
+option_prefix = "reports.language."
+default = "tr"

@@ -1,0 +1,34 @@
+# Delivery notes (spec 015), newest first: every one written for a sales
+# order, found by its number or its customer.
+
+surface = "stock.deliveries"
+title = "stock.title.deliveries"
+profile = "full"
+
+[query]
+action = "stock.deliveries"
+key = "deliveries"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.deliveries"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/deliveries"
+search = true
+row_action = "screen:stock.delivery"
+
+[[components.columns]]
+field = "code"
+label = "stock.field.delivery_code"
+grow = true
+
+[[components.columns]]
+field = "shipped_on"
+label = "stock.field.shipped_on"
+format = "date"

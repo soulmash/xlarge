@@ -1,0 +1,30 @@
+# The helpdesk's settings (spec 121): how many days a customer may reopen a
+# ticket, and whether the portal shows the knowledge base: the owner's.
+
+surface = "helpdesk.settings"
+title = "helpdesk.title.settings"
+profile = "full"
+
+[query]
+action = "helpdesk.settings"
+key = "settings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "helpdesk.title.settings"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/settings"
+update = "helpdesk.set_settings"
+rows = [
+  { field = "reopenDays", label = "helpdesk.field.reopen_days", format = "number", edit = { input = "number" } },
+  { field = "portalArticles", label = "helpdesk.field.portal_articles", format = "flag", edit = { input = "flag" } },
+  { field = "hoursUrgent", label = "helpdesk.field.hours_urgent", format = "number", edit = { input = "number" } },
+  { field = "hoursHigh", label = "helpdesk.field.hours_high", format = "number", edit = { input = "number" } },
+  { field = "hoursNormal", label = "helpdesk.field.hours_normal", format = "number", edit = { input = "number" } },
+  { field = "hoursLow", label = "helpdesk.field.hours_low", format = "number", edit = { input = "number" } },
+]

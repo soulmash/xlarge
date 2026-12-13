@@ -1,0 +1,31 @@
+# Whether the workspace takes the treasury's discount on the employer's share,
+# and at the manufacturing rate (spec 130): the owner's.
+surface = "payroll.settings"
+title = "payroll.title.settings"
+profile = "full"
+
+[query]
+action = "payroll.settings"
+key = "settings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "payroll.title.settings"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "payroll.text.settings"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/settings"
+update = "payroll.set_settings"
+rows = [
+  { field = "treasuryDiscount", label = "payroll.field.treasury_discount_taken", format = "flag", edit = { input = "flag" } },
+  { field = "manufacturing", label = "payroll.field.manufacturing", format = "flag", edit = { input = "flag" } },
+]

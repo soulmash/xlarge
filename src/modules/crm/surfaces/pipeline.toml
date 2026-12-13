@@ -1,0 +1,120 @@
+# The pipeline's figures (spec 091): by stage, the active leads' count, what
+# they may be worth and that weighted by how likely each is; won and lost by
+# month for the last twelve; and why leads were lost.
+
+surface = "crm.pipeline"
+title = "crm.title.pipeline"
+profile = "full"
+
+[query]
+action = "crm.pipeline"
+key = "pipeline"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.pipeline"
+
+[[components]]
+id = "worth"
+type = "Metric"
+parent = "root"
+label = "crm.metric.worth"
+value = "/pipeline/worth"
+format = "money"
+icon = "layers"
+accent = "blue"
+
+[[components]]
+id = "weighted"
+type = "Metric"
+parent = "root"
+label = "crm.metric.weighted"
+value = "/pipeline/weighted"
+format = "money"
+icon = "gauge"
+accent = "teal"
+
+[[components]]
+id = "stages_card"
+type = "Card"
+parent = "root"
+title = "crm.title.by_stage"
+
+[[components]]
+id = "stages"
+type = "Table"
+parent = "stages_card"
+rows = "/pipeline/stages"
+
+[[components.columns]]
+field = "name"
+label = "crm.field.stage"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "leads"
+label = "crm.field.leads"
+
+[[components.columns]]
+field = "worth"
+label = "crm.field.worth"
+format = "decimal"
+
+[[components.columns]]
+field = "weighted"
+label = "crm.field.weighted"
+format = "decimal"
+
+[[components]]
+id = "months_card"
+type = "Card"
+parent = "root"
+title = "crm.title.by_month"
+
+[[components]]
+id = "months"
+type = "Table"
+parent = "months_card"
+rows = "/pipeline/months"
+
+[[components.columns]]
+field = "month"
+label = "crm.field.month"
+grow = true
+
+[[components.columns]]
+field = "won"
+label = "crm.field.won"
+
+[[components.columns]]
+field = "lost"
+label = "crm.field.lost"
+
+[[components.columns]]
+field = "won_worth"
+label = "crm.field.won_worth"
+format = "decimal"
+
+[[components]]
+id = "reasons_card"
+type = "Card"
+parent = "root"
+title = "crm.title.by_reason"
+
+[[components]]
+id = "reasons"
+type = "Table"
+parent = "reasons_card"
+rows = "/pipeline/reasons"
+
+[[components.columns]]
+field = "reason"
+label = "crm.field.lost_reason"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "lost"
+label = "crm.field.lost"

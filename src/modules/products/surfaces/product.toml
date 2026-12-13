@@ -1,0 +1,195 @@
+# One product (spec 009), opened from the list: its name, codes and unit, each
+# corrected by clicking it at the version this screen read; closing and
+# reopening it; and what the chain says was done to it. The SKU is what labels
+# and documents name it by and is only read.
+
+surface = "products.product"
+title = "products.title.product"
+profile = "full"
+about = "id"
+
+[query]
+action = "products.get"
+key = "product"
+
+# Its conversation (spec 077): whoever may read this product's history talks
+# on it here, and the people they name are told.
+[[reads]]
+action = "talk.on"
+key = "talk"
+about = "id"
+with = { kind = "product" }
+page_size = 20
+
+[[reads]]
+action = "talk.about"
+key = "talk_about"
+about = "id"
+with = { kind = "product" }
+
+[[reads]]
+action = "audit.history"
+key = "history"
+about = "id"
+with = { kind = "product" }
+page_size = 20
+
+[[components]]
+id = "root"
+type = "Card"
+title = "products.title.product"
+heading = "/product/name"
+subtitle = "/product/sku"
+state = "/product/archived"
+enum_prefix = "products.archived."
+tones = { true = "neutral", false = "success" }
+
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "products.action.archive"
+action = "products.archive"
+version = "/product/version"
+unless = "/product/archived"
+after = "screen:products.product"
+icon = "ban"
+
+[[components]]
+id = "restore"
+type = "Button"
+parent = "root"
+label = "products.action.restore"
+action = "products.restore"
+version = "/product/version"
+when = "/product/archived"
+after = "screen:products.product"
+icon = "check"
+
+# The unit a product is counted in, from the units' own list; the stock it
+# already holds decides whether it may change, and says so if it may not.
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/product"
+update = "products.update"
+rows = [
+  { field = "sku", label = "products.field.sku" },
+  { field = "name", label = "products.field.name", edit = { input = "text", checks = ["required"] } },
+  { field = "unit", label = "products.field.unit", edit = { input = "record", from = "uom.list", show = "code", value = "code", checks = ["required"] } },
+  { field = "kind", label = "products.field.kind", enum_prefix = "products.kind.", edit = { input = "choice", options = ["stocked", "consumable", "service"], option_prefix = "products.kind." } },
+  { field = "invoice_policy", label = "products.field.invoice_policy", enum_prefix = "products.invoice_policy.", edit = { input = "choice", options = ["ordered", "delivered"], option_prefix = "products.invoice_policy." } },
+  { field = "barcode", label = "products.field.barcode", edit = { input = "text", example = "8690000000017" } },
+  { field = "customs_code", label = "products.field.customs_code", edit = { input = "text", example = "123456789012" } },
+  { field = "weight", label = "products.field.weight", format = "decimal" },
+  { field = "volume", label = "products.field.volume", format = "decimal" },
+  { field = "website_description", label = "products.field.website_description", edit = { input = "text" } },
+]
+
+# Weight and volume a tax formula reads (spec 196). Zero until somebody sets them.
+[[components]]
+id = "measures"
+type = "Form"
+parent = "root"
+submit = "products.update"
+submit_label = "products.action.set_measures"
+version = "/product/version"
+after = "screen:products.product"
+
+[[components]]
+id = "measure_weight"
+type = "Field"
+parent = "measures"
+field = "weight"
+label = "products.field.weight"
+input = "decimal"
+example = "1.5"
+
+[[components]]
+id = "measure_volume"
+type = "Field"
+parent = "measures"
+field = "volume"
+label = "products.field.volume"
+input = "decimal"
+example = "0.2"
+
+# What it sells for: `sales`' own, hung here (ADR 0025, spec 013).
+[[components]]
+id = "sales_card"
+type = "Card"
+parent = "root"
+title = "products.title.sales"
+slot = "sales"
+
+# What is on the shelves and when to reorder: `stock`'s own, hung here
+# (ADR 0025, spec 016).
+[[components]]
+id = "stock_card"
+type = "Card"
+parent = "root"
+title = "products.title.stock"
+slot = "stock"
+
+# What makes it and what it goes into: `manufacturing`'s own, hung here
+# (ADR 0025, spec 092).
+[[components]]
+id = "making_card"
+type = "Card"
+parent = "root"
+title = "products.title.making"
+slot = "making"
+
+
+[[components]]
+id = "talk_card"
+type = "Card"
+parent = "root"
+title = "talk.title"
+
+[[components]]
+id = "talk"
+type = "Conversation"
+parent = "talk_card"
+rows = "/talk"
+around = "/talk_about"
+kind = "product"
+screen = "products.product"
+called = "/product/name"
+
+# Its history: who did what to it and when, and which of its fields changed
+# (spec 008).
+[[components]]
+id = "history_card"
+type = "Card"
+parent = "root"
+title = "audit.title.history"
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "history_card"
+rows = "/history"
+
+[[components.columns]]
+field = "at"
+label = "audit.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "actor"
+label = "audit.field.actor"
+enum_prefix = ""
+
+[[components.columns]]
+field = "what"
+label = "audit.field.what"
+enum_prefix = ""
+
+[[components.columns]]
+field = "changed"
+label = "audit.field.changed"
+format = "list"
+enum_prefix = ""
+grow = true

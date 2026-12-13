@@ -1,0 +1,82 @@
+# One quality objective (spec 102). Its results are read by period, oldest first.
+surface = "qms.objective"
+title = "qms.title.objective"
+profile = "full"
+about = "id"
+
+[query]
+action = "qms.objective"
+key = "objective"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.objective"
+heading = "/objective/title"
+
+[[components]]
+id = "record"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.record_result"
+submit = "qms.record_result"
+submit_label = "qms.action.record_result"
+
+[[components]]
+id = "period"
+type = "Field"
+parent = "record"
+field = "period"
+label = "qms.field.period"
+input = "text"
+example = "2026-09"
+checks = ["required"]
+
+[[components]]
+id = "value"
+type = "Field"
+parent = "record"
+field = "value"
+label = "qms.field.value"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "record"
+field = "note"
+label = "qms.field.note"
+input = "note"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/objective"
+rows = [
+  { field = "target", label = "qms.field.target" },
+  { field = "measure", label = "qms.field.measure" },
+  { field = "state", label = "qms.field.state", enum_prefix = "qms.state." },
+]
+
+[[components]]
+id = "results"
+type = "Table"
+parent = "root"
+rows = "/objective/results"
+
+[[components.columns]]
+field = "period"
+label = "qms.field.period"
+
+[[components.columns]]
+field = "value"
+label = "qms.field.value"
+grow = true
+
+[[components.columns]]
+field = "note"
+label = "qms.field.note"

@@ -1,0 +1,107 @@
+# The repair orders (spec 094): newest first, each with its product and unit,
+# its customer, its priority and its state; one opened here.
+
+surface = "repair.orders"
+title = "repair.title.orders"
+profile = "full"
+
+[query]
+action = "repair.orders"
+key = "orders"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "repair.title.orders"
+
+[[components]]
+id = "open"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "repair.action.open"
+submit = "repair.open"
+submit_label = "repair.action.open"
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "open"
+field = "product"
+label = "repair.field.product"
+input = "text"
+example = "repair.example.product"
+checks = ["required"]
+
+[[components]]
+id = "lot"
+type = "Field"
+parent = "open"
+field = "lot"
+label = "repair.field.lot"
+input = "text"
+example = "repair.example.lot"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "open"
+field = "partner"
+label = "repair.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "open"
+field = "description"
+label = "repair.field.description"
+input = "note"
+draft = true
+example = "repair.example.description"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/orders"
+search = true
+row_action = "screen:repair.order"
+
+[[components.columns]]
+field = "code"
+label = "repair.field.code"
+
+[[components.columns]]
+field = "product_name"
+label = "repair.field.product"
+grow = true
+
+[[components.columns]]
+field = "lot"
+label = "repair.field.lot"
+
+[[components.columns]]
+field = "partner_name"
+label = "repair.field.partner"
+
+[[components.columns]]
+field = "priority"
+label = "repair.field.priority"
+enum_prefix = "repair.priority."
+
+[[components.columns]]
+field = "state"
+label = "repair.field.state"
+enum_prefix = "repair.state."
+
+[[components.columns]]
+field = "expected_cost"
+label = "repair.field.expected_cost"
+format = "decimal"

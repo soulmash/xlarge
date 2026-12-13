@@ -1,0 +1,46 @@
+# One competence record's history (spec 168). The competence list's row, and
+# a method's evidence row, are this record, so a click opens it.
+
+surface = "trainings.competence_history"
+title = "trainings.title.competence_history"
+profile = "full"
+about = "id"
+
+[query]
+action = "audit.history"
+key = "history"
+with = { kind = "competence_record" }
+page_size = 20
+
+[[components]]
+id = "root"
+type = "Card"
+title = "trainings.title.competence_history"
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "root"
+rows = "/history"
+
+[[components.columns]]
+field = "at"
+label = "audit.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "actor"
+label = "audit.field.actor"
+enum_prefix = ""
+
+[[components.columns]]
+field = "what"
+label = "audit.field.what"
+enum_prefix = ""
+
+[[components.columns]]
+field = "changed"
+label = "audit.field.changed"
+format = "list"
+enum_prefix = ""
+grow = true

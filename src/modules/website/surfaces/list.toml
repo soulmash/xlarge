@@ -1,0 +1,34 @@
+# The page list, as data.
+
+surface = "website.list"
+title = "website.title.list"
+profile = "full"
+
+[query]
+action = "website.list"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "website.title.list"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/website"
+search = true
+
+[[components.columns]]
+field = "title"
+label = "website.field.title"
+grow = true
+
+[[components.columns]]
+field = "slug"
+label = "website.field.slug"
+
+[[components.columns]]
+field = "published"
+label = "website.field.published"

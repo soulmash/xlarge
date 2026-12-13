@@ -1,0 +1,48 @@
+# The manufacturing orders (spec 092): newest first, each with its product,
+# how many, its planned day and its state.
+
+surface = "manufacturing.orders"
+title = "manufacturing.title.orders"
+profile = "full"
+
+[query]
+action = "manufacturing.orders"
+key = "orders"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.orders"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/orders"
+search = true
+row_action = "screen:manufacturing.order"
+
+[[components.columns]]
+field = "code"
+label = "manufacturing.field.code"
+
+[[components.columns]]
+field = "product_name"
+label = "manufacturing.field.product"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "manufacturing.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "planned_on"
+label = "manufacturing.field.planned_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "manufacturing.field.state"
+enum_prefix = "manufacturing.state."

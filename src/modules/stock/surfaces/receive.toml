@@ -1,0 +1,114 @@
+# Taking stock in from outside.
+#
+# The variant is optional. Left out, the receipt is the product itself: the
+# shelf issues and older receipts already count. A size is named so that size
+# can be put on its own shelf (spec 187).
+#
+# The places and the product are record pickers, the same way giving stock out
+# works. The batch is typed, because a batch code belongs to one product.
+
+surface = "stock.receive"
+title = "stock.title.receive"
+profile = "full"
+
+# The variants a receipt may name. Keyed by the action, so the picker
+# offers these same rows: the ones the walk sowed, which the list can
+# be asked about (spec 187). A receipt that leaves the box empty is the
+# product's own default, the shelf the warehouse already counts.
+[[reads]]
+action = "products.variants"
+key = "products.variants"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "stock.receive"
+submit_label = "stock.action.receive"
+after = "screen:stock.list"
+
+[[components]]
+id = "sku"
+type = "Field"
+parent = "root"
+field = "sku"
+label = "stock.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "variant"
+type = "Field"
+parent = "root"
+field = "variant"
+label = "stock.field.variant"
+input = "record"
+from = "products.variants"
+show = "code"
+value = "id"
+
+[[components]]
+id = "lot"
+type = "Field"
+parent = "root"
+field = "lot"
+label = "stock.field.lot"
+input = "text"
+scan = true
+example = "L-2026-001"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "root"
+field = "from"
+label = "stock.field.from"
+input = "record"
+from = "stock.move_locations"
+show = "code"
+value = "code"
+checks = ["required"]
+
+# Where the goods land. A receipt is onto a shelf: what was paid is kept
+# only when one end is one, and the first places a move may name are both
+# outside (spec 187).
+[[components]]
+id = "to"
+type = "Field"
+parent = "root"
+field = "to"
+label = "stock.field.to"
+input = "record"
+from = "stock.shelves"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "root"
+field = "qty"
+label = "stock.field.qty"
+input = "text"
+checks = ["required"]
+example = "2.5"
+
+[[components]]
+id = "value"
+type = "Field"
+parent = "root"
+field = "value"
+label = "stock.field.value"
+input = "text"
+example = "100"
+
+[[components]]
+id = "reference"
+type = "Field"
+parent = "root"
+field = "reference"
+label = "stock.field.reference"
+input = "text"

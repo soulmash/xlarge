@@ -1,0 +1,58 @@
+# The Central Bank's daily rates (spec 023): the address they are read from,
+# set by the workspace — the bank's own is suggested and never called until it
+# is set — the bulletin last read, and a button that reads it now. A daily job
+# reads it too.
+
+surface = "currency.central_bank"
+title = "currency.title.central_bank"
+profile = "full"
+
+[query]
+action = "currency.source"
+key = "source"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "currency.title.central_bank"
+
+[[components]]
+id = "fetch"
+type = "Button"
+parent = "root"
+label = "currency.action.fetch_rates"
+variant = "primary"
+action = "currency.fetch_rates"
+when = "/source/url"
+after = "screen:currency.central_bank"
+icon = "download"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/source"
+rows = [
+  { field = "url", label = "currency.field.source_address", format = "link" },
+  { field = "suggested", label = "currency.field.suggested_source", format = "link" },
+  { field = "lastDay", label = "currency.field.last_day" },
+  { field = "readAt", label = "currency.field.read_at", format = "datetime" },
+  { field = "lastError", label = "currency.field.last_error", enum_prefix = "currency.source_error." },
+]
+
+[[components]]
+id = "set"
+type = "Form"
+parent = "root"
+submit = "currency.set_source"
+submit_label = "currency.action.set_source"
+after = "screen:currency.central_bank"
+
+[[components]]
+id = "url"
+type = "Field"
+parent = "set"
+field = "url"
+label = "currency.field.source_address"
+input = "text"
+example = "currency.example.source"

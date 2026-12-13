@@ -1,0 +1,53 @@
+# Activity plans (spec 196): named lists of activities applied to a lead in
+# one step. A plan opens its own screen to add steps and to apply it.
+
+surface = "crm.activity_plans"
+title = "crm.title.activity_plans"
+profile = "full"
+
+[query]
+action = "crm.activity_plans"
+key = "plans"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.activity_plans"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "crm.action.add_activity_plan"
+submit = "crm.add_activity_plan"
+submit_label = "crm.action.add_activity_plan"
+after = "screen:crm.activity_plans"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "crm.field.plan_name"
+input = "text"
+example = "crm.example.plan_name"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/plans"
+row_action = "screen:crm.activity_plan"
+
+[[components.columns]]
+field = "name"
+label = "crm.field.plan_name"
+grow = true
+
+[[components.columns]]
+field = "steps"
+label = "crm.field.steps"
+format = "number"

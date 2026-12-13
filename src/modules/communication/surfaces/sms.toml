@@ -1,0 +1,102 @@
+# SMS (spec 192): the provider, the sender and the sealed key; the per-tenant
+# counter beside the model usage counter; and the numbers that opted out.
+#
+# A workspace with no key sees that it has none here, and nothing is called
+# until the owner types one and turns the switch on.
+
+surface = "communication.sms"
+title = "communication.title.sms"
+profile = "full"
+
+[query]
+action = "communication.sms_settings"
+key = "settings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "communication.title.sms"
+
+[[components]]
+id = "missing"
+type = "Text"
+parent = "root"
+code = "communication.sms.missing_key"
+when = "/settings/missingKey"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/settings"
+rows = [
+  { field = "open", label = "communication.field.sms_open", format = "flag" },
+  { field = "provider", label = "communication.field.sms_provider", enum_prefix = "communication.sms_provider." },
+  { field = "sender", label = "communication.field.sms_sender" },
+  { field = "keySet", label = "communication.field.sms_key_set", format = "flag" },
+  { field = "sentToday", label = "communication.field.sms_sent_today", format = "number" },
+  { field = "sentMonth", label = "communication.field.sms_sent_month", format = "number" },
+  { field = "creditsLeft", label = "communication.field.sms_credits_left", format = "number" },
+]
+
+[[components]]
+id = "settings"
+type = "Form"
+parent = "root"
+title = "communication.action.sms_settings"
+submit = "communication.set_sms_settings"
+submit_label = "communication.action.sms_save"
+version = "/settings/version"
+
+[[components]]
+id = "open"
+type = "Field"
+parent = "settings"
+field = "open"
+label = "communication.field.sms_open"
+input = "flag"
+
+[[components]]
+id = "provider"
+type = "Field"
+parent = "settings"
+field = "provider"
+label = "communication.field.sms_provider"
+input = "choice"
+options = ["netgsm", "iletimerkezi", "twilio"]
+option_prefix = "communication.sms_provider."
+
+[[components]]
+id = "sender"
+type = "Field"
+parent = "settings"
+field = "sender"
+label = "communication.field.sms_sender"
+input = "text"
+example = "communication.example.sms_sender"
+
+[[components]]
+id = "key"
+type = "Field"
+parent = "settings"
+field = "key"
+label = "communication.field.sms_key"
+input = "password"
+example = "communication.example.sms_key"
+
+[[components]]
+id = "counter"
+type = "Table"
+parent = "root"
+rows = "/settings/byState"
+title = "communication.title.sms_counter"
+
+[[components.columns]]
+field = "state"
+label = "communication.field.sms_state"
+enum_prefix = "communication.sms_state."
+
+[[components.columns]]
+field = "count"
+label = "communication.field.sms_count"
+format = "number"

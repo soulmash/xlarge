@@ -1,0 +1,135 @@
+# A line spread over months (spec 196). Each month that has arrived is posted
+# once; a later month waits.
+
+surface = "accounting.deferrals"
+title = "accounting.title.deferrals"
+profile = "full"
+
+[query]
+action = "accounting.deferrals"
+key = "deferrals"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.deferrals"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+submit = "accounting.add_deferral"
+submit_label = "accounting.action.add_deferral"
+after = "screen:accounting.deferrals"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "add"
+field = "kind"
+label = "accounting.field.kind"
+input = "choice"
+options = ["revenue", "expense"]
+option_prefix = "accounting.deferral_kind."
+checks = ["required"]
+
+[[components]]
+id = "account"
+type = "Field"
+parent = "add"
+field = "account"
+label = "accounting.field.account"
+input = "text"
+example = "600"
+checks = ["required"]
+
+[[components]]
+id = "amount"
+type = "Field"
+parent = "add"
+field = "amount"
+label = "accounting.field.amount"
+input = "decimal"
+example = "300"
+checks = ["required"]
+
+[[components]]
+id = "start"
+type = "Field"
+parent = "add"
+field = "start"
+label = "accounting.field.start"
+input = "text"
+example = "2026-01"
+checks = ["required"]
+
+[[components]]
+id = "months"
+type = "Field"
+parent = "add"
+field = "months"
+label = "accounting.field.months"
+input = "text"
+example = "3"
+checks = ["required"]
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "add"
+field = "description"
+label = "accounting.field.description"
+input = "text"
+example = "accounting.example.deferral"
+checks = ["required"]
+
+[[components]]
+id = "recognize"
+type = "Form"
+parent = "root"
+submit = "accounting.recognize_deferrals"
+submit_label = "accounting.action.recognize_deferrals"
+after = "screen:accounting.deferrals"
+
+[[components]]
+id = "day"
+type = "Field"
+parent = "recognize"
+field = "day"
+label = "accounting.field.day"
+input = "date"
+example = "2026-12-31"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/deferrals"
+
+[[components.columns]]
+field = "kind"
+label = "accounting.field.kind"
+enum_prefix = "accounting.deferral_kind."
+
+[[components.columns]]
+field = "account"
+label = "accounting.field.account"
+
+[[components.columns]]
+field = "amount"
+label = "accounting.field.amount"
+format = "money"
+
+[[components.columns]]
+field = "start"
+label = "accounting.field.start"
+
+[[components.columns]]
+field = "months"
+label = "accounting.field.months"
+
+[[components.columns]]
+field = "description"
+label = "accounting.field.description"
+grow = true

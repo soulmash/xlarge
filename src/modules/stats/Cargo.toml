@@ -1,0 +1,33 @@
+[package]
+name = "xlarge-module-stats"
+description = "Gauge R&R, process capability and full-factorial experiments (spec 109)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+surrealdb = { workspace = true }
+# maths: a square root of a variance stays decimal, so a gauge figure is not
+# moved by a float. serde-str, from the workspace pin: a decimal crosses the
+# wire as a string (docs/module-contract.md rule 13).
+rust_decimal = { workspace = true, features = ["maths"] }
+xlarge-platform = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+# The screen test parses the surfaces. The running crate does not draw them.
+xlarge-catalog = { workspace = true }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

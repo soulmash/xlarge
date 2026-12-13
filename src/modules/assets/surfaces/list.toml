@@ -1,0 +1,154 @@
+# The fixed-asset register (spec 114): newest first, by state, searched by
+# code and name, with whom each is and what it is worth; one added here, and
+# one opened.
+
+surface = "assets.list"
+title = "assets.title.list"
+profile = "full"
+
+[query]
+action = "assets.list"
+key = "assets"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "assets.title.list"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "assets.action.create"
+submit = "assets.create"
+submit_label = "assets.action.create"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "create"
+field = "code"
+label = "assets.field.code"
+input = "text"
+example = "DB-001"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "create"
+field = "name"
+label = "assets.field.name"
+input = "text"
+example = "assets.example.name"
+checks = ["required"]
+
+[[components]]
+id = "category"
+type = "Field"
+parent = "create"
+field = "category"
+label = "assets.field.category"
+input = "record"
+from = "assets.category_choices"
+show = "name"
+value = "id"
+option_prefix = ""
+checks = ["required"]
+
+[[components]]
+id = "acquired"
+type = "Field"
+parent = "create"
+field = "acquiredOn"
+label = "assets.field.acquired_on"
+input = "date"
+example = "2026-10-01"
+checks = ["required"]
+
+[[components]]
+id = "cost"
+type = "Field"
+parent = "create"
+field = "cost"
+label = "assets.field.cost"
+input = "decimal"
+example = "12000"
+checks = ["required"]
+
+[[components]]
+id = "salvage"
+type = "Field"
+parent = "create"
+field = "salvage"
+label = "assets.field.salvage"
+input = "decimal"
+example = "0"
+
+[[components]]
+id = "life"
+type = "Field"
+parent = "create"
+field = "lifeMonths"
+label = "assets.field.life_months"
+input = "number"
+example = "36"
+checks = ["required"]
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "assets.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "assets.field.state"
+input = "choice"
+options = ["all", "active", "in_repair", "retired"]
+option_prefix = "assets.state."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/assets"
+search = true
+row_action = "screen:assets.asset"
+
+[[components.columns]]
+field = "code"
+label = "assets.field.code"
+
+[[components.columns]]
+field = "name"
+label = "assets.field.name"
+grow = true
+
+[[components.columns]]
+field = "category_name"
+label = "assets.field.category"
+enum_prefix = ""
+
+[[components.columns]]
+field = "holder_name"
+label = "assets.field.holder"
+
+[[components.columns]]
+field = "book_value"
+label = "assets.field.book_value"
+format = "decimal"
+
+[[components.columns]]
+field = "state"
+label = "assets.field.state"
+enum_prefix = "assets.state."
+tones = { active = "success", in_repair = "warning", retired = "neutral" }

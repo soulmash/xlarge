@@ -1,0 +1,126 @@
+# Receivables (spec 026): the issued invoices still open, newest first, or
+# every one when asked (docs/invariants.md 374), found by number or customer,
+# with what was paid and returned and how long past due. What is open is never
+# below nought: a return past it is the customer's credit, listed apart below.
+
+surface = "invoice.receivables"
+title = "invoice.title.receivables"
+profile = "full"
+
+[query]
+action = "invoice.receivables"
+key = "receivables"
+page_size = 200
+
+[[reads]]
+action = "invoice.credits"
+key = "credits"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.receivables"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "invoice.action.filter"
+
+[[components]]
+id = "show"
+type = "Field"
+parent = "filter"
+field = "show"
+label = "invoice.field.show"
+input = "choice"
+options = ["open", "all"]
+option_prefix = "invoice.show."
+default = "open"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/receivables"
+search = true
+row_action = "screen:invoice.invoice"
+
+[[components.columns]]
+field = "number"
+label = "invoice.field.number"
+
+[[components.columns]]
+field = "customer_name"
+label = "invoice.field.customer"
+grow = true
+
+[[components.columns]]
+field = "due_on"
+label = "invoice.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "days_overdue"
+label = "invoice.field.days_overdue"
+format = "number"
+
+[[components.columns]]
+field = "gross"
+label = "invoice.field.gross"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "withheld"
+label = "invoice.field.withheld"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "open"
+label = "invoice.field.open"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "currency"
+label = "invoice.field.currency"
+
+[[components.columns]]
+field = "payment_state"
+label = "invoice.field.payment_state"
+enum_prefix = "invoice.payment_state."
+
+[[components]]
+id = "credit_card"
+type = "Card"
+parent = "root"
+title = "invoice.title.credits"
+
+[[components]]
+id = "credits"
+type = "Table"
+parent = "credit_card"
+rows = "/credits"
+
+[[components.columns]]
+field = "customer_name"
+label = "invoice.field.customer"
+grow = true
+
+[[components.columns]]
+field = "credit"
+label = "invoice.field.credit"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "currency"
+label = "invoice.field.currency"
+
+[[components.columns]]
+field = "invoices"
+label = "invoice.field.from_invoices"

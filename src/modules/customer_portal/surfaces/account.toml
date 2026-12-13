@@ -1,0 +1,251 @@
+# The customer's orders and addresses (spec 178, B14). Quotes and invoices
+# stay on their own screens. A row here is only this customer's.
+
+surface = "customer_portal.account"
+title = "customer_portal.title.account"
+profile = "full"
+
+[query]
+action = "customer_portal.orders"
+key = "orders"
+
+[[reads]]
+action = "customer_portal.addresses"
+key = "addresses"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "customer_portal.title.account"
+
+[[components]]
+id = "orders"
+type = "Table"
+parent = "root"
+rows = "/orders"
+
+[[components.columns]]
+field = "code"
+label = "customer_portal.field.order"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "customer_portal.field.state"
+enum_prefix = "sales.order_state."
+
+[[components.columns]]
+field = "confirmedOn"
+label = "customer_portal.field.confirmed_on"
+format = "date"
+
+[[components.columns]]
+field = "deliveryStatus"
+label = "customer_portal.field.delivery"
+enum_prefix = "customer_portal.delivery."
+
+[[components.columns]]
+field = "tracking"
+label = "customer_portal.field.tracking"
+
+[[components]]
+id = "addresses"
+type = "Table"
+parent = "root"
+rows = "/addresses"
+
+[[components.columns]]
+field = "name"
+label = "customer_portal.field.address_name"
+grow = true
+
+[[components.columns]]
+field = "place"
+label = "customer_portal.field.place"
+enum_prefix = "customer_portal.place."
+
+[[components.columns]]
+field = "street"
+label = "customer_portal.field.street"
+
+[[components.columns]]
+field = "city"
+label = "customer_portal.field.city"
+
+[[components.columns]]
+field = "zip"
+label = "customer_portal.field.zip"
+
+[[components.columns]]
+field = "country"
+label = "customer_portal.field.country"
+
+[[components.columns]]
+field = "preferred"
+label = "customer_portal.field.preferred"
+format = "flag"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "customer_portal.action.add_address"
+submit = "customer_portal.add_address"
+submit_label = "customer_portal.action.add_address"
+after = "screen:customer_portal.account"
+
+[[components]]
+id = "place"
+type = "Field"
+parent = "add"
+field = "place"
+label = "customer_portal.field.place"
+input = "choice"
+options = ["delivery", "invoice", "contact"]
+option_prefix = "customer_portal.place."
+default = "delivery"
+checks = ["required"]
+
+[[components]]
+id = "add_name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "customer_portal.field.address_name"
+input = "text"
+checks = ["required"]
+example = "customer_portal.example.address"
+
+[[components]]
+id = "add_street"
+type = "Field"
+parent = "add"
+field = "street"
+label = "customer_portal.field.street"
+input = "text"
+example = "customer_portal.example.street"
+
+[[components]]
+id = "add_city"
+type = "Field"
+parent = "add"
+field = "city"
+label = "customer_portal.field.city"
+input = "text"
+example = "customer_portal.example.city"
+
+[[components]]
+id = "add_zip"
+type = "Field"
+parent = "add"
+field = "zip"
+label = "customer_portal.field.zip"
+input = "text"
+example = "35000"
+
+[[components]]
+id = "add_country"
+type = "Field"
+parent = "add"
+field = "country"
+label = "customer_portal.field.country"
+input = "text"
+example = "TR"
+
+[[components]]
+id = "edit"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "file-text"
+title = "customer_portal.action.edit_address"
+submit = "customer_portal.edit_address"
+submit_label = "customer_portal.action.edit_address"
+after = "screen:customer_portal.account"
+
+[[components]]
+id = "edit_id"
+type = "Field"
+parent = "edit"
+field = "id"
+label = "customer_portal.field.address_name"
+input = "text"
+checks = ["required"]
+example = "customer_portal.example.address_id"
+
+[[components]]
+id = "edit_version"
+type = "Field"
+parent = "edit"
+field = "version"
+label = "customer_portal.field.version"
+input = "number"
+checks = ["required"]
+example = "1"
+
+[[components]]
+id = "edit_name"
+type = "Field"
+parent = "edit"
+field = "name"
+label = "customer_portal.field.address_name"
+input = "text"
+checks = ["required"]
+example = "customer_portal.example.address"
+
+[[components]]
+id = "edit_street"
+type = "Field"
+parent = "edit"
+field = "street"
+label = "customer_portal.field.street"
+input = "text"
+example = "customer_portal.example.street"
+
+[[components]]
+id = "edit_city"
+type = "Field"
+parent = "edit"
+field = "city"
+label = "customer_portal.field.city"
+input = "text"
+
+[[components]]
+id = "edit_zip"
+type = "Field"
+parent = "edit"
+field = "zip"
+label = "customer_portal.field.zip"
+input = "text"
+
+[[components]]
+id = "edit_country"
+type = "Field"
+parent = "edit"
+field = "country"
+label = "customer_portal.field.country"
+input = "text"
+example = "TR"
+
+[[components]]
+id = "prefer"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "customer_portal.action.prefer_address"
+submit = "customer_portal.prefer_address"
+submit_label = "customer_portal.action.prefer_address"
+after = "screen:customer_portal.account"
+
+[[components]]
+id = "prefer_id"
+type = "Field"
+parent = "prefer"
+field = "id"
+label = "customer_portal.field.address_name"
+input = "text"
+checks = ["required"]
+example = "customer_portal.example.address_id"

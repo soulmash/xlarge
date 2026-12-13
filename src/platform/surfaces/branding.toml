@@ -1,0 +1,35 @@
+# The workspace's own paper.
+#
+# One box: the picture that goes at the top of every page this product prints.
+# It is a decision about the workspace rather than about a day's work, so it
+# reaches as far as inviting somebody does: whoever runs the business, and not
+# whoever happens to be printing a page.
+#
+# No list and nothing shown back, because what there is to see is the page: a
+# report printed after this is saved carries the picture, and that is a better
+# answer than a thumbnail on a settings screen.
+
+surface = "platform.branding"
+title = "branding.title"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "branding.set_logo"
+submit_label = "branding.action.save"
+after = "screen:shell.dashboard"
+
+[[components]]
+id = "logo"
+type = "Field"
+parent = "root"
+field = "logo"
+label = "branding.field.logo"
+input = "file"
+accept = "image/png,image/jpeg"
+# Kept for as long as the workspace is: every report ever printed carries it,
+# and a letterhead swept away with last month's scratch files would take the
+# look of the workspace with it.
+retention = "ordinary"
+checks = ["required"]

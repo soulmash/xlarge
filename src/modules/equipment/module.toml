@@ -1,0 +1,251 @@
+key = "equipment"
+name = "Equipment"
+group = "master_data"
+edition = "community"
+schema_version = 9
+# A maintenance request names the employee who does the work, and reads their
+# name through what employees publishes. Stock and products are reached only
+# where the workspace has stock: a part taken on an open request.
+depends_on = ["employees"]
+uses = ["stock", "products"]
+
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+    "equipment.list",
+    "equipment.get",
+    "equipment.create",
+    "equipment.update",
+    "equipment.archive",
+    "equipment.restore",
+    "equipment.requests",
+    "equipment.create_request",
+    "equipment.create_team",
+    "equipment.add_team_member",
+    "equipment.assign",
+    "equipment.use_part",
+    "equipment.update_request",
+    "equipment.move_request",
+    "equipment.plans",
+    "equipment.create_plan",
+    "equipment.update_plan",
+    "equipment.archive_plan",
+    "equipment.restore_plan",
+    "equipment.raise_due_requests",
+    "equipment.report_fault",
+    "equipment.faults",
+    "equipment.energy",
+    "equipment.fault",
+    "equipment.update_fault",
+    "equipment.acknowledge_fault",
+    "equipment.start_fault",
+    "equipment.resolve_fault",
+    "equipment.fault_request",
+    "equipment.link_fault",
+    "equipment.readings",
+    "equipment.record_reading",
+    "equipment.strike_reading",
+    "equipment.set_cost",
+    "equipment.reliability",
+    "equipment.reliability_of",
+    "equipment.bookings",
+    "equipment.booking",
+    "equipment.book",
+    "equipment.cancel_booking",
+    # The workspace's stages and the month of preventive work (spec 178).
+    "equipment.stages",
+    "equipment.add_stage",
+    "equipment.update_stage",
+    "equipment.archive_stage",
+    "equipment.restore_stage",
+    "equipment.calendar",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []    # this module's actions that wait on somebody else's yes
+surfaces = [
+    "equipment.list",
+    "equipment.form",
+    "equipment.item",
+    "equipment.requests",
+    "equipment.request_form",
+    "equipment.move_request",
+    "equipment.plans",
+    "equipment.plan_form",
+    "equipment.faults",
+    "equipment.fault_form",
+    "equipment.fault",
+    "equipment.reliability",
+    "equipment.bookings",
+    "equipment.booking_form",
+    "equipment.booking",
+    "equipment.energy",
+    "equipment.stages",
+    "equipment.calendar",
+]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+# The key every change of parent writes. The hourly due-date run used to be
+# listed here and is not starting data: it is a declaration the server applies
+# again at every boot (`jobs()` in src/lib.rs), not a row sown once ever.
+seeds = ["equipment.tree_key", "equipment.stages", "equipment.plan_due_soon_alert", "equipment.fault_stops_use_alert"]
+i18n = ["en", "tr", "de"]
+# `equipment.own`: what everybody signed in may do, staff included — say that
+# something is broken (spec 034).
+permissions = ["equipment.read", "equipment.write", "equipment.own"]
+
+# The register, its reliability and its bookings sat under the laboratory's
+# heading until the laboratory left the core (spec 207 step 2.5), whose words
+# are its vertical's. They are daily work beside the requests and faults.
+[[extends.nav]]
+surface = "equipment.list"
+label = "equipment.nav.equipment"
+group = "daily_work"
+icon = "microscope"
+order = 70
+
+[[extends.nav]]
+surface = "equipment.energy"
+label = "equipment.nav.energy"
+group = "daily_work"
+icon = "gauge"
+order = 62
+
+[[extends.nav]]
+surface = "equipment.requests"
+label = "equipment.nav.requests"
+group = "daily_work"
+icon = "wrench"
+order = 60
+
+[[extends.nav]]
+surface = "equipment.faults"
+label = "equipment.nav.faults"
+group = "daily_work"
+icon = "ban"
+order = 59
+
+[[extends.nav]]
+surface = "equipment.reliability"
+label = "equipment.nav.reliability"
+group = "daily_work"
+icon = "gauge"
+order = 71
+
+[[extends.nav]]
+surface = "equipment.bookings"
+label = "equipment.nav.bookings"
+group = "daily_work"
+icon = "calendar-clock"
+order = 72
+
+[[extends.nav]]
+surface = "equipment.plans"
+label = "equipment.nav.plans"
+group = "daily_work"
+icon = "calendar"
+order = 61
+
+[[extends.nav]]
+surface = "equipment.calendar"
+label = "equipment.nav.calendar"
+group = "daily_work"
+icon = "calendar-clock"
+order = 63
+
+[[extends.nav]]
+surface = "equipment.stages"
+label = "equipment.nav.stages"
+group = "system"
+icon = "list-checks"
+order = 64
+
+# What another module may read of these rows through a link (contract rule
+# 10): calibration shows an instrument's code and name beside its programme,
+# and whether it has been put away.
+[publishes]
+fields = ["equipment.company", "equipment.code", "equipment.name", "equipment.archived"]
+
+[invariants]
+legacy_tables = ["maintenance_equipment", "maintenance_requests", "maintenance_plans", "fault_reports", "equipment_meters", "equipment_reservations", "energy_readings"]
+# 761  the due-date run raises a plan's request once however often it runs.
+# 766  a request is born new, corrective and unstarted, and normal unless
+#      somebody says how soon (the previous system's iOS form set a priority;
+#      spec 005 brought it back).
+# 772  a request moves new -> in progress -> done, and a move from a state it
+#      is no longer in changes nothing.
+# 775, 776, 778  one workspace's plans, requests and instruments are nobody
+#      else's.
+# 780  an instrument's code is unique without case, Turkish letters included.
+# 783  the asset tree has no loop, including while two people write.
+# 786  a plan past its day raises exactly one preventive request, titled after
+#      it; a plan not yet due raises none.
+# 787  finishing a plan's request counts the next due day from the day it was
+#      finished. The last-done day is the latest finished request's, not a
+#      stored copy.
+# 790  starting and finishing stamp their days, and a stamp never moves.
+# 921  a fault is born reported, its reporter from the session; no input sets
+#      its state, its request, its stamp or who reported it (spec 034).
+# 938, 939  a fault names an instrument of this workspace in use, or none, and
+#      is linked only to an open request for its own instrument.
+# 955  a fault moves only along its transitions, and resolving stamps once.
+# 756  an instrument's cost rollup counts a request with no cost and adds
+#      nothing for it, and adds the parts below it (spec 034).
+# 760  the meter run raises a plan's request once however often it runs, and
+#      a plan has at most one open request (spec 034).
+# 785  a meter interval takes its first mark from the last reading and raises
+#      nothing that time; with no reading it waits.
+# 990  one workspace's faults are nobody else's.
+# 1053 a resolved fault takes no edit, link or move.
+# 773  an instrument is booked only in its own workspace, and only while it is
+#      in use (spec 034).
+# 779  two live bookings of one instrument never overlap; back to back is not
+#      an overlap, including while two people book at once.
+# 784  a cancelled booking frees its time.
+# 1065 an energy meter's month totals worked out when read, never kept; a
+#      reading has no cost here, so a month has none (spec 127).
+# 1103 one workspace's energy readings and their trend are another's never.
+held = [756, 760, 761, 766, 772, 773, 775, 776, 778, 779, 780, 783, 784, 785, 786, 787, 790, 921, 938, 939, 955, 990, 1053, 1065, 1103]
+quantities = [
+    "equipment.version",
+    "maintenance_plan.interval_days",
+    "maintenance_plan.version",
+    "maintenance_request.version",
+    # The workspace's stage order, and how long a piece of work took (spec 178).
+    "maintenance_stage.position",
+    "maintenance_stage.version",
+    "maintenance_request.duration_minutes",
+    "equipment_fault.version",
+    # A meter's reading and a plan's meter interval and mark (spec 034):
+    # what was read, and what the owner of the plan decided.
+    "equipment_reading.value",
+    "equipment_reading.version",
+    "maintenance_plan.interval_meter",
+    "maintenance_plan.next_meter_due",
+    "maintenance_request.due_meter",
+    # What the work cost (spec 034), in the workspace's base currency.
+    "maintenance_request.cost",
+    # A booking's own guard (spec 034).
+    "equipment_booking.version",
+    # Nanoseconds of when a booking starts (ADR 0043): the index key.
+    "equipment_booking.starts_ns",
+    # A maintenance team, and a part taken on a request (spec 178). The
+    # request's cost is not one of these: a part is not added to it.
+    "maintenance_team.version",
+    "maintenance_part.qty",
+    "maintenance_part.version",
+]
+
+[invariants.later]
+# The work-centre link is manufacturing's, pointing here, not the other way;
+# it arrives with the operations at work centres, spec 093.
+767 = "P8"
+# It names calibrations too, and calibration holds it.
+800 = "calibration"
+
+[invariants.refuted]
+1101 = "there is no restricted database role nor a tenant context (ADR 0008): a workspace is its own database, and another workspace's readings are 1103's"
+
+# What an automation rule may name here (spec 178). Anything else is closed.
+[[automation]]
+table = "maintenance_request"
+company = "company"

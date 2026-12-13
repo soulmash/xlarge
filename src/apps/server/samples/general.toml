@@ -1,0 +1,23 @@
+# A demo sandbox's sample data for any kind of business without a set of its own (spec 132): each step one of the
+# product's own actions, called as the visitor, the words in Turkish, English and
+# German. A step of a module the workspace has not got is left out.
+
+# turkish-on-purpose: sample data a visitor reads in Turkish, beside its English and its German.
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Yıldız Ticaret A.Ş.", en = "Star Trading Ltd", de = "Stern Handel GmbH" }, kind = "customer" }
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Ahmet Yılmaz", en = "Ahmet Yılmaz", de = "Ahmet Yılmaz" }, kind = "customer" }
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Deniz Tedarik Ltd.", en = "Sea Supply Ltd", de = "Seehandel GmbH" }, kind = "supplier" }
+[[step]]
+action = "products.create"
+context = { sku = "URUN-1", name = { tr = "Defter", en = "Notebook", de = "Notizbuch" }, unit = "PCS" }
+[[step]]
+action = "products.create"
+context = { sku = "URUN-2", name = { tr = "Kalem", en = "Pen", de = "Stift" }, unit = "PCS" }
+[[step]]
+action = "products.create"
+context = { sku = "URUN-3", name = { tr = "Klasör", en = "Binder", de = "Ordner" }, unit = "PCS" }

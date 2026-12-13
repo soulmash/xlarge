@@ -1,0 +1,40 @@
+# The org chart (spec 118): everybody still here as a tree of who reports to
+# whom, read from the manager links, each with their position and department;
+# a list set in by depth, so a phone draws the same tree.
+
+surface = "employees.org_chart"
+title = "employees.title.org_chart"
+profile = "full"
+
+[query]
+action = "employees.org_chart"
+key = "chart"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "employees.title.org_chart"
+
+[[components]]
+id = "tree"
+type = "Table"
+parent = "root"
+rows = "/chart/items"
+
+[[components.columns]]
+field = "label"
+label = "employees.field.name"
+grow = true
+
+[[components.columns]]
+field = "position"
+label = "employees.field.position"
+
+[[components.columns]]
+field = "department"
+label = "employees.field.department"
+
+[[components.columns]]
+field = "reports"
+label = "employees.field.reports"
+format = "number"

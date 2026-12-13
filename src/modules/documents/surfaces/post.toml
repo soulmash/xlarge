@@ -1,0 +1,164 @@
+# Post and print (spec 192, group E): post a PDF by a postal provider, forward
+# a confirmed sales order to a print-on-demand service, and read what each
+# answered. A provider with no key is said here and is never called.
+
+surface = "documents.post"
+title = "documents.title.post"
+profile = "full"
+
+[query]
+action = "documents.dispatches"
+key = "post"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.post"
+
+[[components]]
+id = "missing"
+type = "Text"
+parent = "root"
+code = "documents.post_missing_key"
+when = "/post/missingKey"
+
+[[components]]
+id = "letter"
+type = "Form"
+parent = "root"
+title = "documents.action.post_letter"
+submit = "documents.post_letter"
+submit_label = "documents.action.post_letter"
+
+[[components]]
+id = "file"
+type = "Field"
+parent = "letter"
+field = "file"
+label = "documents.field.post_file"
+input = "file"
+accept = "application/pdf"
+retention = "ordinary"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "letter"
+field = "name"
+label = "documents.field.post_name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "line1"
+type = "Field"
+parent = "letter"
+field = "line1"
+label = "documents.field.post_line1"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "line2"
+type = "Field"
+parent = "letter"
+field = "line2"
+label = "documents.field.post_line2"
+input = "text"
+
+[[components]]
+id = "city"
+type = "Field"
+parent = "letter"
+field = "city"
+label = "documents.field.post_city"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "postcode"
+type = "Field"
+parent = "letter"
+field = "postcode"
+label = "documents.field.post_postcode"
+input = "text"
+
+[[components]]
+id = "country"
+type = "Field"
+parent = "letter"
+field = "country"
+label = "documents.field.post_country"
+input = "text"
+example = "documents.example.post_country"
+checks = ["required"]
+
+[[components]]
+id = "phone"
+type = "Field"
+parent = "letter"
+field = "phone"
+label = "documents.field.post_phone"
+input = "text"
+
+[[components]]
+id = "service"
+type = "Field"
+parent = "letter"
+field = "service"
+label = "documents.field.post_service"
+input = "choice"
+options = ["standard", "registered", "express"]
+option_prefix = "documents.post_service."
+
+[[components]]
+id = "subject"
+type = "Field"
+parent = "letter"
+field = "subject"
+label = "documents.field.post_subject"
+input = "text"
+example = "documents.example.post_subject"
+
+[[components]]
+id = "print"
+type = "Form"
+parent = "root"
+title = "documents.action.print_order"
+submit = "documents.print_order"
+submit_label = "documents.action.print_order"
+
+[[components]]
+id = "order"
+type = "Field"
+parent = "print"
+field = "order"
+label = "documents.field.print_order"
+input = "text"
+example = "documents.example.print_order"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/post/dispatches"
+
+[[components.columns]]
+field = "kind"
+label = "documents.field.dispatch_kind"
+enum_prefix = "documents.dispatch_kind."
+
+[[components.columns]]
+field = "reference"
+label = "documents.field.dispatch_reference"
+
+[[components.columns]]
+field = "service"
+label = "documents.field.post_service"
+
+[[components.columns]]
+field = "createdAt"
+label = "documents.field.dispatch_created"
+format = "datetime"

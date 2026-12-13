@@ -1,0 +1,70 @@
+# Experiments (spec 109). One line is one run.
+surface = "stats.experiments"
+title = "stats.title.experiments"
+profile = "full"
+
+[query]
+action = "stats.experiments"
+key = "experiments"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stats.title.experiments"
+
+[[components]]
+id = "open"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "stats.action.open_experiment"
+submit = "stats.open_experiment"
+submit_label = "stats.action.open_experiment"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "open"
+field = "name"
+label = "stats.field.name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "factors"
+type = "Field"
+parent = "open"
+field = "factor_line"
+label = "stats.field.factors"
+input = "text"
+example = "stats.example.factors"
+checks = ["required"]
+
+[[components]]
+id = "grid"
+type = "Field"
+parent = "open"
+field = "grid"
+label = "stats.field.grid"
+input = "note"
+example = "stats.example.runs"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/experiments"
+search = true
+row_action = "screen:stats.experiment"
+
+[[components.columns]]
+field = "code"
+label = "stats.field.code"
+
+[[components.columns]]
+field = "name"
+label = "stats.field.name"
+grow = true

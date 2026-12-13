@@ -1,0 +1,74 @@
+key = "feedback"
+name = "Suggestions and surveys"
+group = "organisation"
+edition = "community"
+schema_version = 2
+depends_on = []
+
+[extends]
+schema = []
+actions = [
+  "feedback.suggestions", "feedback.suggestion", "feedback.suggest", "feedback.suggest_unnamed",
+  "feedback.take_up", "feedback.accept", "feedback.decline", "feedback.settings",
+  "feedback.set_reviewer", "feedback.surveys", "feedback.survey", "feedback.create_survey",
+  "feedback.close_survey", "feedback.answer_unnamed", "feedback.create_open",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = ["feedback.suggestions", "feedback.suggestion", "feedback.reviewers", "feedback.surveys", "feedback.survey"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# own: a suggestion, an answer, and the lists, each person what is theirs to
+# see; who reviews suggestions is the owner and whom the owner names, asked
+# in the code (a `review` verb would be the owner's alone). admin: surveys,
+# and the owner naming reviewers.
+permissions = ["feedback.own", "feedback.admin"]
+
+[[extends.nav]]
+surface = "feedback.suggestions"
+label = "feedback.nav.suggestions"
+group = "organisation"
+icon = "message-circle"
+order = 40
+
+[[extends.nav]]
+surface = "feedback.surveys"
+label = "feedback.nav.surveys"
+group = "organisation"
+icon = "clipboard-list"
+order = 41
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's suggestion box and staff surveys (spec 129).
+legacy_tables = ["suggestions", "surveys", "survey_questions", "survey_responses", "survey_answers"]
+# 480, 481 a move or a closing at a version that changed changes nothing.
+# 484, 488 who made a survey, and who sent and who reviewed a suggestion, are
+#      read through the account each time, never copied.
+# 485, 486 a survey's results and how many answered are worked out when read.
+# 500 a suggestion's words are as sent; no write moves its state but a move.
+# 502 the questions are numbered in the order they were written.
+# 503 an answer and the mark that its sender answered are one statement.
+# 504 a move that brings no note keeps the one before.
+# 518, 519 a survey is coming, open, then closed, by its days; a new one has
+#      no answer; closed early, it never opens again.
+# 521 a suggestion is born received and moves one step at a time, who moved
+#      it and when kept at each.
+# 531, 534, 536 one workspace's suggestions and surveys are another's never.
+# 552 a survey has at least one question.
+held = [480, 481, 484, 485, 486, 488, 500, 502, 503, 504, 518, 519, 521, 531, 534, 536, 552]
+quantities = [
+  "suggestion.version", "survey.version", "feedback_settings.version",
+  "open_survey.version", "open_survey.pass_score", "open_survey.questions.*.points",
+  "open_answer.score", "open_survey_day.taken",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+513 = "a survey's questions are part of its own row, so no question can point at another workspace's survey; and a workspace is its own database (ADR 0008)"
+532 = "a request that names no workspace opens no database (ADR 0008): there is no query that runs with no tenant, or an empty one, and could return rows; another workspace's rows are 531"

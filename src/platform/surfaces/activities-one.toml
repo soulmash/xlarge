@@ -1,0 +1,84 @@
+# One activity (spec 178). Reschedule, then mark done. Cancelling is a
+# button: a finished activity stays, and the button is not a second form.
+
+surface = "activities.one"
+title = "activities.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "activities.one"
+key = "activity"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "activities.title.one"
+heading = "/activity/summary"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/activity"
+rows = [
+  { field = "typeName", label = "activities.field.type" },
+  { field = "summary", label = "activities.field.summary" },
+  { field = "dueOn", label = "activities.field.due_on", format = "date" },
+  { field = "state", label = "activities.field.state", enum_prefix = "activities.state." },
+  { field = "note", label = "activities.field.note" },
+  { field = "feedback", label = "activities.field.feedback" },
+]
+
+[[components]]
+id = "reschedule"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "calendar"
+title = "activities.action.reschedule"
+submit = "activities.reschedule"
+submit_label = "activities.action.reschedule"
+version = "/activity/version"
+after = "screen:activities.one"
+
+[[components]]
+id = "reschedule_due"
+type = "Field"
+parent = "reschedule"
+field = "dueOn"
+label = "activities.field.due_on"
+input = "date"
+example = "2099-07-01"
+checks = ["required"]
+
+[[components]]
+id = "done"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check-circle"
+title = "activities.action.done"
+submit = "activities.done"
+submit_label = "activities.action.done"
+version = "/activity/version"
+after = "screen:activities.one"
+
+[[components]]
+id = "done_feedback"
+type = "Field"
+parent = "done"
+field = "feedback"
+label = "activities.field.feedback"
+input = "note"
+example = "activities.example.feedback"
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "activities.action.cancel"
+action = "activities.cancel"
+version = "/activity/version"
+confirm = true
+icon = "ban"

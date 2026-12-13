@@ -1,0 +1,27 @@
+# The loyalty list, as data. The server turns this into A2UI messages; no module
+# ships components. A component named here must exist in the catalog.
+
+surface = "loyalty.list"
+title = "loyalty.title.list"
+profile = "full"
+
+[query]
+action = "loyalty.list"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "loyalty.title.list"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/loyalty"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "loyalty.field.name"
+grow = true

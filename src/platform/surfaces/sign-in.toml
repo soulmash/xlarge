@@ -1,0 +1,76 @@
+# The door, as data.
+#
+# The sign-in screen is a surface like every other screen: the server sends
+# components and the client draws them. There is no hand-written login page in
+# the client, which is the point — a screen that only exists in one client is a
+# screen the mobile app, the desktop app and an agent cannot show.
+#
+# It carries no [query], so it is the one screen that can be built without a
+# session. Everything else needs one.
+
+surface = "auth.sign-in"
+title = "auth.title.sign_in"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "auth.sign_in"
+submit_label = "auth.action.sign_in"
+# Where to go next is the client's business: it reopens whatever it was asked
+# for. The platform does not know which screen a product calls home.
+
+[[components]]
+id = "email"
+type = "Field"
+parent = "root"
+field = "email"
+label = "auth.field.email"
+input = "email"
+autofill = "username"
+checks = ["required", "email"]
+
+[[components]]
+id = "password"
+type = "Field"
+parent = "root"
+field = "password"
+label = "auth.field.password"
+input = "password"
+autofill = "current-password"
+checks = ["required"]
+
+[[components]]
+id = "passkey"
+type = "Button"
+parent = "root"
+label = "auth.action.passkey_sign_in"
+action = "auth.passkey_start"
+icon = "key"
+
+[[components]]
+id = "forgot"
+type = "Button"
+parent = "root"
+label = "auth.action.forgot_password"
+action = "screen:auth.reset-password"
+
+[[components]]
+id = "have_a_code"
+type = "Button"
+parent = "root"
+label = "auth.action.have_a_code"
+action = "screen:auth.sign-in-with-code"
+
+# The workspace's single sign-on (spec 074), where it has one: the door puts
+# the provider's name at `/singleSignOn/name` for somebody with no session,
+# and nothing there when the workspace has none.
+[[components]]
+id = "single_sign_on"
+type = "Button"
+parent = "root"
+label = "auth.action.sign_in_with"
+label_params = { name = "/singleSignOn/name" }
+action = "auth.single_sign_on_start"
+icon = "shield-check"
+when = "/singleSignOn"

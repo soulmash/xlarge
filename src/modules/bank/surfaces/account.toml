@@ -1,0 +1,193 @@
+# One bank account (spec 028): its name, bank and ledger may change; it is
+# archived rather than deleted. Its IBAN and currency stay as they were made.
+# The prenumbered cheque book, its next leaf and its millimetre layout are set
+# here too (spec 196).
+
+surface = "bank.account"
+title = "bank.title.account"
+profile = "full"
+about = "id"
+
+[query]
+action = "bank.account"
+key = "account"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "bank.title.account"
+heading = "/account/name"
+subtitle = "/account/bank"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/account"
+update = "bank.change_account"
+rows = [
+  { field = "name", label = "bank.field.name", edit = { input = "text", example = "bank.example.account_name" } },
+  { field = "bank", label = "bank.field.bank", edit = { input = "text", example = "bank.example.bank" } },
+  { field = "iban", label = "bank.field.iban" },
+  { field = "currency", label = "bank.field.currency" },
+  { field = "ledgerAccount", label = "bank.field.ledger_account", edit = { input = "record", from = "accounting.accounts", show = "code", value = "code" } },
+  { field = "archived", label = "bank.field.archived", format = "flag", edit = { input = "flag" } },
+]
+
+[[components]]
+id = "book"
+type = "Button"
+parent = "root"
+action = "screen:bank.cheque_book"
+label = "bank.action.cheque_book"
+icon = "printer"
+
+[[components]]
+id = "settings"
+type = "Form"
+parent = "root"
+dialog = true
+title = "bank.action.cheque_settings"
+submit = "bank.change_cheque_settings"
+submit_label = "action.save"
+version = "/account/version"
+after = "screen:bank.account"
+
+[[components]]
+id = "prenumbered"
+type = "Field"
+parent = "settings"
+field = "prenumberedCheques"
+label = "bank.field.prenumbered_cheques"
+input = "flag"
+default = "/account/prenumberedCheques"
+
+[[components]]
+id = "next_number"
+type = "Field"
+parent = "settings"
+field = "nextChequeNumber"
+label = "bank.field.next_cheque_number"
+input = "number"
+example = "1"
+default = "/account/nextChequeNumber"
+checks = ["required"]
+
+[[components]]
+id = "date_top"
+type = "Field"
+parent = "settings"
+field = "chequeDateTop"
+label = "bank.field.cheque_date_top"
+input = "number"
+example = "1"
+default = "/account/chequeDateTop"
+checks = ["required"]
+
+[[components]]
+id = "date_left"
+type = "Field"
+parent = "settings"
+field = "chequeDateLeft"
+label = "bank.field.cheque_date_left"
+input = "number"
+example = "1"
+default = "/account/chequeDateLeft"
+checks = ["required"]
+
+[[components]]
+id = "payee_top"
+type = "Field"
+parent = "settings"
+field = "chequePayeeTop"
+label = "bank.field.cheque_payee_top"
+input = "number"
+example = "1"
+default = "/account/chequePayeeTop"
+checks = ["required"]
+
+[[components]]
+id = "payee_left"
+type = "Field"
+parent = "settings"
+field = "chequePayeeLeft"
+label = "bank.field.cheque_payee_left"
+input = "number"
+example = "1"
+default = "/account/chequePayeeLeft"
+checks = ["required"]
+
+[[components]]
+id = "amount_top"
+type = "Field"
+parent = "settings"
+field = "chequeAmountTop"
+label = "bank.field.cheque_amount_top"
+input = "number"
+example = "1"
+default = "/account/chequeAmountTop"
+checks = ["required"]
+
+[[components]]
+id = "amount_left"
+type = "Field"
+parent = "settings"
+field = "chequeAmountLeft"
+label = "bank.field.cheque_amount_left"
+input = "number"
+example = "1"
+default = "/account/chequeAmountLeft"
+checks = ["required"]
+
+[[components]]
+id = "words_top"
+type = "Field"
+parent = "settings"
+field = "chequeWordsTop"
+label = "bank.field.cheque_words_top"
+input = "number"
+example = "1"
+default = "/account/chequeWordsTop"
+checks = ["required"]
+
+[[components]]
+id = "words_left"
+type = "Field"
+parent = "settings"
+field = "chequeWordsLeft"
+label = "bank.field.cheque_words_left"
+input = "number"
+example = "1"
+default = "/account/chequeWordsLeft"
+checks = ["required"]
+
+[[components]]
+id = "memo_top"
+type = "Field"
+parent = "settings"
+field = "chequeMemoTop"
+label = "bank.field.cheque_memo_top"
+input = "number"
+example = "1"
+default = "/account/chequeMemoTop"
+checks = ["required"]
+
+[[components]]
+id = "memo_left"
+type = "Field"
+parent = "settings"
+field = "chequeMemoLeft"
+label = "bank.field.cheque_memo_left"
+input = "number"
+example = "1"
+default = "/account/chequeMemoLeft"
+checks = ["required"]
+
+[[components]]
+id = "print_stub"
+type = "Field"
+parent = "settings"
+field = "chequePrintStub"
+label = "bank.field.cheque_print_stub"
+input = "flag"
+default = "/account/chequePrintStub"

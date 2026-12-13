@@ -1,0 +1,109 @@
+# The workspace's audit log, as data (spec 008).
+#
+# The chain read back: every change anybody made, newest first, with who made
+# it, when, and which fields it changed. It is the owner's and the managers'
+# (`audit.admin`); a record's own history is on the record's screen, for
+# whoever may open that record.
+#
+# The filters are a form that narrows the table below it: what is typed is
+# sent to `audit.list` with the list's own paging, and "more" goes on inside
+# what was asked.
+
+surface = "audit.log"
+title = "audit.title.log"
+profile = "full"
+
+[query]
+action = "audit.list"
+key = "entries"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "audit.title.log"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "entries"
+submit_label = "audit.action.filter"
+
+[[components]]
+id = "filter_row"
+type = "Columns"
+parent = "filter"
+widths = [3, 3, 3, 3]
+
+[[components]]
+id = "actor"
+type = "Field"
+parent = "filter_row"
+field = "actor"
+label = "audit.field.actor"
+input = "email"
+example = "audit.example.actor"
+
+[[components]]
+id = "action"
+type = "Field"
+parent = "filter_row"
+field = "action"
+label = "audit.field.action"
+input = "text"
+example = "audit.example.action"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "filter_row"
+field = "from"
+label = "audit.field.from"
+input = "date"
+
+[[components]]
+id = "until"
+type = "Field"
+parent = "filter_row"
+field = "until"
+label = "audit.field.until"
+input = "date"
+
+[[components]]
+id = "entries"
+type = "Table"
+parent = "root"
+rows = "/entries"
+
+[[components.columns]]
+field = "at"
+label = "audit.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "actor"
+label = "audit.field.actor"
+# An address shows as itself; a deleted account as the dictionary's word for
+# one (spec 029), never the address it had.
+enum_prefix = ""
+
+[[components.columns]]
+field = "what"
+label = "audit.field.what"
+# A whole code already, or the action's own name where no module wrote words
+# for it.
+enum_prefix = ""
+
+[[components.columns]]
+field = "subject_kind"
+label = "audit.field.subject"
+enum_prefix = "audit.kind."
+
+[[components.columns]]
+field = "changed"
+label = "audit.field.changed"
+format = "list"
+# Each a word of the acting module's where it wrote one (`chain.rs`).
+enum_prefix = ""
+grow = true

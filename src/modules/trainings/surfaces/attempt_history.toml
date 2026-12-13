@@ -1,0 +1,48 @@
+# One attempt's history (spec 168). Opened with the attempt's id. The chain
+# says the answers and the score changed, and keeps neither value. My
+# training and the results list are enrolments, so those rows do not open
+# this screen.
+
+surface = "trainings.attempt_history"
+title = "trainings.title.attempt_history"
+profile = "full"
+about = "id"
+
+[query]
+action = "audit.history"
+key = "history"
+with = { kind = "attempt" }
+page_size = 20
+
+[[components]]
+id = "root"
+type = "Card"
+title = "trainings.title.attempt_history"
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "root"
+rows = "/history"
+
+[[components.columns]]
+field = "at"
+label = "audit.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "actor"
+label = "audit.field.actor"
+enum_prefix = ""
+
+[[components.columns]]
+field = "what"
+label = "audit.field.what"
+enum_prefix = ""
+
+[[components.columns]]
+field = "changed"
+label = "audit.field.changed"
+format = "list"
+enum_prefix = ""
+grow = true

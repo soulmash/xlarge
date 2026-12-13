@@ -1,0 +1,86 @@
+key = "departments"
+name = "Departments"
+group = "master_data"
+edition = "community"
+schema_version = 3
+depends_on = []
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+    "departments.create",
+    "departments.get",
+    "departments.list",
+    "departments.update",
+    "departments.archive",
+    "departments.restore",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["departments.list", "departments.department", "departments.form", "departments.closed"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+# None. What a workspace's departments are called is the first thing every
+# workspace disagrees about, so guessing at Quality and Production would only
+# give everybody two rows to archive on their first day.
+seeds = []
+i18n = ["en", "tr", "de"]
+permissions = ["departments.read", "departments.write"]
+
+[[extends.nav]]
+surface = "departments.list"
+label = "departments.nav.departments"
+group = "organisation"
+icon = "network"
+order = 20
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check departments` reads this and
+# refuses a rule that is neither held, deferred nor refused — a rule cannot be
+# lost by being left out of the list below.
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+# employees shows a card's department by its code and its name. `archived`
+# is what a caller needs in order to decide about a closed department.
+fields = ["departments.code", "departments.name", "departments.archived"]
+
+[invariants]
+legacy_tables = ["departments"]
+# 539  without a tenant, no department is visible; with one, only that
+#      workspace's. The previous system did this with row-level security on an
+#      org_id column; here a tenant is a database (ADR 0007), so there is no
+#      column to forget a filter on.
+# 540  one workspace cannot list or update another's departments — the same
+#      rule seen from the other side, and worth its own test because the
+#      previous system's version leaked on the write path and not the read one.
+# 557  archiving in place: `archived = true` keeps the row, drops it from the
+#      list, and the list that asks for archived rows still has it.
+held = [539, 540, 557]
+# Every number this module stores, as table.column — the positive form of
+# "nothing derivable is stored", so a new numeric column cannot appear without
+# somebody saying what kind of number it is. A department has no business
+# numbers at all: it is a code, a name, a description and a flag. `version` is
+# the counter the database moves on every write, and it is listed because a
+# counter is a number and a list with exceptions is a list nobody keeps.
+quantities = ["departments.version"]
+
+# Rule number to the phase, or to the module it really belongs to. The value is
+# the phase or the module and nothing else; the reason goes in a comment.
+[invariants.later]
+# An employee's department name comes from the department row and is never
+# copied onto the employee. The reading half belongs to whoever owns
+# `employees`; this module's half is to have a name worth joining to, and it has.
+489 = "employees"
+# An employee may not be assigned a department from another organisation.
+# Nothing here is assigned to an employee until `employees` exists, and a tenant
+# being a database means there will be no other workspace's row to name.
+516 = "employees"
+
+# Rule number to why it does not apply. A reason, never a phase.
+[invariants.refuted]
+505 = "The previous system's update wrote every column from the payload, so an update that did not repeat the description erased it, and the person who lost the text had no way to know it had gone. This module reads three answers per field instead of two — absent, null, or a value — so omitting a field keeps it and only an explicit null clears it. Silent data loss is not a rule worth inheriting; `an_update_that_omits_a_field_says_so_rather_than_clearing_it` proves the opposite behaviour, and `departments.update` has no code path that writes a column nobody named."

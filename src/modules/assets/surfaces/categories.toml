@@ -1,0 +1,115 @@
+# The asset categories (spec 114, decision 2): each with the account its
+# assets stand on, the one their depreciation accumulates on and the one it is
+# an expense of; one added here, and one opened to be renamed, sent elsewhere
+# or put away. The month's depreciation is run here too, for a month named.
+
+surface = "assets.categories"
+title = "assets.title.categories"
+profile = "full"
+
+[query]
+action = "assets.categories"
+key = "categories"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "assets.title.categories"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "assets.action.add_category"
+submit = "assets.add_category"
+submit_label = "assets.action.add_category"
+after = "screen:assets.categories"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "assets.field.category"
+input = "text"
+example = "assets.example.category"
+checks = ["required"]
+
+[[components]]
+id = "asset_account"
+type = "Field"
+parent = "add"
+field = "assetAccount"
+label = "assets.field.asset_account"
+input = "text"
+example = "255"
+
+[[components]]
+id = "depreciation_account"
+type = "Field"
+parent = "add"
+field = "depreciationAccount"
+label = "assets.field.depreciation_account"
+input = "text"
+example = "257"
+
+[[components]]
+id = "expense_account"
+type = "Field"
+parent = "add"
+field = "expenseAccount"
+label = "assets.field.expense_account"
+input = "text"
+example = "770"
+
+[[components]]
+id = "depreciate"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "calendar-clock"
+title = "assets.action.depreciate"
+submit = "assets.depreciate"
+submit_label = "assets.action.depreciate"
+after = "screen:assets.categories"
+
+[[components]]
+id = "month"
+type = "Field"
+parent = "depreciate"
+field = "month"
+label = "assets.field.month"
+input = "text"
+example = "2026-09"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/categories"
+row_action = "screen:assets.category"
+
+[[components.columns]]
+field = "name"
+label = "assets.field.category"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "asset_account"
+label = "assets.field.asset_account"
+
+[[components.columns]]
+field = "depreciation_account"
+label = "assets.field.depreciation_account"
+
+[[components.columns]]
+field = "expense_account"
+label = "assets.field.expense_account"
+
+[[components.columns]]
+field = "archived"
+label = "assets.field.archived"
+format = "flag"

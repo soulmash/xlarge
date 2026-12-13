@@ -1,0 +1,56 @@
+# A member asks a manager to turn a module on (spec 178). The ask does not
+# turn it on. The person's own requests are listed under it.
+
+surface = "install.ask"
+title = "install.title.ask"
+profile = "full"
+
+[query]
+action = "install.mine"
+key = "requests"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "install.title.ask"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "install.text.ask"
+
+[[components]]
+id = "ask"
+type = "Form"
+parent = "root"
+submit = "install.ask"
+submit_label = "install.action.ask"
+after = "screen:install.ask"
+
+[[components]]
+id = "module"
+type = "Field"
+parent = "ask"
+field = "module"
+label = "install.field.module"
+input = "text"
+example = "install.example.module"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/requests"
+
+[[components.columns]]
+field = "module"
+label = "install.field.module"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "install.field.state"
+enum_prefix = "install.state."

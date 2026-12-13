@@ -1,0 +1,36 @@
+# A batch's label (spec 016): one sticker, its code as the QR code, the product
+# and the last day beside it.
+
+surface = "stock.lot_label"
+title = "stock.title.lot"
+profile = "full"
+about = "id"
+
+[query]
+action = "stock.lot_label"
+key = "rows"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.lot"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rows"
+
+[[components.columns]]
+field = "code"
+label = "stock.field.code"
+
+[[components.columns]]
+field = "product"
+label = "stock.field.product"
+grow = true
+
+[[components.columns]]
+field = "expiresOn"
+label = "stock.field.expires_on"
+format = "date"

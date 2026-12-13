@@ -1,0 +1,138 @@
+key = "project"
+name = "Projects"
+group = "commercial"
+edition = "community"
+schema_version = 9
+# A project is for a customer and bills its hours as one of products'
+# services.
+depends_on = ["partners", "products"]
+# Billing writes a draft sales order where the workspace has sales (spec
+# 081); docs/module-contract.md, rule 10.
+uses = ["sales", "employees", "attendance", "invoice"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = ["sales_order_line"]
+actions = [
+  "project.projects", "project.project", "project.create", "project.update", "project.add_status", "project.close",
+  "project.reopen", "project.task", "project.add_task", "project.arm_sale_line", "project.update_task",
+  "project.log_hours", "project.correct_hours", "project.remove_hours", "project.line",
+  "project.open_tasks", "project.timesheet",
+  "project.people", "project.bill", "project.deadlines", "project.tasks_due",
+  "project.stages", "project.add_stage", "project.move_task", "project.tags", "project.add_tag",
+  "project.tag_task", "project.untag_task", "project.set_assignees",
+  "project.links", "project.add_link",
+  "project.dependencies", "project.add_dependency", "project.remove_dependency",
+  "project.milestones", "project.add_milestone", "project.reach_milestone", "project.place_milestone",
+  "project.set_recurrence", "project.clear_recurrence",
+  "project.templates", "project.add_template", "project.template_lines", "project.add_template_line",
+  "project.apply_template",
+  "project.share", "project.unshare"]
+# A cancelled order's hours are unbilled.
+hooks = [
+  "project.a_cancelled_order_unbills_its_hours",
+  "project.a_confirmed_order_opens_its_service_lines",
+  "project.a_deleted_invoice_unbills_its_hours",
+]
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = [
+  "project.projects", "project.project", "project.task", "project.line", "project.timesheet",
+  "project.plan",
+]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = []
+i18n = ["en", "tr", "de"]
+# Reading is everybody's who reads; tasks and one's own hours the operators'
+# and up; projects, other people's hours and billing a manager's and the
+# owner's.
+permissions = ["project.read", "project.write", "project.admin"]
+
+# What this module puts on the month (spec 111).
+[[calendar]]
+action = "project.deadlines"
+label = "project.calendar.deadline"
+
+[[calendar]]
+action = "project.tasks_due"
+label = "project.calendar.task"
+
+[[extends.nav]]
+surface = "project.projects"
+label = "project.nav.projects"
+group = "daily_work"
+icon = "briefcase"
+order = 40
+
+[[extends.nav]]
+surface = "project.timesheet"
+label = "project.nav.timesheet"
+group = "daily_work"
+icon = "calendar-clock"
+order = 41
+
+[[extends.nav]]
+surface = "project.plan"
+label = "project.nav.plan"
+group = "daily_work"
+icon = "layers"
+order = 42
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table names this module is the home of.
+legacy_tables = ["projects", "project_tasks", "timesheets"]
+# Rule numbers enforced here today, each with a test that tries to break it.
+held = [
+  # Projects and tasks never touch work orders; where a project stands is
+  # read, never kept; a line removed twice is removed once.
+  764, 1070, 1077,
+  # A task only under a project this workspace has, hours only on its task;
+  # one workspace never reads another's.
+  1091, 1092, 1112,
+  # New projects active and new tasks to do; closed, reopened; to do, doing,
+  # done.
+  1118, 1123, 1124,
+]
+quantities = [
+  "project.rate", "project.version",
+  "project_task.planned_hours", "project_task.priority", "project_task.version",
+  "project_sale_line.version",
+  "project_hours.hours", "project_hours.version",
+  "project_stage.sequence", "project_stage.version",
+  "project_tag.version", "project_task_tag.version",
+  "project_task_assignee.place", "project_task_assignee.version",
+  "project_link.version",
+  "project_task_dependency.version",
+  "project_milestone.version",
+  "project_recurrence.step", "project_recurrence.version",
+  "project_template.version",
+  "project_template_line.place", "project_template_line.parent_place",
+  "project_template_line.planned_hours", "project_template_line.priority",
+  "project_template_line.version",
+  "project_share.version",
+  # A person's hours on one day, the guard every line moves.
+  "project_day.hours",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What an automation rule may name here (spec 178). Anything else is closed.
+[[automation]]
+table = "project"
+company = "company"
+
+[[automation]]
+table = "project_task"
+company = "company"
+
+[automation.writes]
+stage = "project.move_task"

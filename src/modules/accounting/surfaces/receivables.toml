@@ -1,0 +1,26 @@
+# The ledger's card on the dashboard (spec 027): what customers owe, from
+# their balances in the journal. What suppliers are owed is the card beside
+# it (spec 142).
+
+surface = "accounting.receivables"
+title = "accounting.title.receivables"
+fills = "shell.dashboard#cards"
+
+[[reads]]
+action = "accounting.receivables"
+key = "receivables"
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "total"
+type = "Metric"
+parent = "root"
+value = "/receivables/total"
+label = "accounting.metric.receivables"
+format = "money"
+icon = "inbox"
+accent = "teal"

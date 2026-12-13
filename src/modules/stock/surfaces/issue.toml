@@ -1,0 +1,105 @@
+# Giving stock out to work.
+#
+# The one screen where a warehouse is told no, so it is the one that has to say
+# why in a sentence a person can act on: which batch, how much was asked for,
+# and how much is there. The refusal's own parameters carry all three — the
+# screen does not compute them and the client does not compose them from
+# guesses.
+#
+# The places are record pickers over this module's own list, so nobody has to
+# know a code by heart. The product is a picker over `products`, which is
+# another module's list: the server runs it before the screen goes out, the way
+# the unit picker on `products.form` does.
+#
+# **The batch is typed, not chosen.** A batch has to be one *of the chosen
+# product* — a lot code is unique per product, so a picker over every batch in
+# the workspace would offer the same code twice and mean two different things,
+# and `record` names a list and cannot name a filtered one. So the code is
+# typed, the way a warehouse reads it anyway: off the drum's label, or with a
+# scanner. The server looks it up within the chosen product and refuses a code
+# that product has not got on the box it was typed in (`stock.no_such_lot`),
+# and an expired batch on the same box with its last day. Left empty for a
+# product not kept in batches. Until 2026-09-19 there was no batch here at all,
+# and a lot-tracked product could only be moved through the API.
+
+surface = "stock.issue"
+title = "stock.title.issue"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "stock.issue"
+submit_label = "stock.action.issue"
+# Back to the batches, where the quantity that did or did not move is shown.
+after = "screen:stock.list"
+
+[[components]]
+id = "sku"
+type = "Field"
+parent = "root"
+field = "sku"
+label = "stock.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+# The action takes the SKU, which is what is printed on the drum. An id is a
+# thing to look up, and a person holding a delivery note does not have one.
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "lot"
+type = "Field"
+parent = "root"
+field = "lot"
+label = "stock.field.lot"
+input = "text"
+# Read with the phone's camera too (spec 131); typed as before.
+scan = true
+example = "L-2026-001"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "root"
+field = "from"
+label = "stock.field.from"
+input = "record"
+from = "stock.move_locations"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "root"
+field = "to"
+label = "stock.field.to"
+input = "record"
+from = "stock.move_locations"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "root"
+field = "qty"
+label = "stock.field.qty"
+input = "text"
+checks = ["required"]
+# A number, and the placeholder says so: the quantity is decimal everywhere, so
+# a person typing 2.5 kilograms is right and the box has to look like it takes
+# one.
+example = "2.5"
+
+[[components]]
+id = "reference"
+type = "Field"
+parent = "root"
+field = "reference"
+label = "stock.field.reference"
+input = "text"

@@ -1,0 +1,36 @@
+# Whether a product is kept in batches. Decided before any of it has moved —
+# the database refuses a change afterwards — so this is a set-up screen, used
+# once per product, and found by typing its title into the palette rather than
+# from the menu.
+
+surface = "stock.batches_form"
+title = "stock.title.batches"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "stock.keep_in_batches"
+submit_label = "action.save"
+after = "screen:stock.list"
+
+[[components]]
+id = "sku"
+type = "Field"
+parent = "root"
+field = "sku"
+label = "stock.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "batches"
+type = "Field"
+parent = "root"
+field = "batches"
+label = "stock.field.batches"
+input = "flag"
+default = true

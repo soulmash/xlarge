@@ -1,0 +1,118 @@
+key = "website"
+name = "Website"
+# A public site is offered with the commercial modules, not only to a
+# laboratory (docs/module-contract.md).
+group = "commercial"
+edition = "community"
+schema_version = 22
+depends_on = ["products", "uom"]
+# A customer's back-in-stock notice asks the shelves (stock) and writes to the
+# customer's address (partners) where the workspace has them (gap B19).
+# Checkout pays through the payment engine where the workspace has it (gap B16).
+# An event's public page reads that event's tickets (spec 188).
+uses = ["stock", "partners", "payment", "company_events"]
+
+[extends]
+schema = []
+actions = ["website.create", "website.get", "website.list", "website.update", "website.archive", "website.restore", "website.save_site", "website.save_menu", "website.save_redirect", "website.save_blocks", "website.create_category", "website.update_category", "website.create_listing", "website.update_listing", "website.create_delivery", "website.update_delivery", "website.wishes", "website.add_wish", "website.drop_wish", "website.tell_when_in_stock", "website.tell_waiting", "website.remind_carts", "website.release_event_seats", "website.create_blog", "website.update_blog", "website.create_tag", "website.update_tag", "website.create_post", "website.update_post", "website.moderate_comment", "website.create_forum", "website.update_forum", "website.ask", "website.reply", "website.vote", "website.accept_answer", "website.karma", "website.moderate_question", "website.moderate_answer", "website.create_posting", "website.update_posting", "website.create_pickup", "website.update_pickup", "website.choose_collect", "website.order_collect", "website.create_mail_template", "website.update_mail_template", "website.get_mail_template", "website.mail_preview", "website.mail_themes", "website.partners", "website.save_partner", "website.references", "website.save_reference", "website.profile_set", "website.site", "website.save_shop", "website.shop_setup", "website.save_terms", "website.redirects", "website.add_redirect", "website.remove_redirect", "website.visitors", "website.set_extra"]
+hooks = []
+events = []
+approvals = []
+surfaces = ["website.list", "website.order_collect", "website.shop", "website.redirects", "website.visitors"]
+slots = ["website.order_collect"]
+seeds = []
+i18n = ["en", "tr", "de"]
+permissions = ["website.read", "website.write", "website.portal", "website.own"]
+
+[[extends.nav]]
+surface = "website.list"
+label = "website.nav.website"
+group = "commercial"
+icon = "monitor"
+order = 80
+
+[[extends.nav]]
+surface = "website.shop"
+label = "website.nav.shop"
+group = "commercial"
+icon = "settings"
+order = 81
+
+[[extends.nav]]
+surface = "website.redirects"
+label = "website.nav.redirects"
+group = "commercial"
+icon = "link"
+order = 82
+
+[[extends.nav]]
+surface = "website.visitors"
+label = "website.nav.visitors"
+group = "commercial"
+icon = "users"
+order = 83
+
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = []
+held = []
+quantities = ["site.version", "page.version", "menu.position", "block.position", "redirect.status", "shop_category.version", "shop_listing.version", "shop_listing.price_kurus", "shop_listing.compare_kurus", "shop_listing.content_qty", "blog.version", "blog_tag.version", "blog_post.version", "blog_comment.version", "delivery_method.version", "delivery_band.position", "delivery_band.from_value", "delivery_band.fee_kurus", "forum.version", "forum_question.version", "forum_answer.version", "forum_vote.direction", "job_posting.version", "pickup_point.version", "mail_template.version", "mail_block.position", "shop_settings.remind_hours", "shop_settings.version", "shop_cart.version", "shop_cart.quoted_goods_kurus", "shop_cart.quoted_delivery_kurus", "shop_cart.quoted_discount_kurus", "shop_cart.quoted_total_kurus", "shop_cart_line.qty", "shop_cart_line.quoted_unit_kurus", "shop_cart_line.quoted_line_kurus", "shop_order.goods_kurus", "shop_order.delivery_kurus", "shop_order.discount_kurus", "shop_order.total_kurus", "shop_order.version", "shop_coupon_lock.amount_kurus", "shop_order_line.qty", "shop_order_line.unit_kurus", "shop_order_line.line_kurus", "website_partner.version", "customer_reference.version", "customer_reference.position", "site_profile.version"]
+
+# A comment names the person who wrote it. Erased, the name and the text
+# become a label. The years count from when it was left. No address is stored.
+[[personal]]
+table = "blog_comment"
+fields = ["author", "body"]
+kept_from = "created_at"
+
+# A question names the portal customer who asked it, and the words they wrote.
+# Erased, each becomes a label. The years count from when it was asked.
+[[personal]]
+table = "forum_question"
+fields = ["title", "body", "author"]
+kept_from = "created_at"
+
+# An answer names the portal customer who wrote it, and the words they wrote.
+[[personal]]
+table = "forum_answer"
+fields = ["body", "author"]
+kept_from = "created_at"
+
+# A newsletter address is that person's. Erased, it becomes a label. The
+# years count from when they asked. The digest of a link is not the address.
+[[personal]]
+table = "subscriber"
+fields = ["email"]
+kept_from = "requested_at"
+
+# A cart names the person who is buying and where the goods go. Erased, each
+# becomes nothing. The years count from the last time the cart was touched.
+[[personal]]
+table = "shop_cart"
+fields = ["email", "address_name", "address_line", "address_city", "address_zip"]
+kept_from = "touched_at"
+
+# An order keeps that same address. The years count from when it was written.
+[[personal]]
+table = "shop_order"
+fields = ["email", "address_name", "address_line", "address_city", "address_zip"]
+kept_from = "created_at"
+
+# A member's picture address on their public profile. Erased, it becomes
+# nothing. The years count from when the profile was first saved.
+[[personal]]
+table = "site_profile"
+fields = ["picture"]
+kept_from = "created_at"
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): a back-in-stock or
+# abandoned-cart mail leaves the workspace. An agent under a lending is
+# refused it with `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["website.tell_waiting", "website.remind_carts"]

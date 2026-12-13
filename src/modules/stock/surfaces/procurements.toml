@@ -1,0 +1,49 @@
+# What a confirmed sale asked for when the shelf is not the answer (spec 178,
+# C18): a purchase or a manufacturing order, still to be handed on.
+
+surface = "stock.procurements"
+title = "stock.title.procurements"
+profile = "full"
+
+[query]
+action = "stock.procurements"
+key = "procurements"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.procurements"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/procurements"
+row_action = "screen:stock.procurement"
+
+[[components.columns]]
+field = "product_name"
+label = "stock.field.product"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "stock.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "kind"
+label = "stock.field.procurement_kind"
+enum_prefix = "stock.procurement_kind."
+tones = { purchase = "info", manufacture = "warning", dropship = "info" }
+
+[[components.columns]]
+field = "origin_code"
+label = "stock.field.procurement_origin"
+
+[[components.columns]]
+field = "state"
+label = "stock.field.state"
+enum_prefix = "stock.procurement_state."
+tones = { open = "warning", done = "success" }

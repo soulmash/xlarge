@@ -1,0 +1,37 @@
+# Write an e-İrsaliye from a delivery (spec 178). The stock note keeps its own
+# file. This screen writes the UBL-TR 1.2 advice, plate included.
+
+surface = "edocument.despatch"
+title = "edocument.title.despatch"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "edocument.title.despatch"
+
+[[components]]
+id = "write"
+type = "Form"
+parent = "root"
+submit = "edocument.download_despatch"
+submit_label = "edocument.action.write_despatch"
+
+[[components]]
+id = "delivery"
+type = "Field"
+parent = "write"
+field = "id"
+label = "edocument.field.delivery"
+input = "text"
+example = "IRS-2026-0001"
+checks = ["required"]
+
+[[components]]
+id = "plate"
+type = "Field"
+parent = "write"
+field = "plate"
+label = "edocument.field.plate"
+input = "text"
+example = "34 ABC 34"

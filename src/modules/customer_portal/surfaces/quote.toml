@@ -1,0 +1,111 @@
+# One of a customer's quotes in the portal (spec 018): what it offers and what
+# it comes to; a sent, valid one is decided with a code mailed to the address
+# the laboratory has for them. With no address there, the laboratory is asked.
+
+surface = "customer_portal.quote"
+title = "customer_portal.title.quote"
+profile = "full"
+about = "quote"
+
+[query]
+action = "customer_portal.quote"
+key = "quote"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "customer_portal.title.quote"
+heading = "/quote/label"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/quote"
+rows = [
+  { field = "state", label = "customer_portal.field.state", enum_prefix = "sales.quote_state." },
+  { field = "sent_on", label = "customer_portal.field.sent_on", format = "date" },
+  { field = "valid_until", label = "customer_portal.field.valid_until", format = "date" },
+  { field = "net", label = "customer_portal.field.net", format = "decimal" },
+  { field = "vat", label = "customer_portal.field.vat", format = "decimal" },
+  { field = "gross", label = "customer_portal.field.gross", format = "decimal" },
+  { field = "currency", label = "customer_portal.field.currency" },
+  { field = "note", label = "customer_portal.field.note" },
+]
+
+[[components]]
+id = "ask"
+type = "Text"
+parent = "root"
+code = "customer_portal.ask_the_laboratory"
+when = "/quote/askTheLaboratory"
+
+[[components]]
+id = "send_code"
+type = "Button"
+parent = "root"
+label = "customer_portal.action.send_code"
+action = "customer_portal.request_quote_code"
+when = "/quote/decidable"
+icon = "key"
+
+[[components]]
+id = "decide"
+type = "Form"
+parent = "root"
+title = "customer_portal.action.decide"
+submit = "customer_portal.decide_quote"
+submit_label = "customer_portal.action.decide"
+when = "/quote/decidable"
+after = "screen:customer_portal.quote"
+
+[[components]]
+id = "decision"
+type = "Field"
+parent = "decide"
+field = "decision"
+label = "customer_portal.field.decision"
+input = "choice"
+options = ["accept", "reject"]
+option_prefix = "customer_portal.decision."
+default = "accept"
+
+[[components]]
+id = "one_time_code"
+type = "Field"
+parent = "decide"
+field = "oneTimeCode"
+label = "customer_portal.field.code"
+input = "text"
+example = "123456"
+checks = ["required"]
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/quote/lines"
+
+[[components.columns]]
+field = "position"
+label = "customer_portal.field.position"
+
+[[components.columns]]
+field = "description"
+label = "customer_portal.field.description"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "customer_portal.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unit_price"
+label = "customer_portal.field.unit_price"
+format = "decimal"
+
+[[components.columns]]
+field = "net"
+label = "customer_portal.field.net"
+format = "decimal"

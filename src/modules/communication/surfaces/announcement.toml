@@ -1,0 +1,55 @@
+# One announcement (spec 128), opened: kept as read the first time its
+# audience opens it; its words changed before its first day; withdrawn
+# after; and, for its writer, who has read it.
+surface = "communication.announcement"
+title = "communication.title.announcement"
+profile = "full"
+about = "id"
+
+[query]
+action = "communication.get"
+key = "announcement"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "communication.title.announcement"
+heading = "/announcement/title"
+subtitle = "/announcement/forWhom"
+state = "/announcement/standing"
+enum_prefix = "communication.standing."
+tones = { running = "success", coming = "info", ended = "neutral", withdrawn = "neutral" }
+
+[[components]]
+id = "withdraw"
+type = "Button"
+parent = "root"
+label = "communication.action.withdraw"
+action = "communication.withdraw"
+version = "/announcement/version"
+when = "/announcement/mayWithdraw"
+after = "screen:communication.announcement"
+icon = "x"
+
+[[components]]
+id = "receipts"
+type = "Button"
+parent = "root"
+label = "communication.action.receipts"
+action = "screen:communication.receipts"
+when = "/announcement/mayWithdraw"
+icon = "list-checks"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/announcement"
+update = "communication.update"
+rows = [
+  { field = "body", label = "communication.field.body" },
+  { field = "fromOn", label = "communication.field.from_on", format = "date" },
+  { field = "untilOn", label = "communication.field.until_on", format = "date" },
+  { field = "pinned", label = "communication.field.pinned", format = "flag", edit = { input = "flag" } },
+  { field = "writerEmail", label = "communication.field.writer" },
+]

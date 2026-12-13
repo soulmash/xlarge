@@ -1,0 +1,65 @@
+# Stocktakes (spec 017), newest first, and one opened for a shelf: it lists
+# what the books hold there and in every place inside it.
+
+surface = "stock.counts"
+title = "stock.title.counts"
+profile = "full"
+
+[query]
+action = "stock.counts"
+key = "counts"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.counts"
+
+[[components]]
+id = "open"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "stock.action.open_count"
+submit = "stock.open_count"
+submit_label = "stock.action.open_count"
+
+[[components]]
+id = "place"
+type = "Field"
+parent = "open"
+field = "place"
+label = "stock.field.place"
+input = "record"
+from = "stock.shelves"
+show = "path"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/counts"
+search = true
+row_action = "screen:stock.count"
+
+[[components.columns]]
+field = "code"
+label = "stock.field.count_code"
+grow = true
+
+[[components.columns]]
+field = "place"
+label = "stock.field.place"
+
+[[components.columns]]
+field = "state"
+label = "stock.field.state"
+enum_prefix = "stock.count_state."
+
+[[components.columns]]
+field = "opened_on"
+label = "stock.field.opened_on"
+format = "date"

@@ -1,0 +1,186 @@
+# The model the workspace's assistant talks to (spec 033): the owner's. A
+# model in the building is one the server's operator named; a cloud provider
+# is reached with the workspace's own key, which is never shown again, only
+# that it is kept. How much the model is shown is blind until the owner says
+# otherwise, and whole records go to a cloud model only with the owner's
+# consent, which is in the chain and taken back in one act.
+
+surface = "agents.model"
+title = "agents.title.model"
+profile = "full"
+
+[query]
+action = "agents.model"
+key = "shown"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "agents.title.model"
+
+# What the owner agrees to when they consent: the chain keeps which wording.
+[[components]]
+id = "consent_text"
+type = "Text"
+parent = "root"
+code = "agents.consent.text.v1"
+
+[[components]]
+id = "consent"
+type = "Button"
+parent = "root"
+label = "agents.action.consent"
+action = "agents.consent"
+version = "/shown/model/version"
+after = "screen:agents.model"
+icon = "check"
+
+[[components]]
+id = "withdraw"
+type = "Button"
+parent = "root"
+label = "agents.action.withdraw_consent"
+action = "agents.withdraw_consent"
+version = "/shown/model/version"
+after = "screen:agents.model"
+icon = "ban"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "agents.action.remove_model"
+action = "agents.remove_model"
+after = "screen:agents.model"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/shown/model"
+update = "agents.set_level"
+rows = [
+  { field = "place", label = "agents.field.place", enum_prefix = "agents.place." },
+  { field = "shape", label = "agents.field.shape", enum_prefix = "agents.shape." },
+  { field = "endpoint", label = "agents.field.endpoint" },
+  { field = "model", label = "agents.field.model" },
+  { field = "level", label = "agents.field.level", enum_prefix = "agents.level.", edit = { input = "choice", options = ["blind", "masked", "full"], option_prefix = "agents.level." } },
+]
+
+[[components]]
+id = "key"
+type = "Detail"
+parent = "root"
+record = "/shown"
+rows = [
+  { field = "keySet", label = "agents.field.key_set", format = "flag" },
+  { field = "keySetAt", label = "agents.field.key_set_at", format = "datetime" },
+  { field = "cloudClosed", label = "agents.field.cloud_closed", format = "flag" },
+]
+
+[[components]]
+id = "local"
+type = "Form"
+parent = "root"
+submit = "agents.set_model"
+submit_label = "agents.action.use_local"
+version = "/shown/model/version"
+after = "screen:agents.model"
+
+[[components]]
+id = "local_place"
+type = "Field"
+parent = "local"
+field = "place"
+label = "agents.field.place"
+input = "choice"
+options = ["local"]
+option_prefix = "agents.place."
+default = "local"
+checks = ["required"]
+
+[[components]]
+id = "local_name"
+type = "Field"
+parent = "local"
+field = "endpoint"
+label = "agents.field.local_model"
+input = "record"
+from = "agents.local"
+show = "name"
+value = "name"
+# The few models the operator named: a fixed list, shown as written, with no
+# search box (a name that is no code of the dictionary is shown as itself).
+option_prefix = ""
+checks = ["required"]
+
+[[components]]
+id = "local_model"
+type = "Field"
+parent = "local"
+field = "model"
+label = "agents.field.model"
+input = "text"
+example = "agents.example.local_model"
+checks = ["required"]
+
+[[components]]
+id = "cloud"
+type = "Form"
+parent = "root"
+submit = "agents.set_model"
+submit_label = "agents.action.use_cloud"
+version = "/shown/model/version"
+after = "screen:agents.model"
+
+[[components]]
+id = "cloud_place"
+type = "Field"
+parent = "cloud"
+field = "place"
+label = "agents.field.place"
+input = "choice"
+options = ["cloud"]
+option_prefix = "agents.place."
+default = "cloud"
+checks = ["required"]
+
+[[components]]
+id = "cloud_shape"
+type = "Field"
+parent = "cloud"
+field = "shape"
+label = "agents.field.shape"
+input = "choice"
+options = ["openai", "anthropic"]
+option_prefix = "agents.shape."
+checks = ["required"]
+
+[[components]]
+id = "cloud_endpoint"
+type = "Field"
+parent = "cloud"
+field = "endpoint"
+label = "agents.field.endpoint"
+input = "text"
+example = "agents.example.endpoint"
+
+[[components]]
+id = "cloud_model"
+type = "Field"
+parent = "cloud"
+field = "model"
+label = "agents.field.model"
+input = "text"
+example = "agents.example.cloud_model"
+checks = ["required"]
+
+[[components]]
+id = "cloud_key"
+type = "Field"
+parent = "cloud"
+field = "apiKey"
+label = "agents.field.api_key"
+input = "password"
+example = "agents.example.api_key"

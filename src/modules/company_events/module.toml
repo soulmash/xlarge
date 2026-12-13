@@ -1,0 +1,130 @@
+key = "company_events"
+name = "Company events"
+group = "organisation"
+edition = "community"
+schema_version = 20
+depends_on = []
+# Where the workspace has them (spec 081): an event for a team, or for a
+# department, whose people are found through their staff cards. A paid booth
+# is taken through payment when that module is on; a free booth does not need it.
+uses = ["teams", "departments", "employees", "payment"]
+
+[extends]
+schema = []
+actions = ["company_events.list", "company_events.get", "company_events.create", "company_events.update", "company_events.answer", "company_events.cancel", "company_events.calendar", "company_events.create_ticket", "company_events.list_tickets", "company_events.list_registrations", "company_events.cancel_registration", "company_events.check_in", "company_events.add_session", "company_events.add_booth", "company_events.add_booth_spot", "company_events.add_sponsor", "company_events.set_exhibitor", "company_events.create_type", "company_events.list_types", "company_events.add_question", "company_events.add_mail", "company_events.send_due", "company_events.release_booths", "company_events.badges", "company_events.badge", "company_events.set_company"]
+hooks = ["company_events.payment_confirms"]
+events = []
+approvals = []
+surfaces = ["company_events.list", "company_events.event", "company_events.door", "company_events.types", "company_events.badges", "company_events.badge"]
+slots = []
+seeds = ["company_events.types"]
+i18n = ["en", "tr", "de"]
+# read: everybody, and answering whether one is coming. write: an event, and
+# changing or cancelling one's own; a manager or the owner changes and
+# cancels anybody's, which the code asks of the role (`company_events.admin`'s
+# verb), since no action is theirs alone.
+permissions = ["company_events.read", "company_events.write"]
+
+# The events, on the month (spec 111).
+[[calendar]]
+action = "company_events.calendar"
+label = "company_events.calendar.event"
+
+[[extends.nav]]
+surface = "company_events.list"
+label = "company_events.nav.events"
+group = "organisation"
+icon = "calendar"
+order = 31
+
+[[extends.nav]]
+surface = "company_events.door"
+label = "company_events.nav.door"
+group = "organisation"
+icon = "id-card"
+order = 32
+
+[[extends.nav]]
+surface = "company_events.types"
+label = "company_events.nav.types"
+group = "organisation"
+icon = "layers"
+order = 33
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's calendar table, which the roadmap once dropped and
+# spec 111 brings back as the company's events.
+legacy_tables = ["events"]
+held = [
+  # One workspace's events are another's never. A new one planned and its
+  # state moved by a change (1046, 1059) this edition does not owe; they are
+  # kept all the same, and tried in tests/rules.rs.
+  1019,
+]
+quantities = [
+  "event.version",
+  # A ticket's price in whole kurus (nought is free), and how many seats it
+  # sells (spec 188).
+  "event_ticket_type.price_kurus",
+  "event_ticket_type.seat_limit",
+  # What a registration was sold at, in whole kurus (spec 188).
+  "event_registration.price_kurus",
+  # What renting one booth of this type costs, in whole kurus, and how many
+  # of them the event has (spec 188).
+  "event_booth_type.price_kurus",
+  "event_booth_type.count",
+  # The price copied onto one booth, and onto the booking, in whole kurus
+  # (spec 190).
+  "event_booth.price_kurus",
+  "event_booth_booking.price_kurus",
+  # Default seats and ticket prices on an event type (spec 190).
+  "event_type.seat_limit",
+  "event_type_ticket.price_kurus",
+  "event_type_ticket.seat_limit",
+  # How many hours or days a type's mail sits from its moment (spec 190).
+  "event_type_mail.offset_n",
+  # The same offset on the event's own schedule (spec 190).
+  "event_mail.offset_n",
+  # A speaker's place on the session, the order the organiser named them
+  # (spec 190). Not a price.
+  "event_speaker.position",
+]
+
+# An outside buyer's name and e-mail are that person's, and kept as long as a
+# record of the sale is (spec 188).
+[[personal]]
+table = "event_registration"
+fields = ["name", "email", "company"]
+kept_from = "registered_at"
+
+# An attendee's name on an answer goes when that registration is erased.
+[[personal]]
+table = "event_question_answer"
+fields = ["attendee"]
+of = "registration"
+kept_from = "answered_at"
+
+# The exhibitor who booked a booth (spec 190).
+[[personal]]
+table = "event_booth_booking"
+fields = ["name", "email"]
+kept_from = "booked_at"
+
+# Who was counted at a session's quiz, after the session (spec 190).
+[[personal]]
+table = "event_session_attendance"
+fields = ["name", "email"]
+kept_from = "counted_at"
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): an event's mail leaves the
+# workspace. An agent under a lending is refused it with
+# `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["company_events.send_due"]

@@ -1,0 +1,162 @@
+# The fleet (spec 114): newest first, by state, searched by plate, make,
+# model and chassis, those whose inspection is due within the week or past
+# marked; one added here, and one opened.
+
+surface = "vehicles.list"
+title = "vehicles.title.list"
+profile = "full"
+
+[query]
+action = "vehicles.list"
+key = "vehicles"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "vehicles.title.list"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "vehicles.action.create"
+submit = "vehicles.create"
+submit_label = "vehicles.action.create"
+
+[[components]]
+id = "plate"
+type = "Field"
+parent = "create"
+field = "plate"
+label = "vehicles.field.plate"
+input = "text"
+example = "34 ABC 123"
+checks = ["required"]
+
+[[components]]
+id = "make"
+type = "Field"
+parent = "create"
+field = "make"
+label = "vehicles.field.make"
+input = "text"
+example = "vehicles.example.make"
+checks = ["required"]
+
+[[components]]
+id = "model"
+type = "Field"
+parent = "create"
+field = "model"
+label = "vehicles.field.model"
+input = "text"
+example = "vehicles.example.model"
+checks = ["required"]
+
+[[components]]
+id = "year"
+type = "Field"
+parent = "create"
+field = "year"
+label = "vehicles.field.year"
+input = "number"
+example = "2022"
+checks = ["required"]
+
+[[components]]
+id = "chassis"
+type = "Field"
+parent = "create"
+field = "chassis"
+label = "vehicles.field.chassis"
+input = "text"
+example = "WVWZZZ3CZWE123456"
+
+[[components]]
+id = "odometer"
+type = "Field"
+parent = "create"
+field = "odometer"
+label = "vehicles.field.odometer"
+input = "number"
+example = "48200"
+
+[[components]]
+id = "capacity_kg"
+type = "Field"
+parent = "create"
+field = "capacity_kg"
+label = "vehicles.field.capacity_kg"
+input = "decimal"
+example = "1500"
+
+[[components]]
+id = "capacity_m3"
+type = "Field"
+parent = "create"
+field = "capacity_m3"
+label = "vehicles.field.capacity_m3"
+input = "decimal"
+example = "12"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "vehicles.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "vehicles.field.state"
+input = "choice"
+options = ["all", "active", "in_service", "retired"]
+option_prefix = "vehicles.state."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/vehicles"
+search = true
+row_action = "screen:vehicles.vehicle"
+
+[[components.columns]]
+field = "plate"
+label = "vehicles.field.plate"
+
+[[components.columns]]
+field = "make"
+label = "vehicles.field.make"
+
+[[components.columns]]
+field = "model"
+label = "vehicles.field.model"
+grow = true
+
+[[components.columns]]
+field = "driver_name"
+label = "vehicles.field.driver"
+
+[[components.columns]]
+field = "odometer"
+label = "vehicles.field.odometer"
+format = "number"
+
+[[components.columns]]
+field = "next_inspection"
+label = "vehicles.field.next_inspection"
+format = "date"
+
+[[components.columns]]
+field = "standing"
+label = "vehicles.field.state"
+enum_prefix = "vehicles.state."
+tones = { active = "success", in_service = "warning", retired = "neutral", due = "warning", overdue = "danger" }

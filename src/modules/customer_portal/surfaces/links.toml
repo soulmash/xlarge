@@ -1,0 +1,96 @@
+# The portal links this laboratory has issued, newest first — and the two
+# boxes that issue one and withdraw one. A link's secret is shown once, in the
+# answer to issuing it, and never again: this product keeps only its hash.
+
+surface = "customer_portal.links"
+title = "customer_portal.title.links"
+profile = "full"
+
+[query]
+action = "customer_portal.links"
+key = "links"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "customer_portal.title.links"
+
+[[components]]
+id = "issue"
+type = "Form"
+parent = "root"
+submit = "customer_portal.issue"
+submit_label = "customer_portal.action.issue"
+# The link, shown under the form once — to be sent to the customer. This
+# product keeps only a digest of it, so it cannot be shown again.
+answer = "secretLink"
+after = "screen:customer_portal.links"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "issue"
+field = "partner"
+label = "customer_portal.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "withdraw"
+type = "Form"
+parent = "root"
+submit = "customer_portal.withdraw"
+submit_label = "customer_portal.action.withdraw"
+after = "screen:customer_portal.links"
+
+[[components]]
+id = "withdrawn"
+type = "Field"
+parent = "withdraw"
+field = "partner"
+label = "customer_portal.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/links"
+search = true
+
+[[components.columns]]
+field = "partnerName"
+label = "customer_portal.field.partner"
+grow = true
+
+[[components.columns]]
+field = "issuedBy"
+label = "customer_portal.field.issued_by"
+
+[[components.columns]]
+field = "issuedAt"
+label = "customer_portal.field.issued_at"
+format = "datetime"
+
+[[components.columns]]
+field = "expiresAt"
+label = "customer_portal.field.expires_at"
+format = "datetime"
+
+[[components.columns]]
+field = "withdrawnAt"
+label = "customer_portal.field.withdrawn_at"
+format = "datetime"
+
+[[components.columns]]
+field = "lastOpenedAt"
+label = "customer_portal.field.last_opened_at"
+format = "datetime"

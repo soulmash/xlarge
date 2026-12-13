@@ -1,0 +1,119 @@
+# Requests for quotation (spec 025): one thing asked of several suppliers,
+# newest first, the ones not closed unless asked; a new one is written here
+# and opens next.
+
+surface = "purchase.rfqs"
+title = "purchase.title.rfqs"
+profile = "full"
+
+[query]
+action = "purchase.rfqs"
+key = "rfqs"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.rfqs"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "purchase.action.add_rfq"
+submit = "purchase.add_rfq"
+submit_label = "purchase.action.add_rfq"
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "add"
+field = "product"
+label = "purchase.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "add"
+field = "qty"
+label = "purchase.field.qty"
+input = "decimal"
+example = "2"
+checks = ["required"]
+
+[[components]]
+id = "needed"
+type = "Field"
+parent = "add"
+field = "neededBy"
+label = "purchase.field.needed_by"
+input = "date"
+example = "purchase.example.needed_by"
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "add"
+field = "note"
+label = "purchase.field.note"
+input = "text"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "purchase.action.show_rfqs"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "purchase.field.state"
+input = "choice"
+options = ["draft", "open", "awarded", "closed", "all"]
+option_prefix = "purchase.rfq_state."
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rfqs"
+search = true
+row_action = "screen:purchase.rfq"
+
+[[components.columns]]
+field = "code"
+label = "purchase.field.code"
+
+[[components.columns]]
+field = "productName"
+label = "purchase.field.product"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "purchase.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "neededBy"
+label = "purchase.field.needed_by"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "purchase.field.state"
+enum_prefix = "purchase.rfq_state."
+
+[[components.columns]]
+field = "winnerName"
+label = "purchase.field.winner"

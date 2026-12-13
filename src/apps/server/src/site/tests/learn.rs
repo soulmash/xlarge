@@ -1,0 +1,280 @@
+//! Signing in to the public courses. An address is proved by the code mailed
+//! to it, whether or not a learner already has it.
+
+use super::*;
+
+use xlarge_module_trainings::outside;
+
+const HOST: &str = "acme.sites.test";
+
+struct Site {
+    app: Router,
+    handle: xlarge_platform::db::Handle,
+    ctx: xlarge_platform::context::Ctx,
+}
+
+async fn site() -> Site {
+    site_with(true).await
+}
+
+/// A workspace with the trainings module migrated, live or switched off.
+async fn site_with(trainings_live: bool) -> Site {
+    let db = xlarge_platform::db::Db::in_memory()
+        .await
+        .expect("a database");
+    xlarge_platform::tenant::create(
+        &db,
+        xlarge_platform::tenant::NewTenant {
+            key: "acme".into(),
+            name: "Acme".into(),
+            timezone: None,
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await
+    .expect("the workspace");
+    let tenant = xlarge_platform::db::TenantId::parse("acme").expect("acme");
+    let handle = db.tenant(&tenant).await.expect("the workspace");
+    xlarge_platform::identity::migrate(&handle)
+        .await
+        .expect("identity");
+    xlarge_module_departments::migrate(&handle)
+        .await
+        .expect("departments");
+    xlarge_module_employees::migrate(&handle)
+        .await
+        .expect("employees");
+    xlarge_module_trainings::migrate(&handle)
+        .await
+        .expect("trainings");
+    if trainings_live {
+        for module in ["departments", "employees", "trainings"] {
+            xlarge_platform::entitlement::grant(&db, "acme", module, None, None)
+                .await
+                .expect("a grant");
+        }
+    }
+    let ctx = xlarge_platform::context::Ctx::system(
+        &db,
+        &xlarge_platform::files::Store::in_memory(),
+        "acme",
+    )
+    .await
+    .expect("the machine");
+    let app = app_router(api_for(
+        db,
+        Served::ByHost {
+            domain: "lab.test".into(),
+        },
+        Some("sites.test"),
+    ));
+    Site { app, handle, ctx }
+}
+
+impl Site {
+    /// The form a visitor sends to `/learn`: the session secret the answer
+    /// sets, when it sets one, and the page.
+    async fn sends(&self, fields: &[(&str, &str)]) -> (Option<String>, String) {
+        let form = fields
+            .iter()
+            .map(|(name, value)| format!("{name}={}", form_escape(value)))
+            .collect::<Vec<_>>()
+            .join("&");
+        let response = self
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/learn")
+                    .header("host", HOST)
+                    .header("accept-language", "en")
+                    .header("content-type", "application/x-www-form-urlencoded")
+                    .body(Body::from(form))
+                    .expect("a request"),
+            )
+            .await
+            .expect("a response");
+        assert_eq!(response.status().as_u16(), 200);
+        let secret = response
+            .headers()
+            .get(axum::http::header::SET_COOKIE)
+            .and_then(|value| value.to_str().ok())
+            .and_then(outside::learner_from);
+        let bytes = axum::body::to_bytes(response.into_body(), 1 << 20)
+            .await
+            .expect("a body");
+        (secret, String::from_utf8_lossy(&bytes).to_string())
+    }
+
+    async fn opens(&self, secret: &str) -> Option<String> {
+        outside::learner_id(&self.handle, secret)
+            .await
+            .expect("a session read")
+    }
+}
+
+/// A workspace whose trainings module is off has no courses on its site: the
+/// index, a course and a sign-in all answer 404, and no code is made for the
+/// address.
+#[tokio::test]
+async fn learn_is_not_there_without_trainings() {
+    let site = site_with(false).await;
+    for path in ["/learn", "/learn/SAFETY"] {
+        let (status, _, body) = send(&site.app, "GET", HOST, path, "en").await;
+        assert_eq!(status, 404, "{path}: {body}");
+        let (status, _, body) =
+            post_form(&site.app, HOST, path, "en", "email=ada%40example.com").await;
+        assert_eq!(status, 404, "{path}: {body}");
+    }
+    let mut response = site
+        .handle
+        .conn()
+        .query("SELECT VALUE record::id(id) FROM course_learner_code")
+        .await
+        .expect("the codes");
+    let codes: Vec<String> = response.take(0).expect("the codes");
+    assert!(codes.is_empty(), "{codes:?}");
+}
+
+/// Past its address's cap an ask is answered as every ask is, after the same
+/// floor, and mails nothing: the code mailed last still signs in.
+#[tokio::test]
+async fn an_address_past_its_cap_is_answered_alike_and_its_code_stands() {
+    let site = site().await;
+    let (_, first) = site.sends(&[("email", "ada@example.com")]).await;
+    let mut last = None;
+    for _ in 1..outside::CODES_PER_ADDRESS {
+        last = outside::request_code(&site.ctx, "ada@example.com", None)
+            .await
+            .expect("a code");
+    }
+    let last = last.expect("the last code mailed");
+
+    let started = std::time::Instant::now();
+    let (secret, held) = site.sends(&[("email", "ada@example.com")]).await;
+    assert!(
+        started.elapsed() >= crate::auth::CODE_ANSWER_FLOOR,
+        "the held ask was answered before the floor"
+    );
+    assert_eq!(secret, None, "{held}");
+    assert_eq!(held, first);
+
+    let (secret, body) = site
+        .sends(&[("email", "ada@example.com"), ("one_time_code", &last.code)])
+        .await;
+    assert!(secret.is_some(), "the code mailed last was ended: {body}");
+}
+
+/// Typing somebody's address used to answer with that learner's session, and
+/// to end the one they had.
+#[tokio::test]
+async fn typing_a_learner_s_address_does_not_sign_in_as_them() {
+    let site = site().await;
+    let ada = outside::sign_up(&site.ctx, "ada@example.com")
+        .await
+        .expect("a learner");
+    let hers = outside::issue_session(&site.ctx, &ada.id)
+        .await
+        .expect("her session");
+
+    let (secret, body) = site.sends(&[("email", "ada@example.com")]).await;
+
+    assert_eq!(secret, None, "a stranger was handed a session: {body}");
+    assert_eq!(
+        site.opens(&hers).await.as_deref(),
+        Some(ada.id.as_str()),
+        "her own session ended"
+    );
+}
+
+/// The page asks for the code, in the same words for a learner's address and
+/// for one nobody has, and makes no learner of the second.
+#[tokio::test]
+async fn the_answer_does_not_say_whether_the_address_is_a_learner_s() {
+    let site = site().await;
+    outside::sign_up(&site.ctx, "ada@example.com")
+        .await
+        .expect("a learner");
+
+    let mut pages = Vec::new();
+    for email in ["ada@example.com", "eve@example.com"] {
+        let started = std::time::Instant::now();
+        let (secret, sent) = site.sends(&[("email", email)]).await;
+        assert!(
+            started.elapsed() >= crate::auth::CODE_ANSWER_FLOOR,
+            "{email} was answered before the floor"
+        );
+        assert_eq!(secret, None, "{sent}");
+        assert!(sent.contains("name=\"one_time_code\""), "{sent}");
+        let (secret, wrong) = site
+            .sends(&[("email", email), ("one_time_code", "not a code")])
+            .await;
+        assert_eq!(secret, None, "{wrong}");
+        assert!(wrong.contains("wrong or has expired"), "{wrong}");
+        pages.push((sent.replace(email, ""), wrong.replace(email, "")));
+    }
+    assert_eq!(pages[0], pages[1]);
+
+    let mut response = site
+        .handle
+        .conn()
+        .query("SELECT VALUE email FROM course_learner")
+        .await
+        .expect("the learners");
+    let learners: Vec<String> = response.take(0).expect("the learners");
+    assert_eq!(learners, vec!["ada@example.com".to_string()]);
+}
+
+/// The code that came back opens the session, and ends the one before it.
+#[tokio::test]
+async fn the_mailed_code_signs_in_and_only_then_ends_the_session_before() {
+    let site = site().await;
+    let ada = outside::sign_up(&site.ctx, "ada@example.com")
+        .await
+        .expect("a learner");
+    let before = outside::issue_session(&site.ctx, &ada.id)
+        .await
+        .expect("a session");
+    site.sends(&[("email", "ada@example.com")]).await;
+    assert!(site.opens(&before).await.is_some(), "asking ended it");
+    let code = outside::request_code(&site.ctx, "ada@example.com", None)
+        .await
+        .expect("a code")
+        .expect("a code to mail");
+
+    let (secret, body) = site
+        .sends(&[("email", "ada@example.com"), ("one_time_code", &code.code)])
+        .await;
+    let secret = secret.unwrap_or_else(|| panic!("no session: {body}"));
+    assert_eq!(site.opens(&secret).await, Some(ada.id));
+    assert_eq!(site.opens(&before).await, None);
+}
+
+/// One caller asks and guesses twenty times in a quarter of an hour. The next
+/// is refused before its code is read, and the workspace's own door, which
+/// counts by itself, stays open to them.
+#[tokio::test]
+async fn a_caller_past_the_door_s_limit_is_refused_even_with_the_right_code() {
+    let site = site().await;
+    let guess = [("email", "ada@example.com"), ("one_time_code", "no")];
+    for _ in 0..xlarge_platform::door::REFUSALS {
+        let (_, body) = site.sends(&guess).await;
+        assert!(body.contains("wrong or has expired"), "{body}");
+    }
+    let code = outside::request_code(&site.ctx, "ada@example.com", None)
+        .await
+        .expect("a code")
+        .expect("a code to mail");
+    let (secret, body) = site
+        .sends(&[("email", "ada@example.com"), ("one_time_code", &code.code)])
+        .await;
+    assert_eq!(secret, None, "{body}");
+    assert!(body.contains("Too many tries"), "{body}");
+    assert!(
+        !xlarge_platform::door::is_shut(&site.handle, "unknown", chrono::Utc::now())
+            .await
+            .expect("the door")
+    );
+}

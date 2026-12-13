@@ -1,0 +1,41 @@
+# Open batch and wave pick lists (gap list C, task 16). One row is the
+# phone screen that picks it by barcode.
+
+surface = "stock.pick_batches"
+title = "stock.title.pick_batches"
+profile = "full"
+
+[query]
+action = "stock.pick_batches"
+key = "batches"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.pick_batches"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/batches"
+row_action = "screen:stock.pick_phone"
+
+[[components.columns]]
+field = "code"
+label = "stock.field.pick_code"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "stock.field.pick_kind"
+enum_prefix = "stock.pick_kind."
+
+[[components.columns]]
+field = "responsibleName"
+label = "stock.field.responsible"
+
+[[components.columns]]
+field = "state"
+label = "stock.field.state"
+enum_prefix = "stock.pick_state."

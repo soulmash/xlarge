@@ -1,0 +1,38 @@
+# What a customer following their link sees: their own samples, newest first.
+# A row opens that sample's report.
+
+surface = "customer_portal.home"
+title = "customer_portal.title.home"
+profile = "full"
+
+[query]
+action = "customer_portal.samples"
+key = "samples"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "customer_portal.title.home"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/samples"
+search = true
+row_action = "screen:customer_portal.report"
+
+[[components.columns]]
+field = "code"
+label = "customer_portal.field.sample"
+
+[[components.columns]]
+field = "description"
+label = "customer_portal.field.description"
+grow = true
+
+[[components.columns]]
+field = "receivedAt"
+label = "customer_portal.field.received_at"
+format = "datetime"

@@ -1,0 +1,100 @@
+# One statement line (spec 028): the open invoices it may pay, each opening
+# its own screen where the match is confirmed; a match undone, a line set
+# aside or opened again.
+
+surface = "bank.line"
+title = "bank.title.line"
+profile = "full"
+about = "id"
+
+[query]
+action = "bank.line"
+key = "line"
+
+[[reads]]
+action = "bank.suggestions"
+key = "suggestions"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "bank.title.line"
+heading = "/line/description"
+
+[[components]]
+id = "undo"
+type = "Button"
+parent = "root"
+label = "bank.action.undo"
+action = "bank.undo"
+version = "/line/version"
+when = "/line/payment"
+after = "screen:bank.line"
+icon = "history"
+
+[[components]]
+id = "ignore"
+type = "Button"
+parent = "root"
+label = "bank.action.ignore"
+action = "bank.ignore"
+version = "/line/version"
+when = "/line/open"
+after = "screen:bank.line"
+icon = "ban"
+
+[[components]]
+id = "reopen"
+type = "Button"
+parent = "root"
+label = "bank.action.reopen"
+action = "bank.reopen"
+version = "/line/version"
+when = "/line/ignored"
+after = "screen:bank.line"
+icon = "history"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/line"
+rows = [
+  { field = "account_name", label = "bank.field.account" },
+  { field = "day", label = "bank.field.day", format = "date" },
+  { field = "direction", label = "bank.field.direction", enum_prefix = "bank.direction." },
+  { field = "amount", label = "bank.field.amount", format = "money", currency_field = "currency" },
+  { field = "currency", label = "bank.field.currency" },
+  { field = "counterparty", label = "bank.field.counterparty" },
+  { field = "bank_id", label = "bank.field.bank_id" },
+  { field = "balance", label = "bank.field.balance", format = "money", currency_field = "currency" },
+  { field = "state", label = "bank.field.state", enum_prefix = "bank.line_state." },
+  { field = "decided_by", label = "bank.field.decided_by" },
+]
+
+[[components]]
+id = "suggestions"
+type = "Table"
+parent = "root"
+rows = "/suggestions"
+row_action = "screen:bank.suggestion"
+
+[[components.columns]]
+field = "number"
+label = "bank.field.invoice"
+
+[[components.columns]]
+field = "customerName"
+label = "bank.field.customer"
+grow = true
+
+[[components.columns]]
+field = "open"
+label = "bank.field.open"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "score"
+label = "bank.field.score"

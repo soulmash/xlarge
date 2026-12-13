@@ -1,0 +1,140 @@
+use serde::Deserialize;
+use serde_json::Value;
+use surrealdb::types::SurrealValue;
+
+use crate::context::Ctx;
+use crate::error::{AppError, Result};
+use crate::registry::Registry;
+
+use super::run::after_write;
+use super::{INTERRUPT_AFTER_MINUTES, WAIT_BYTES};
+
+pub(super) async fn remember_wait(
+    ctx: &Ctx,
+    model: &str,
+    id: &str,
+    before: Option<&Value>,
+    after: &Value,
+) -> Result<()> {
+    let after_json = serde_json::to_string(after).unwrap_or_default();
+    let before_json = before.and_then(|value| serde_json::to_string(value).ok());
+    let too_big = after_json.len() > WAIT_BYTES
+        || after_json.is_empty()
+        || before_json
+            .as_ref()
+            .is_some_and(|text| text.len() > WAIT_BYTES);
+    if too_big {
+        tracing::warn!(
+            model,
+            id,
+            "an automation chain past the depth cap was too large to keep"
+        );
+        return Ok(());
+    }
+    tracing::warn!(
+        model,
+        id,
+        "an automation chain stopped at the depth cap; the write waits for the next pass"
+    );
+    ctx.handle()
+        .conn()
+        .query(
+            "CREATE automation_wait SET
+                 model = $model, record_id = $id, before_json = $before,
+                 after_json = $after, at = $at",
+        )
+        .bind(("model", model.to_string()))
+        .bind(("id", id.to_string()))
+        .bind(("before", before_json))
+        .bind(("after", after_json))
+        .bind(("at", ctx.now()))
+        .await
+        .and_then(|response| response.check())
+        .map_err(AppError::from)?;
+    Ok(())
+}
+
+pub(super) async fn drain_waits(registry: &Registry, ctx: &Ctx) -> Result<()> {
+    #[derive(Deserialize, SurrealValue)]
+    struct WaitRow {
+        id: String,
+        model: String,
+        record_id: String,
+        before_json: Option<String>,
+        after_json: String,
+    }
+    let mut response = ctx
+        .handle()
+        .conn()
+        .query(
+            "SELECT record::id(id) AS id, model, record_id, before_json, after_json
+             FROM automation_wait ORDER BY at ASC LIMIT 50",
+        )
+        .await
+        .map_err(AppError::from)?;
+    let rows: Vec<WaitRow> = response.take(0).map_err(AppError::from)?;
+    for row in rows {
+        let after = serde_json::from_str::<Value>(&row.after_json);
+        let before = match &row.before_json {
+            Some(text) => match serde_json::from_str::<Value>(text) {
+                Ok(value) => Some(value),
+                Err(err) => {
+                    tracing::warn!(error = %err, id = row.id.as_str(), "a waiting write could not be read");
+                    delete_wait(ctx, &row.id).await?;
+                    continue;
+                }
+            },
+            None => None,
+        };
+        let Ok(after) = after else {
+            tracing::warn!(id = row.id.as_str(), "a waiting write could not be read");
+            delete_wait(ctx, &row.id).await?;
+            continue;
+        };
+        if let Err(err) = Box::pin(after_write(
+            registry,
+            ctx,
+            &row.model,
+            &row.record_id,
+            before.as_ref(),
+            &after,
+        ))
+        .await
+        {
+            tracing::error!(
+                error = %err,
+                id = row.id.as_str(),
+                "a waiting automation write could not be run"
+            );
+            continue;
+        }
+        delete_wait(ctx, &row.id).await?;
+    }
+    Ok(())
+}
+
+async fn delete_wait(ctx: &Ctx, id: &str) -> Result<()> {
+    ctx.handle()
+        .conn()
+        .query("DELETE type::record('automation_wait', $id)")
+        .bind(("id", id.to_string()))
+        .await
+        .and_then(|response| response.check())
+        .map_err(AppError::from)?;
+    Ok(())
+}
+
+pub(super) async fn sweep_started(ctx: &Ctx) -> Result<()> {
+    let cutoff = ctx.now() - chrono::TimeDelta::minutes(INTERRUPT_AFTER_MINUTES);
+    ctx.handle()
+        .conn()
+        .query(
+            "UPDATE automation_run SET outcome = 'refused', detail = 'automation.interrupted'
+             WHERE outcome = 'started' AND at < $cutoff",
+        )
+        .bind(("cutoff", cutoff))
+        .await
+        .and_then(|response| response.check())
+        .map_err(AppError::from)?;
+    Ok(())
+}

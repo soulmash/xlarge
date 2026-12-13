@@ -1,0 +1,52 @@
+# The documents in no folder (spec 021): filed nowhere, or left so when their
+# only folder was deleted — never lost (2026-10-03).
+
+surface = "documents.unfiled"
+title = "documents.title.unfiled"
+profile = "full"
+
+[query]
+action = "documents.unfiled"
+key = "documents"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.unfiled"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/documents"
+search = true
+row_action = "screen:documents.document"
+
+[[components.columns]]
+field = "number"
+label = "documents.field.number"
+
+[[components.columns]]
+field = "title"
+label = "documents.field.title"
+grow = true
+
+[[components.columns]]
+field = "category"
+label = "documents.field.category"
+
+[[components.columns]]
+field = "revision"
+label = "documents.field.revision"
+format = "number"
+
+[[components.columns]]
+field = "review_on"
+label = "documents.field.review_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "documents.field.state"
+enum_prefix = "documents.state."

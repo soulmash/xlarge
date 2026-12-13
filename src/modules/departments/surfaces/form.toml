@@ -1,0 +1,43 @@
+# Adding a department. The code is what cards and documents name it by and is
+# never changed once issued, so it is asked for here and nowhere else.
+
+surface = "departments.form"
+title = "departments.title.form"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "departments.create"
+# Offered for a file: a spreadsheet of departments loads through this form,
+# each row through its action as the person loading it (src/platform/src/import.rs).
+import = true
+submit_label = "action.save"
+after = "screen:departments.list"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "root"
+field = "code"
+label = "departments.field.code"
+input = "text"
+checks = ["required"]
+example = "QC"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "root"
+field = "name"
+label = "departments.field.name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "root"
+field = "description"
+label = "departments.field.description"
+input = "note"

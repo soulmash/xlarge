@@ -1,0 +1,38 @@
+# A person's conversations with the assistant (spec 095): theirs alone, the
+# one spoken in last first; one opened here to be read, continued or deleted.
+
+surface = "agents.conversations"
+title = "agents.title.conversations"
+profile = "full"
+
+[query]
+action = "agents.conversations"
+key = "conversations"
+page_size = 100
+
+[[components]]
+id = "root"
+type = "Card"
+title = "agents.title.conversations"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/conversations"
+row_action = "screen:agents.conversation"
+
+[[components.columns]]
+field = "title"
+label = "agents.field.title"
+grow = true
+
+[[components.columns]]
+field = "last_at"
+label = "agents.field.last_at"
+format = "datetime"
+
+[[components.columns]]
+field = "turns"
+label = "agents.field.turns"
+format = "number"

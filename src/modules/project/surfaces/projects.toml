@@ -1,0 +1,91 @@
+# The projects (spec 089): each with its customer, its manager, how many of
+# its tasks are done and its deadline; a manager or the owner starts one.
+
+surface = "project.projects"
+title = "project.title.projects"
+profile = "full"
+
+[query]
+action = "project.projects"
+key = "projects"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "project.title.projects"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "project.action.create"
+submit = "project.create"
+submit_label = "project.action.create"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "project.field.name"
+input = "text"
+example = "project.example.name"
+checks = ["required"]
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "add"
+field = "partner"
+label = "project.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "deadline"
+type = "Field"
+parent = "add"
+field = "deadline"
+label = "project.field.deadline"
+input = "date"
+example = "2026-12-31"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/projects"
+search = true
+row_action = "screen:project.project"
+
+[[components.columns]]
+field = "name"
+label = "project.field.name"
+grow = true
+
+[[components.columns]]
+field = "partner_name"
+label = "project.field.partner"
+
+[[components.columns]]
+field = "manager"
+label = "project.field.manager"
+
+[[components.columns]]
+field = "progress"
+label = "project.field.progress"
+
+[[components.columns]]
+field = "deadline"
+label = "project.field.deadline"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "project.field.state"
+enum_prefix = "project.state."

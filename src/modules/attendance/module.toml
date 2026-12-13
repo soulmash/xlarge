@@ -1,0 +1,159 @@
+key = "attendance"
+name = "Attendance"
+group = "organisation"
+edition = "community"
+schema_version = 8
+# The people are those who sign in; nothing else is needed.
+depends_on = []
+uses = []
+
+[extends]
+schema = []
+actions = [
+  "attendance.leave", "attendance.request", "attendance.ask_leave", "attendance.approve",
+  "attendance.refuse", "attendance.withdraw", "attendance.shorten", "attendance.requests", "attendance.on_leave_today",
+  "attendance.set_balance", "attendance.settings", "attendance.set_settings",
+  "attendance.shifts", "attendance.add_shift", "attendance.roster", "attendance.put_on",
+  "attendance.take_off", "attendance.handovers", "attendance.hand_over", "attendance.acknowledge",
+  "attendance.clock", "attendance.clock_in", "attendance.start_break", "attendance.end_break",
+  "attendance.clock_out", "attendance.lines", "attendance.correct", "attendance.people",
+  "attendance.leave_calendar", "attendance.shift_calendar",
+  "attendance.calendars", "attendance.save_calendar", "attendance.add_resource_leave",
+  "attendance.working_hours",
+  "attendance.kiosk_day", "attendance.kiosk", "attendance.set_badge",
+  "attendance.locations", "attendance.set_location", "attendance.location_rules",
+  "attendance.set_location_rule", "attendance.presence",
+  "attendance.leave_types", "attendance.save_leave_type", "attendance.allocations",
+  "attendance.allocate",
+  "attendance.refresh_work", "attendance.work_entries",
+  "attendance.overtime_rule", "attendance.set_overtime_rule", "attendance.overtime",
+  "attendance.turn_overtime_into_leave",
+]
+hooks = ["attendance.leave_is_on_the_timesheet"]
+events = []
+approvals = []
+surfaces = ["attendance.clock", "attendance.leave", "attendance.requests", "attendance.request", "attendance.roster", "attendance.lines", "attendance.kiosk", "attendance.presence", "attendance.leave_types"]
+slots = []
+seeds = ["attendance.leave_types"]
+i18n = ["en", "tr", "de"]
+# read: one's own clock, leave and roster. write: one's own requests and
+# clock. admin: deciding, the roster, corrections, balances, the settings —
+# managers and the owner.
+permissions = ["attendance.read", "attendance.write", "attendance.admin"]
+
+# Approved leave, and one's own shifts, on the month (spec 111).
+[[calendar]]
+action = "attendance.leave_calendar"
+label = "attendance.calendar.leave"
+
+[[calendar]]
+action = "attendance.shift_calendar"
+label = "attendance.calendar.shift"
+
+[[extends.nav]]
+surface = "attendance.clock"
+label = "attendance.nav.clock"
+group = "daily_work"
+icon = "alarm-clock"
+order = 32
+
+[[extends.nav]]
+surface = "attendance.kiosk"
+label = "attendance.nav.kiosk"
+group = "daily_work"
+icon = "id-card"
+order = 33
+
+[[extends.nav]]
+surface = "attendance.presence"
+label = "attendance.nav.presence"
+group = "organisation"
+icon = "map-pin"
+order = 35
+
+[[extends.nav]]
+surface = "attendance.leave"
+label = "attendance.nav.leave"
+group = "account"
+icon = "calendar"
+order = 60
+
+[[extends.nav]]
+surface = "attendance.requests"
+label = "attendance.nav.requests"
+group = "organisation"
+icon = "user-check"
+order = 32
+
+[[extends.nav]]
+surface = "attendance.leave_types"
+label = "attendance.nav.leave_types"
+group = "account"
+icon = "layers"
+order = 61
+
+[[extends.nav]]
+surface = "attendance.roster"
+label = "attendance.nav.roster"
+group = "organisation"
+icon = "calendar-clock"
+order = 33
+
+[[extends.nav]]
+surface = "attendance.lines"
+label = "attendance.nav.lines"
+group = "organisation"
+icon = "history"
+order = 34
+
+# A sick leave's note is about somebody's health (spec 112): theirs, and
+# erased with them.
+[[personal]]
+table = "leave_request"
+fields = ["note"]
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's tables: leave, check-ins, the roster and handovers.
+legacy_tables = ["leave_requests", "attendances", "shift_assignments", "shift_handovers"]
+held = [
+  # Leave: decided once, by whom and when; asked when new; who is on leave
+  # today is approved leave covering today.
+  477, 482, 528, 556,
+  # The clock: one open clock-in a person; clocking out closes it, and with
+  # none open does nothing.
+  529, 549,
+  # One workspace's records are another's never.
+  546, 1005, 1006,
+]
+quantities = [
+  "leave_request.days", "leave_request.version", "leave_request.steps", "leave_request.hours",
+  "leave_balance.days", "leave_balance.year",
+  "leave_type.steps", "leave_type.mandatory_days", "leave_type.annual_days",
+  "leave_type.position", "leave_type.version",
+  "leave_allocation.year", "leave_allocation.days", "leave_allocation.hours",
+  "leave_allocation.version",
+  "leave_accrual.completed_years", "leave_accrual.base_days",
+  "leave_accrual.age_minimum_days", "leave_accrual.days",
+  "leave_accrual_correction.from_days", "leave_accrual_correction.days",
+  "kiosk_badge.version", "work_location.version", "work_location_rule.version",
+  "work_location_rule.weekday",
+  "attendance_turn.turns", "shift.version", "roster.version",
+  "resource_calendar.hours_per_day", "resource_calendar.version",
+  "resource_calendar_span.weekday",
+  # Nanoseconds of a line's instant (ADR 0043): the index key, stored because
+  # a datetime index is not time order.
+  "clock_line.at_ns",
+  "work_entry.hours", "work_entry.version",
+  "overtime_rule.daily_minutes", "overtime_rule.weekly_minutes",
+  "overtime_rule.multiplier", "overtime_rule.version",
+]
+
+[invariants.later]
+1102 = "P8"   # the crisis-center summary: year two, as the platform says.
+
+[invariants.refuted]
+493 = "leave is counted on the workspace's working days (spec 112, decision 2), its weekends and the holidays the owner keeps left out: three days across a weekend are two days of leave, not three"
+1003 = "a request that names no workspace opens no database (ADR 0008): there is no query that runs with no tenant, or an empty one, and could return rows; another workspace's rows are 1005 and 1006"

@@ -1,0 +1,49 @@
+# The positions a card may name, in the order a person reads them.
+
+surface = "employees.positions"
+title = "employees.title.positions"
+profile = "full"
+
+[query]
+action = "employees.positions"
+key = "positions"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "employees.title.positions"
+
+[[components]]
+id = "add"
+type = "Button"
+parent = "root"
+label = "employees.action.add_position"
+action = "screen:employees.position_form"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/positions"
+search = true
+
+[[components.columns]]
+field = "code"
+label = "employees.field.code"
+width = "14rem"
+
+[[components.columns]]
+field = "name"
+label = "employees.field.name"
+grow = true
+
+[[components.columns]]
+field = "collar"
+label = "employees.field.collar"
+enum_prefix = "employees.collar."
+
+[[components.columns]]
+field = "archived"
+label = "employees.field.archived"
+format = "flag"

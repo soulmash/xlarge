@@ -1,0 +1,1 @@
+-- hives adds nothing to another module's tables.

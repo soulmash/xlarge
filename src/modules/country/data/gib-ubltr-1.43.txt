@@ -1,0 +1,157 @@
+# GİB UBL-TR Kod Listeleri V1.43
+# version: 1.43
+# dated: 2026-07-27
+# in_force: 2026-09-14
+# Copied from UBL-TR Kod Listeleri - V 1.43 (file date 27.07.2026, Temmuz 2026,
+# in force 14.09.2026). Names are the list's own words, including its spellings.
+# A footnote mark on 351 and 151 is not part of the code.
+# Columns: kind|list-or-fraction|code|name
+# kind is istisna (list is kismi, tam, otv or konaklama) or tevkifat (fraction n/d).
+# 339 is printed in Tam İstisna on page 11/22 of this version.
+istisna|kismi|201|17/1 Kültür ve Eğitim Amacı Taşıyan İşlemler
+istisna|kismi|202|17/2-a Sağlık, Çevre Ve Sosyal Yardım Amaçlı İşlemler
+istisna|kismi|204|17/2-c Yabancı Diplomatik Organ Ve Hayır Kurumlarının Yapacakları Bağışlarla İlgili Mal Ve Hizmet Alışları
+istisna|kismi|205|17/2-d Taşınmaz Kültür Varlıklarına İlişkin Teslimler ve Mimarlık Hizmetleri
+istisna|kismi|206|17/2-e Mesleki Kuruluşların İşlemleri
+istisna|kismi|207|17/3 Askeri Fabrika, Tersane ve Atölyelerin İşlemleri
+istisna|kismi|208|17/4-c Birleşme, Devir, Dönüşüm ve Bölünme İşlemleri
+istisna|kismi|209|17/4-e Banka ve Sigorta Muameleleri Vergisi Kapsamına Giren İşlemler
+istisna|kismi|211|17/4-h Zirai Amaçlı Su Teslimleri İle Köy Tüzel Kişiliklerince Yapılan İçme Suyu teslimleri
+istisna|kismi|212|17/4-ı Serbest Bölgelerde Verilen Hizmetler
+istisna|kismi|213|17/4-j Boru Hattı İle Yapılan Petrol Ve Gaz Taşımacılığı
+istisna|kismi|214|17/4-k Organize Sanayi Bölgelerindeki Arsa ve İşyeri Teslimleri İle Konut Yapı Kooperatiflerinin Üyelerine Konut Teslimleri
+istisna|kismi|215|17/4-l Varlık Yönetim Şirketlerinin İşlemleri
+istisna|kismi|216|17/4-m Tasarruf Mevduatı Sigorta Fonunun İşlemleri
+istisna|kismi|217|17/4-n Basın-Yayın ve Enformasyon Genel Müdürlüğüne Verilen Haber Hizmetleri
+istisna|kismi|218|KDV 17/4-o md. Gümrük Antrepoları, Geçici Depolama Yerleri ile Gümrüklü Sahalarda Vergisiz Satış Yapılan İşyeri, Depo ve Ardiye Gibi Bağımsız Birimlerin Kiralanması
+istisna|kismi|219|Hazine , Toplu Konut İdaresi Başkanlığı, Belediyeler, il özel idareleri ve yatırım izleme ve koordinasyon başkanlıklarının İşlemleri
+istisna|kismi|220|17/4-r İki Tam Yıl Süreyle Sahip Olunan Taşınmaz ve İştirak Hisseleri ile 15/7/2023 tarihinden önce kurumların aktifinde kayıtlı Taşınmaz satışı
+istisna|kismi|221|Geçici 15 Konut Yapı Kooperatifleri, Belediyeler ve Sosyal Güvenlik Kuruluşlarına Verilen İnşaat Taahhüt Hizmeti
+istisna|kismi|223|Geçici 20/1 Teknoloji Geliştirme Bölgelerinde Yapılan İşlemler
+istisna|kismi|225|Geçici 23 Milli Eğitim Bakanlığına Yapılan Bilgisayar Bağışları İle İlgili Teslimler
+istisna|kismi|226|17/2-b Özel Okulları, Üniversite ve Yüksekokullar Tarafından Verilen Bedelsiz Eğitim Ve Öğretim Hizmetleri
+istisna|kismi|227|17/2-b Kanunların Gösterdiği Gerek Üzerine Bedelsiz Olarak Yapılan Teslim ve Hizmetler
+istisna|kismi|228|17/2-b Kanunun (17/1) Maddesinde Sayılan Kurum ve Kuruluşlara Bedelsiz Olarak Yapılan Teslimler
+istisna|kismi|229|Gıda Bankacılığı Faaliyetinde Bulunan Darülacezeye, Dernek ve Vakıflara Bağışlanan, Gıda, Temizlik, Giyecek ve Yakacak Maddeleri
+istisna|kismi|230|17/4-g Külçe Altın, Külçe Gümüş Ve Kiymetli Taşlarin Teslimi
+istisna|kismi|231|17/4-g Metal Plastik, Lastik, Kauçuk, Kağit, Cam Hurda Ve Atıkların Teslimi
+istisna|kismi|232|17/4-g Döviz, Para, Damga Pulu, Değerli Kağıtlar, Hisse Senedi ve Tahvil Teslimleri
+istisna|kismi|233|2942 Sayılı Kamulaştırma Kanunu Kapsamında Taşınmazların Kamulaştırmayı Yapan Devlet ve Kamu Tüzel Kişilerine Devri
+istisna|kismi|234|17/4-ş Konut Finansmanı Amacıyla Teminat Gösterilen ve İpotek Konulan Konutların Teslimi
+istisna|kismi|235|16/1-c Transit ve Gümrük Antrepo Rejimleri İle Geçici Depolama ve Serbest Bölge Hükümlerinin Uygulandığiı Malların Teslimi
+istisna|kismi|236|19/2 Usulüne Göre Yürürlüğe Girmiş Uluslararası Anlaşmalar Kapsamındaki İstisnalar (İade Hakkı Tanınmayan)
+istisna|kismi|237|17/4-t 5300 Sayılı Kanuna Göre Düzenlenen Ürün Senetlerinin İhtisas/Ticaret Borsaları Aracılığıyla İlk Teslimlerinden Sonraki Teslim
+istisna|kismi|238|17/4-u Varlıkların Varlık Kiralama Şirketlerine Devri İle Bu Varlıkların Varlık Kiralama Şirketlerince Kiralanması ve Devralınan Kuruma Devri
+istisna|kismi|239|17/4-y Taşınmazların Finansal Kiralama Şirketlerine Devri, Finansal Kiralama Şirketi Tarafından Devredene Kiralanması ve Devri
+istisna|kismi|240|17/4-z Patentli Veya Faydalı Model Belgeli Buluşa İlişkin Gayri Maddi Hakların Kiralanması, Devri ve Satışı
+istisna|kismi|241|TürkAkım Gaz Boru Hattı Projesine İlişkin Anlaşmanın (9/b) Maddesinde Yer Alan Hizmetler
+istisna|kismi|242|KDV 17/4-ö md. Gümrük Antrepoları, Geçici Depolama Yerleri ile Gümrüklü Sahalarda, İthalat ve İhracat İşlemlerine konu mallar ile transit rejim kapsamında işlem gören mallar için verilen ardiye, depolama ve terminal hizmetleri
+istisna|kismi|250|Diğerleri
+istisna|tam|301|11/1-a Mal İhracatı
+istisna|tam|302|11/1-a Hizmet İhracatı
+istisna|tam|303|11/1-a Roaming Hizmetleri
+istisna|tam|304|13/a Deniz Hava ve Demiryolu Taşıma Araçlarının Teslimi İle İnşa, Tadil, Bakım ve Onarımları
+istisna|tam|305|13/b Deniz ve Hava Taşıma Araçları İçin Liman Ve Hava Meydanlarında Yapılan Hizmetler
+istisna|tam|306|13/c Petrol Aramaları ve Petrol Boru Hatlarının İnşa ve Modernizasyonuna İlişkin Yapılan Teslim ve Hizmetler
+istisna|tam|307|13/c Maden Arama, Altın, Gümüş ve Platin Madenleri İçin İşletme, Zenginleştirme Ve Rafinaj Faaliyetlerine İlişkin Teslim Ve Hizmetler[KDVGUT-(II/8-4)]
+istisna|tam|308|13/d Teşvikli Yatırım Mallarının Teslimi
+istisna|tam|309|13/e Liman Ve Hava Meydanlarının İnşası, Yenilenmesi Ve Genişletilmesi
+istisna|tam|310|13/f Ulusal Güvenlik Amaçlı Teslim ve Hizmetler
+istisna|tam|311|14/1 Uluslararası Taşımacılık
+istisna|tam|312|15/a Diplomatik Organ Ve Misyonlara Yapılan Teslim ve Hizmetler
+istisna|tam|313|15/b Uluslararası Kuruluşlara Yapılan Teslim ve Hizmetler
+istisna|tam|314|19/2 Usulüne Göre Yürürlüğe Girmiş Uluslar Arası Anlaşmalar Kapsamındaki İstisnalar
+istisna|tam|315|14/3 İhraç Konusu Eşyayı Taşıyan Kamyon, Çekici ve Yarı Romorklara Yapılan Motorin Teslimleri
+istisna|tam|316|11/1-a Serbest Bölgelerdeki Müşteriler İçin Yapılan Fason Hizmetler
+istisna|tam|317|17/4-s Engellilerin Eğitimleri, Meslekleri ve Günlük Yaşamlarına İlişkin Araç-Gereç ve Bilgisayar Programları
+istisna|tam|318|Geçici 29 3996 Sayılı Kanuna Göre Yap-İşlet-Devret Modeli Çerçevesinde Gerçekleştirilecek Projeler, 3359 Sayılı Kanuna Göre Kiralama Karşılığı Yaptırılan Sağlık Tesislerine İlişkin Projeler ve 652 Sayılı Kanun Hükmünde Kararnameye Göre Kiralama Karşılığı Yaptırılan Eğitim Öğretim Tesislerine İlişkin Projelere İlişkin Teslim ve Hizmetler
+istisna|tam|319|13/g Başbakanlık Merkez Teşkilatına Yapılan Araç Teslimleri
+istisna|tam|320|Geçici 16 (6111 sayılı K.) İSMEP Kapsamında İstanbul İl Özel İdaresi'ne Bağlı Olarak Faaliyet Gösteren "İstanbul Proje Koordinasyon Birimi"ne Yapılacak Teslim ve Hizmetler
+istisna|tam|321|Geçici 26 Birleşmiş Milletler (BM) ile Kuzey Atlantik Antlaşması Teşkilatı (NATO) Temsilcilikleri ve Bu Teşkilatlara Bağlı Program, Fon ve Özel İhtisas Kuruluşları ile İktisadi İşbirliği ve Kalkınma Teşkilatına (OECD) Resmi Kullanımları İçin Yapılacak Mal Teslimi ve Hizmet İfaları, Bunların Sosyal ve Ekonomik Yardım Amacıyla Bedelsiz Olarak Yapacakları Mal Teslimi ve Hizmet İfaları İle İlgili Bunlara Yapılan Mal Teslimi ve Hizmet İfaları
+istisna|tam|322|11/1-a Türkiye'de İkamet Etmeyenlere Özel Fatura ile Yapılan Teslimler (Bavul Ticareti)
+istisna|tam|323|13/ğ 5300 Sayılı Kanuna Göre Düzenlenen Ürün Senetlerinin İhtisas/Ticaret Borsaları Aracılığıyla İlk Teslimi
+istisna|tam|324|13/h Türkiye Kızılay Derneğine Yapılan Teslim ve Hizmetler ile Türkiye Kızılay Derneğinin Teslim ve Hizmetleri
+istisna|tam|325|13/ı Yem Teslimleri
+istisna|tam|326|13/ı Gıda, Tarım ve Hayvancılık Bakanlığı Tarafından Tescil Edilmiş Gübrelerin Teslimi
+istisna|tam|327|13/ı Gıda, Tarım ve Hayvancılık Bakanlığı Tarafından Tescil Edilmiş Gübrelerin İçeriğinde Bulunan Hammaddelerin Gübre Üreticilerine Teslimi
+istisna|tam|328|13/i Konut veya İşyeri Teslimleri
+istisna|tam|329|Eğitimde Fırsatları Artırma ve Teknolojiyi İyileştirme Hareketi (FATİH) projesi Kapsamında Milli Eğitim Bakanlığına Yapılacak Mal Teslimi ve Hizmet İfası
+istisna|tam|330|KDV 13/j md. Organize Sanayi Bölgeleri ile Küçük Sanayi Sitelerinin İnşasına İlişkin Teslim ve Hizmetler
+istisna|tam|331|KDV 13/m md. Ar-Ge, Yenilik ve Tasarım Faaliyetlerinde Kullanılmak Üzere Yapılan Yeni Makina ve Teçhizat Teslimlerinde İstisna
+istisna|tam|332|KDV Geçici 39. Md. İmalat Sanayiinde Kullanılmak Üzere Yapılan Yeni Makina ve Teçhizat Teslimlerinde İstisna
+istisna|tam|333|KDV 13/k md. Kapsamında Genel ve Özel Bütçeli Kamu İdarelerine, İl Özel İdarelerine, Belediyelere ve Köylere bağışlanan Tesislerin İnşasına İlişkin İstisna
+istisna|tam|334|KDV 13/l md. Kapsamında Yabancılara Verilen Sağlık Hizmetlerinde İstisna
+istisna|tam|335|KDV 13/n Basılı Kitap ve Süreli Yayınların Teslimleri
+istisna|tam|336|Geçici 46 UEFA Müsabakaları Kapsamında Yapılacak Teslim ve Hizmetler
+istisna|tam|337|Türk Akım Gaz Boru Hattı Projesine İlişkin Anlaşmanın (9/h) Maddesi Kapsamındaki Gaz Taşıma Hizmetleri
+istisna|tam|338|İmalatçıların Mal İhracatları
+istisna|tam|339|İmalat Sanayii ile Turizme Yönelik Yatırım Teşvik Belgesi Kapsamındaki İnşaat İşlerine İlişkin Teslim ve Hizmetler
+istisna|tam|340|Elektrik Motorlu Taşıt Araçlarının Geliştirilmesine Yönelik Mühendislik Hizmetleri
+istisna|tam|341|Afetzedelere Bağışlanacak Konutların İnşasına İlişkin İstisna
+istisna|tam|342|Genel Bütçeli Kamu İdarelerine Bağışlanacak Taşınmazların İnşasına İlişkin İstisna
+istisna|tam|343|Genel Bütçeli Kamu İdarelerine Bağışlanacak Konutların Yabancı Devlet Kurum ve Kuruluşlarına Teslimine İlişkin İstisna
+istisna|tam|344|13/o Milli Savunma ve İç Güvenlik İhtiyaçlarında Kullanılmak Üzere Taşıt Teslimi
+istisna|tam|350|Diğerleri
+istisna|tam|351|KDV - İstisna Olmayan Diğer
+istisna|otv|101|İhracat İstisnası
+istisna|otv|102|Diplomatik İstisna
+istisna|otv|103|Askeri Amaçlı İstisna
+istisna|otv|104|Petrol Arama Faaliyetlerinde Bulunanlara Yapılan Teslimler
+istisna|otv|105|Uluslararası Anlaşmadan Doğan İstisna
+istisna|otv|106|Diğer İstisnalar
+istisna|otv|107|7/a Maddesi Kapsamında Yapılan Teslimler
+istisna|otv|108|Geçici 5. Madde Kapsamında Yapılan Teslimler
+istisna|otv|151|ÖTV - İstisna Olmayan Diğer
+istisna|konaklama|001|Diplomatik İstisna
+tevkifat|4/10|601|Yapim İşleri İle Bu İşlerle Birlikte İfa Edilen Mühendislik-Mimarlik Ve Etüt-Proje Hizmetleri
+tevkifat|9/10|602|Etüt, Plan-Proje, Danişmanlik, Denetim Ve Benzeri Hizmetler
+tevkifat|7/10|603|Makine, Teçhizat, Demirbaş Ve Taşitlara Ait Tadil, Bakim Ve Onarim Hizmetleri
+tevkifat|5/10|604|Yemek Servis Hizmeti
+tevkifat|5/10|605|Organizasyon Hizmeti
+tevkifat|9/10|606|İşgücü Temin Hizmetleri
+tevkifat|9/10|607|Özel Güvenlik Hizmeti
+tevkifat|9/10|608|Yapi Denetim Hizmetleri
+tevkifat|7/10|609|Fason Olarak Yaptirilan Tekstil Ve Konfeksiyon İşleri, Çanta Ve Ayakkabi Dikim İşleri Ve Bu İşlere Aracilik Hizmetleri
+tevkifat|9/10|610|Turistik Mağazalara Verilen Müşteri Bulma / Götürme Hizmetleri
+tevkifat|9/10|611|Spor Kulüplerinin Yayin, Reklâm Ve İsim Hakki Gelirlerine Konu İşlemleri
+tevkifat|9/10|612|Temizlik Hizmeti
+tevkifat|9/10|613|Çevre Ve Bahçe Bakim Hizmetleri
+tevkifat|5/10|614|Servis Taşimaciliği Hizmeti
+tevkifat|7/10|615|Her Türlü Baski Ve Basim Hizmetleri
+tevkifat|5/10|616|Diğer Hizmetler [Kdvgut-(I/C-2.1.3.2.13)]
+tevkifat|7/10|617|Hurda Metalden Elde Edilen Külçe Teslimleri
+tevkifat|7/10|618|Hurda Metalden Elde Edilenler Dişindaki Bakir, Çinko Demir ; Çelik Alüminyum Ve Kurşun Külçe Teslimleri [Kdvgut-(I/C-2.1.3.3.1)]
+tevkifat|7/10|619|Bakir, Çinko Ve Alüminyum Ürünlerinin Teslimi
+tevkifat|7/10|620|İstisnadan Vazgeçenlerin Hurda Ve Atik Teslimi
+tevkifat|9/10|621|Metal, Plastik, Lastik, Kauçuk, Kâğit Ve Cam Hurda Ve Atiklardan Elde Edilen Hammadde Teslimi
+tevkifat|9/10|622|Pamuk, Tiftik, Yün Ve Yapaği İle Ham Post Ve Deri Teslimleri
+tevkifat|5/10|623|Ağaç Ve Orman Ürünleri Teslimi
+tevkifat|2/10|624|Yük Taşimaciliği Hizmeti [Kdvgut-(I/C-2.1.3.2.11)]
+tevkifat|3/10|625|Ticari Reklam Hizmetleri [Kdvgut-(I/C-2.1.3.2.15)]
+tevkifat|2/10|626|Diğer Teslimler [Kdvgut-(I/C-2.1.3.3.7.)]
+tevkifat|5/10|627|Demir-Çelik Ürünlerinin Teslimi [Kdvgut-(I/C-2.1.3.3.8)]
+tevkifat|10/10|801|Yapım İşleri ile Bu İşlerle Birlikte İfa Edilen Mühendislik-Mimarlık ve Etüt-Proje Hizmetleri[KDVGUT-(I/C-2.1.3.2.1)]
+tevkifat|10/10|802|Etüt, Plan-Proje, Danışmanlık, Denetim ve Benzeri Hizmetler[KDVGUT-(I/C-2.1.3.2.2)]
+tevkifat|10/10|803|Makine, Teçhizat, Demirbaş ve Taşıtlara Ait Tadil, Bakım ve Onarım Hizmetleri[KDVGUT- (I/C-2.1.3.2.3)]
+tevkifat|10/10|804|Yemek Servis Hizmeti[KDVGUT-(I/C-2.1.3.2.4)]
+tevkifat|10/10|805|Organizasyon Hizmeti[KDVGUT-(I/C-2.1.3.2.4)]
+tevkifat|10/10|806|İşgücü Temin Hizmetleri[KDVGUT-(I/C-2.1.3.2.5)]
+tevkifat|10/10|807|Özel Güvenlik Hizmeti[KDVGUT-(I/C-2.1.3.2.5)]
+tevkifat|10/10|808|Yapı Denetim Hizmetleri[KDVGUT-(I/C-2.1.3.2.6)]
+tevkifat|10/10|809|Fason Olarak Yaptırılan Tekstil ve Konfeksiyon İşleri, Çanta ve Ayakkabı Dikim İşleri ve Bu İşlere Aracılık Hizmetleri[KDVGUT-(I/C-2.1.3.2.7)]
+tevkifat|10/10|810|Turistik Mağazalara Verilen Müşteri Bulma/ Götürme Hizmetleri[KDVGUT-(I/C-2.1.3.2.8)]
+tevkifat|10/10|811|Spor Kulüplerinin Yayın, Reklâm ve İsim Hakkı Gelirlerine Konu İşlemleri[KDVGUT-(I/C-2.1.3.2.9)]
+tevkifat|10/10|812|Temizlik Hizmeti[KDVGUT-(I/C-2.1.3.2.10)]
+tevkifat|10/10|813|Çevre ve Bahçe Bakım Hizmetleri[KDVGUT-(I/C-2.1.3.2.10)]
+tevkifat|10/10|814|Servis Taşımacılığı Hizmeti[KDVGUT-(I/C-2.1.3.2.11)]
+tevkifat|10/10|815|Her Türlü Baskı ve Basım Hizmetleri[KDVGUT-(I/C-2.1.3.2.12)]
+tevkifat|10/10|816|Hurda Metalden Elde Edilen Külçe Teslimleri[KDVGUT-(I/C-2.1.3.3.1)]
+tevkifat|10/10|817|Hurda Metalden Elde Edilenler Dışındaki Bakır, Çinko, Demir Çelik, Alüminyum ve Kurşun Külçe Teslimi [KDVGUT-(I/C-2.1.3.3.1)]
+tevkifat|10/10|818|Bakır, Çinko, Alüminyum ve Kurşun Ürünlerinin Teslimi[KDVGUT-(I/C-2.1.3.3.2)]
+tevkifat|10/10|819|İstisnadan Vazgeçenlerin Hurda ve Atık Teslimi[KDVGUT-(I/C-2.1.3.3.3)]
+tevkifat|10/10|820|Metal, Plastik, Lastik, Kauçuk, Kâğıt ve Cam Hurda ve Atıklardan Elde Edilen Hammadde Teslimi[KDVGUT-(I/C-2.1.3.3.4)]
+tevkifat|10/10|821|Pamuk, Tiftik, Yün ve Yapağı İle Ham Post ve Deri Teslimleri[KDVGUT-(I/C-2.1.3.3.5)]
+tevkifat|10/10|822|Ağaç ve Orman Ürünleri Teslimi[KDVGUT-(I/C-2.1.3.3.6)]
+tevkifat|10/10|823|Yük Taşımacılığı Hizmeti [KDVGUT-(I/C-2.1.3.2.11)]
+tevkifat|10/10|824|Ticari Reklam Hizmetleri [KDVGUT-(I/C-2.1.3.2.15)]
+tevkifat|10/10|825|Demir-Çelik Ürünlerinin Teslimi [KDVGUT-(I/C-2.1.3.3.8)]

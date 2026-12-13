@@ -1,0 +1,392 @@
+# One inspection (spec 158): given to an inspector while it is open, started,
+# its copied checklist ticked, a photo on an item, completed, concluded and
+# issued. A manager amends the report or cancels while it is open.
+
+surface = "inspection.one"
+title = "inspection.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "inspection.get"
+key = "one"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "inspection.title.one"
+heading = "/one/code"
+subtitle = "/one/item"
+state = "/one/state"
+enum_prefix = "inspection.state."
+tones = { planned = "info", in_progress = "warning", done = "success", cancelled = "neutral" }
+
+[[components]]
+id = "start"
+type = "Button"
+parent = "root"
+label = "inspection.action.start"
+action = "inspection.start"
+variant = "primary"
+version = "/one/version"
+when = "/one/planned"
+after = "screen:inspection.one"
+icon = "check"
+
+[[components]]
+id = "complete"
+type = "Button"
+parent = "root"
+label = "inspection.action.complete"
+action = "inspection.complete"
+version = "/one/version"
+when = "/one/inProgress"
+after = "screen:inspection.one"
+icon = "check-circle"
+
+[[components]]
+id = "issue"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "file-text"
+title = "inspection.action.issue"
+submit = "inspection.issue"
+submit_label = "inspection.action.issue"
+version = "/one/version"
+when = "/one/canIssue"
+after = "screen:inspection.one"
+
+[[components]]
+id = "issue_purpose"
+type = "Field"
+parent = "issue"
+field = "purpose"
+label = "inspection.field.purpose"
+input = "text"
+example = "inspection.example.purpose"
+checks = ["required"]
+
+[[components]]
+id = "issue_retention_until"
+type = "Field"
+parent = "issue"
+field = "retentionUntil"
+label = "inspection.field.retention_until"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "inspection.action.cancel"
+action = "inspection.cancel"
+version = "/one/version"
+when = "/one/open"
+after = "screen:inspection.one"
+icon = "ban"
+
+[[components]]
+id = "open_card"
+type = "Detail"
+parent = "root"
+record = "/one"
+update = "inspection.update"
+when = "/one/open"
+rows = [
+  { field = "code", label = "inspection.field.code" },
+  { field = "partner_name", label = "inspection.field.partner" },
+  { field = "item", label = "inspection.field.item", edit = { input = "text", example = "inspection.example.item" } },
+  { field = "site", label = "inspection.field.site", edit = { input = "text", example = "inspection.example.site" } },
+  { field = "planned_on", label = "inspection.field.planned_on", format = "date" },
+  { field = "region_name", label = "inspection.field.region" },
+  { field = "scheme_name", label = "inspection.field.scheme" },
+  { field = "inspector_name", label = "inspection.field.inspector" },
+  { field = "conclusion", label = "inspection.field.conclusion" },
+]
+
+[[components]]
+id = "closed_card"
+type = "Detail"
+parent = "root"
+record = "/one"
+unless = "/one/open"
+rows = [
+  { field = "code", label = "inspection.field.code" },
+  { field = "partner_name", label = "inspection.field.partner" },
+  { field = "item", label = "inspection.field.item" },
+  { field = "site", label = "inspection.field.site" },
+  { field = "planned_on", label = "inspection.field.planned_on", format = "date" },
+  { field = "region_name", label = "inspection.field.region" },
+  { field = "scheme_name", label = "inspection.field.scheme" },
+  { field = "inspector_name", label = "inspection.field.inspector" },
+  { field = "conclusion", label = "inspection.field.conclusion" },
+  { field = "reason", label = "inspection.field.reason" },
+]
+
+[[components]]
+id = "assign"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "inspection.action.assign"
+submit = "inspection.assign"
+submit_label = "inspection.action.assign"
+version = "/one/version"
+when = "/one/open"
+after = "screen:inspection.one"
+
+[[components]]
+id = "assignee"
+type = "Field"
+parent = "assign"
+field = "inspector"
+label = "inspection.field.inspector"
+input = "record"
+from = "employees.directory"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "lines_card"
+type = "Card"
+parent = "root"
+title = "inspection.title.lines"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "lines_card"
+rows = "/one/lines"
+
+[[components.columns]]
+field = "position"
+label = "inspection.field.position"
+
+[[components.columns]]
+field = "text"
+label = "inspection.field.text"
+grow = true
+# The note, under the item. Its own column sat past the edge of a phone,
+# so the verdict was the last thing that still fitted.
+below = "note"
+
+[[components.columns]]
+field = "verdict"
+label = "inspection.field.verdict"
+enum_prefix = "inspection.verdict."
+
+[[components]]
+id = "tick"
+type = "Form"
+parent = "lines_card"
+dialog = true
+icon = "check"
+title = "inspection.action.tick"
+submit = "inspection.tick"
+submit_label = "inspection.action.tick"
+when = "/one/inProgress"
+after = "screen:inspection.one"
+
+[[components]]
+id = "tick_position"
+type = "Field"
+parent = "tick"
+field = "position"
+label = "inspection.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "tick_verdict"
+type = "Field"
+parent = "tick"
+field = "verdict"
+label = "inspection.field.verdict"
+input = "choice"
+options = ["in_order", "not_in_order", "not_applicable"]
+option_prefix = "inspection.verdict."
+checks = ["required"]
+
+[[components]]
+id = "tick_note"
+type = "Field"
+parent = "tick"
+field = "note"
+label = "inspection.field.note"
+input = "text"
+example = "inspection.example.note"
+
+[[components]]
+id = "photo"
+type = "Form"
+parent = "lines_card"
+dialog = true
+icon = "upload"
+title = "inspection.action.photo"
+submit = "inspection.add_photo"
+submit_label = "inspection.action.photo"
+when = "/one/inProgress"
+after = "screen:inspection.one"
+
+[[components]]
+id = "photo_position"
+type = "Field"
+parent = "photo"
+field = "position"
+label = "inspection.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "photo_file"
+type = "Field"
+parent = "photo"
+field = "file"
+label = "inspection.field.file"
+input = "file"
+accept = "image/jpeg,image/png,image/webp"
+retention = "regulated"
+checks = ["required"]
+
+[[components]]
+id = "photos_card"
+type = "Card"
+parent = "root"
+title = "inspection.title.photos"
+
+[[components]]
+id = "photos"
+type = "Table"
+parent = "photos_card"
+rows = "/one/photos"
+
+[[components.columns]]
+field = "position"
+label = "inspection.field.position"
+
+[[components.columns]]
+field = "name"
+label = "inspection.field.photo"
+grow = true
+
+[[components.columns]]
+field = "checksum"
+label = "inspection.field.checksum"
+
+[[components]]
+id = "remove_photo"
+type = "Form"
+parent = "photos_card"
+dialog = true
+icon = "trash"
+title = "inspection.action.remove_photo"
+submit = "inspection.remove_photo"
+submit_label = "inspection.action.remove_photo"
+when = "/one/inProgress"
+after = "screen:inspection.one"
+
+[[components]]
+id = "photo_id"
+type = "Field"
+parent = "remove_photo"
+field = "photo"
+label = "inspection.field.photo"
+input = "text"
+example = "inspection.example.photo"
+checks = ["required"]
+
+[[components]]
+id = "conclude"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "file-text"
+title = "inspection.action.conclude"
+submit = "inspection.conclude"
+submit_label = "inspection.action.conclude"
+version = "/one/version"
+unless = "/one/hasReport"
+after = "screen:inspection.one"
+
+[[components]]
+id = "conclusion"
+type = "Field"
+parent = "conclude"
+field = "conclusion"
+label = "inspection.field.conclusion"
+input = "note"
+example = "inspection.example.conclusion"
+checks = ["required"]
+
+[[components]]
+id = "amend"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "stamp"
+title = "inspection.action.amend"
+submit = "inspection.amend"
+submit_label = "inspection.action.amend"
+version = "/one/version"
+when = "/one/hasReport"
+after = "screen:inspection.one"
+
+[[components]]
+id = "amend_reason"
+type = "Field"
+parent = "amend"
+field = "reason"
+label = "inspection.field.reason"
+input = "note"
+example = "inspection.example.reason"
+checks = ["required"]
+
+[[components]]
+id = "reports_card"
+type = "Card"
+parent = "root"
+title = "inspection.title.reports"
+
+[[components]]
+id = "reports"
+type = "Table"
+parent = "reports_card"
+rows = "/one/reports"
+row_action = "screen:inspection.retention_one"
+
+[[components.columns]]
+field = "number"
+label = "inspection.field.number"
+
+[[components.columns]]
+field = "revision"
+label = "inspection.field.revision"
+
+[[components.columns]]
+field = "amends"
+label = "inspection.field.amends"
+
+[[components.columns]]
+field = "reason"
+label = "inspection.field.reason"
+grow = true
+
+[[components.columns]]
+field = "purpose"
+label = "inspection.field.purpose"
+
+[[components.columns]]
+field = "retention_until"
+label = "inspection.field.retention_until"
+format = "datetime"
+
+[[components.columns]]
+field = "retention_state"
+label = "inspection.field.retention_state"
+enum_prefix = "inspection.retention_state."

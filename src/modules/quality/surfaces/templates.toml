@@ -1,0 +1,63 @@
+# Checklist templates (spec 022), those in use first; a new one, and its own
+# screen opens next, where its items are added and a run is started.
+
+surface = "quality.templates"
+title = "quality.title.templates"
+profile = "full"
+
+[query]
+action = "quality.templates"
+key = "templates"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "quality.title.templates"
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "quality.action.add_template"
+submit = "quality.add_template"
+submit_label = "quality.action.add_template"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "new"
+field = "name"
+label = "quality.field.template_name"
+input = "text"
+example = "quality.example.template_name"
+checks = ["required"]
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "new"
+field = "description"
+label = "quality.field.description"
+input = "note"
+example = "quality.example.description"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/templates"
+search = true
+row_action = "screen:quality.template"
+
+[[components.columns]]
+field = "name"
+label = "quality.field.template_name"
+grow = true
+
+[[components.columns]]
+field = "active"
+label = "quality.field.active"
+format = "flag"

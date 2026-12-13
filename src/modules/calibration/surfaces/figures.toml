@@ -1,0 +1,25 @@
+# The instruments under calibration control on the first screen (spec 038):
+# how many the lock lets be used today, and why the others not.
+
+surface = "calibration.figures_card"
+title = "calibration.title.figures"
+fills = "shell.dashboard#cards"
+
+[[reads]]
+action = "calibration.figures"
+key = "calibration"
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "by_status"
+type = "Chart"
+parent = "root"
+kind = "donut"
+data = "/calibration/byStatus"
+label = "calibration.title.by_status"
+label_prefix = "calibration.status."
+tones = { in_date = "success", overdue = "danger", missing = "warning", failed = "danger", not_yet_valid = "warning", retired = "neutral", archived = "neutral", no_such_equipment = "danger", parent_not_usable = "danger" }

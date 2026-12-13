@@ -1,0 +1,53 @@
+# The eleven solution bundles of the previous system (spec 081; `dto/solutions.rs`):
+# each a named group of modules an owner switches on together. A bundle only
+# adds, and bundles stack; a module still to come is given when it arrives,
+# as a kind's is. Named as `kinds.toml` names the modules. Business
+# intelligence is the books', sales', stock's and customers' figures here:
+# the previous system added the laboratory to it, which handed a shop a
+# laboratory for asking for its figures.
+#
+# Only core modules here (spec 207 step 2.2). A vertical declares its own
+# bundles, and its modules for one of these, in its `vertical.toml`: the
+# laboratory brings `lims` and adds its four to `ebr` and `elogs`, so with it
+# in the build they give what they always gave, and without it `ebr` and
+# `elogs` give their core half.
+
+[[bundle]]
+key = "erp"
+modules = ["partners", "stock", "purchase", "sales", "invoice", "accounting", "bank", "expense", "employees", "personnel", "departments", "crm"]
+
+[[bundle]]
+key = "qms"
+modules = ["quality", "documents", "trainings", "ohs", "meetings"]
+
+[[bundle]]
+key = "eam"
+modules = ["assets", "equipment", "calibration", "vehicles", "work_orders"]
+
+[[bundle]]
+key = "mes"
+modules = ["manufacturing", "stock", "subcontracting", "weighbridge", "work_orders", "quality"]
+
+[[bundle]]
+key = "ebr"
+modules = ["manufacturing", "quality", "documents"]
+
+[[bundle]]
+key = "wms"
+modules = ["stock", "purchase", "sales"]
+
+[[bundle]]
+key = "elogs"
+modules = ["equipment", "employees", "personnel", "departments"]
+
+[[bundle]]
+key = "bi"
+modules = ["accounting", "bank", "sales", "stock", "crm"]
+
+[[bundle]]
+key = "spm"
+modules = ["sales", "crm", "campaigns"]
+
+[[bundle]]
+key = "bms"
+modules = ["visitors", "vehicles", "emergency", "ohs", "employees", "personnel", "departments"]

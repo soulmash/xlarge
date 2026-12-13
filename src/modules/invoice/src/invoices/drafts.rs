@@ -1,0 +1,401 @@
+use super::*;
+
+/// An e-Archive draft for a counter sale (spec 088): the sale's customer and
+/// lines, with its profile set now. A customer abroad or an e-invoice user
+/// is refused; that invoice is written from its own screen, where issuing
+/// chooses the profile. Pos links the sale afterwards.
+pub(crate) async fn counter_draft(
+    ctx: &Ctx,
+    partner: &str,
+    lines: Vec<crate::published::DraftLine>,
+) -> Result<String> {
+    let customer = customer_named(ctx.handle(), partner).await?;
+    if customer.country != "TR" || customer.e_invoice {
+        return Err(AppError::new("invoice.not_earsiv").on_field("partner"));
+    }
+    let id = crate::published::draft(
+        ctx,
+        crate::published::DraftInvoice {
+            partner: partner.to_string(),
+            note: None,
+            lines,
+        },
+    )
+    .await?;
+    let (open, companies) = company::bound(ctx.handle());
+    let marked = ctx
+        .handle()
+        .guarded(format!(
+            "UPDATE type::record('invoice', $id) SET profile = 'earsiv', version = version + 1 \
+             WHERE {READ_IN}"
+        ))
+        .bind("id", id.clone())
+        .bind("xl_open", open)
+        .bind("xl_companies", companies)
+        .run()
+        .await;
+    if let Err(err) = marked {
+        if let Err(dropped) = crate::published::drop_draft(ctx, &id).await {
+            tracing::warn!(kind = %dropped.code, "an e-Archive invoice draft was left");
+        }
+        return Err(err);
+    }
+    Ok(id)
+}
+
+/// A new draft by hand.
+pub async fn create(ctx: &Ctx, input: NewInvoice) -> Result<Invoice> {
+    create_with_id(ctx, input, ids::new_id()).await
+}
+
+pub(crate) async fn create_with_id(ctx: &Ctx, input: NewInvoice, id: String) -> Result<Invoice> {
+    let handle = ctx.handle();
+    let customer = customer_named(handle, &input.partner).await?;
+    let base = base_of(ctx).await?;
+    let currency = currency_named(handle, input.currency.as_deref(), &base).await?;
+    let days = input.payment_days.unwrap_or(0);
+    if days < 0 {
+        return Err(AppError::new("invoice.payment_days_below_zero").on_field("paymentDays"));
+    }
+    let id = write(
+        ctx,
+        &customer,
+        &currency,
+        &base,
+        days,
+        tidy(input.note),
+        Drafted::ByHand(id),
+    )
+    .await?;
+    get(handle, &id).await
+}
+
+/// Where a draft comes from: written by hand, from a sales order (the order
+/// and its salesperson), or as a return to a supplier (the supplier's invoice
+/// number and day, spec 025).
+pub(crate) enum Drafted<'a> {
+    ByHand(String),
+    /// The order, its salesperson, and the company stored on the order.
+    FromOrder(&'a str, &'a str, &'a str),
+    Return(&'a str, &'a str),
+    /// A down-payment invoice: the order, its salesperson, and the order's
+    /// company. Linked to the order, and not `invoice_of_order`.
+    DownPayment(&'a str, &'a str, &'a str),
+}
+
+pub(crate) async fn draft_down_payment(
+    ctx: &Ctx,
+    partner: &str,
+    currency: &str,
+    salesperson: &str,
+    order: &str,
+    company: &str,
+) -> Result<String> {
+    let customer = customer_named(ctx.handle(), partner).await?;
+    let base = base_of(ctx).await?;
+    write(
+        ctx,
+        &customer,
+        currency,
+        &base,
+        0,
+        None,
+        Drafted::DownPayment(order, salesperson, company),
+    )
+    .await
+}
+
+pub(super) async fn write(
+    ctx: &Ctx,
+    customer: &Customer,
+    currency: &str,
+    base: &str,
+    days: i64,
+    note: Option<String>,
+    from: Drafted<'_>,
+) -> Result<String> {
+    let id = match &from {
+        Drafted::ByHand(id) => id.clone(),
+        _ => ids::new_id(),
+    };
+    let (order, asked, returning, kind, occupies) = match from {
+        Drafted::ByHand(_) => (None, None, None, "sale", false),
+        Drafted::FromOrder(order, salesperson, company) => (
+            Some((order, salesperson)),
+            Some(company),
+            None,
+            "sale",
+            true,
+        ),
+        Drafted::Return(number, day) => (None, None, Some((number, day)), "return", false),
+        Drafted::DownPayment(order, salesperson, company) => (
+            Some((order, salesperson)),
+            Some(company),
+            None,
+            "down_payment",
+            false,
+        ),
+    };
+    let today = ctx.today().to_string();
+    let places = places_of(ctx.handle(), currency).await?;
+    // A hand-written invoice takes the company the session is working in.
+    // One drafted from an order, and a down-payment invoice, take the
+    // order's company (spec 189, spec 191).
+    let company = company::write_company(ctx.handle(), asked)?;
+    ctx.handle()
+        .guarded(
+            "IF $occupies AND ($order ?? NONE) != NONE {
+                 CREATE type::record('invoice_of_order', $order) SET
+                     invoice = type::record('invoice', $id);
+             };
+             CREATE type::record('invoice', $id) SET
+                 company = type::record('company', $company),
+                 state = 'draft', partner = type::record('partner', $partner),
+                 sales_order = IF ($order ?? NONE) = NONE THEN NONE
+                               ELSE type::record('sales_order', $order) END,
+                 currency = $currency, base_currency = $base, places = $places,
+                 salesperson = IF ($salesperson ?? NONE) = NONE THEN NONE
+                               ELSE type::record('app_user', $salesperson) END,
+                 payment_days = $days,
+                 written_on = $today, due_on = $due, note = $note ?? NONE,
+                 customer_name = $name, customer_tax_number = $tax_number ?? NONE,
+                 customer_tax_office = $tax_office ?? NONE, customer_address = $address ?? NONE,
+                 customer_city = $city ?? NONE, customer_country = $country,
+                 customer_e_invoice = $e_invoice, created_by = type::record('app_user', $by),
+                 kind = $kind,
+                 refers_to_number = $refers_number ?? NONE, refers_to_date = $refers_date ?? NONE;",
+        )
+        .bind(
+            "refers_number",
+            returning.map(|(number, _)| number.to_string()),
+        )
+        .bind("refers_date", returning.map(|(_, day)| day.to_string()))
+        .bind("id", id.clone())
+        .bind("company", company)
+        .bind("order", order.map(|(order, _)| order.to_string()))
+        .bind("salesperson", order.map(|(_, person)| person.to_string()))
+        .bind("places", places)
+        .bind("partner", customer.id.clone())
+        .bind("currency", currency.to_string())
+        .bind("base", base.to_string())
+        .bind("days", days)
+        .bind("today", today.clone())
+        .bind("due", day_after(&today, days)?)
+        .bind("note", note)
+        .bind("name", customer.name.clone())
+        .bind("tax_number", customer.tax_number.clone())
+        .bind("tax_office", customer.tax_office.clone())
+        .bind("address", customer.address.clone())
+        .bind("city", customer.city.clone())
+        .bind("country", customer.country.clone())
+        .bind("e_invoice", customer.e_invoice)
+        .bind("by", ctx.principal().user.clone())
+        .bind("kind", kind.to_string())
+        .bind("occupies", occupies)
+        .run()
+        .await
+        .map_err(|err| {
+            if occupies && (err.code == "db.duplicate" || err.code.contains("exists")) {
+                AppError::conflict("invoice.order_has_an_invoice").on_field("order")
+            } else {
+                err
+            }
+        })?;
+    Ok(id)
+}
+
+/// An issued invoice brought from another program (spec 164).
+///
+/// The number is the one it arrived with. The series is not moved, no profile
+/// is chosen and `invoice.issued` is not written, so nothing here prints a
+/// second file over the one the other program already made.
+pub async fn bring(ctx: &Ctx, input: crate::published::BroughtInvoice) -> Result<String> {
+    if input.lines.is_empty() {
+        return Err(AppError::new("invoice.empty").on_field("lines"));
+    }
+    let number = shown_number(&input.number)?;
+    let written_on = iso_day(&input.written_on, "writtenOn")?;
+    let due_on = iso_day(&input.due_on, "dueOn")?;
+    if input.paid < Decimal::ZERO || input.total < Decimal::ZERO {
+        return Err(AppError::new("invoice.amount_must_be_positive").on_field("amount"));
+    }
+    if input.paid > Decimal::ZERO && written_on > ctx.today().to_string() {
+        return Err(AppError::new("invoice.paid_in_the_future").on_field("paidOn"));
+    }
+    let handle = ctx.handle();
+    let customer = customer_named(handle, &input.partner).await?;
+    let base = base_of(ctx).await?;
+    let currency = currency_named(handle, Some(&input.currency), &base).await?;
+    if currency != base {
+        return Err(AppError::new("invoice.needs_a_rate").on_field("rate"));
+    }
+    let places = places_of(handle, &currency).await?;
+    let id = ids::new_id();
+    let company = company::write_company(handle, None)?;
+    handle
+        .guarded(
+            "CREATE type::record('invoice', $id) SET
+                 company = type::record('company', $company),
+                 state = 'draft', brought = true,
+                 partner = type::record('partner', $partner),
+                 currency = $currency, base_currency = $base, places = $places,
+                 payment_days = 0, written_on = $written, due_on = $due,
+                 customer_name = $name, customer_tax_number = $tax_number ?? NONE,
+                 customer_tax_office = $tax_office ?? NONE,
+                 customer_address = $address ?? NONE, customer_city = $city ?? NONE,
+                 customer_country = $country, customer_e_invoice = $e_invoice,
+                 created_by = type::record('app_user', $by), kind = 'sale';",
+        )
+        .bind("id", id.clone())
+        .bind("company", company)
+        .bind("partner", customer.id.clone())
+        .bind("currency", currency)
+        .bind("base", base)
+        .bind("places", places)
+        .bind("written", written_on.clone())
+        .bind("due", due_on)
+        .bind("name", customer.name.clone())
+        .bind("tax_number", customer.tax_number.clone())
+        .bind("tax_office", customer.tax_office.clone())
+        .bind("address", customer.address.clone())
+        .bind("city", customer.city.clone())
+        .bind("country", customer.country.clone())
+        .bind("e_invoice", customer.e_invoice)
+        .bind("by", ctx.principal().user.clone())
+        .run()
+        .await?;
+    let written = write_brought(ctx, &id, &number, &written_on, places, &input).await;
+    if written.is_err() {
+        discard_draft(ctx, &id).await;
+    }
+    written.map(|()| id)
+}
+
+async fn write_brought(
+    ctx: &Ctx,
+    id: &str,
+    number: &str,
+    written_on: &str,
+    places: u32,
+    input: &crate::published::BroughtInvoice,
+) -> Result<()> {
+    for line in &input.lines {
+        add_line(
+            ctx,
+            NewLine {
+                id: id.to_string(),
+                product: line.sku.clone(),
+                description: Some(line.description.clone()),
+                qty: line.qty,
+                unit: None,
+                unit_price: line.unit_price,
+                discount: None,
+                vat_code: line.vat_code.clone(),
+                withholding_code: None,
+            },
+        )
+        .await?;
+    }
+    let invoice = get(ctx.handle(), id).await?;
+    if !same_money(invoice.gross, input.total, places) {
+        return Err(AppError::new("invoice.lines_do_not_add_up").on_field("total"));
+    }
+    if input.paid > invoice.open {
+        return Err(AppError::new("invoice.pays_more_than_open").on_field("amount"));
+    }
+    let mut paid = input.paid;
+    if paid.scale() > places {
+        paid = xlarge_platform::money::Rounding::HalfUp.apply(paid, places);
+    }
+    let payment = ids::new_id();
+    // A brought invoice was printed by the other program, so its files name
+    // no seller account of this one.
+    // One statement, so a payment the database refuses rolls the issue back
+    // with it. A settled invoice binds `$paid` as zero and the block does
+    // not run. The body is a literal: a value joined into it would reach
+    // another workspace (the tenant-boundary scan).
+    let (open, companies) = company::bound(ctx.handle());
+    ctx.handle()
+        .guarded(format!(
+            "{KEEP_FIGURES}
+             UPDATE type::record('invoice', $id) SET state = 'issued', number = $number,
+                 issued_on = $issued, seller_account = {{}},
+                 version = version + 1
+             WHERE {READ_IN};
+             IF <decimal>$paid > 0dec {{
+                 CREATE type::record('invoice_payment', $payment) SET
+                     invoice = type::record('invoice', $id), paid_on = $paid_on,
+                     amount = type::decimal($amount), method = 'other',
+                     created_by = type::record('app_user', $by);
+                 UPDATE type::record('invoice', $id) SET version = version + 1
+                 WHERE {READ_IN};
+             }};",
+        ))
+        .bind("id", id.to_string())
+        .bind("xl_open", open)
+        .bind("xl_companies", companies)
+        .bind("number", number.to_string())
+        .bind("figures", figures_of(&invoice.lines))
+        .bind("issued", written_on.to_string())
+        .bind("payment", payment)
+        .bind("paid_on", written_on.to_string())
+        .bind("paid", paid.normalize().to_string())
+        .bind("amount", paid.normalize().to_string())
+        .bind("by", ctx.principal().user.clone())
+        .run()
+        .await?;
+    Ok(())
+}
+
+async fn discard_draft(ctx: &Ctx, id: &str) {
+    let Ok(now) = get(ctx.handle(), id).await else {
+        return;
+    };
+    if now.row.state != "draft" {
+        return;
+    }
+    if let Err(err) = delete_draft(
+        ctx,
+        At {
+            id: now.row.id.clone(),
+            version: now.row.version,
+        },
+    )
+    .await
+    {
+        tracing::warn!(kind = %err.code, "a brought-in invoice draft was left");
+    }
+}
+
+fn shown_number(number: &str) -> Result<String> {
+    let number = number.trim();
+    let ok = (1..=40).contains(&number.len())
+        && number
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
+        && number
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '/' | '-'));
+    if ok {
+        Ok(number.to_string())
+    } else {
+        Err(AppError::new("invoice.not_numbered").on_field("number"))
+    }
+}
+
+fn iso_day(text: &str, field: &str) -> Result<String> {
+    let text = text.trim();
+    if chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").is_err() {
+        return Err(AppError::new("invoice.not_a_day").on_field(field));
+    }
+    Ok(text.to_string())
+}
+
+fn same_money(left: Decimal, right: Decimal, places: u32) -> bool {
+    let mut left = left;
+    let mut right = right;
+    left.rescale(places);
+    right.rescale(places);
+    left == right
+}

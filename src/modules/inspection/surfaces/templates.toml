@@ -1,0 +1,47 @@
+# The checklist templates an inspection copies when it starts (spec 158).
+
+surface = "inspection.templates"
+title = "inspection.title.templates"
+profile = "full"
+
+[query]
+action = "inspection.templates"
+key = "templates"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "inspection.title.templates"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "inspection.action.add_template"
+submit = "inspection.add_template"
+submit_label = "inspection.action.add_template"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "inspection.field.name"
+input = "text"
+example = "inspection.example.name"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/templates"
+search = true
+row_action = "screen:inspection.template"
+
+[[components.columns]]
+field = "name"
+label = "inspection.field.name"
+grow = true

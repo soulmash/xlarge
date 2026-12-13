@@ -1,0 +1,85 @@
+# One finding (spec 101). It opens one CAPA through the same bridge as a
+# quality record, and then moves one step at a time.
+
+surface = "qms.finding"
+title = "qms.title.finding"
+profile = "full"
+about = "id"
+
+[query]
+action = "qms.finding"
+key = "finding"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.finding"
+heading = "/finding/title"
+
+[[components]]
+id = "resolve"
+type = "Button"
+parent = "root"
+label = "qms.action.resolve"
+variant = "primary"
+action = "qms.resolve_finding"
+version = "/finding/version"
+when = "/finding/canResolve"
+after = "screen:qms.finding"
+
+[[components]]
+id = "verify"
+type = "Button"
+parent = "root"
+label = "qms.action.verify"
+variant = "primary"
+action = "qms.verify_finding"
+version = "/finding/version"
+when = "/finding/canVerify"
+after = "screen:qms.finding"
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "qms.action.close"
+action = "qms.close_finding"
+version = "/finding/version"
+when = "/finding/canClose"
+confirm = true
+after = "screen:qms.finding"
+icon = "check"
+
+[[components]]
+id = "open"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.open"
+submit = "qms.open"
+submit_label = "qms.action.open"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "open"
+field = "kind"
+label = "qms.field.source"
+input = "choice"
+options = ["audit_finding"]
+option_prefix = "qms.source."
+default = "audit_finding"
+checks = ["required"]
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/finding"
+rows = [
+  { field = "title", label = "qms.field.title" },
+  { field = "state", label = "qms.field.state", enum_prefix = "qms.state." },
+  { field = "clause", label = "qms.field.clause" },
+  { field = "openedBy", label = "qms.field.opened_by" },
+]

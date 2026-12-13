@@ -1,0 +1,102 @@
+# The public pages a laboratory is judged by (spec 161).
+#
+# Twin of docs/upstream.toml. The company machine compares each pin with a
+# page saved under docs/standards/pages (`just standards`). A difference
+# opens one review. A page that cannot be read opens a review that says so
+# and records no change. Nothing in this file moves because a page moved:
+# a pin moves when a person approves, which is a later step.
+#
+# A customer's server does not read this file and does not fetch these
+# addresses. The recipe is not a workspace job.
+#
+# A line here is the identifier a person accepted on 2026-10-28. Where spec
+# 161 marks a program's fetch unverified, the saved page is that reading
+# written down by hand. A live fetch is not what `just standards` does.
+
+[[source]]
+id = "iso-iec-17025"
+name = "ISO/IEC 17025"
+address = "https://www.iso.org/standard/66912.html"
+feed = "https://www.iso.org/standard/66912.detail.rss"
+shape = "edition"
+pin = "edition 3, stage 90.93"
+
+[[source]]
+id = "iso-iec-17020"
+name = "ISO/IEC 17020"
+address = "https://www.iso.org/standard/86292.html"
+feed = "https://www.iso.org/standard/86292.detail.rss"
+shape = "edition"
+pin = "edition 3, stage 60.60"
+
+[[source]]
+id = "iso-15189"
+name = "ISO 15189"
+address = "https://www.iso.org/standard/76677.html"
+feed = "https://www.iso.org/standard/76677.detail.rss"
+shape = "edition"
+pin = "edition 4, stage 60.60"
+
+[[source]]
+id = "ilac-publications"
+name = "ILAC publications"
+address = "https://ilac.org/publications-and-resources/publications-list/"
+shape = "codes"
+pin = "ILAC-G8:09/2019, ILAC-P10:07/2020, ILAC-P14:09/2020, ILAC-P9:01/2024"
+
+# News. An empty channel is not a change (spec 161).
+[[source]]
+id = "ilac-feed"
+name = "ILAC feed"
+address = "https://ilac.org/feed/"
+shape = "built"
+pin = "2026-03-02"
+
+# A program's fetch of the announcement list is unverified.
+[[source]]
+id = "turkak-announcements"
+name = "TURKAK announcements"
+address = "https://www.turkak.org.tr/medya/duyurular.html"
+shape = "rows"
+pin = "2026-04-09, 2026-06-15"
+
+# A plain fetch on 2026-10-28 returned a title and no table. The rows below
+# are the sample the public index showed, written down by hand.
+[[source]]
+id = "turkak-documents"
+name = "TURKAK documents"
+address = "https://asist.turkak.org.tr/tr/QMS/QMSDocumentsList"
+shape = "rows"
+pin = "P701 20 2024-06-11, P704 13 2026-04-08"
+
+# Spec 161 names the file and not the host. Spec 157 does not give one either.
+[[source]]
+id = "tbds-web"
+name = "TBDS web-service guide"
+address = "TBDS-Web-Servis-Kilavuzu-1.pdf"
+shape = "file"
+pin = "2025-01-15"
+
+[[source]]
+id = "tbds-manual"
+name = "TBDS manual"
+address = "TBDS-Elle-Giris-icin-Kilavuz_Rev3.pdf"
+shape = "file"
+pin = "revision 3"
+
+# A program's fetch of the announcement list is unverified. The versions
+# are the ones spec 161 and spec 160 name.
+[[source]]
+id = "gib-guides"
+name = "GIB e-document guides"
+address = "https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/"
+shape = "version"
+pin = "UBL-TR 1.2.1, private-integration 1.14"
+
+# Names and status only. No address and no telephone (spec 161).
+[[source]]
+id = "btk-eshs"
+name = "BTK electronic certificate providers"
+address = "https://www.btk.gov.tr/elektronik-sertifika-hizmet-saglayicilari"
+shape = "rows"
+pin = "ArkSigner=active, Ayyıldız=active, E-Güven=active, E-Tuğra=active, E-İmzaTR=active, EGMSM=active, TÜBİTAK Kamu SM=active, TürkTrust=active"

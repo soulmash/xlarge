@@ -1,0 +1,24 @@
++++
+id = "quality.nonconformity"
+module = "quality"
+lang = "de"
+title = "Eine Abweichung oder einen Vorfall erfassen"
+screens = ["quality.nonconformities", "quality.nonconformity", "quality.incidents", "quality.incident"]
+asks = ["Fehler im Labor melden", "Vorkommnis zu einer Abweichung hochstufen", "Wird bei OOS automatisch eine Abweichung eröffnet?"]
++++
+Was schiefgegangen ist, wird als Vorfall oder Abweichung erfasst, untersucht und mit dem, was getan wurde, geschlossen. Wer es bemerkt, eröffnet es; wer für Qualität zuständig ist, führt es weiter.
+
+## So geht es
+1. Öffnen Sie im Menü unter **Qualität** den Eintrag **Vorfälle** und klicken Sie auf **Vorfall melden**; tragen Sie **Titel**, **Beschreibung**, **Schwere** und **Geschehen am** ein und speichern Sie.
+2. Ist er klein, klicken Sie auf seiner Seite auf **Vorfall schließen** und füllen **Was getan wurde oder warum** aus. Sonst klicken Sie auf **Zur Abweichung erheben**.
+3. Um direkt eine Abweichung zu eröffnen, klicken Sie unter **Abweichungen** auf **Neue Abweichung**.
+4. Wählen Sie auf ihrer Seite **Verantwortlich** und klicken Sie auf **Untersuchung beginnen**.
+5. Danach klicken Sie auf **Schließen oder stornieren**, füllen **Ergebnis** und **Was getan wurde oder warum** aus und bestätigen.
+
+## Gut zu wissen
+- Eine fehlgeschlagene Prüfung und ein Laborergebnis außerhalb der Spezifikation eröffnen selbst eine Abweichung; **Herkunft** zeigt, woher sie kommt.
+- Ein Vorfall wird einmal erhoben; die Abweichung übernimmt Beschreibung und Schwere.
+- Geschlossen wird eine Abweichung nur, während sie untersucht wird. Stornieren können nur Inhaber oder Manager.
+- Solange eine Abweichung offen ist, werden Titel, Beschreibung, Schwere und Verantwortlich per Klick auf den Wert korrigiert.
+- Einträge werden je Jahr nummeriert und nie gelöscht.
+- Listen zeigen zuerst Offenes; für anderes wählen Sie einen **Status** und klicken auf **Anzeigen**.

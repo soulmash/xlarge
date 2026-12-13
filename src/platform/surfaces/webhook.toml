@@ -1,0 +1,70 @@
+# One webhook endpoint (spec 023): its events, paused or resumed by clicking,
+# and its last deliveries — delivered, waiting for their next try, or dead
+# letters; a delivery opens its own screen, where a dead one is sent again.
+
+surface = "webhooks.endpoint"
+title = "webhooks.title.endpoint"
+profile = "full"
+about = "id"
+
+[query]
+action = "webhooks.endpoint"
+key = "endpoint"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "webhooks.title.endpoint"
+heading = "/endpoint/url"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "webhooks.action.remove"
+action = "webhooks.remove"
+after = "screen:webhooks.endpoints"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/endpoint"
+update = "webhooks.update"
+rows = [
+  { field = "url", label = "webhooks.field.url" },
+  { field = "events", label = "webhooks.field.events", edit = { input = "text", example = "webhooks.example.events" } },
+  { field = "paused", label = "webhooks.field.paused", format = "flag", edit = { input = "flag" } },
+  { field = "paused_reason", label = "webhooks.field.paused_reason", enum_prefix = "webhooks.paused_reason." },
+]
+
+[[components]]
+id = "deliveries"
+type = "Table"
+parent = "root"
+rows = "/endpoint/deliveries"
+row_action = "screen:webhooks.delivery"
+
+[[components.columns]]
+field = "eventName"
+label = "webhooks.field.event"
+
+[[components.columns]]
+field = "state"
+label = "webhooks.field.state"
+enum_prefix = "webhooks.state."
+
+[[components.columns]]
+field = "attempts"
+label = "webhooks.field.attempts"
+format = "number"
+
+[[components.columns]]
+field = "lastStatus"
+label = "webhooks.field.last_status"
+
+[[components.columns]]
+field = "nextAt"
+label = "webhooks.field.next_at"
+format = "datetime"

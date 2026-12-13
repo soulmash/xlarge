@@ -1,0 +1,153 @@
+key = "documents"
+name = "Documents"
+group = "quality"
+edition = "community"
+schema_version = 3
+# A document may concern a partner, and a contract is with one, in a
+# currency the workspace offers.
+depends_on = ["partners", "currency"]
+# A print-on-demand forward names a sales order's published shape only where
+# the workspace has sales; it does not drag sales into a plan (spec 192, E).
+uses = ["sales"]
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+  "documents.documents", "documents.unfiled", "documents.document", "documents.register", "documents.update",
+  "documents.publish", "documents.recall", "documents.file", "documents.revision",
+  "documents.revision_file", "documents.folders", "documents.folder", "documents.add_folder",
+  "documents.update_folder", "documents.delete_folder", "documents.file_into", "documents.take_out",
+  "documents.people", "documents.hand", "documents.my_reading", "documents.acknowledge",
+  "documents.request_signature", "documents.signature", "documents.sign", "documents.decline",
+  "documents.contracts", "documents.contract", "documents.new_contract", "documents.update_contract",
+  "documents.activate_contract", "documents.expire_contract", "documents.renew_contract",
+  "documents.terminate_contract", "documents.delete_contract", "documents.partner_contracts",
+  "documents.stock_images", "documents.save_stock_image",
+  "documents.dispatches", "documents.post_letter", "documents.print_order",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []    # this module's actions that wait on somebody else's yes
+surfaces = [
+  "documents.documents", "documents.document", "documents.file", "documents.revision",
+  "documents.revision_file", "documents.folders", "documents.folder", "documents.my_reading",
+  "documents.signature", "documents.contracts", "documents.contract",
+  "documents.partner_contracts", "documents.unfiled", "documents.stock", "documents.post",
+]
+slots = ["documents.partner_contracts"]  # its card on a partner's screen
+seeds = ["documents.folder_lock"]
+i18n = ["en", "tr", "de"]
+# `own` is what anybody signed in has: what they were handed to read.
+permissions = ["documents.read", "documents.write", "documents.admin", "documents.own"]
+
+[[extends.nav]]
+surface = "documents.documents"
+label = "documents.nav.documents"
+group = "quality"
+icon = "file-text"
+order = 30
+
+[[extends.nav]]
+surface = "documents.folders"
+label = "documents.nav.folders"
+group = "quality"
+icon = "layers"
+order = 31
+
+[[extends.nav]]
+surface = "documents.my_reading"
+label = "documents.nav.my_reading"
+group = "daily_work"
+icon = "notebook"
+order = 40
+
+[[extends.nav]]
+surface = "documents.contracts"
+label = "documents.nav.contracts"
+group = "commercial"
+icon = "briefcase"
+order = 60
+
+[[extends.nav]]
+surface = "documents.stock"
+label = "documents.nav.stock"
+group = "quality"
+icon = "file-text"
+order = 32
+
+[[extends.nav]]
+surface = "documents.post"
+label = "documents.nav.post"
+group = "quality"
+icon = "printer"
+order = 33
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check documents` reads this and
+# refuses a rule that is neither held, deferred nor refused — a rule cannot be
+# lost by being left out of the list below.
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table names this module is the home of. The check works
+# from these rather than from the rules you thought to mention.
+legacy_tables = [
+  "documents", "document_revisions", "document_folders", "document_folder_links",
+  "document_distributions", "signature_requests", "contracts",
+]
+# Rule numbers enforced here today. Each needs a test that tries to break it,
+# marked `// invariant <n>` in tests/.
+held = [
+  # Documents, their versions, recall and the review alert.
+  179, 830, 838, 842, 844, 848, 849,
+  # Folders.
+  825, 833, 835, 836, 837, 854,
+  # Required reading.
+  818, 820, 824, 843,
+  # Contracts.
+  821, 834, 845, 846, 847,
+]
+# Every number this module stores, as table.column — the positive form of
+# "nothing derivable is stored", so a new numeric column cannot appear without
+# somebody saying what kind of number it is. `version` is the counter the
+# database moves on every write; it is listed because a counter is a number and
+# a list with exceptions is a list nobody keeps.
+quantities = [
+  # A document's version in force, the version a history row and a reading
+  # are of, and the counters every write moves.
+  "document.revision", "document.version", "document_revision.revision",
+  "document_folder.version", "document_reading.revision", "signature_request.version",
+  # What left for a postal or print provider (spec 192, group E).
+  "dispatch.version",
+  # What a contract is worth, as its terms said before a change, and its counters.
+  "contract.value", "contract.version", "contract_amendment.value",
+  "contract_amendment.replaced_in_version",
+]
+
+# Rule number to the phase that will hold it, or to the module it really
+# belongs to: 108 = "P4"
+[invariants.later]
+32 = "platform"   # a workspace's rows seen by it alone: tenant_boundary.rs.
+173 = "platform"  # an alert raised in one workspace reaches nobody in another.
+
+# Rule number to why it does not apply here. A reason, never a phase — a rule
+# that is merely early belongs in [invariants.later].
+[invariants.refuted]
+851 = "about another organisation's contracts through shared tables. Here a workspace is a database: there is no shared table to see through, measured by tenant_boundary.rs."
+852 = "the same, for folders and their links."
+853 = "the same, for documents and their signature requests."
+33 = "about the previous system's row-level security with an empty organisation set. Here a workspace is a database: there is no session variable to leave empty and no shared table it would open, measured by tenant_boundary.rs."
+34 = "the same, with no organisation set at all."
+
+# What only a person may run here (spec 211 §3): a letter posted by a provider
+# leaves the workspace. An agent under a lending is refused it with
+# `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["documents.post_letter"]

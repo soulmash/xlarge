@@ -1,0 +1,54 @@
+key = "visitors"
+name = "Visitors"
+group = "organisation"
+edition = "community"
+schema_version = 1
+# Whom a visitor visits is an account.
+depends_on = []
+uses = []
+
+[extends]
+schema = []
+actions = [
+  "visitors.list", "visitors.get", "visitors.expect", "visitors.update", "visitors.check_in",
+  "visitors.check_out", "visitors.cancel", "visitors.people", "visitors.settings",
+  "visitors.set_settings", "visitors.sweep",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = ["visitors.list", "visitors.visit"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the visits. write: reception's work. admin: the keeping (the
+# owner's alone, which the code asks) and the nightly sweep.
+permissions = ["visitors.read", "visitors.write", "visitors.admin"]
+
+[[extends.nav]]
+surface = "visitors.list"
+label = "visitors.nav.visitors"
+group = "organisation"
+icon = "id-card"
+order = 35
+
+# A visitor's name and company: erased by the nightly sweep the owner's days
+# after their day, or by request.
+[[personal]]
+table = "visit"
+fields = ["name", "company", "purpose", "note"]
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's visitors (its log of them parked with no rule, and
+# held here as the visit itself). None of their rules is this
+# edition's to owe; tests/rules.rs tries 922, 956, 957, 958 and 992.
+legacy_tables = ["visitors"]
+held = []
+quantities = ["visit.version", "visitors_settings.keep_days", "visitors_settings.version"]
+
+[invariants.later]
+
+[invariants.refuted]

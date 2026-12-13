@@ -1,0 +1,27 @@
+name: Feature
+description: Something the community core should do.
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What can you not do today? The work, not the button you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: What you want
+    validations:
+      required: true
+  - type: input
+    id: part
+    attributes:
+      label: Which part
+      description: A module name (`src/modules/<name>`) or the screen, if you know it.
+  - type: markdown
+    attributes:
+      value: |
+        An issue can be opened now. A change to the code is merged once its
+        author has accepted the Yerly XL CLA (`CONTRIBUTING.md`).

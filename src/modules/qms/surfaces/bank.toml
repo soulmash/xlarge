@@ -1,0 +1,97 @@
+# The question bank (spec 101). Seeded with the clause headings. The workspace
+# may add a clause and change a title. A clause is kept.
+
+surface = "qms.bank"
+title = "qms.title.bank"
+profile = "full"
+
+[query]
+action = "qms.questions"
+key = "bank"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.bank"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "qms.text.bank"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.add_question"
+submit = "qms.add_question"
+submit_label = "qms.action.add_question"
+after = "screen:qms.bank"
+
+[[components]]
+id = "clause"
+type = "Field"
+parent = "add"
+field = "clause"
+label = "qms.field.clause"
+input = "text"
+example = "qms.example.clause"
+checks = ["required"]
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "add"
+field = "title"
+label = "qms.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "change"
+type = "Form"
+parent = "root"
+dialog = true
+title = "qms.action.change_question"
+submit = "qms.change_question"
+submit_label = "qms.action.change_question"
+after = "screen:qms.bank"
+
+[[components]]
+id = "which"
+type = "Field"
+parent = "change"
+field = "id"
+label = "qms.field.clause"
+input = "record"
+from = "qms.questions"
+show = "clause"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "new_title"
+type = "Field"
+parent = "change"
+field = "title"
+label = "qms.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/bank"
+
+[[components.columns]]
+field = "clause"
+label = "qms.field.clause"
+
+[[components.columns]]
+field = "title"
+label = "qms.field.title"
+grow = true

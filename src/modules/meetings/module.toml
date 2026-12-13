@@ -1,0 +1,79 @@
+key = "meetings"
+name = "Meetings"
+group = "organisation"
+edition = "community"
+schema_version = 4
+# Who attends and who is given an action item are accounts. A meeting may be
+# planned from a deal, through the port CRM declares (spec 196); when the
+# workspace has CRM this module answers it, and without it meetings stand on
+# their own.
+depends_on = []
+uses = ["crm"]
+
+[extends]
+schema = []
+actions = [
+  "meetings.list", "meetings.get", "meetings.create", "meetings.update", "meetings.hold",
+  "meetings.cancel", "meetings.invite", "meetings.uninvite", "meetings.add_action",
+  "meetings.action", "meetings.actions", "meetings.close_action", "meetings.reopen_action",
+  "meetings.delete_action", "meetings.people", "meetings.calendar",
+  "meetings.events", "meetings.add_event", "meetings.update_event",
+  "meetings.send_reminders", "meetings.answer_invite",
+  "meetings.export_ics", "meetings.import_ics",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = ["meetings.list", "meetings.meeting", "meetings.actions", "meetings.action"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the meetings. write: a meeting, its attendees and its action items,
+# one's own; a manager or the owner changes anybody's, which the code asks of
+# the role (`meetings.admin`'s verb), since no action is theirs alone. own:
+# one's own action items, closed and reopened.
+permissions = ["meetings.read", "meetings.write", "meetings.own"]
+
+# The meetings, on the month (spec 111).
+[[calendar]]
+action = "meetings.calendar"
+label = "meetings.calendar.meeting"
+
+[[extends.nav]]
+surface = "meetings.list"
+label = "meetings.nav.meetings"
+group = "organisation"
+icon = "users"
+order = 32
+
+[[extends.nav]]
+surface = "meetings.actions"
+label = "meetings.nav.actions"
+group = "organisation"
+icon = "list-checks"
+order = 33
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's meetings and their action items. None of their rules
+# is this edition's to owe; tests/rules.rs tries 899, 901, 910, 959, 960 and
+# 993 all the same.
+legacy_tables = ["meetings", "meeting_actions"]
+held = []
+quantities = [
+  "meeting.version", "meeting_action.version",
+  "calendar_event.version", "calendar_invite.version",
+  "calendar_event.reminders.*.minutes",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): a reminder mailed to the
+# guests leaves the workspace. An agent under a lending is refused it with
+# `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["meetings.send_reminders"]

@@ -1,0 +1,8 @@
+{
+    email admin@example.com
+}
+
+xl.example.com {
+    encode gzip zstd
+    reverse_proxy server:3001
+}

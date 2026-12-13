@@ -1,0 +1,46 @@
+# Search by meaning (spec 036, task 9): questions as people type them, each
+# with the help article that answers it, sharing no word with that article's
+# title or text when frozen.
+#
+# FROZEN on 2026-10-07, before any article had example questions: written by
+# the researcher who measured the models (brain note
+# 2026-10-07-anlamla-arama-modeli), from the articles alone. Not to be edited,
+# reordered or thinned to make a test pass; a pair that fails stays, and is
+# counted. The example questions were written afterwards by
+# somebody who had not read this file; sixteen of these came to share a word
+# with them. What is measured is the list the product shows a person: at
+# least eighteen of the thirty in its first three (ADR 0034).
+#
+# turkish-on-purpose: Turkish questions as people type them are what this measures
+pairs = [
+  { article = "invoice.issue", query = "alıcıya resmî belge düzenleyemiyorum" },
+  { article = "invoice.payment", query = "alıcı ödedi, parayı nereye işlerim" },
+  { article = "invoice.return", query = "alıcı malı beğenmeyip yolladı" },
+  { article = "bank.cheques", query = "senedi ödenmeyen kâğıdı izlemek" },
+  { article = "bank.matching", query = "yatan paraları kestiğim belgelerle denkleştirmek" },
+  { article = "calibration.record", query = "terazinin ayarını yaptırdım, belgesini nereye koyarım" },
+  { article = "currency.central_bank", query = "yabancı paraların resmî değerini otomatik çekmek" },
+  { article = "employees.card", query = "kadroya katılan personeli tanıtmak" },
+  { article = "employees.account", query = "istifa eden elemanın erişimini durdurmak" },
+  { article = "equipment.maintenance", query = "makine bozuldu, tamirci çağırmak istiyorum" },
+  { article = "lab_samples.receive", query = "kuruma ulaşan örneği teslim almak" },
+  { article = "lab_reports.download", query = "analiz belgesinin çıktısını almak" },
+  { article = "partners.add", query = "satıcı ya da alıcı firmayı tanımlamak" },
+  { article = "products.add", query = "satacağımız malı kataloğa koymak" },
+  { article = "purchase.order", query = "toptancıdan parça ısmarlamak" },
+  { article = "purchase.request", query = "kalem, kâğıt gibi sarfları istemek" },
+  { article = "quality.complaint", query = "alıcı memnun kalmadı, yakınmasını izlemek" },
+  { article = "stock.count", query = "envanteri denetlemek" },
+  { article = "auth.account", query = "şifremi unuttum" },
+  { article = "identity.people", query = "ekip arkadaşımı programa çağırmak" },
+  { article = "notify.bell", query = "uyarılar nereden geliyor" },
+  { article = "imports.load", query = "excel çizelgemi içeri taşımak" },
+  { article = "sales.quote", query = "alıcıya ücret önerisi yollamak" },
+  { article = "tax.rates", query = "katma değer payını güncellemek" },
+  { article = "uom.add", query = "gram, metre gibi ölçüler tanımlamak" },
+  { article = "documents.contracts", query = "anlaşmaların bitme zamanlarını izlemek" },
+  { article = "departments.manage", query = "şirkette yeni şube oluşturmak" },
+  { article = "approvals.decide", query = "patronun iznine takılan işi kabul etmek" },
+  { article = "lab_results.enter", query = "ölçtüğüm rakamları sisteme yazmak" },
+  { article = "quality.nonconformity", query = "kusurlu üretimi haber vermek" },
+]

@@ -1,0 +1,57 @@
+# Turning a code from an app on, from one's own account (spec 035): the QR
+# code an app scans and the link it holds, then the first code the app shows,
+# which is what keeps it. The same secret until then, so a reload shows the
+# code already scanned. The person's other sessions end when it is kept.
+
+surface = "auth.own-second-step"
+title = "auth.title.own_second_step_on"
+profile = "full"
+
+[query]
+action = "auth.second_step_setup"
+key = "setup"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "auth.title.own_second_step_on"
+
+[[components]]
+id = "what"
+type = "Text"
+parent = "root"
+code = "auth.text.own_second_step_setup"
+
+[[components]]
+id = "qr"
+type = "QrCode"
+parent = "root"
+src = "/setup/qr"
+link = "/setup/link"
+label = "auth.field.second_step_qr"
+
+[[components]]
+id = "enter"
+type = "Form"
+parent = "root"
+submit = "auth.second_step_on"
+submit_label = "auth.action.own_second_step_keep"
+after = "screen:auth.account"
+
+[[components]]
+id = "app_code"
+type = "Field"
+parent = "enter"
+field = "appCode"
+label = "auth.field.second_step_first_code"
+input = "text"
+autofill = "one-time-code"
+example = "123456"
+checks = ["required"]
+
+[[components]]
+id = "back"
+type = "Button"
+parent = "root"
+label = "auth.title.account"
+action = "screen:auth.account"

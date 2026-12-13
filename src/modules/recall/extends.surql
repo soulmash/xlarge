@@ -1,0 +1,2 @@
+-- What this module adds to another module's tables. Nothing: a recall
+-- reads other modules through their published doors (spec 108, decision 1).

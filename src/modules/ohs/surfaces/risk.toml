@@ -1,0 +1,119 @@
+# One risk (spec 115): its scores and bands, changed in place; reviewed on a
+# day, kept, and its next review a cycle after; put away and brought back.
+
+surface = "ohs.risk"
+title = "ohs.title.risk"
+profile = "full"
+about = "id"
+
+[query]
+action = "ohs.risk"
+key = "risk"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "ohs.title.risk"
+heading = "/risk/code"
+subtitle = "/risk/hazard"
+state = "/risk/review"
+enum_prefix = "ohs.review."
+tones = { fine = "neutral", due = "warning", overdue = "danger" }
+
+[[components]]
+id = "review"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "ohs.action.review_risk"
+submit = "ohs.review_risk"
+submit_label = "ohs.action.review_risk"
+version = "/risk/version"
+unless = "/risk/archived"
+after = "screen:ohs.risk"
+
+[[components]]
+id = "review_day"
+type = "Field"
+parent = "review"
+field = "day"
+label = "ohs.field.day"
+input = "date"
+example = "2026-10-14"
+
+[[components]]
+id = "review_note"
+type = "Field"
+parent = "review"
+field = "note"
+label = "ohs.field.note"
+input = "text"
+example = "ohs.example.review_note"
+
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "ohs.action.archive_risk"
+action = "ohs.archive_risk"
+unless = "/risk/archived"
+after = "screen:ohs.risks"
+icon = "package-minus"
+
+[[components]]
+id = "restore"
+type = "Button"
+parent = "root"
+label = "ohs.action.restore_risk"
+action = "ohs.restore_risk"
+when = "/risk/archived"
+after = "screen:ohs.risk"
+icon = "history"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/risk"
+update = "ohs.update_risk"
+rows = [
+  { field = "hazard", label = "ohs.field.hazard", edit = { input = "text", checks = ["required"], example = "ohs.example.hazard" } },
+  { field = "place", label = "ohs.field.risk_place", edit = { input = "text", checks = ["required"], example = "ohs.example.risk_place" } },
+  { field = "likelihood_before", label = "ohs.field.likelihood_before", edit = { input = "number", field = "likelihoodBefore", example = "4" } },
+  { field = "severity_before", label = "ohs.field.severity_before", edit = { input = "number", field = "severityBefore", example = "4" } },
+  { field = "score_before", label = "ohs.field.score_before" },
+  { field = "likelihood_after", label = "ohs.field.likelihood_after", edit = { input = "number", field = "likelihoodAfter", example = "2" } },
+  { field = "severity_after", label = "ohs.field.severity_after", edit = { input = "number", field = "severityAfter", example = "2" } },
+  { field = "score_after", label = "ohs.field.score_after" },
+  { field = "controls", label = "ohs.field.controls", edit = { input = "note", example = "ohs.example.controls" } },
+  { field = "owner", label = "ohs.field.owner", edit = { input = "record", from = "ohs.people", show = "email", value = "email" } },
+  { field = "cycle_months", label = "ohs.field.cycle_months", edit = { input = "number", field = "cycleMonths", example = "12" } },
+  { field = "next_review", label = "ohs.field.next_review", format = "date" },
+]
+
+[[components]]
+id = "reviews_card"
+type = "Card"
+parent = "root"
+title = "ohs.title.reviews"
+
+[[components]]
+id = "reviews"
+type = "Table"
+parent = "reviews_card"
+rows = "/risk/items"
+
+[[components.columns]]
+field = "day"
+label = "ohs.field.day"
+format = "date"
+
+[[components.columns]]
+field = "note"
+label = "ohs.field.note"
+grow = true
+
+[[components.columns]]
+field = "by"
+label = "ohs.field.by"

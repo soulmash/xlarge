@@ -1,0 +1,58 @@
+# The partners list, as data.
+#
+# The server turns this into A2UI messages; no module ships components and no
+# client ships a partners screen. A component named here must exist in the
+# catalog (src/catalog), which is what stops an agent or a module from inventing
+# one the renderer cannot draw.
+
+surface = "partners.list"
+title = "partners.title.list"
+profile = "full"          # the compact profile is declared from the start, switched on later
+
+[query]
+action = "partners.list"  # paged: the server passes cursor and limit
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "partners.title.list"
+
+[[components]]
+id = "add"
+type = "Button"
+parent = "root"
+label = "partners.action.create"
+variant = "primary"
+action = "screen:partners.form"   # opens a surface, does not write
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/partners"          # a path into the data model, never a query
+search = true
+# A row opens the partner, where each value is corrected by clicking it
+# (spec 009).
+row_action = "screen:partners.partner"
+
+[[components.columns]]
+field = "code"
+label = "partners.field.code"
+width = "8rem"
+short = true
+
+[[components.columns]]
+field = "name"
+label = "partners.field.name"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "partners.field.kind"
+enum_prefix = "partners.kind."
+short = true
+
+[[components.columns]]
+field = "email"
+label = "partners.field.email"

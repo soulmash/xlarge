@@ -1,0 +1,126 @@
+# The ready texts (spec 122): by kind of record and language, searched by
+# words; one written here, one opened.
+
+surface = "content_templates.texts"
+title = "content_templates.title.texts"
+profile = "full"
+
+[query]
+action = "content_templates.texts"
+key = "texts"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "content_templates.title.texts"
+
+[[components]]
+id = "write"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "content_templates.action.write"
+submit = "content_templates.write"
+submit_label = "content_templates.action.write"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "write"
+field = "title"
+label = "content_templates.field.title"
+input = "text"
+example = "content_templates.example.title"
+checks = ["required"]
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "write"
+field = "kind"
+label = "content_templates.field.kind"
+input = "choice"
+options = ["quote", "order", "invoice", "partner", "sample", "person"]
+option_prefix = "content_templates.kind."
+default = "quote"
+checks = ["required"]
+
+[[components]]
+id = "language"
+type = "Field"
+parent = "write"
+field = "language"
+label = "content_templates.field.language"
+input = "choice"
+options = ["tr", "en", "de"]
+option_prefix = "content_templates.language."
+default = "tr"
+
+[[components]]
+id = "category"
+type = "Field"
+parent = "write"
+field = "category"
+label = "content_templates.field.category"
+input = "text"
+example = "content_templates.example.category"
+
+[[components]]
+id = "subject"
+type = "Field"
+parent = "write"
+field = "subject"
+label = "content_templates.field.subject"
+input = "text"
+example = "content_templates.example.subject"
+
+[[components]]
+id = "body"
+type = "Field"
+parent = "write"
+field = "body"
+label = "content_templates.field.body"
+input = "note"
+example = "content_templates.example.body"
+checks = ["required"]
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "content_templates.action.show"
+
+[[components]]
+id = "filter_kind"
+type = "Field"
+parent = "filter"
+field = "kind"
+label = "content_templates.field.kind"
+input = "choice"
+options = ["quote", "order", "invoice", "partner", "sample", "person"]
+option_prefix = "content_templates.kind."
+default = "quote"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/texts"
+row_action = "screen:content_templates.text"
+
+[[components.columns]]
+field = "title"
+label = "content_templates.field.title"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "content_templates.field.kind"
+enum_prefix = "content_templates.kind."
+
+[[components.columns]]
+field = "language"
+label = "content_templates.field.language"
+enum_prefix = "content_templates.language."

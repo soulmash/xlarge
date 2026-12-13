@@ -1,0 +1,147 @@
+# Documents (spec 021), newest first, found by number or title and narrowed by
+# state; a new one registered with its file or a reference, and its own
+# screen opens next.
+
+surface = "documents.documents"
+title = "documents.title.documents"
+profile = "full"
+
+[query]
+action = "documents.documents"
+key = "documents"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.documents"
+
+[[components]]
+id = "unfiled"
+type = "Button"
+parent = "root"
+label = "documents.action.unfiled"
+action = "screen:documents.unfiled"
+icon = "inbox"
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "documents.action.register"
+submit = "documents.register"
+submit_label = "documents.action.register"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "new"
+field = "title"
+label = "documents.field.title"
+input = "text"
+example = "documents.example.title"
+checks = ["required"]
+
+[[components]]
+id = "category"
+type = "Field"
+parent = "new"
+field = "category"
+label = "documents.field.category"
+input = "text"
+example = "documents.example.category"
+
+[[components]]
+id = "file"
+type = "Field"
+parent = "new"
+field = "file"
+label = "documents.field.file"
+input = "file"
+accept = "application/pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.txt,.csv"
+retention = "ordinary"
+
+[[components]]
+id = "reference"
+type = "Field"
+parent = "new"
+field = "reference"
+label = "documents.field.reference"
+input = "text"
+example = "documents.example.reference"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "new"
+field = "partner"
+label = "documents.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "review_on"
+type = "Field"
+parent = "new"
+field = "reviewOn"
+label = "documents.field.review_on"
+input = "date"
+example = "2027-06-30"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "documents.action.filter"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "documents.field.state"
+input = "choice"
+options = ["active", "recalled", "all"]
+option_prefix = "documents.state."
+default = "active"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/documents"
+search = true
+row_action = "screen:documents.document"
+
+[[components.columns]]
+field = "number"
+label = "documents.field.number"
+
+[[components.columns]]
+field = "title"
+label = "documents.field.title"
+grow = true
+
+[[components.columns]]
+field = "category"
+label = "documents.field.category"
+
+[[components.columns]]
+field = "revision"
+label = "documents.field.revision"
+format = "number"
+
+[[components.columns]]
+field = "review_on"
+label = "documents.field.review_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "documents.field.state"
+enum_prefix = "documents.state."

@@ -1,0 +1,89 @@
+# Capability studies (spec 109). One line is one reading.
+surface = "stats.capabilities"
+title = "stats.title.capabilities"
+profile = "full"
+
+[query]
+action = "stats.capabilities"
+key = "capabilities"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stats.title.capabilities"
+
+[[components]]
+id = "open"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "stats.action.open_capability"
+submit = "stats.open_capability"
+submit_label = "stats.action.open_capability"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "open"
+field = "name"
+label = "stats.field.name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "characteristic"
+type = "Field"
+parent = "open"
+field = "characteristic"
+label = "stats.field.characteristic"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "lsl"
+type = "Field"
+parent = "open"
+field = "lsl"
+label = "stats.field.lsl"
+input = "decimal"
+
+[[components]]
+id = "usl"
+type = "Field"
+parent = "open"
+field = "usl"
+label = "stats.field.usl"
+input = "decimal"
+
+[[components]]
+id = "grid"
+type = "Field"
+parent = "open"
+field = "grid"
+label = "stats.field.grid"
+input = "note"
+example = "stats.example.capability"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/capabilities"
+search = true
+row_action = "screen:stats.capability"
+
+[[components.columns]]
+field = "code"
+label = "stats.field.code"
+
+[[components.columns]]
+field = "name"
+label = "stats.field.name"
+grow = true
+
+[[components.columns]]
+field = "characteristic"
+label = "stats.field.characteristic"

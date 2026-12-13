@@ -1,0 +1,46 @@
+# Ratings (spec 178): scores given for a record, from a link in a mail.
+# Who gave a score is not kept.
+
+surface = "rating.report"
+title = "rating.title.report"
+profile = "full"
+
+[query]
+action = "rating.report"
+key = "ratings"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "rating.title.report"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "rating.text.report"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/ratings"
+
+[[components.columns]]
+field = "recordKind"
+label = "rating.field.kind"
+
+[[components.columns]]
+field = "record"
+label = "rating.field.record"
+grow = true
+
+[[components.columns]]
+field = "count"
+label = "rating.field.count"
+format = "number"
+
+[[components.columns]]
+field = "average"
+label = "rating.field.average"

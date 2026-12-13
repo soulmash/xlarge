@@ -1,0 +1,178 @@
+-- payment, schema version 10 (comments only): a note names the rule it
+-- keeps, not an internal review id. Versions 1 to 9 stay.
+--
+-- payment, schema version 9 (spec 185, spec 191). A shop cart, a public course,
+-- an event registration, a booth booking and a sales-order prepayment open one
+-- transaction the same way a quote or an invoice does. Schema version 9 puts a
+-- company on the transfer IBAN, one per company and
+-- currency, and copies the IBAN a transfer shows onto the transfer when it is
+-- prepared.
+-- Applying this twice must change nothing. Write every definition OVERWRITE, so
+-- raising schema_version in module.toml changes a database that already has
+-- the old one. Only a SEQUENCE is IF NOT EXISTS: redefining one restarts it.
+--
+-- Money is whole kuruş (`amount_kurus`, `fee_kurus`, `refunded_kurus`). The
+-- fee is its own figure. A refund cannot exceed what was taken, and the state
+-- has to agree with how much has been given back. A provider's secret is not
+-- on `payment_provider`: it is sealed on `payment_secret`, which no session
+-- may read.
+
+DEFINE TABLE OVERWRITE payment_provider SCHEMAFULL PERMISSIONS FOR select FULL;
+DEFINE FIELD OVERWRITE kind ON payment_provider TYPE string
+    ASSERT $value IN ['demo', 'transfer', 'iyzico', 'paypal', 'adyen', 'mollie', 'stripe', 'paytr', 'param'];
+DEFINE FIELD OVERWRITE enabled ON payment_provider TYPE bool DEFAULT false;
+DEFINE FIELD OVERWRITE live ON payment_provider TYPE bool DEFAULT false;
+DEFINE FIELD OVERWRITE fee_profile ON payment_provider TYPE option<string>
+    ASSERT $value = NONE OR (string::len($value) > 0 AND string::len($value) <= 80);
+DEFINE FIELD OVERWRITE version ON payment_provider TYPE int DEFAULT 1;
+DEFINE EVENT OVERWRITE payment_provider_version_moves ON TABLE payment_provider
+    WHEN $event = "UPDATE" AND $after.version != $before.version + 1
+    THEN { THROW '{"code":"payment.stale","field":"version"}' };
+
+-- The iyzico key and secret, sealed under the server's key. One row, id
+-- `iyzico`. Definitions travel; the row does not (`door::KEPT_OUT`).
+DEFINE TABLE OVERWRITE payment_secret SCHEMAFULL PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE sealed_secret ON payment_secret TYPE string
+    ASSERT string::len($value) > 0;
+DEFINE FIELD OVERWRITE key_id ON payment_secret TYPE string
+    ASSERT string::len($value) = 16;
+DEFINE FIELD OVERWRITE provider ON payment_secret TYPE string
+    ASSERT $value IN ['iyzico', 'paypal', 'adyen', 'mollie', 'stripe', 'paytr', 'param'];
+DEFINE INDEX OVERWRITE payment_secret_provider ON payment_secret FIELDS provider UNIQUE;
+
+-- The IBAN a transfer shows, one per company and currency.
+-- Each company names its own, from its own live bank accounts; a person
+-- reads and writes only the rows of their companies. A row from before the
+-- company was stored is the first company's, `company:the`, and is given it
+-- below.
+DEFINE TABLE OVERWRITE payment_iban SCHEMAFULL PERMISSIONS FOR select, create, update, delete WHERE (company ?? type::record('company', 'the')) IN $auth.companies;
+DEFINE FIELD OVERWRITE company ON payment_iban TYPE record<company>
+    DEFAULT type::record('company', 'the')
+    VALUE $before.company ?? $value ?? type::record('company', 'the');
+DEFINE FIELD OVERWRITE currency ON payment_iban TYPE string
+    ASSERT string::len($value) = 3;
+DEFINE FIELD OVERWRITE iban ON payment_iban TYPE string
+    ASSERT string::len($value) >= 15 AND string::len($value) <= 34;
+DEFINE FIELD OVERWRITE version ON payment_iban TYPE int DEFAULT 1;
+DEFINE EVENT OVERWRITE payment_iban_version_moves ON TABLE payment_iban
+    WHEN $event = "UPDATE" AND $after.version != $before.version + 1
+    THEN { THROW '{"code":"payment.stale","field":"version"}' };
+UPDATE payment_iban SET company = type::record('company', 'the'), version = version + 1
+    WHERE company = NONE;
+-- The index keeps its name; it was on the currency alone before version 9.
+DEFINE INDEX OVERWRITE payment_iban_currency ON payment_iban
+    FIELDS company, currency UNIQUE;
+
+-- One attempt to take money for one quote, invoice, shop cart or course.
+DEFINE TABLE OVERWRITE payment_transaction SCHEMAFULL PERMISSIONS FOR select FULL;
+DEFINE FIELD OVERWRITE state ON payment_transaction TYPE string DEFAULT 'pending'
+    ASSERT $value IN ['pending', 'done', 'failed', 'partly_refunded', 'refunded'];
+DEFINE FIELD OVERWRITE amount_kurus ON payment_transaction TYPE int
+    ASSERT $value > 0;
+DEFINE FIELD OVERWRITE fee_kurus ON payment_transaction TYPE int DEFAULT 0
+    ASSERT $value >= 0;
+DEFINE FIELD OVERWRITE refunded_kurus ON payment_transaction TYPE int DEFAULT 0
+    ASSERT $value >= 0;
+DEFINE FIELD OVERWRITE currency ON payment_transaction TYPE string
+    ASSERT string::len($value) = 3;
+DEFINE FIELD OVERWRITE provider ON payment_transaction TYPE string
+    ASSERT $value IN ['demo', 'transfer', 'iyzico', 'paypal', 'adyen', 'mollie', 'stripe', 'paytr', 'param'];
+DEFINE FIELD OVERWRITE document_kind ON payment_transaction TYPE string
+    ASSERT $value IN ['quote', 'invoice', 'order', 'cart', 'course', 'event', 'event_booth', 'credit'];
+DEFINE FIELD OVERWRITE document_id ON payment_transaction TYPE string
+    ASSERT string::len($value) > 0;
+DEFINE FIELD OVERWRITE link ON payment_transaction TYPE string
+    ASSERT string::len($value) > 0;
+DEFINE FIELD OVERWRITE provider_ref ON payment_transaction TYPE option<string>
+    ASSERT $value = NONE OR string::len($value) > 0;
+DEFINE FIELD OVERWRITE provider_payment_id ON payment_transaction TYPE option<string>
+    ASSERT $value = NONE OR string::len($value) > 0;
+DEFINE FIELD OVERWRITE invoice_payment ON payment_transaction TYPE option<string>
+    ASSERT $value = NONE OR string::len($value) > 0;
+DEFINE FIELD OVERWRITE reference ON payment_transaction TYPE option<string>
+    ASSERT $value = NONE OR string::len($value) > 0;
+DEFINE FIELD OVERWRITE fee_profile ON payment_transaction TYPE option<string>
+    ASSERT $value = NONE OR (string::len($value) > 0 AND string::len($value) <= 80);
+DEFINE FIELD OVERWRITE fee_posted ON payment_transaction TYPE bool DEFAULT false;
+-- The IBAN a transfer was prepared with: the one its
+-- document's company named for its currency then. Its pay page shows this
+-- copy, so an IBAN named later reaches only transfers prepared after it.
+-- NONE on any other provider. Set, it never moves.
+DEFINE FIELD OVERWRITE iban ON payment_transaction TYPE option<string>
+    ASSERT $value = NONE OR string::matches($value, '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$');
+DEFINE FIELD OVERWRITE created_at ON payment_transaction TYPE datetime DEFAULT time::now() READONLY;
+DEFINE FIELD OVERWRITE version ON payment_transaction TYPE int DEFAULT 1;
+DEFINE INDEX OVERWRITE payment_transaction_link ON payment_transaction FIELDS link UNIQUE;
+DEFINE INDEX OVERWRITE payment_transaction_document ON payment_transaction
+    FIELDS document_kind, document_id UNIQUE;
+DEFINE EVENT OVERWRITE payment_transaction_version_moves ON TABLE payment_transaction
+    WHEN $event = "UPDATE" AND $after.version != $before.version + 1
+    THEN { THROW '{"code":"payment.stale","field":"version"}' };
+DEFINE EVENT OVERWRITE payment_transaction_iban_kept ON TABLE payment_transaction
+    WHEN $event = "UPDATE" AND $before.iban != NONE AND $after.iban != $before.iban
+    THEN { THROW '{"code":"payment.iban_kept","field":"iban"}' };
+-- A transfer prepared before the copy shows, once, the IBAN its currency had
+-- then: before schema version 9 the workspace named one per currency.
+FOR $named IN (SELECT currency, iban FROM payment_iban
+                 WHERE company = type::record('company', 'the')) {
+    UPDATE payment_transaction SET iban = $named.iban, version = version + 1
+        WHERE provider = 'transfer' AND iban = NONE AND currency = $named.currency;
+};
+-- Pending, done and failed have given nothing back. Partly has given some
+-- and kept some. Refunded has given all of it back. A delete empties $after
+-- before the event runs, and a number is greater than NONE, so the same
+-- check would refuse every delete. The row is gone; nothing is left to match.
+DEFINE EVENT OVERWRITE payment_transaction_refund_matches ON TABLE payment_transaction
+    WHEN $event != "DELETE" AND (
+         ($after.refunded_kurus ?? 0) > $after.amount_kurus
+         OR ($after.state IN ['pending', 'done', 'failed'] AND ($after.refunded_kurus ?? 0) != 0)
+         OR ($after.state = 'partly_refunded'
+             AND (($after.refunded_kurus ?? 0) <= 0
+                  OR ($after.refunded_kurus ?? 0) >= $after.amount_kurus))
+         OR ($after.state = 'refunded' AND ($after.refunded_kurus ?? 0) != $after.amount_kurus))
+    THEN { THROW '{"code":"payment.refund_state"}' };
+-- Pending may finish or fail. Done may be refunded in part or in full.
+-- A partial refund may be finished. Failed and refunded stay where they are.
+DEFINE EVENT OVERWRITE payment_transaction_moves ON TABLE payment_transaction
+    WHEN $event = "UPDATE" AND $before.state != $after.state
+         AND [$before.state, $after.state] NOTINSIDE [
+             ['pending', 'done'], ['pending', 'failed'],
+             ['done', 'partly_refunded'], ['done', 'refunded'],
+             ['partly_refunded', 'refunded']]
+    THEN { THROW '{"code":"payment.cannot_move","field":"state"}' };
+
+-- ─────────────────────────── stored cards ───────────────────────────
+--
+-- A card the provider keeps for this workspace (spec 192, group F). The number
+-- is never written here: the row holds the provider's token, the brand and the
+-- last four digits, and nothing that could pay on its own.
+DEFINE TABLE OVERWRITE stored_card SCHEMAFULL PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE provider ON stored_card TYPE string
+    ASSERT $value IN ['iyzico', 'stripe'];
+DEFINE FIELD OVERWRITE card_token ON stored_card TYPE string
+    ASSERT string::len(string::trim($value)) > 0;
+DEFINE FIELD OVERWRITE brand ON stored_card TYPE string;
+DEFINE FIELD OVERWRITE last_four ON stored_card TYPE string
+    ASSERT string::matches($value, '^[0-9]{4}$');
+DEFINE FIELD OVERWRITE label ON stored_card TYPE option<string>;
+DEFINE FIELD OVERWRITE created_at ON stored_card TYPE datetime DEFAULT time::now();
+DEFINE FIELD OVERWRITE created_by ON stored_card TYPE record<app_user>;
+DEFINE FIELD OVERWRITE version ON stored_card TYPE int DEFAULT 1;
+DEFINE INDEX OVERWRITE stored_card_token ON stored_card FIELDS card_token UNIQUE;
+
+-- One charge on a stored card, in whole kuruş.
+DEFINE TABLE OVERWRITE card_charge SCHEMAFULL PERMISSIONS FOR select FULL;
+DEFINE FIELD OVERWRITE card ON card_charge TYPE record<stored_card>;
+DEFINE FIELD OVERWRITE provider ON card_charge TYPE string;
+DEFINE FIELD OVERWRITE reference ON card_charge TYPE string;
+DEFINE FIELD OVERWRITE state ON card_charge TYPE string;
+DEFINE FIELD OVERWRITE amount_kurus ON card_charge TYPE int ASSERT $value > 0;
+DEFINE FIELD OVERWRITE currency ON card_charge TYPE string;
+DEFINE FIELD OVERWRITE created_at ON card_charge TYPE datetime DEFAULT time::now();
+DEFINE FIELD OVERWRITE created_by ON card_charge TYPE record<app_user>;
+-- A second click with the same key is the same charge. NONE is not a key:
+-- a UNIQUE index skips it, so a charge that names no key is still its own row.
+DEFINE FIELD OVERWRITE idempotency_key ON card_charge TYPE option<string>
+    ASSERT $value = NONE OR (string::len($value) > 0 AND string::len($value) <= 200);
+DEFINE INDEX OVERWRITE card_charge_card ON card_charge FIELDS card;
+DEFINE INDEX OVERWRITE card_charge_once ON card_charge FIELDS idempotency_key UNIQUE;

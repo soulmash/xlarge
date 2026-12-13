@@ -1,0 +1,56 @@
+# The customer display (spec 178): a second screen of the till's current
+# sale, read-only, followed so the lines and the total update live.
+
+surface = "pos.customer_display"
+title = "pos.title.customer_display"
+profile = "full"
+about = "id"
+follows = true
+
+[query]
+action = "pos.customer_display"
+key = "display"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "pos.title.customer_display"
+heading = "/display/tillName"
+
+[[components]]
+id = "empty"
+type = "Text"
+parent = "root"
+code = "pos.display.empty"
+when = "/display/empty"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/display/items"
+
+[[components.columns]]
+field = "name"
+label = "pos.field.product"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "pos.field.qty"
+format = "number"
+
+[[components.columns]]
+field = "gross"
+label = "pos.field.gross"
+format = "money"
+
+[[components]]
+id = "total"
+type = "Metric"
+parent = "root"
+label = "pos.field.gross"
+value = "/display/gross"
+format = "money"
+icon = "layers"
+accent = "teal"

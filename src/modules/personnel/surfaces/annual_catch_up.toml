@@ -1,0 +1,92 @@
+# A selected historical catch-up, fully explained before it is applied.
+
+surface = "personnel.annual_catch_up"
+title = "personnel.title.annual_catch_up"
+profile = "full"
+about = "id"
+
+[query]
+action = "personnel.annual_catch_up"
+key = "preview"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "personnel.title.annual_catch_up"
+heading = "/preview/name"
+subtitle = "/preview/firstAnniversary"
+
+[[components]]
+id = "explanation"
+type = "Text"
+parent = "root"
+code = "personnel.text.annual_catch_up"
+
+[[components]]
+id = "items"
+type = "Table"
+parent = "root"
+title = "personnel.title.annual_catch_up_items"
+rows = "/preview/items"
+
+[[components.columns]]
+field = "anniversary"
+label = "personnel.field.anniversary"
+format = "date"
+
+[[components.columns]]
+field = "completedYears"
+label = "personnel.field.completed_years"
+
+[[components.columns]]
+field = "baseDays"
+label = "personnel.field.base_days"
+
+[[components.columns]]
+field = "ageBand"
+label = "personnel.field.age_band"
+enum_prefix = "attendance.age_band."
+
+[[components.columns]]
+field = "ageMinimumDays"
+label = "personnel.field.age_minimum_days"
+
+[[components.columns]]
+field = "days"
+label = "attendance.field.days"
+
+[[components.columns]]
+field = "state"
+label = "personnel.field.accrual_state"
+enum_prefix = "personnel.catch_up_state."
+grow = true
+
+[[components]]
+id = "apply"
+type = "Form"
+parent = "root"
+title = "personnel.action.catch_up_annual"
+submit = "personnel.catch_up_annual"
+submit_label = "personnel.action.catch_up_annual"
+confirm = true
+after = "screen:personnel.annual_leave"
+
+[[components]]
+id = "person"
+type = "Field"
+parent = "apply"
+field = "person"
+label = "attendance.field.person"
+input = "text"
+default = "/preview/person"
+checks = ["required"]
+
+[[components]]
+id = "first"
+type = "Field"
+parent = "apply"
+field = "firstAnniversary"
+label = "personnel.field.first_anniversary"
+input = "date"
+default = "/preview/firstAnniversary"
+checks = ["required"]

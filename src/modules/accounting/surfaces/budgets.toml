@@ -1,0 +1,165 @@
+# Period budgets: a line watches an account, maybe a cost centre, over the
+# header's days. The actuals are read from the journal beside the amount; a
+# `warn` budget flags its overrun here, a `block` budget refuses the entry at
+# the journal.
+
+surface = "accounting.budgets"
+title = "accounting.title.budgets"
+profile = "full"
+
+[query]
+action = "accounting.budgets"
+key = "budgets"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.budgets"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "accounting.action.add_budget"
+submit = "accounting.add_budget"
+submit_label = "accounting.action.add_budget"
+after = "screen:accounting.budgets"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "accounting.field.budget"
+input = "text"
+example = "accounting.example.budget"
+checks = ["required"]
+
+[[components]]
+id = "first_day"
+type = "Field"
+parent = "add"
+field = "firstDay"
+label = "accounting.field.first_day"
+input = "date"
+example = "2026-01-01"
+checks = ["required"]
+
+[[components]]
+id = "last_day"
+type = "Field"
+parent = "add"
+field = "lastDay"
+label = "accounting.field.last_day"
+input = "date"
+example = "2026-12-31"
+checks = ["required"]
+
+[[components]]
+id = "action"
+type = "Field"
+parent = "add"
+field = "action"
+label = "accounting.field.on_overrun"
+input = "choice"
+options = ["warn", "block"]
+option_prefix = "accounting.budget.action."
+checks = ["required"]
+
+[[components]]
+id = "line"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "accounting.action.add_budget_line"
+submit = "accounting.add_budget_line"
+submit_label = "accounting.action.add_budget_line"
+after = "screen:accounting.budgets"
+
+[[components]]
+id = "line_budget"
+type = "Field"
+parent = "line"
+field = "budget"
+label = "accounting.field.budget"
+input = "record"
+from = "accounting.budgets"
+show = "budgetName"
+value = "budget"
+checks = ["required"]
+
+[[components]]
+id = "line_account"
+type = "Field"
+parent = "line"
+field = "account"
+label = "accounting.field.account"
+input = "record"
+from = "accounting.accounts"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "line_analytic"
+type = "Field"
+parent = "line"
+field = "analytic"
+label = "accounting.field.cost_centre"
+input = "record"
+from = "accounting.analytic_accounts"
+show = "code"
+value = "id"
+
+[[components]]
+id = "line_amount"
+type = "Field"
+parent = "line"
+field = "amount"
+label = "accounting.field.amount"
+input = "decimal"
+example = "accounting.example.amount"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/budgets"
+
+[[components.columns]]
+field = "budgetName"
+label = "accounting.field.budget"
+grow = true
+
+[[components.columns]]
+field = "accountCode"
+label = "accounting.field.account"
+
+[[components.columns]]
+field = "analyticCode"
+label = "accounting.field.cost_centre"
+
+[[components.columns]]
+field = "amount"
+label = "accounting.field.amount"
+format = "decimal"
+
+[[components.columns]]
+field = "actual"
+label = "accounting.field.actual"
+format = "decimal"
+
+[[components.columns]]
+field = "remaining"
+label = "accounting.field.remaining"
+format = "decimal"
+
+[[components.columns]]
+field = "over"
+label = "accounting.field.over"
+format = "flag"

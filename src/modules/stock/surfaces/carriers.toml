@@ -1,0 +1,77 @@
+# Carriers a delivery can be booked with (gap list C, task 19). The shipping
+# line on the order uses the product's existing list price.
+
+surface = "stock.carriers"
+title = "stock.title.carriers"
+profile = "full"
+
+[query]
+action = "stock.carriers"
+key = "carriers"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.carriers"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "stock.action.save_carrier"
+submit = "stock.save_carrier"
+submit_label = "stock.action.save_carrier"
+after = "screen:stock.carriers"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "add"
+field = "code"
+label = "stock.field.carrier_code"
+input = "text"
+example = "YK"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "stock.field.carrier_name"
+input = "text"
+example = "stock.example.carrier_name"
+checks = ["required"]
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "add"
+field = "product"
+label = "stock.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/carriers"
+
+[[components.columns]]
+field = "code"
+label = "stock.field.carrier_code"
+grow = true
+
+[[components.columns]]
+field = "name"
+label = "stock.field.carrier_name"
+
+[[components.columns]]
+field = "product"
+label = "stock.field.product"

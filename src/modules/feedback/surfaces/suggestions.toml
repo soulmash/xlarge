@@ -1,0 +1,117 @@
+# The suggestion box (spec 129): one sent with a name or without one; a
+# reviewer's every suggestion, anybody else's those they sent with their name.
+surface = "feedback.suggestions"
+title = "feedback.title.suggestions"
+profile = "full"
+
+[query]
+action = "feedback.suggestions"
+key = "suggestions"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "feedback.title.suggestions"
+
+[[components]]
+id = "suggest"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "feedback.action.suggest"
+submit = "feedback.suggest"
+submit_label = "feedback.action.send"
+after = "screen:feedback.suggestions"
+
+[[components]]
+id = "suggest_text"
+type = "Field"
+parent = "suggest"
+field = "text"
+label = "feedback.field.text"
+input = "note"
+example = "feedback.example.text"
+checks = ["required"]
+
+[[components]]
+id = "suggest_unnamed"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-x"
+title = "feedback.action.suggest_unnamed"
+submit = "feedback.suggest_unnamed"
+submit_label = "feedback.action.send_unnamed"
+after = "screen:feedback.suggestions"
+
+[[components]]
+id = "unnamed_says"
+type = "Text"
+parent = "suggest_unnamed"
+code = "feedback.text.unnamed"
+
+[[components]]
+id = "unnamed_text"
+type = "Field"
+parent = "suggest_unnamed"
+field = "text"
+label = "feedback.field.text"
+input = "note"
+example = "feedback.example.text"
+checks = ["required"]
+
+[[components]]
+id = "reviewers"
+type = "Button"
+parent = "root"
+label = "feedback.action.reviewers"
+action = "screen:feedback.reviewers"
+icon = "users"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "feedback.action.show"
+
+[[components]]
+id = "show"
+type = "Field"
+parent = "filter"
+field = "show"
+label = "feedback.field.show"
+input = "choice"
+options = ["open", "decided", "mine", "all"]
+option_prefix = "feedback.show."
+default = "open"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/suggestions"
+search = true
+row_action = "screen:feedback.suggestion"
+
+[[components.columns]]
+field = "text"
+label = "feedback.field.text"
+grow = true
+
+[[components.columns]]
+field = "receivedOn"
+label = "feedback.field.received_on"
+format = "date"
+
+[[components.columns]]
+field = "unnamed"
+label = "feedback.field.unnamed"
+format = "flag"
+
+[[components.columns]]
+field = "state"
+label = "feedback.field.state"
+enum_prefix = "feedback.state."
+tones = { received = "info", under_review = "warning", accepted = "success", declined = "neutral" }

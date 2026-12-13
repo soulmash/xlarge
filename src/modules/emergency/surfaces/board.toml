@@ -1,0 +1,93 @@
+# The crisis centre (spec 126): what is wrong now, each figure coloured by
+# the owner's thresholds; read again whenever the minute's job finds it
+# changed. Opened from the menu on its one row.
+surface = "emergency.board"
+title = "emergency.title.board"
+profile = "full"
+about = "id"
+subject = "the"
+follows = true
+
+[query]
+action = "emergency.board"
+key = "board"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "emergency.title.board"
+
+[[components]]
+id = "thresholds"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "emergency.action.set_thresholds"
+submit = "emergency.set_thresholds"
+submit_label = "emergency.action.set_thresholds"
+after = "screen:emergency.board"
+
+[[components]]
+id = "figure"
+type = "Field"
+parent = "thresholds"
+field = "figure"
+label = "emergency.field.figure"
+input = "choice"
+options = ["overdue_drills", "open_incidents", "out_of_calibration", "below_reorder_point"]
+option_prefix = "emergency.figure."
+default = "overdue_drills"
+
+[[components]]
+id = "amber"
+type = "Field"
+parent = "thresholds"
+field = "amber"
+label = "emergency.field.amber"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "red"
+type = "Field"
+parent = "thresholds"
+field = "red"
+label = "emergency.field.red"
+input = "number"
+example = "3"
+checks = ["required"]
+
+[[components]]
+id = "figures"
+type = "Table"
+parent = "root"
+rows = "/board/items"
+
+[[components.columns]]
+field = "id"
+label = "emergency.field.figure"
+enum_prefix = "emergency.figure."
+grow = true
+
+[[components.columns]]
+field = "count"
+label = "emergency.field.count"
+format = "number"
+
+[[components.columns]]
+field = "tone"
+label = "emergency.field.tone"
+enum_prefix = "emergency.tone."
+tones = { red = "danger", amber = "warning", clear = "success", failed = "neutral" }
+
+[[components.columns]]
+field = "amber"
+label = "emergency.field.amber"
+format = "number"
+
+[[components.columns]]
+field = "red"
+label = "emergency.field.red"
+format = "number"

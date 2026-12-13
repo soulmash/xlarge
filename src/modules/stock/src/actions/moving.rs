@@ -1,0 +1,609 @@
+use rust_decimal::Decimal;
+use xlarge_platform::company::{self, READ_AND, READ_IN};
+use xlarge_platform::db::Handle;
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::page::{Cursor, Listing, Page, SortKey, Source};
+use xlarge_platform::wire::tidy;
+use xlarge_platform::{books, ids};
+
+use crate::model::{Cost, Move, Moving, OnHand};
+
+use super::lots::{lot_by_code, product_named};
+use super::places::location_by_code;
+
+// `record::id` refuses NONE outright — "Expected `record` but found `NONE`" —
+// so an optional link is guarded rather than dereferenced. It only shows up
+// when a value is really absent, which for a product nobody keeps in batches is
+// every row.
+const MOVE_FIELDS: &str = "record::id(id) AS id, record::id(product) AS product, \
+                           product.sku AS sku, \
+                           IF variant = NONE THEN NONE ELSE record::id(variant) END AS variant, \
+                           IF lot = NONE THEN NONE ELSE record::id(lot) END AS lot, \
+                           IF lot = NONE THEN NONE ELSE lot.code END AS lot_code, \
+                           location.code AS location, qty, value, reason, reference, at";
+// ─────────────────────────────── moving ──────────────────────────────
+
+/// What a caller named, as ids.
+pub(super) struct Named {
+    pub(super) product: String,
+    pub(super) from: String,
+    pub(super) to: String,
+    pub(super) lot: Option<String>,
+    /// The quantity in the product's own unit, whatever it was counted in.
+    pub(super) qty: Decimal,
+    /// Which unit that is, by id: checked again inside the write, because a
+    /// number is only a quantity in the unit it was counted in.
+    pub(super) unit: String,
+}
+
+/// How many places a quantity converted from another unit keeps in the
+/// ledger, and how it is cut: six, half to even, at the one place a
+/// conversion happens (decided 2026-09-19, ADR 0020). Six places of a kilogram
+/// is a milligram. Keeping every digit was refused: a formula of `1 / 3` would
+/// book three litres as `0.9999…` kilograms, and the kilogram that really
+/// arrived could never be issued.
+pub const CONVERTED_PLACES: u32 = 6;
+pub const CONVERTED_ROUNDING: xlarge_platform::money::Rounding =
+    xlarge_platform::money::Rounding::HalfEven;
+
+/// Turn what a person has in front of them into what the ledger stores.
+///
+/// A delivery note carries a SKU, two place names and a batch number, and every
+/// one of them is a **code**. An id is a thing to look up, and the module that
+/// makes a caller look one up has moved its own work onto them.
+///
+/// One function because both doors — moving stock and asking to adjust it —
+/// have to read the same words the same way. They did not: `move_stock` took
+/// `lot` as an **id** and `ask_to_adjust` took it as a code, so a delivery note
+/// entered through the ordinary door produced `stock.lot_of_another_product`,
+/// because a record id that does not exist has no product and NONE is not the
+/// product asked for. Nothing caught it: every test that moved a lot wrote to
+/// the ledger directly with an id in hand, and the one rehearsal that entered a
+/// batch number the way a warehouse does is what found it.
+pub(super) async fn named(handle: &Handle, input: &Moving) -> Result<Named> {
+    let named_product = product_named(handle, &input.sku).await?;
+    let product = named_product.id;
+    let from = location_by_code(handle, &input.from, "from").await?;
+    let to = location_by_code(handle, &input.to, "to").await?;
+    if from == to {
+        return Err(AppError::new("stock.same_place").on_field("to"));
+    }
+    let lot = match input.lot.as_deref() {
+        None => None,
+        Some(code) => Some(
+            lot_by_code(handle, &product, code)
+                .await?
+                // Named and not there is a different answer from not named, and
+                // the refusal has to say which: the one before this said the
+                // batch belonged to another product, which sent whoever read it
+                // looking for a product that does not exist.
+                .ok_or_else(|| AppError::not_found("stock.no_such_lot").on_field("lot"))?
+                .id,
+        ),
+    };
+    // A quantity counted in another unit is converted here, before anything
+    // is written, and cut once by the named rule above — only when it really
+    // was converted: naming the product's own unit is not a conversion, and
+    // the same move must book the same with or without it.
+    //
+    // Two things can change between this reading and the write. The formula:
+    // the ledger stores the converted quantity, and the unit and quantity a
+    // person typed are in the audit entry's input, so a formula corrected
+    // later changes no line already written. And the product's own unit, which
+    // would book a number counted in kilograms as grams — so the unit it was
+    // counted in travels with the quantity, and the write refuses it if the
+    // product is no longer counted in it (`stock.unit_changed`).
+    let (qty, unit) = match input.unit.as_deref() {
+        None => (input.qty, named_product.unit),
+        Some(unit) => {
+            let counted =
+                xlarge_module_products::published::in_own_unit(handle, &product, input.qty, unit)
+                    .await?;
+            let qty = if counted.converted {
+                CONVERTED_ROUNDING.apply(counted.qty, CONVERTED_PLACES)
+            } else {
+                counted.qty
+            };
+            (qty, counted.unit)
+        }
+    };
+    // Positive as typed is checked before. What this catches is a converted
+    // quantity the six places cut to nothing, which is no move; a formula that
+    // is not positive never gets here, because products reads it again on
+    // every use and refuses it (`products.conversion_not_positive`).
+    if qty <= Decimal::ZERO {
+        return Err(AppError::new("stock.quantity_must_be_positive").on_field("qty"));
+    }
+    Ok(Named {
+        product,
+        from,
+        to,
+        lot,
+        qty,
+        unit,
+    })
+}
+
+/// Move stock from one place to another.
+///
+/// **Two lines in one transaction**, and that is the design rather than a
+/// detail: a receipt is a move out of `supplier` and into the warehouse, an
+/// issue is a move out of the warehouse and into the line, and a transfer is
+/// two internal places. One shape, so there is one place for the guard to run
+/// and one place to get it wrong.
+///
+/// A refusal on the second line takes the first with it. The previous system
+/// wrote one row per move and left the other side implicit, so a half-written
+/// transfer was a real state it could reach.
+/// `on_day` is the workspace's day the move is made on (`ctx.today()`), and
+/// the day the expiry rule judges the lot against.
+pub async fn move_stock(
+    handle: &Handle,
+    by: &str,
+    reason: &str,
+    input: Moving,
+    on_day: &str,
+) -> Result<Vec<Move>> {
+    move_stock_rated(handle, by, reason, input, on_day, None).await
+}
+
+/// The same, with the rate a value in another currency was turned into the
+/// workspace's at, written on both lines (spec 019): a receipt in dollars is
+/// costed at its own day's rate, and the move says which.
+pub async fn move_stock_rated(
+    handle: &Handle,
+    by: &str,
+    reason: &str,
+    input: Moving,
+    on_day: &str,
+    rate: Option<crate::model::RateUsed>,
+) -> Result<Vec<Move>> {
+    move_stock_booked(
+        handle,
+        by,
+        reason,
+        input,
+        on_day,
+        rate,
+        (books::kind::DELIVERY_COST, books::kind::RETURN_COST),
+        None,
+    )
+    .await
+}
+
+/// The same, telling the books goods out to a customer and back from one by
+/// the kinds named (spec 090): a service job's parts are its cost, 621 or
+/// 770, rather than a delivery's.
+///
+/// A receipt names a variant. Issue and transfer do not, and `Moving` is
+/// shared, so the variant stays an argument of its own.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn move_stock_booked(
+    handle: &Handle,
+    by: &str,
+    reason: &str,
+    input: Moving,
+    on_day: &str,
+    rate: Option<crate::model::RateUsed>,
+    kinds: (&'static str, &'static str),
+    variant: Option<String>,
+) -> Result<Vec<Move>> {
+    if input.qty <= Decimal::ZERO {
+        return Err(AppError::new("stock.quantity_must_be_positive").on_field("qty"));
+    }
+    let Named {
+        product,
+        from,
+        to,
+        lot,
+        qty,
+        unit,
+    } = named(handle, &input).await?;
+    crate::putaway::shelf_allows(handle, &to, &product).await?;
+    let writer = company::write_company(handle, None)?;
+    let restricted = handle.company_scope().restricted;
+    let (out_id, in_id) = (ids::new_id(), ids::new_id());
+    // One move's statements, the same text `moves_statement` runs per row.
+    let body = move_body(books::statement());
+    let books_reference = input
+        .reference
+        .as_deref()
+        .map(str::trim)
+        .filter(|reference| !reference.is_empty())
+        .unwrap_or(&input.sku)
+        .to_string();
+
+    let mut committed = handle
+        .guarded(format!(
+            "{body}
+             RETURN SELECT {MOVE_FIELDS} FROM stock_move
+                    WHERE product = $product ORDER BY at DESC LIMIT 2;"
+        ))
+        .bind("product_id", product)
+        .bind("variant_id", variant)
+        .bind("lot_id", lot)
+        .bind("from_id", from)
+        .bind("to_id", to)
+        .bind("qty", qty.to_string())
+        .bind("unit_id", &unit)
+        .bind("paid_value", input.value.map(|v| v.to_string()))
+        .bind("reason", reason)
+        .bind("reference", tidy(input.reference))
+        .bind("by", by)
+        .bind("on_day", on_day)
+        .bind(
+            "rate_currency",
+            rate.as_ref().map(|rate| rate.currency.clone()),
+        )
+        .bind("rate", rate.as_ref().map(|rate| rate.rate.to_string()))
+        .bind("rate_day", rate.map(|rate| rate.day))
+        .bind("out_id", out_id)
+        .bind("in_id", in_id)
+        .bind("delivery_cost", kinds.0)
+        .bind("return_cost", kinds.1)
+        .bind("books_day", on_day)
+        .bind("books_reference", books_reference)
+        .bind("books_partner", Option::<String>::None)
+        .bind("writer", writer)
+        .bind("restricted", restricted)
+        .run()
+        .await?;
+    committed.answer()
+}
+
+/// The statements that write one move: its two lines, the guard's checks about
+/// the pair, and what the books are owed. Every per-move value is a parameter
+/// (`$product_id`, `$qty`, ...), so `move_stock` binds them and
+/// `moves_statement` sets them from each of its `$moves` in turn: one text for
+/// both, and one place for the guard to run.
+fn move_body(books: &str) -> String {
+    format!(
+        "LET $product = type::record('product', $product_id);
+             -- None is the product's own shelf. A size is that variant (spec 187).
+             LET $variant = IF ($variant_id ?? '') = '' THEN NONE
+                            ELSE type::record('product_variant', $variant_id) END;
+             LET $lot = IF ($lot_id ?? NONE) = NONE THEN NONE
+                        ELSE type::record('stock_lot', $lot_id) END;
+             LET $from = type::record('stock_location', $from_id);
+             LET $to = type::record('stock_location', $to_id);
+             LET $paid = IF ($paid_value ?? NONE) = NONE THEN NONE
+                         ELSE type::decimal($paid_value) END;
+             -- Which end of this move is a shelf. What was paid is what
+             -- crossed the workspace's edge, so the value rides the line at
+             -- the internal end — where the quantity carries the same sign as
+             -- the money, so that a reversing move undoes a receipt in the
+             -- average exactly as it undoes it on the shelf (ADR 0019 §1).
+             -- It rode the destination line whatever the destination was, and
+             -- a return to the supplier therefore counted the goods sent back
+             -- as a third receipt.
+             LET $from_is_a_shelf = (SELECT VALUE kind FROM $from)[0] = 'internal';
+             LET $to_is_a_shelf = (SELECT VALUE kind FROM $to)[0] = 'internal';
+             -- Two internal shelves of two companies do not move goods
+             -- between them (spec 189). An intercompany sale is the way.
+             -- A customer or supplier place can sit on Ana depo and still
+             -- not be that company's shelf: the company follows the shelf.
+             -- A shelf with no warehouse is the first company's, here as at
+             -- every other read of it.
+             LET $from_company = (SELECT VALUE warehouse.company FROM $from)[0];
+             LET $to_company = (SELECT VALUE warehouse.company FROM $to)[0];
+             IF $from_is_a_shelf = true AND $to_is_a_shelf = true
+                AND ($from_company ?? type::record('company', 'the'))
+                    != ($to_company ?? type::record('company', 'the')) {{
+                 THROW '{{\"code\":\"stock.other_company\",\"field\":\"to\"}}'
+             }};
+             LET $move_company = IF $to_is_a_shelf = true AND $from_is_a_shelf = true THEN
+                     $to_company ?? $from_company ?? type::record('company', 'the')
+                 ELSE IF $to_is_a_shelf = true THEN
+                     $to_company ?? type::record('company', 'the')
+                 ELSE IF $from_is_a_shelf = true THEN
+                     $from_company ?? type::record('company', 'the')
+                 ELSE type::record('company', 'the') END;
+             IF $restricted = true AND record::id($move_company) != $writer {{
+                 THROW '{{\"code\":\"identity.not_in_company\",\"field\":\"company\"}}'
+             }};
+             -- Exactly one end, or nobody was paid and nobody received: a
+             -- transfer between two of our own places is money nobody paid,
+             -- and a move between two places outside reaches no shelf to
+             -- carry it. The line's own rule is in the guard; this is the one
+             -- about the pair, which one line cannot see.
+             IF $paid != NONE AND $from_is_a_shelf = $to_is_a_shelf {{
+                 THROW '{{\"code\":\"stock.value_needs_an_outside\",\"field\":\"value\"}}'
+             }};
+             -- The arriving line first: a move between two of our own
+             -- shelves of all there is of a product would otherwise pass
+             -- through nothing on hand, and the arriving line would find no
+             -- average to be costed at (spec 117). Only internal lines are
+             -- costed, so for any other move the order changes nothing.
+             CREATE type::record('stock_move', $in_id) SET
+                 product = $product, variant = $variant, lot = $lot,
+                 location = $to, company = $move_company,
+                 qty = type::decimal($qty), reason = $reason,
+                 value = IF $to_is_a_shelf THEN $paid ELSE NONE END,
+                 reference = $reference ?? NONE,
+                 by = type::record('app_user', $by), moved_on = $on_day,
+                 unit = type::record('uom', $unit_id),
+                 value_currency = $rate_currency ?? NONE,
+                 value_rate = IF ($rate ?? NONE) = NONE THEN NONE ELSE type::decimal($rate) END,
+                 value_rate_day = $rate_day ?? NONE;
+             CREATE type::record('stock_move', $out_id) SET
+                 product = $product, variant = $variant, lot = $lot,
+                 location = $from, company = $move_company,
+                 qty = -type::decimal($qty), reason = $reason,
+                 value = IF $from_is_a_shelf THEN $paid ELSE NONE END,
+                 reference = $reference ?? NONE,
+                 by = type::record('app_user', $by), moved_on = $on_day,
+                 unit = type::record('uom', $unit_id),
+                 value_currency = $rate_currency ?? NONE,
+                 value_rate = IF ($rate ?? NONE) = NONE THEN NONE ELSE type::decimal($rate) END,
+                 value_rate_day = $rate_day ?? NONE;
+             -- Goods that went out to a customer, or came back from one, take
+             -- their cost out of the books or put it back (spec 079): the
+             -- shelf line's cost, as its move just wrote it. A delivery note
+             -- says its own (delivery.rs); this is a move made by hand.
+             -- Scrap from a shelf into a scrap place is owed to the books at
+             -- the shelf line's cost (spec 143). A transfer between shelves,
+             -- and a line that cost nothing, post nothing: 153 did not move.
+             LET $books_kind =
+                 IF $from_is_a_shelf AND (SELECT VALUE kind FROM $to)[0] = 'customer'
+                     THEN $delivery_cost
+                 ELSE IF $to_is_a_shelf AND (SELECT VALUE kind FROM $from)[0] = 'customer'
+                     THEN $return_cost
+                 ELSE IF $reason = 'scrap' AND $from_is_a_shelf
+                     AND (SELECT VALUE kind FROM $to)[0] = 'scrap'
+                     THEN 'stock.scrap'
+                 ELSE NONE END;
+             IF $books_kind != NONE {{
+                 LET $books_line = IF $from_is_a_shelf THEN $out_id ELSE $in_id END;
+                 LET $books_document = 'stock_move:' + $books_line;
+                 LET $books_lines = SELECT record::id(product) AS product,
+                         product.sku AS sku, product.name AS name,
+                         <string> math::abs(qty) AS qty, <string> math::abs(value) AS cost
+                     FROM stock_move_cost WHERE move = type::record('stock_move', $books_line);
+                 LET $books_amount = math::abs((SELECT VALUE value FROM stock_move_cost
+                     WHERE move = type::record('stock_move', $books_line))[0] ?? 0dec);
+                 IF $books_kind != 'stock.scrap' OR $books_amount > 0dec {{
+                     {books};
+                 }};
+             }};"
+    )
+}
+
+/// One move checked and named as `move_stock` checks it, not yet written: a
+/// row for `moves_statement`, so that several moves and the document that
+/// makes them are one transaction (a picking's lines, spec 181).
+pub(crate) async fn prepared(
+    handle: &Handle,
+    reason: &str,
+    input: Moving,
+) -> Result<serde_json::Value> {
+    if input.qty <= Decimal::ZERO {
+        return Err(AppError::new("stock.quantity_must_be_positive").on_field("qty"));
+    }
+    let Named {
+        product,
+        from,
+        to,
+        lot,
+        qty,
+        unit,
+    } = named(handle, &input).await?;
+    crate::putaway::shelf_allows(handle, &to, &product).await?;
+    let books_reference = input
+        .reference
+        .as_deref()
+        .map(str::trim)
+        .filter(|reference| !reference.is_empty())
+        .unwrap_or(&input.sku)
+        .to_string();
+    Ok(serde_json::json!({
+        "product_id": product, "variant_id": null, "lot_id": lot,
+        "from_id": from, "to_id": to, "qty": qty.to_string(), "unit_id": unit,
+        "paid_value": input.value.map(|v| v.to_string()), "reason": reason,
+        "reference": tidy(input.reference),
+        "rate_currency": null, "rate": null, "rate_day": null,
+        "out_id": ids::new_id(), "in_id": ids::new_id(),
+        "books_reference": books_reference,
+    }))
+}
+
+/// Every row of `$moves` written as `move_stock` writes one, for a caller's
+/// own transaction. The caller binds `$moves` and what `move_binds` gives.
+pub(crate) fn moves_statement() -> String {
+    format!(
+        "FOR $m IN $moves {{
+             LET $product_id = $m.product_id;
+             LET $variant_id = $m.variant_id;
+             LET $lot_id = $m.lot_id;
+             LET $from_id = $m.from_id;
+             LET $to_id = $m.to_id;
+             LET $qty = $m.qty;
+             LET $unit_id = $m.unit_id;
+             LET $paid_value = $m.paid_value;
+             LET $reason = $m.reason;
+             LET $reference = $m.reference;
+             LET $rate_currency = $m.rate_currency;
+             LET $rate = $m.rate;
+             LET $rate_day = $m.rate_day;
+             LET $out_id = $m.out_id;
+             LET $in_id = $m.in_id;
+             LET $books_reference = $m.books_reference;
+             {body}
+         }};",
+        body = move_body(books::statement())
+    )
+}
+
+/// What `moves_statement` reads besides `$moves`: who moves, on which day,
+/// and the company they may write in.
+pub(crate) fn move_binds(
+    handle: &Handle,
+    by: &str,
+    on_day: &str,
+) -> Result<Vec<(&'static str, serde_json::Value)>> {
+    let writer = company::write_company(handle, None)?;
+    let restricted = handle.company_scope().restricted;
+    Ok(vec![
+        ("by", by.into()),
+        ("on_day", on_day.into()),
+        ("delivery_cost", books::kind::DELIVERY_COST.into()),
+        ("return_cost", books::kind::RETURN_COST.into()),
+        ("books_day", on_day.into()),
+        ("books_partner", serde_json::Value::Null),
+        ("writer", serde_json::json!(writer)),
+        ("restricted", restricted.into()),
+    ])
+}
+
+pub async fn moves(handle: &Handle, page: Page) -> Result<Listing<Move>> {
+    let mut binds = Vec::new();
+    company::extend_binds(handle, &mut binds);
+    xlarge_platform::page::read(
+        handle,
+        Source {
+            table: "stock_move",
+            fields: MOVE_FIELDS,
+            order_by: "at",
+            sort_key: SortKey::Time,
+            newest_first: true,
+            filter: &[READ_IN],
+        },
+        &page,
+        binds,
+        |row: &Move| Cursor::at(row.at.to_rfc3339(), row.id.clone()),
+    )
+    .await
+}
+
+const ON_HAND_FIELDS: &str = "key, record::id(product) AS product, product.sku AS sku, \
+                              IF lot = NONE THEN NONE ELSE record::id(lot) END AS lot, \
+                              IF lot = NONE THEN NONE ELSE lot.code END AS lot_code, \
+                              IF lot = NONE THEN NONE ELSE lot.expires_on END AS expires_on, \
+                              location.code AS location, \
+                              array::join(array::filter([location.parent.parent.parent.code, \
+                                  location.parent.parent.code, location.parent.code, \
+                                  location.code], |$v| $v != NONE), ' / ') AS place, qty";
+
+/// What is where, counted from the ledger, a page at a time — and only one
+/// product's, when a SKU is given.
+///
+/// It read the whole table and sorted it by SKU, so a warehouse with ten
+/// thousand lines in forty places answered all of them to anybody who asked
+/// what was on one shelf. It pages by `key` now: the row's product, lot and
+/// place, which cannot repeat and never changes, so a line whose quantity moves
+/// while somebody is reading page three stays where it was.
+pub async fn on_hand(handle: &Handle, page: Page, sku: Option<&str>) -> Result<Listing<OnHand>> {
+    let mut filter = vec![
+        // Only the places stock sits. A supplier's balance is the negative of
+        // everything that ever came from it — a true number, and not a stock
+        // level. On one list beside the warehouse's it is an invitation to add
+        // them up.
+        "qty != 0dec",
+        "location.kind = 'internal'",
+        // A shelf is its warehouse's company (spec 189). The page names
+        // `$stock_open`, not `$xl_open`, so it stays on the editor: the
+        // company session cannot see the other warehouse and would count
+        // that shelf as the first company.
+        crate::SHELF_PAGE,
+    ];
+    let mut binds = crate::page_company_binds(handle);
+    if let Some(sku) = sku.map(str::trim).filter(|sku| !sku.is_empty()) {
+        let product = product_named(handle, sku).await?.id;
+        filter.push("product = type::record('product', $product)");
+        binds.push(("product", serde_json::Value::String(product)));
+    }
+    xlarge_platform::page::read(
+        handle,
+        Source {
+            table: "stock_on_hand",
+            fields: ON_HAND_FIELDS,
+            order_by: "key",
+            sort_key: SortKey::Key,
+            newest_first: false,
+            filter: &filter,
+        },
+        &page,
+        binds,
+        |row: &OnHand| Cursor::by_id(row.key.clone()),
+    )
+    .await
+}
+
+/// What a product's stock has cost — two averages, each for its own question.
+///
+/// `average` is what was bought: the total value of everything received over
+/// the total quantity received, derived at read time. A wrong price is undone
+/// by a reversing move carrying a negative value, and it moves back by itself
+/// (ADR 0019). `moving` is what the books use (spec 079): the moving weighted
+/// average of what is on hand, kept by the database as goods move; with
+/// nothing on hand, the last one the product had.
+pub async fn cost(handle: &Handle, sku: &str) -> Result<Cost> {
+    let product = product_named(handle, sku).await?;
+    let company = handle
+        .company_scope()
+        .current
+        .unwrap_or_else(|| "the".to_string());
+    let cost_key = if company == "the" {
+        product.id.clone()
+    } else {
+        format!("{}:{company}", product.id)
+    };
+    let (open, companies) = company::bound(handle);
+    let mut response = handle
+        .company_read()
+        .conn()
+        .query(format!(
+            "LET $p = type::record('product', $product);
+             -- Over the lines at a shelf, which is what an inbound move is:
+             -- a value rides the internal end of its move, so its quantity has
+             -- the same sign as the money and a reversal takes both back out.
+             -- Without the place in the sum, a return's value landed on the
+             -- supplier's line — quantity positive — and the goods sent back
+             -- were divided into the money that came back with them.
+             -- A move of another company is not this company's cost (spec 189).
+             LET $priced = (SELECT math::sum(qty) AS q, math::sum(value) AS v
+                            FROM stock_move
+                            WHERE product = $p AND value != NONE
+                                  AND record::id(company ?? type::record('company', 'the')) = $company
+                                  AND location.kind = 'internal'{READ_AND}
+                            GROUP ALL)[0];
+             -- Cast, every one of them. `math::sum` over a `decimal` column
+             -- stays exact — a hundred tenths come to exactly ten, measured —
+             -- but the `?? 0dec` fallback over an **empty** set comes back as a
+             -- plain number, and a `decimal` field will not take one.
+             LET $qty = <decimal>($priced.q ?? 0dec);
+             LET $value = <decimal>($priced.v ?? 0dec);
+             LET $held = (SELECT * FROM stock_cost
+                          WHERE id = type::record('stock_cost', $cost_key)
+                            AND {READ_IN})[0];
+             LET $last = (SELECT VALUE average FROM stock_move_cost
+                          WHERE product = $p
+                            AND record::id(company ?? type::record('company', 'the')) = $company
+                            {READ_AND}
+                          ORDER BY at DESC, id DESC LIMIT 1)[0];
+             RETURN {{
+                 product: $product,
+                 -- The SKU the lookup already answered with. Read back out of
+                 -- products' row, this was stock reaching into a table it does
+                 -- not own for a value it had been handed a line earlier.
+                 sku: $sku,
+                 received_qty: $qty,
+                 received_value: $value,
+                 on_hand_qty: <decimal>($held.qty ?? 0dec),
+                 on_hand_value: <decimal>($held.value ?? 0dec),
+                 unvalued: <decimal>($held.unvalued ?? 0dec),
+                 average: IF $qty = 0dec THEN NONE ELSE $value / $qty END,
+                 moving: IF ($held.qty ?? 0dec) > ($held.unvalued ?? 0dec)
+                         THEN $held.value / $held.qty ELSE $last END,
+             }};",
+        ))
+        .bind(("product", product.id))
+        .bind(("sku", product.sku))
+        .bind(("cost_key", cost_key))
+        .bind(("company", company))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies))
+        .await
+        .map_err(AppError::from)?;
+    let found: Option<Cost> = response.take(6).map_err(AppError::from)?;
+    found.ok_or_else(|| AppError::internal("stock.cost_not_read"))
+}

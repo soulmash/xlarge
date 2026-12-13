@@ -1,0 +1,31 @@
+/* The front page's sectors. Moved out of index.css (spec 213, 1D); the tokens stay there. */
+
+@layer components {
+  /* A sector on a phone starts closed: the name, the line and the button
+     stay in view, and the apps open with the name. A wide page shows the
+     apps either way. The closed-details rule hides everything but the
+     summary and outranks a plain grid, so the wide page forces the list. */
+  .xl-sector summary {
+    list-style: none;
+  }
+  .xl-sector summary::-webkit-details-marker {
+    display: none;
+  }
+  .xl-sector details[open] > summary .xl-sector-chevron {
+    transform: rotate(180deg);
+  }
+  @media (min-width: 64rem) {
+    /* The closed element hides its body in `::details-content`. Forcing
+       the list's own display is not enough: the box around it has to show. */
+    .xl-sector details::details-content {
+      display: contents !important;
+      content-visibility: visible !important;
+    }
+    .xl-sector details > ul {
+      display: grid !important;
+    }
+    .xl-sector .xl-sector-chevron {
+      display: none;
+    }
+  }
+}

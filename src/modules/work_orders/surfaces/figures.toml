@@ -1,0 +1,35 @@
+# The jobs on the first screen (spec 110): how many are still to be done, and
+# how many of them are overdue.
+
+surface = "work_orders.figures_card"
+title = "work_orders.title.figures"
+fills = "shell.dashboard#cards"
+
+[[reads]]
+action = "work_orders.figures"
+key = "job_figures"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "work_orders.title.figures"
+
+[[components]]
+id = "live"
+type = "Metric"
+parent = "root"
+label = "work_orders.metric.live"
+value = "/job_figures/live"
+format = "number"
+icon = "list-checks"
+accent = "info"
+
+[[components]]
+id = "overdue"
+type = "Metric"
+parent = "root"
+label = "work_orders.metric.overdue"
+value = "/job_figures/overdue"
+format = "number"
+icon = "alarm-clock"
+accent = "rose"

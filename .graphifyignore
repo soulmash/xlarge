@@ -1,0 +1,12 @@
+brain/
+.references/
+.archive/
+.snapshots/
+graphify-out/
+**/.obsidian/
+**/node_modules/
+**/dist/
+**/build/
+**/.venv/
+**/target/
+*.md

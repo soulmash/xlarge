@@ -1,0 +1,307 @@
+@import "tailwindcss";
+/* The component layer, one file per part (spec 213, 1D). */
+@import "./styles/card.css";
+@import "./styles/sector.css";
+@import "./styles/button.css";
+@import "./styles/form.css";
+@import "./styles/state.css";
+
+/* The look of the product (spec 007), in one place.
+ *
+ * The previous panel's colours, with their values unchanged: four surfaces,
+ * three text levels, one blue, four states as a strong tone on a pale tint,
+ * and four category accents. Dark mode redefines the same tokens and nothing
+ * else, so no component is written twice. Its rules come with it:
+ *
+ * - one primary colour, and red only for a state (late, refused, failed);
+ * - figures in tabular numerals;
+ * - radius 12 for a card, 8 for a control, full for a badge;
+ * - no shadow heavier than `shadow-sm`.
+ *
+ * No colour is named anywhere else in the client. `just lint` refuses a
+ * Tailwind palette class or a hex colour outside this file, and the default
+ * palette is switched off below, so `bg-slate-100` draws nothing at all. */
+
+/* `dark:` follows the class the theme switch sets on <html> (src/theme.ts),
+   rather than the computer's setting alone, so a person can choose. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* `static`: every token is in the page even before a class uses it, so the
+   light value of a token only phase 2 or 3 draws with is there to measure,
+   and dark mode never redefines a name light mode lacks (tailwindcss 4.3.5
+   leaves an unused theme variable out). */
+@theme static {
+  --color-*: initial;
+
+  /* Surfaces */
+  --color-xl-bg: #f6f8fb;
+  --color-xl-card: #ffffff;
+  --color-xl-field: #f2f5fa;
+  --color-xl-stroke: #e5eaf1;
+
+  /* Text. `muted` is secondary text. `faint` is the quieter of the two,
+     for placeholders, what is switched off, and group headings. Both read
+     at 4.5:1 or more (WCAG 2.2 AA) on the page, a card and a field.
+
+     Every colour text is written in reads at 4.5:1 or more on the page, a
+     card, a field and its own tint, in both themes; look.spec.ts measures
+     it. Yerly's scan with axe-core found the first greys at 4.35. */
+  --color-xl-navy: #16233f;
+  --color-xl-muted: #5b6779;
+  --color-xl-faint: #5f6b7a;
+
+  /* The one primary colour, and what is written on it. */
+  --color-xl-blue: #2a64db;
+  --color-xl-blue-deep: #1c4ac2;
+  --color-xl-blue-tint: #eaf1fe;
+  --color-xl-on-blue: #ffffff;
+
+  /* States: a dark tone for the words, a pastel tint behind them. */
+  --color-xl-success: #147a47;
+  --color-xl-success-tint: #e7f6ee;
+  --color-xl-warning: #a14a07;
+  --color-xl-warning-tint: #fdf0d3;
+  --color-xl-danger: #c4281c;
+  --color-xl-danger-tint: #fdecea;
+  --color-xl-info: #0e7490;
+  --color-xl-info-tint: #e3f4f9;
+
+  /* Category accents: a menu group's colour, its icon chip, a tile. Never a
+     state: a state uses the four above. */
+  --color-xl-purple: #7c3aed;
+  --color-xl-purple-tint: #f1ebfe;
+  --color-xl-teal: #0f766e;
+  --color-xl-teal-tint: #dcf6f1;
+  --color-xl-rose: #be123c;
+  --color-xl-rose-tint: #fde7ec;
+  --color-xl-indigo: #4f46e5;
+  --color-xl-indigo-tint: #e8e9fd;
+
+  /* Behind a dialog. */
+  --color-xl-veil: rgb(22 35 63 / 0.45);
+
+  /* The menu's rail (spec 213, 1B): navy in both themes, its words and icons
+     4.5:1 on it and on its active place. Lane 1A owns these values. */
+  --color-xl-rail: #16233f;
+  --color-xl-rail-active: #24365c;
+  --color-xl-rail-text: #ffffff;
+  --color-xl-rail-muted: #a9b6cc;
+
+  /* The focus ring (spec 213, 1A): 2 px, 3:1 or more on every surface a
+     control sits on, the rail and its active place included, in both themes.
+     A ring sits outside its control, so it is measured on the surface. */
+  --color-xl-focus: #4080e9;
+
+  /* A dialog's or a popover's own surface: the one level above a card. */
+  --color-xl-overlay: #ffffff;
+
+  /* Seven chart series (spec 213, 1A; phase 3 puts them in place of
+     `SERIES`), in this order: blue, orange, green-teal, violet, magenta,
+     olive, sky. Each reads at 3:1 on a card and on the page; neighbours stay
+     apart under protanopia and deuteranopia (Machado 2009, OKLab distance 8 or
+     more) and for full colour vision (15 or more). look.spec.ts computes both. */
+  --color-xl-series-1: #2a64db;
+  --color-xl-series-2: #78210c;
+  --color-xl-series-3: #026f4f;
+  --color-xl-series-4: #5b2f92;
+  --color-xl-series-5: #c7307b;
+  --color-xl-series-6: #558c12;
+  --color-xl-series-7: #0a89ad;
+
+  /* The type scale (spec 213, 1A): `text-xl-12` to `text-xl-30`, each with
+     its line height. Body text is 14 px. */
+  --text-xl-12: 0.75rem;
+  --text-xl-12--line-height: 1rem;
+  --text-xl-13: 0.8125rem;
+  --text-xl-13--line-height: 1.125rem;
+  --text-xl-14: 0.875rem;
+  --text-xl-14--line-height: 1.25rem;
+  --text-xl-16: 1rem;
+  --text-xl-16--line-height: 1.5rem;
+  --text-xl-20: 1.25rem;
+  --text-xl-20--line-height: 1.75rem;
+  --text-xl-24: 1.5rem;
+  --text-xl-24--line-height: 2rem;
+  --text-xl-30: 1.875rem;
+  --text-xl-30--line-height: 2.25rem;
+
+  /* The overlay level (a dialog, a popover) and its shadow, the one shadow
+     above `shadow-sm`. Its colour is a token, so dark mode redefines it. */
+  --color-xl-shadow: rgb(22 35 63 / 0.14);
+  --shadow-xl-overlay: 0 8px 24px var(--color-xl-shadow), 0 2px 6px var(--color-xl-shadow);
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Contrast target: text at AA; tints are dark and low in saturation; the
+   state tones move to their light side. */
+.dark {
+  color-scheme: dark;
+
+  --color-xl-bg: #0e1420;
+  --color-xl-card: #151d2c;
+  --color-xl-field: #1c2536;
+  --color-xl-stroke: #293650;
+
+  --color-xl-navy: #e7edf7;
+  --color-xl-muted: #97a5bd;
+  --color-xl-faint: #8491a4;
+
+  --color-xl-blue: #6092f4;
+  --color-xl-blue-deep: #7fa5f6;
+  --color-xl-blue-tint: #1b2a4a;
+  --color-xl-on-blue: #0e1420;
+
+  --color-xl-success: #4cc98a;
+  --color-xl-success-tint: #11301f;
+  --color-xl-warning: #e5b04c;
+  --color-xl-warning-tint: #332708;
+  --color-xl-danger: #f08078;
+  --color-xl-danger-tint: #3a1715;
+  --color-xl-info: #58bbd6;
+  --color-xl-info-tint: #10303a;
+
+  --color-xl-purple: #a78bfa;
+  --color-xl-purple-tint: #251c40;
+  --color-xl-teal: #3ed3c0;
+  --color-xl-teal-tint: #0e2e29;
+  --color-xl-rose: #fb7185;
+  --color-xl-rose-tint: #38121c;
+  --color-xl-indigo: #8e97f8;
+  --color-xl-indigo-tint: #1c2045;
+
+  --color-xl-veil: rgb(0 0 0 / 0.6);
+
+  --color-xl-rail: #0a1222;
+  --color-xl-rail-active: #1a2740;
+  --color-xl-rail-text: #e7edf7;
+  --color-xl-rail-muted: #97a5bd;
+
+  --color-xl-focus: #7aa7f7;
+
+  --color-xl-overlay: #1a2334;
+
+  --color-xl-series-1: #5f91f3;
+  --color-xl-series-2: #c8650d;
+  --color-xl-series-3: #4bb883;
+  --color-xl-series-4: #9870ad;
+  --color-xl-series-5: #fd9cba;
+  --color-xl-series-6: #9bb643;
+  --color-xl-series-7: #20d1ff;
+
+  --color-xl-shadow: rgb(0 0 0 / 0.5);
+}
+
+/* Sizes the density sets (spec 213, 1A): a list's row, a control's height and
+   a table's text. Comfortable here; `.compact` on <html> (Settings, the dense
+   choice) sets the dense ones, so no component knows the density. A phone is
+   always comfortable: the dense values start at 640 px, so nothing a finger
+   presses gets smaller. Read through `h-xl-row`, `h-xl-control` and
+   `text-xl-table`. */
+:root {
+  --xl-row: 2.5rem;
+  --xl-control: 2.25rem;
+  --xl-table-text: 0.875rem;
+  --xl-table-leading: 1.25rem;
+  --xl-focus-width: 2px;
+  --xl-focus-offset: 2px;
+  /* Above the page and its sticky parts. */
+  --xl-z-overlay: 50;
+}
+
+@media (min-width: 640px) {
+  .compact {
+    --xl-row: 2rem;
+    --xl-control: 1.875rem;
+    --xl-table-text: 0.8125rem;
+    --xl-table-leading: 1.125rem;
+  }
+}
+
+/* The density's sizes as utilities, written through to the variables above so
+   the class on <html> reaches every element. */
+@theme inline {
+  --spacing-xl-row: var(--xl-row);
+  --spacing-xl-control: var(--xl-control);
+  --text-xl-table: var(--xl-table-text);
+  --text-xl-table--line-height: var(--xl-table-leading);
+}
+
+/* Inter 4.1 (SIL Open Font License, the licence beside it), served by the
+   client itself: no page of this product asks a font service for anything.
+   The previous panel named Inter and never shipped it, so most machines drew
+   it in their own system font.
+
+   Cut to the Latin letters Turkish, English and German need, with the
+   features this client uses (kerning, ligatures, Turkish's local forms, and
+   tabular figures among them), from the release's InterVariable.woff2 with
+   pyftsubset (fontTools 4.62.1):
+     python -m fontTools.subset InterVariable-latin.woff2 \
+       --layout-features='kern,liga,calt,ccmp,locl,mark,mkmk,tnum,lnum,pnum,zero,frac,subs,sups,case' \
+       --flavor=woff2 --output-file=InterVariable-latin.woff2 \
+       --unicodes="U+0020-007E,U+00A0-017F,U+02C6-02DC,U+2000-206F,U+20AC,U+20BA,U+2122,U+2190-2199,U+2212,U+2215,U+2248,U+2260-2265,U+2713,U+2717"
+   A screen downloads this 93 KB file, not the 163 KB one before spec 170. */
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/InterVariable-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: var(--color-xl-bg);
+  color: var(--color-xl-navy);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  /* A phone held sideways has its notch on one side (spec 078). */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* A phone's edges (spec 078): the page is drawn under the status bar and the
+   home indicator (`viewport-fit=cover`), and what sits against them keeps
+   what a person reads and touches inside the safe area. Nothing on a screen
+   without a notch. */
+.xl-edge-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.xl-edge-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* The corner bubble (spec 036) is 3.5rem, the same as `size-14` on its
+   button, and it sits 1rem above the safe area, the same as that button's
+   `bottom`. While the bubble is drawn the shell keeps exactly that band
+   empty, so a last row and a last button scroll up above it instead of
+   finishing underneath it. Nothing is added when the bubble is off. */
+.xl-clear-bubble {
+  padding-bottom: calc(3.5rem + 1rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* A figure lines up with the one above it. */
+table,
+dl,
+output {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes xl-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xl-skeleton {
+    animation: none;
+  }
+}

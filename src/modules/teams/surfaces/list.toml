@@ -1,0 +1,70 @@
+# The teams (spec 111): by name, with their lead and how many are on each; a
+# new one made here, and one opened.
+
+surface = "teams.list"
+title = "teams.title.list"
+profile = "full"
+
+[query]
+action = "teams.list"
+key = "teams"
+page_size = 100
+
+[[components]]
+id = "root"
+type = "Card"
+title = "teams.title.list"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "teams.action.create"
+submit = "teams.create"
+submit_label = "teams.action.create"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "create"
+field = "name"
+label = "teams.field.name"
+input = "text"
+example = "teams.example.name"
+checks = ["required"]
+
+[[components]]
+id = "lead"
+type = "Field"
+parent = "create"
+field = "lead"
+label = "teams.field.lead"
+input = "record"
+from = "teams.people"
+show = "email"
+value = "email"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/teams"
+search = true
+row_action = "screen:teams.team"
+
+[[components.columns]]
+field = "name"
+label = "teams.field.name"
+grow = true
+
+[[components.columns]]
+field = "count"
+label = "teams.field.count"
+format = "number"
+
+[[components.columns]]
+field = "active"
+label = "teams.field.active"
+format = "flag"

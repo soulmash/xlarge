@@ -1,0 +1,45 @@
+# Who of an announcement's audience has read it, and who has not (spec
+# 128): its writer's, or a manager's.
+surface = "communication.receipts"
+title = "communication.title.receipts"
+profile = "full"
+about = "id"
+
+[query]
+action = "communication.receipts"
+key = "receipts"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "communication.title.receipts"
+
+[[components]]
+id = "counts"
+type = "Detail"
+parent = "root"
+record = "/receipts"
+rows = [
+  { field = "readCount", label = "communication.field.read_count", format = "number" },
+  { field = "audienceCount", label = "communication.field.audience_count", format = "number" },
+]
+
+[[components]]
+id = "readers"
+type = "Table"
+parent = "root"
+rows = "/receipts/items"
+
+[[components.columns]]
+field = "name"
+label = "communication.field.person"
+grow = true
+
+[[components.columns]]
+field = "email"
+label = "communication.field.email"
+
+[[components.columns]]
+field = "readAt"
+label = "communication.field.read_at"
+format = "datetime"

@@ -1,0 +1,140 @@
+# One machine, three things: the database, the server, and a folder for files.
+#
+# This is the whole self-hosting story. `docker compose up -d` and a workspace
+# can be created; no bucket, no queue, no cache, nothing to operate that is not
+# on this page. The community edition promises that, so it has to be true here.
+#
+# Two credentials, and the root one is used only while the database starts:
+# `secrets/namespace.surql` defines the namespace user the server signs in as,
+# and `secrets/db_password` is that user's password. The root password in `.env`
+# never reaches the server container. `deploy/README.md` says how to make the
+# three files, and why they are files and not environment variables.
+
+name: xlarge
+
+services:
+  database:
+    # The published tags carry a `v`; `surrealdb/surrealdb:3.3.5` does not exist
+    # and the first command in the guide fails on it. The digest is the image
+    # Docker Hub published for v3.3.5.
+    image: surrealdb/surrealdb:v3.3.5@sha256:3db515b88e79737aa828c05fbf1515748004ba57495ff89a013851cc3f1ad4b9
+    # Imported every time the database starts, so it is idempotent: it
+    # defines (or overwrites) the namespace user the server uses, from a file
+    # the operator controls. This is the root user's only long-term job.
+    # The store is under HOME: the volume below carries the image nonroot
+    # home, so no account name is written in this file.
+    entrypoint:
+      - /surreal
+      - start
+      - --bind
+      - 0.0.0.0:8000
+      - --import-file
+      - /run/secrets/namespace.surql
+      - surrealkv:///home/nonroot/xlarge.db
+    # The first root user, from the environment rather than the command line:
+    # a command line is in the machine process list for every user to read.
+    # Read only when the volume is empty, and inert after that (SurrealDB
+    # 3.3.0, measured); changing it later changes nothing inside the database.
+    # SurrealDB reads the root password from SURREAL_PASS and has no _FILE
+    # variant. This is the one credential left in a container environment; the
+    # server below never sees it.
+    environment:
+      SURREAL_USER: root
+      SURREAL_PASS: ${XLARGE_DB_PASSWORD:?set XLARGE_DB_PASSWORD in .env}
+    secrets:
+      - source: namespace_surql
+        target: namespace.surql
+    volumes:
+      # The database runs as `nonroot`; mounting its home tree keeps the owner,
+      # so a fresh volume is writable by that user.
+      - database:/home
+    restart: unless-stopped
+    # Time to close before the SIGKILL that can lose a commit in surrealkv 0.21 (its issue 428; rule 16).
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "/surreal", "is-ready", "--endpoint", "http://localhost:8000"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    # The hardening the harbor installer writes. The
+    # database needs no capability and no writable root, only its volume and
+    # /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 1g
+    cpu_shares: 1024
+    pids_limit: 512
+
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      XLARGE_DB: ws://database:8000
+      XLARGE_NS: yerly
+      # The namespace user the database imports from namespace.surql at start.
+      # Root is not in this container: its password is not in its environment
+      # and no root credential is mounted here.
+      XLARGE_DB_USER: xlarge
+      XLARGE_DB_PASS_FILE: /run/secrets/db_password
+      XLARGE_DB_LEVEL: namespace
+      XLARGE_FILES: /srv/xlarge/files
+      # `-` and not `:-`: an XLARGE_TENANT set empty in .env stays empty, which
+      # is how a server for many workspaces (XLARGE_DOMAIN) says it has no one.
+      XLARGE_TENANT: ${XLARGE_TENANT-acme}
+      # Only behind a proxy: the header it writes the caller address into,
+      # and the one proxy whose word the door trusts.
+      XLARGE_CLIENT_ADDRESS_HEADER: ${XLARGE_CLIENT_ADDRESS_HEADER:-}
+      XLARGE_TRUSTED_PROXY: ${XLARGE_TRUSTED_PROXY:-}
+      # Many workspaces instead of one, and the demo sandboxes (ADR 0026).
+      # Setting the domain means setting XLARGE_TENANT= empty in .env.
+      XLARGE_DOMAIN: ${XLARGE_DOMAIN:-}
+      XLARGE_SANDBOXES: ${XLARGE_SANDBOXES:-}
+      # Sign-in codes and invitations by e-mail, through your own mail server.
+      # The URL carries the mail password, so it is a file (S-05): an empty
+      # file means no mail, which is what a stack without an account gets.
+      XLARGE_SMTP_URL_FILE: /run/secrets/smtp_url
+      XLARGE_MAIL_FROM: ${XLARGE_MAIL_FROM:-}
+      XLARGE_PUBLIC_URL: ${XLARGE_PUBLIC_URL:-}
+      # Say less in the log than development does.
+      RUST_LOG: ${RUST_LOG:-info}
+    secrets:
+      - db_password
+      - smtp_url
+    volumes:
+      - files:/srv/xlarge/files
+    # Plain HTTP only on this machine loopback. A LAN or a forwarded port
+    # needs a proxy that holds the certificate (deploy/README.md); publishing
+    # on 0.0.0.0 would put sign-in codes and bearer tokens in clear text on
+    # every interface.
+    ports:
+      - "127.0.0.1:${XLARGE_PORT:-3001}:3001"
+    restart: unless-stopped
+    # The server writes only its files volume and /tmp. The container root
+    # filesystem stays read-only.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 1280m
+    cpu_shares: 1024
+    pids_limit: 512
+
+secrets:
+  db_password:
+    file: ./secrets/db_password
+  smtp_url:
+    file: ./secrets/smtp_url
+  namespace_surql:
+    file: ./secrets/namespace.surql
+
+volumes:
+  database:
+  files:

@@ -1,0 +1,40 @@
+# Legacy inspection PDFs waiting for an owner-supplied purpose and finite
+# retention. Nothing here deletes a record: a row opens its review form.
+
+surface = "inspection.retention"
+title = "inspection.title.retention"
+profile = "full"
+
+[query]
+action = "inspection.retention_queue"
+key = "queue"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "inspection.title.retention"
+
+[[components]]
+id = "queue"
+type = "Table"
+parent = "root"
+rows = "/queue"
+row_action = "screen:inspection.retention_one"
+
+[[components.columns]]
+field = "number"
+label = "inspection.field.number"
+
+[[components.columns]]
+field = "partner_name"
+label = "inspection.field.partner"
+grow = true
+
+[[components.columns]]
+field = "inspector_name"
+label = "inspection.field.inspector"
+
+[[components.columns]]
+field = "issued_at"
+label = "inspection.field.issued_at"
+format = "datetime"

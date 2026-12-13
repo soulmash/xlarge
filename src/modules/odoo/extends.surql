@@ -1,0 +1,4 @@
+-- What this module adds to another module's tables.
+--
+-- Empty on purpose. A brought invoice's flag, when it arrives, belongs to
+-- the invoice module: that module owns the posting rule.

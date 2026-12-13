@@ -1,0 +1,75 @@
+# The receivables aging (spec 026): one row per customer and currency, what is
+# open by how long past due — not yet due, 1–30, 31–60, 61–90 and over 90 days —
+# the total, which is the sum of those, and the customer's credit in a column
+# of its own (docs/invariants.md 373, 376, 377).
+
+surface = "invoice.aging"
+title = "invoice.title.aging"
+profile = "full"
+
+[query]
+action = "invoice.aging"
+key = "aging"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.aging"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/aging"
+
+[[components.columns]]
+field = "customer_name"
+label = "invoice.field.customer"
+grow = true
+
+[[components.columns]]
+field = "currency"
+label = "invoice.field.currency"
+
+[[components.columns]]
+field = "not_due"
+label = "invoice.field.not_due"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "days_1_30"
+label = "invoice.field.days_1_30"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "days_31_60"
+label = "invoice.field.days_31_60"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "days_61_90"
+label = "invoice.field.days_61_90"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "over_90"
+label = "invoice.field.over_90"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "total"
+label = "invoice.field.total_open"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "credit"
+label = "invoice.field.credit"
+format = "money"
+currency_field = "currency"

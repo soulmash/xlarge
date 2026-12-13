@@ -1,0 +1,8 @@
+# Die eigenen Wörter der Imkerei (siehe en.toml).
+
+"shell.group.apiary" = "Imkerei"
+"shell.tour.hive" = "Hier sind Ihre Bienenstöcke: Die Waage jedes Stocks sendet sein Gewicht von selbst."
+"workspace.kind.apiary" = "Imkerei"
+"demo.action.open.apiary" = "Meine Imkerei öffnen"
+"workspace.bundle.beekeeping" = "Imkerei-Paket"
+"workspace.bundle_about.beekeeping" = "Die Bienenstöcke, die Gewichte ihrer Waagen und die Partner, die den Honig kaufen."

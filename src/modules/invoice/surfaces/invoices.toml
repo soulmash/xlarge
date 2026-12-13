@@ -1,0 +1,171 @@
+# Invoices (spec 020), newest first, found by number or customer and narrowed
+# by state; a new one by hand, or a draft from a confirmed sales order — its
+# own screen opens next either way.
+
+surface = "invoice.invoices"
+title = "invoice.title.invoices"
+profile = "full"
+
+[query]
+action = "invoice.invoices"
+key = "invoices"
+page_size = 50
+
+# A YerlyBot open may set this filter. The id is bound on the server's open
+# path. The menu opens the list about nothing. A posted partner id is not
+# this field (spec 150).
+[[open]]
+field = "partner"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.invoices"
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "invoice.action.new"
+submit = "invoice.create"
+submit_label = "invoice.action.new"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "new"
+field = "partner"
+label = "invoice.field.customer"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "payment_days"
+type = "Field"
+parent = "new"
+field = "paymentDays"
+label = "invoice.field.payment_days"
+input = "number"
+example = "30"
+
+[[components]]
+id = "from_order"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "package"
+title = "invoice.action.from_order"
+submit = "invoice.from_order"
+submit_label = "invoice.action.from_order"
+
+[[components]]
+id = "order"
+type = "Field"
+parent = "from_order"
+field = "salesOrder"
+label = "invoice.field.order"
+input = "record"
+from = "invoice.orders_to_invoice"
+show = "label"
+value = "id"
+checks = ["required"]
+
+# From a chosen day, one stored declaration tag becomes another (spec 196).
+[[components]]
+id = "rewrite_tax_tags"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "file-text"
+title = "invoice.action.rewrite_tax_tags"
+submit = "invoice.rewrite_tax_tags"
+submit_label = "invoice.action.rewrite_tax_tags"
+
+[[components]]
+id = "tag_from"
+type = "Field"
+parent = "rewrite_tax_tags"
+field = "fromOn"
+label = "invoice.field.tag_from"
+input = "date"
+example = "2026-01-01"
+checks = ["required"]
+
+[[components]]
+id = "old_tag"
+type = "Field"
+parent = "rewrite_tax_tags"
+field = "oldTag"
+label = "invoice.field.old_tag"
+input = "text"
+example = "invoice.example.old_tag"
+checks = ["required"]
+
+[[components]]
+id = "new_tag"
+type = "Field"
+parent = "rewrite_tax_tags"
+field = "newTag"
+label = "invoice.field.new_tag"
+input = "text"
+example = "invoice.example.new_tag"
+checks = ["required"]
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "invoice.action.filter"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "invoice.field.state"
+input = "choice"
+options = ["all", "draft", "issued", "cancelled"]
+option_prefix = "invoice.state."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/invoices"
+search = true
+row_action = "screen:invoice.invoice"
+
+[[components.columns]]
+field = "number"
+label = "invoice.field.number"
+short = true
+
+[[components.columns]]
+field = "customer_name"
+label = "invoice.field.customer"
+grow = true
+
+[[components.columns]]
+field = "profile"
+label = "invoice.field.profile"
+enum_prefix = "invoice.profile."
+short = true
+
+[[components.columns]]
+field = "due_on"
+label = "invoice.field.due_on"
+format = "date"
+short = true
+
+[[components.columns]]
+field = "state"
+label = "invoice.field.state"
+enum_prefix = "invoice.state."
+short = true

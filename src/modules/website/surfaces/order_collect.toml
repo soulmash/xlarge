@@ -1,0 +1,28 @@
+# The pickup a product page chose for this order (spec 179, gap B21).
+# Hung on the order's delivery slot. Nothing here is a payment.
+
+surface = "website.order_collect"
+title = "website.collect.title"
+fills = "sales.order#delivery"
+
+[[reads]]
+action = "website.order_collect"
+key = "collect"
+about = "order"
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+when = "/collect/chosen"
+
+[[components]]
+id = "point"
+type = "Detail"
+parent = "root"
+record = "/collect/point"
+rows = [
+  { field = "name", label = "website.collect.point" },
+  { field = "city", label = "website.collect.city" },
+  { field = "address", label = "website.collect.address" },
+]

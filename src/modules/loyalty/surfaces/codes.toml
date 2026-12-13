@@ -1,0 +1,107 @@
+# Codes a customer presents on a quote, an order or at the till.
+
+surface = "loyalty.codes"
+title = "loyalty.title.codes"
+profile = "full"
+
+[query]
+action = "loyalty.codes"
+key = "codes"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "loyalty.title.codes"
+
+[[components]]
+id = "issue"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "loyalty.action.issue_code"
+submit = "loyalty.issue_code"
+submit_label = "loyalty.action.issue_code"
+after = "screen:loyalty.codes"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "issue"
+field = "code"
+label = "loyalty.field.code"
+input = "text"
+example = "loyalty.example.discount_code"
+checks = ["required"]
+
+[[components]]
+id = "program"
+type = "Field"
+parent = "issue"
+field = "program"
+label = "loyalty.field.program"
+input = "record"
+from = "loyalty.programs"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "issue"
+field = "partner"
+label = "loyalty.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "percent"
+type = "Field"
+parent = "issue"
+field = "percent"
+label = "loyalty.field.percent"
+input = "decimal"
+example = "10"
+
+[[components]]
+id = "single_use"
+type = "Field"
+parent = "issue"
+field = "singleUse"
+label = "loyalty.field.single_use"
+input = "flag"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/codes"
+search = true
+
+[[components.columns]]
+field = "code"
+label = "loyalty.field.code"
+
+[[components.columns]]
+field = "program_name"
+label = "loyalty.field.program"
+grow = true
+
+[[components.columns]]
+field = "percent"
+label = "loyalty.field.percent"
+format = "decimal"
+
+[[components.columns]]
+field = "single_use"
+label = "loyalty.field.single_use"
+format = "flag"
+
+[[components.columns]]
+field = "used_on"
+label = "loyalty.field.used_on"
+format = "datetime"

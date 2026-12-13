@@ -1,0 +1,138 @@
+# The approval tiers (spec 009): from which amount each gated subject asks for
+# somebody's yes, and who decides, in order. The owner and the managers see
+# them; the owner adds, changes and removes them, and nobody else is sent the
+# form or a row to change.
+
+surface = "approvals.tiers"
+title = "approvals.title.tiers"
+profile = "full"
+
+[query]
+action = "approvals.policies"
+key = "tiers"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "approvals.title.tiers"
+
+# A new tier. The subject is one of what this workspace can gate; the steps
+# are one box each, because a form has no box that holds a list.
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "approvals.title.tier_form"
+submit = "approvals.add_policy"
+submit_label = "approvals.action.add_tier"
+after = "screen:approvals.tiers"
+
+[[components]]
+id = "subject"
+type = "Field"
+parent = "add"
+field = "subject"
+label = "approvals.field.subject"
+input = "record"
+from = "approvals.subjects"
+show = "subject"
+value = "subject"
+option_prefix = "approvals.subject."
+checks = ["required"]
+
+[[components]]
+id = "from_amount"
+type = "Field"
+parent = "add"
+field = "from_amount"
+label = "approvals.field.from_amount"
+input = "money"
+example = "5000"
+
+[[components]]
+id = "first_step"
+type = "Field"
+parent = "add"
+field = "first_step"
+label = "approvals.field.first_step"
+input = "choice"
+options = ["manager", "owner", "operator", "accountant"]
+option_prefix = "approvals.step."
+default = "manager"
+checks = ["required"]
+
+# Or the first step's role answered by a rule table, asked with the amount
+# (spec 134): a discount's approver by how large it is.
+[[components]]
+id = "first_step_from"
+type = "Field"
+parent = "add"
+field = "first_step_from"
+label = "approvals.field.first_step_from"
+input = "record"
+from = "rules.tables"
+show = "name"
+value = "key"
+
+[[components]]
+id = "second_step"
+type = "Field"
+parent = "add"
+field = "second_step"
+label = "approvals.field.second_step"
+input = "choice"
+options = ["none", "owner", "manager", "operator", "accountant"]
+option_prefix = "approvals.step."
+default = "none"
+
+[[components]]
+id = "third_step"
+type = "Field"
+parent = "add"
+field = "third_step"
+label = "approvals.field.third_step"
+input = "choice"
+options = ["none", "owner", "manager", "operator", "accountant"]
+option_prefix = "approvals.step."
+default = "none"
+
+[[components]]
+id = "one_person_may_repeat"
+type = "Field"
+parent = "add"
+field = "one_person_may_repeat"
+label = "approvals.field.one_person_may_repeat"
+input = "flag"
+default = false
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/tiers"
+row_action = "screen:approvals.tier"
+
+[[components.columns]]
+field = "subject"
+label = "approvals.field.subject"
+enum_prefix = "approvals.subject."
+
+[[components.columns]]
+field = "from_amount"
+label = "approvals.field.from_amount"
+format = "money"
+
+[[components.columns]]
+field = "steps"
+label = "approvals.field.steps"
+format = "list"
+enum_prefix = "approvals.step."
+grow = true
+
+[[components.columns]]
+field = "one_person_may_repeat"
+label = "approvals.field.one_person_may_repeat"
+format = "flag"

@@ -1,0 +1,65 @@
+# Quality on the management overview (spec 038): the nonconformities and the
+# complaints still open, now; and those opened in the period, against the
+# period before.
+
+surface = "quality.overview_card"
+title = "quality.title.overview"
+fills = "shell.overview#figures"
+order = 30
+
+[[reads]]
+action = "quality.overview"
+key = "quality_overview"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "quality.title.overview"
+
+[[components]]
+id = "open_nonconformities"
+type = "Metric"
+parent = "root"
+label = "quality.metric.open_nonconformities"
+value = "/quality_overview/openNonconformities"
+format = "number"
+hint = "overview.now"
+icon = "shield-check"
+accent = "purple"
+
+[[components]]
+id = "open_complaints"
+type = "Metric"
+parent = "root"
+label = "quality.metric.open_complaints"
+value = "/quality_overview/openComplaints"
+format = "number"
+hint = "overview.now"
+icon = "message-circle"
+accent = "rose"
+
+[[components]]
+id = "nonconformities"
+type = "Metric"
+parent = "root"
+label = "quality.metric.nonconformities_opened"
+value = "/quality_overview/nonconformities"
+change = "/quality_overview/nonconformitiesChange"
+better = "down"
+format = "number"
+hint = "overview.in_period"
+icon = "shield-check"
+accent = "purple"
+
+[[components]]
+id = "complaints"
+type = "Metric"
+parent = "root"
+label = "quality.metric.complaints_opened"
+value = "/quality_overview/complaints"
+change = "/quality_overview/complaintsChange"
+better = "down"
+format = "number"
+hint = "overview.in_period"
+icon = "message-circle"
+accent = "rose"

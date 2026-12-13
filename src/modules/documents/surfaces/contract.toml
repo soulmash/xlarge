@@ -1,0 +1,143 @@
+# One contract (spec 021): its terms, corrected by clicking until it is
+# terminated — past the draft, the terms before each change are kept in its
+# trail below — and the steps of its life: in force, expired, renewed,
+# terminated. A draft may be thrown away.
+
+surface = "documents.contract"
+title = "documents.title.contract"
+profile = "full"
+about = "id"
+
+[query]
+action = "documents.contract"
+key = "contract"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.contract"
+heading = "/contract/title"
+subtitle = "/contract/number"
+
+[[components]]
+id = "activate"
+type = "Button"
+parent = "root"
+label = "documents.action.activate_contract"
+variant = "primary"
+action = "documents.activate_contract"
+version = "/contract/version"
+when = "/contract/draft"
+after = "screen:documents.contract"
+icon = "check"
+
+[[components]]
+id = "expire"
+type = "Button"
+parent = "root"
+label = "documents.action.expire_contract"
+action = "documents.expire_contract"
+version = "/contract/version"
+when = "/contract/active"
+after = "screen:documents.contract"
+icon = "history"
+
+[[components]]
+id = "renew"
+type = "Button"
+parent = "root"
+label = "documents.action.renew_contract"
+variant = "primary"
+action = "documents.renew_contract"
+version = "/contract/version"
+when = "/contract/expired"
+after = "screen:documents.contract"
+icon = "check"
+
+[[components]]
+id = "terminate"
+type = "Button"
+parent = "root"
+label = "documents.action.terminate_contract"
+action = "documents.terminate_contract"
+version = "/contract/version"
+when = "/contract/active"
+after = "screen:documents.contract"
+icon = "ban"
+
+[[components]]
+id = "delete"
+type = "Button"
+parent = "root"
+label = "documents.action.delete_contract"
+action = "documents.delete_contract"
+version = "/contract/version"
+when = "/contract/draft"
+after = "screen:documents.contracts"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/contract"
+update = "documents.update_contract"
+when = "/contract/open"
+rows = [
+  { field = "state", label = "documents.field.state", enum_prefix = "documents.contract_state." },
+  { field = "title", label = "documents.field.title", edit = { input = "text", example = "documents.example.contract_title" } },
+  { field = "partner_name", label = "documents.field.counterparty", edit = { input = "record", field = "partner", from = "partners.list", show = "name", value = "id" } },
+  { field = "kind", label = "documents.field.kind", enum_prefix = "documents.contract_kind.", edit = { input = "choice", options = ["customer", "supplier", "other"], option_prefix = "documents.contract_kind." } },
+  { field = "starts_on", label = "documents.field.starts_on", format = "date", edit = { input = "date", field = "startsOn", example = "2026-01-01" } },
+  { field = "ends_on", label = "documents.field.ends_on", format = "date", edit = { input = "date", field = "endsOn", example = "2027-12-31" } },
+  { field = "value", label = "documents.field.value", format = "decimal", edit = { input = "decimal", example = "120000" } },
+  { field = "currency", label = "documents.field.currency", edit = { input = "record", from = "currency.list", show = "code", value = "code" } },
+  { field = "renewal", label = "documents.field.renewal", enum_prefix = "documents.renewal.", edit = { input = "choice", options = ["none", "automatic", "notice"], option_prefix = "documents.renewal." } },
+  { field = "document_number", label = "documents.field.wording", edit = { input = "record", field = "document", from = "documents.documents", show = "number", value = "id" } },
+  { field = "note", label = "documents.field.note", edit = { input = "note", example = "documents.example.note" } },
+]
+
+[[components]]
+id = "as_closed"
+type = "Detail"
+parent = "root"
+record = "/contract"
+unless = "/contract/open"
+rows = [
+  { field = "state", label = "documents.field.state", enum_prefix = "documents.contract_state." },
+  { field = "partner_name", label = "documents.field.counterparty" },
+  { field = "starts_on", label = "documents.field.starts_on", format = "date" },
+  { field = "ends_on", label = "documents.field.ends_on", format = "date" },
+  { field = "value", label = "documents.field.value", format = "decimal" },
+  { field = "currency", label = "documents.field.currency" },
+]
+
+[[components]]
+id = "amendments"
+type = "Table"
+parent = "root"
+rows = "/contract/amendments"
+
+[[components.columns]]
+field = "replaced_at"
+label = "documents.field.replaced_at"
+format = "datetime"
+
+[[components.columns]]
+field = "title"
+label = "documents.field.title"
+grow = true
+
+[[components.columns]]
+field = "partner_name"
+label = "documents.field.counterparty"
+
+[[components.columns]]
+field = "ends_on"
+label = "documents.field.ends_on"
+format = "date"
+
+[[components.columns]]
+field = "value"
+label = "documents.field.value"
+format = "decimal"

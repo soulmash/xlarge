@@ -1,0 +1,35 @@
+# Deciding one step. The decider is the session, never a field: nobody can
+# decide in somebody else's name.
+
+surface = "approvals.decide_form"
+title = "approvals.title.decide"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "approvals.decide"
+submit_label = "approvals.action.decide"
+after = "screen:approvals.waiting"
+
+[[components]]
+id = "step"
+type = "Field"
+parent = "root"
+field = "step"
+label = "approvals.field.step"
+input = "record"
+from = "approvals.inbox"
+show = "requestedBy"
+value = "id"
+
+[[components]]
+id = "decision"
+type = "Field"
+parent = "root"
+field = "decision"
+label = "approvals.field.decision"
+input = "choice"
+options = ["approved", "rejected"]
+option_prefix = "approvals.decision."
+default = "approved"

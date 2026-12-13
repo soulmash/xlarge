@@ -1,0 +1,47 @@
+# The language registry (spec 210): every language this build knows, and the
+# one place a language is named. `i18n.rs` builds `LANGUAGES` from it, the
+# server picks a reader's language with it (`i18n::negotiate`), a word missing
+# in one language is looked up along its `parent` chain, and
+# `GET /api/v1/languages` publishes it.
+#
+# Each `[[language]]`:
+#   tag       BCP 47, in its usual case: `pt-BR`, `zh-Hant`, `sr-Latn`.
+#   endonym   the language's name in itself, as a picker shows it.
+#   direction `ltr` or `rtl`.
+#   plurals   the CLDR plural categories its cardinal numbers use; `other`
+#             is always one of them.
+#   parent    the tag a missing word comes from next. Absent: `en`, where
+#             every chain ends.
+#   status    `shipped` (complete and reviewed) or `beta`.
+#
+# A malformed entry, a tag written twice or a parent the file does not name
+# stops the build (`build.rs`). Adding a language as `shipped` is a
+# person's decision, not an agent's: three ship today (spec 210, Out of scope).
+
+# The order a message written in every shipped language puts them in
+# (`i18n::in_every_language`): a mail that does not know who reads it starts
+# with Turkish. Every shipped tag, once.
+in_every_language = ["tr", "en", "de"]
+
+[[language]]
+tag = "en"
+endonym = "English"
+direction = "ltr"
+plurals = ["one", "other"]
+status = "shipped"
+
+# turkish-on-purpose: an endonym is the language's name in itself; a picker
+# shows Turkish readers their language under the name they know.
+[[language]]
+tag = "tr"
+endonym = "Türkçe"
+direction = "ltr"
+plurals = ["one", "other"]
+status = "shipped"
+
+[[language]]
+tag = "de"
+endonym = "Deutsch"
+direction = "ltr"
+plurals = ["one", "other"]
+status = "shipped"

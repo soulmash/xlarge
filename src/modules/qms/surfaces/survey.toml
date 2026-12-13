@@ -1,0 +1,67 @@
+# One satisfaction survey (spec 102) and the answers recorded for it.
+surface = "qms.survey"
+title = "qms.title.survey"
+profile = "full"
+about = "id"
+
+[query]
+action = "qms.survey"
+key = "survey"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.survey"
+heading = "/survey/title"
+
+[[components]]
+id = "answer"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.answer_survey"
+submit = "qms.answer_survey"
+submit_label = "qms.action.answer_survey"
+
+[[components]]
+id = "score"
+type = "Field"
+parent = "answer"
+field = "score"
+label = "qms.field.score"
+input = "number"
+example = "4"
+checks = ["required"]
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "answer"
+field = "note"
+label = "qms.field.note"
+input = "note"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/survey"
+rows = [
+  { field = "askedOn", label = "qms.field.asked_on", format = "date" },
+]
+
+[[components]]
+id = "answers"
+type = "Table"
+parent = "root"
+rows = "/survey/answers"
+
+[[components.columns]]
+field = "score"
+label = "qms.field.score"
+
+[[components.columns]]
+field = "note"
+label = "qms.field.note"
+grow = true

@@ -1,0 +1,64 @@
+[package]
+name = "xlarge-module-stock"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[dependencies]
+# A number a module stores is a decimal, never a float
+# (docs/module-contract.md rule 13). Declared even before the first one, so
+# that reaching for a float is a decision rather than the path of least
+# resistance.
+# A lot has a production date and an expiry date, and a move has a moment.
+chrono = { workspace = true }
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# `spawn_blocking` takes a day's arithmetic off the async workers.
+tokio = { workspace = true }
+# A module writes SurrealQL; pretending otherwise would be a fiction. The
+# platform owns the connection, the module owns its own statements.
+surrealdb = { workspace = true }
+xlarge-platform = { workspace = true }
+# For `xlarge_module_products::published` and nothing else: a move names a
+# product by the SKU a person typed, and which product that SKU means is
+# products' question to answer (contract rule 10). The compiler holds the
+# signature, so a change on products' side breaks this build, not a rule.
+xlarge-module-products = { path = "../products" }
+# For `xlarge_module_sales::published` and nothing else: a reservation and a
+# delivery note are against a sales order's lines, and what those lines are is
+# sales' to answer (spec 015).
+xlarge-module-sales = { path = "../sales" }
+# The file's UUID is the note's id read as the 128 bits it is (spec 163).
+ulid = { workspace = true }
+# For `xlarge_module_invoice::published` and nothing else: the file's seller
+# is the fiscal identity that is stored, and its number starts with that
+# identity's three letters (spec 163). A field nobody has set stays empty.
+xlarge-module-invoice = { path = "../invoice" }
+# For `xlarge_module_partners::published` and nothing else: a warehouse's
+# address is a partner, and whether that partner exists is partners' to answer.
+xlarge-module-partners = { path = "../partners" }
+
+[dev-dependencies]
+# Eight writers at once on one product (spec 079's write-skew test).
+futures = { workspace = true }
+# A product is counted in a unit, so the tests that make one need uom too — in
+# the test build only: stock calls no uom code.
+xlarge-module-uom = { path = "../uom" }
+# A sales order needs its customer, VAT rates, currency and the panels a line
+# may offer (spec 015's tests).
+xlarge-module-tax = { path = "../tax" }
+xlarge-module-currency = { path = "../currency" }
+xlarge-catalog = { workspace = true }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

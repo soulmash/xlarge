@@ -1,0 +1,471 @@
+# One vehicle (spec 114): its card, changed in place; taken for service and
+# back, retired; its driver, with who drove it before; and its logbook of
+# fuel, maintenance and inspections, newest first.
+
+surface = "vehicles.vehicle"
+title = "vehicles.title.vehicle"
+profile = "full"
+about = "id"
+
+[query]
+action = "vehicles.get"
+key = "vehicle"
+
+# Lease, insurance, MTV and HGS contracts (spec 178).
+[[reads]]
+action = "vehicles.contracts"
+key = "contracts"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "vehicles.title.vehicle"
+heading = "/vehicle/plate"
+subtitle = "/vehicle/model"
+state = "/vehicle/standing"
+enum_prefix = "vehicles.state."
+tones = { active = "success", in_service = "warning", retired = "neutral", due = "warning", overdue = "danger" }
+
+[[components]]
+id = "log"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "vehicles.action.add_log"
+submit = "vehicles.add_log"
+submit_label = "vehicles.action.add_log"
+version = "/vehicle/version"
+when = "/vehicle/live"
+after = "screen:vehicles.vehicle"
+
+[[components]]
+id = "log_kind"
+type = "Field"
+parent = "log"
+field = "kind"
+label = "vehicles.field.kind"
+input = "choice"
+options = ["fuel", "maintenance", "inspection"]
+option_prefix = "vehicles.kind."
+default = "fuel"
+checks = ["required"]
+
+[[components]]
+id = "log_day"
+type = "Field"
+parent = "log"
+field = "day"
+label = "vehicles.field.day"
+input = "date"
+example = "2026-10-03"
+
+[[components]]
+id = "log_odometer"
+type = "Field"
+parent = "log"
+field = "odometer"
+label = "vehicles.field.odometer"
+input = "number"
+example = "48650"
+checks = ["required"]
+
+[[components]]
+id = "log_litres"
+type = "Field"
+parent = "log"
+field = "litres"
+label = "vehicles.field.litres"
+input = "decimal"
+example = "42.5"
+
+[[components]]
+id = "log_amount"
+type = "Field"
+parent = "log"
+field = "amount"
+label = "vehicles.field.amount"
+input = "decimal"
+example = "1950"
+
+[[components]]
+id = "log_next"
+type = "Field"
+parent = "log"
+field = "nextDue"
+label = "vehicles.field.next_due"
+input = "date"
+example = "2027-10-03"
+
+[[components]]
+id = "log_service"
+type = "Field"
+parent = "log"
+field = "serviceTypeCode"
+label = "vehicles.field.service_type"
+input = "text"
+example = "vehicles.example.service_code"
+
+[[components]]
+id = "log_note"
+type = "Field"
+parent = "log"
+field = "note"
+label = "vehicles.field.note"
+input = "text"
+example = "vehicles.example.log_note"
+
+[[components]]
+id = "driver"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "vehicles.action.set_driver"
+submit = "vehicles.set_driver"
+submit_label = "vehicles.action.set_driver"
+version = "/vehicle/version"
+when = "/vehicle/live"
+after = "screen:vehicles.vehicle"
+
+[[components]]
+id = "driver_employee"
+type = "Field"
+parent = "driver"
+field = "employee"
+label = "vehicles.field.driver"
+input = "record"
+from = "employees.directory"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "driver_day"
+type = "Field"
+parent = "driver"
+field = "day"
+label = "vehicles.field.from_day"
+input = "date"
+example = "2026-10-01"
+
+[[components]]
+id = "clear"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-x"
+title = "vehicles.action.clear_driver"
+submit = "vehicles.clear_driver"
+submit_label = "vehicles.action.clear_driver"
+version = "/vehicle/version"
+when = "/vehicle/driven"
+after = "screen:vehicles.vehicle"
+
+[[components]]
+id = "clear_day"
+type = "Field"
+parent = "clear"
+field = "day"
+label = "vehicles.field.until_day"
+input = "date"
+example = "2026-10-31"
+
+[[components]]
+id = "to_service"
+type = "Button"
+parent = "root"
+label = "vehicles.action.to_service"
+action = "vehicles.to_service"
+version = "/vehicle/version"
+when = "/vehicle/active"
+after = "screen:vehicles.vehicle"
+icon = "wrench"
+
+[[components]]
+id = "back"
+type = "Button"
+parent = "root"
+label = "vehicles.action.back"
+action = "vehicles.back"
+version = "/vehicle/version"
+when = "/vehicle/inService"
+after = "screen:vehicles.vehicle"
+icon = "check"
+
+[[components]]
+id = "retire"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "package-minus"
+title = "vehicles.action.retire"
+submit = "vehicles.retire"
+submit_label = "vehicles.action.retire"
+version = "/vehicle/version"
+when = "/vehicle/live"
+after = "screen:vehicles.vehicle"
+
+[[components]]
+id = "retire_day"
+type = "Field"
+parent = "retire"
+field = "day"
+label = "vehicles.field.retired_on"
+input = "date"
+example = "2026-10-31"
+
+[[components]]
+id = "add_contract"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "file-text"
+title = "vehicles.action.add_contract"
+submit = "vehicles.add_contract"
+submit_label = "vehicles.action.add_contract"
+version = "/vehicle/version"
+after = "screen:vehicles.vehicle"
+
+[[components]]
+id = "contract_kind"
+type = "Field"
+parent = "add_contract"
+field = "kind"
+label = "vehicles.field.contract_kind"
+input = "choice"
+options = ["lease", "traffic_insurance", "kasko", "mtv", "hgs"]
+option_prefix = "vehicles.contract_kind."
+checks = ["required"]
+
+[[components]]
+id = "contract_provider"
+type = "Field"
+parent = "add_contract"
+field = "provider"
+label = "vehicles.field.provider"
+input = "text"
+example = "vehicles.example.provider"
+checks = ["required"]
+
+[[components]]
+id = "contract_reference"
+type = "Field"
+parent = "add_contract"
+field = "reference"
+label = "vehicles.field.reference"
+input = "text"
+
+[[components]]
+id = "contract_start"
+type = "Field"
+parent = "add_contract"
+field = "startDay"
+label = "vehicles.field.start_day"
+input = "date"
+example = "2026-01-01"
+checks = ["required"]
+
+[[components]]
+id = "contract_end"
+type = "Field"
+parent = "add_contract"
+field = "endDay"
+label = "vehicles.field.end_day"
+input = "date"
+example = "2027-01-01"
+checks = ["required"]
+
+[[components]]
+id = "contract_amount"
+type = "Field"
+parent = "add_contract"
+field = "amount"
+label = "vehicles.field.contract_amount"
+input = "decimal"
+example = "24000"
+
+[[components]]
+id = "contract_note"
+type = "Field"
+parent = "add_contract"
+field = "note"
+label = "vehicles.field.note"
+input = "note"
+
+[[components]]
+id = "contracts_card"
+type = "Card"
+parent = "root"
+title = "vehicles.title.contracts"
+
+[[components]]
+id = "contracts"
+type = "Table"
+parent = "contracts_card"
+rows = "/contracts"
+
+[[components.columns]]
+field = "kind"
+label = "vehicles.field.contract_kind"
+enum_prefix = "vehicles.contract_kind."
+width = "10rem"
+
+[[components.columns]]
+field = "provider"
+label = "vehicles.field.provider"
+grow = true
+
+[[components.columns]]
+field = "end_day"
+label = "vehicles.field.end_day"
+format = "date"
+
+[[components.columns]]
+field = "amount"
+label = "vehicles.field.contract_amount"
+format = "decimal"
+
+[[components.columns]]
+field = "standing"
+label = "vehicles.field.standing"
+enum_prefix = "vehicles.contract_state."
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/vehicle"
+update = "vehicles.update"
+when = "/vehicle/live"
+rows = [
+  { field = "make", label = "vehicles.field.make", edit = { input = "text", checks = ["required"], example = "vehicles.example.make" } },
+  { field = "model", label = "vehicles.field.model", edit = { input = "text", checks = ["required"], example = "vehicles.example.model" } },
+  { field = "year", label = "vehicles.field.year", edit = { input = "number", checks = ["required"], example = "2022" } },
+  { field = "chassis", label = "vehicles.field.chassis", edit = { input = "text", example = "WVWZZZ3CZWE123456" } },
+  { field = "fuel", label = "vehicles.field.fuel", enum_prefix = "vehicles.fuel.", edit = { input = "choice", options = ["diesel", "gasoline", "full_hybrid", "plug_in_hybrid_diesel", "plug_in_hybrid_gasoline", "cng", "lpg", "hydrogen", "electric"], option_prefix = "vehicles.fuel." } },
+  { field = "transmission", label = "vehicles.field.transmission", enum_prefix = "vehicles.transmission.", edit = { input = "choice", options = ["manual", "automatic"], option_prefix = "vehicles.transmission." } },
+  { field = "seats", label = "vehicles.field.seats", format = "number", edit = { input = "number", example = "5" } },
+  { field = "doors", label = "vehicles.field.doors", format = "number", edit = { input = "number", example = "5" } },
+  { field = "colour", label = "vehicles.field.colour", edit = { input = "text", example = "vehicles.example.colour" } },
+  { field = "location", label = "vehicles.field.location", edit = { input = "text", example = "vehicles.example.location" } },
+  { field = "trailer_hitch", label = "vehicles.field.trailer_hitch", format = "flag", edit = { input = "flag" } },
+  { field = "registered_on", label = "vehicles.field.registered_on", format = "date", edit = { input = "date", example = "2026-11-17" } },
+  { field = "next_driver_name", label = "vehicles.field.next_driver", edit = { input = "record", field = "next_driver", from = "employees.directory", show = "name", value = "id" } },
+  { field = "asset_code", label = "vehicles.field.asset", edit = { input = "text", field = "asset", example = "DB-001" } },
+  { field = "manager", label = "vehicles.field.manager", edit = { input = "record", from = "vehicles.people", show = "email", value = "email" } },
+  { field = "driver_name", label = "vehicles.field.driver" },
+  { field = "odometer", label = "vehicles.field.odometer", format = "number" },
+  { field = "capacity_kg", label = "vehicles.field.capacity_kg", edit = { input = "decimal", example = "1500" } },
+  { field = "capacity_m3", label = "vehicles.field.capacity_m3", edit = { input = "decimal", example = "12" } },
+  { field = "next_inspection", label = "vehicles.field.next_inspection", format = "date" },
+  { field = "litres", label = "vehicles.field.litres_total", format = "decimal" },
+  { field = "spent", label = "vehicles.field.spent", format = "decimal" },
+  { field = "note", label = "vehicles.field.note", edit = { input = "note", example = "vehicles.example.note" } },
+]
+
+[[components]]
+id = "as_retired"
+type = "Detail"
+parent = "root"
+record = "/vehicle"
+unless = "/vehicle/live"
+rows = [
+  { field = "make", label = "vehicles.field.make" },
+  { field = "model", label = "vehicles.field.model" },
+  { field = "year", label = "vehicles.field.year" },
+  { field = "chassis", label = "vehicles.field.chassis" },
+  { field = "fuel", label = "vehicles.field.fuel", enum_prefix = "vehicles.fuel." },
+  { field = "transmission", label = "vehicles.field.transmission", enum_prefix = "vehicles.transmission." },
+  { field = "seats", label = "vehicles.field.seats", format = "number" },
+  { field = "doors", label = "vehicles.field.doors", format = "number" },
+  { field = "colour", label = "vehicles.field.colour" },
+  { field = "location", label = "vehicles.field.location" },
+  { field = "trailer_hitch", label = "vehicles.field.trailer_hitch", format = "flag" },
+  { field = "registered_on", label = "vehicles.field.registered_on", format = "date" },
+  { field = "next_driver_name", label = "vehicles.field.next_driver" },
+  { field = "odometer", label = "vehicles.field.odometer", format = "number" },
+  { field = "capacity_kg", label = "vehicles.field.capacity_kg", format = "decimal" },
+  { field = "capacity_m3", label = "vehicles.field.capacity_m3", format = "decimal" },
+  { field = "litres", label = "vehicles.field.litres_total", format = "decimal" },
+  { field = "spent", label = "vehicles.field.spent", format = "decimal" },
+]
+
+[[components]]
+id = "logs_card"
+type = "Card"
+parent = "root"
+title = "vehicles.title.logbook"
+
+[[components]]
+id = "logs"
+type = "Table"
+parent = "logs_card"
+rows = "/vehicle/items"
+
+[[components.columns]]
+field = "day"
+label = "vehicles.field.day"
+format = "date"
+
+[[components.columns]]
+field = "kind"
+label = "vehicles.field.kind"
+enum_prefix = "vehicles.kind."
+
+[[components.columns]]
+field = "serviceTypeName"
+label = "vehicles.field.service_type"
+
+[[components.columns]]
+field = "odometer"
+label = "vehicles.field.odometer"
+format = "number"
+
+[[components.columns]]
+field = "litres"
+label = "vehicles.field.litres"
+format = "decimal"
+
+[[components.columns]]
+field = "amount"
+label = "vehicles.field.amount"
+format = "decimal"
+
+[[components.columns]]
+field = "next_due"
+label = "vehicles.field.next_due"
+format = "date"
+
+[[components.columns]]
+field = "note"
+label = "vehicles.field.note"
+grow = true
+
+[[components]]
+id = "drivers_card"
+type = "Card"
+parent = "root"
+title = "vehicles.title.drivers"
+
+[[components]]
+id = "drivers"
+type = "Table"
+parent = "drivers_card"
+rows = "/vehicle/drivers"
+
+[[components.columns]]
+field = "employee_name"
+label = "vehicles.field.driver"
+grow = true
+
+[[components.columns]]
+field = "from_day"
+label = "vehicles.field.from_day"
+format = "date"
+
+[[components.columns]]
+field = "until_day"
+label = "vehicles.field.until_day"
+format = "date"

@@ -1,0 +1,68 @@
+# The expense categories (spec 113, decision 3): each with the account it
+# posts to, those in use first; one added here, and one opened to be renamed,
+# sent to another account or put away.
+
+surface = "expense.categories"
+title = "expense.title.categories"
+profile = "full"
+
+[query]
+action = "expense.categories"
+key = "categories"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "expense.title.categories"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "expense.action.add_category"
+submit = "expense.add_category"
+submit_label = "expense.action.add_category"
+after = "screen:expense.categories"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "expense.field.category"
+input = "text"
+example = "expense.example.category"
+checks = ["required"]
+
+[[components]]
+id = "account"
+type = "Field"
+parent = "add"
+field = "account"
+label = "expense.field.account"
+input = "text"
+example = "770"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/categories"
+row_action = "screen:expense.category"
+
+[[components.columns]]
+field = "name"
+label = "expense.field.category"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "account"
+label = "expense.field.account"
+
+[[components.columns]]
+field = "archived"
+label = "expense.field.archived"
+format = "flag"

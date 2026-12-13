@@ -1,0 +1,61 @@
+surface = "accounting.accrual_orders"
+title = "accounting.title.accrual_orders"
+profile = "full"
+about = "id"
+
+[query]
+action = "accounting.accrual_orders"
+key = "accounting.accrual_orders"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.accrual_orders"
+
+[[components]]
+id = "explanation"
+type = "Text"
+parent = "root"
+code = "accounting.text.accrual_orders"
+
+[[components]]
+id = "eligible"
+type = "Table"
+parent = "root"
+title = "accounting.title.eligible_orders"
+rows = "/accounting.accrual_orders"
+
+[[components.columns]]
+field = "code"
+label = "accounting.field.order"
+grow = true
+
+[[components.columns]]
+field = "currency"
+label = "accounting.field.currency"
+
+[[components.columns]]
+field = "totalMinor"
+label = "accounting.field.accrual_amount"
+format = "kurus"
+
+[[components]]
+id = "preview"
+type = "Form"
+parent = "root"
+title = "accounting.action.preview_accrual"
+submit = "accounting.preview_accrual"
+submit_label = "accounting.action.preview_accrual"
+
+[[components]]
+id = "orders"
+type = "Field"
+parent = "preview"
+field = "orders"
+label = "accounting.field.orders"
+input = "records"
+from = "accounting.accrual_orders"
+show = "code"
+value = "id"
+default = []
+checks = ["required"]

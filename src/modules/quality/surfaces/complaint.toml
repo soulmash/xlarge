@@ -1,0 +1,210 @@
+# One complaint (spec 022): what the customer said and the answer, corrected
+# while it is open; moved to its next step from the state on the screen, or
+# rejected with why; and its log of every call, mail, letter or meeting,
+# written once and never changed.
+
+surface = "quality.complaint"
+title = "quality.title.complaint"
+profile = "full"
+about = "id"
+
+[query]
+action = "quality.complaint"
+key = "complaint"
+
+# Its conversation (spec 077): whoever may read this complaint's history talks
+# on it here, and the people they name are told.
+[[reads]]
+action = "talk.on"
+key = "talk"
+about = "id"
+with = { kind = "complaint" }
+page_size = 20
+
+[[reads]]
+action = "talk.about"
+key = "talk_about"
+about = "id"
+with = { kind = "complaint" }
+
+[[components]]
+id = "root"
+type = "Card"
+title = "quality.title.complaint"
+heading = "/complaint/title"
+subtitle = "/complaint/number"
+
+[[components]]
+id = "advance"
+type = "Button"
+parent = "root"
+label = "quality.action.advance_complaint"
+variant = "primary"
+action = "quality.advance_complaint"
+version = "/complaint/version"
+when = "/complaint/nextState"
+after = "screen:quality.complaint"
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/complaint"
+update = "quality.update_complaint"
+when = "/complaint/open"
+rows = [
+  { field = "number", label = "quality.field.number" },
+  { field = "state", label = "quality.field.state", enum_prefix = "quality.complaint_state." },
+  { field = "next_state", label = "quality.field.next_state", enum_prefix = "quality.complaint_state." },
+  { field = "customer_name", label = "quality.field.customer_name" },
+  { field = "received_on", label = "quality.field.received_on", format = "date" },
+  { field = "title", label = "quality.field.title", edit = { input = "text", example = "quality.example.complaint_title" } },
+  { field = "about", label = "quality.field.about", edit = { input = "text", example = "quality.example.about" } },
+  { field = "description", label = "quality.field.description", edit = { input = "note", example = "quality.example.description" } },
+  { field = "answer", label = "quality.field.answer", edit = { input = "note", example = "quality.example.answer" } },
+]
+
+[[components]]
+id = "as_closed"
+type = "Detail"
+parent = "root"
+record = "/complaint"
+unless = "/complaint/open"
+rows = [
+  { field = "number", label = "quality.field.number" },
+  { field = "state", label = "quality.field.state", enum_prefix = "quality.complaint_state." },
+  { field = "customer_name", label = "quality.field.customer_name" },
+  { field = "answer", label = "quality.field.answer" },
+  { field = "reject_reason", label = "quality.field.reject_reason" },
+]
+
+[[components]]
+id = "log"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "quality.action.log_message"
+submit = "quality.log_message"
+submit_label = "quality.action.log_message"
+when = "/complaint/open"
+after = "screen:quality.complaint"
+
+[[components]]
+id = "happened_on"
+type = "Field"
+parent = "log"
+field = "happenedOn"
+label = "quality.field.happened_on"
+input = "date"
+example = "2026-10-01"
+
+[[components]]
+id = "direction"
+type = "Field"
+parent = "log"
+field = "direction"
+label = "quality.field.direction"
+input = "choice"
+options = ["from_customer", "to_customer"]
+option_prefix = "quality.direction."
+default = "from_customer"
+
+[[components]]
+id = "channel"
+type = "Field"
+parent = "log"
+field = "channel"
+label = "quality.field.channel"
+input = "choice"
+options = ["phone", "email", "letter", "meeting", "other"]
+option_prefix = "quality.channel."
+default = "phone"
+
+[[components]]
+id = "text"
+type = "Field"
+parent = "log"
+field = "text"
+label = "quality.field.text"
+input = "note"
+example = "quality.example.message"
+checks = ["required"]
+
+[[components]]
+id = "reject"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "ban"
+title = "quality.action.reject_complaint"
+submit = "quality.reject_complaint"
+submit_label = "quality.action.reject_complaint"
+version = "/complaint/version"
+when = "/complaint/open"
+after = "screen:quality.complaint"
+
+[[components]]
+id = "reject_reason"
+type = "Field"
+parent = "reject"
+field = "rejectReason"
+label = "quality.field.reject_reason"
+input = "note"
+example = "quality.example.reject_reason"
+checks = ["required"]
+
+[[components]]
+id = "messages"
+type = "Table"
+parent = "root"
+rows = "/complaint/messages"
+
+[[components.columns]]
+field = "happened_on"
+label = "quality.field.happened_on"
+format = "date"
+
+[[components.columns]]
+field = "direction"
+label = "quality.field.direction"
+enum_prefix = "quality.direction."
+
+[[components.columns]]
+field = "channel"
+label = "quality.field.channel"
+enum_prefix = "quality.channel."
+
+[[components.columns]]
+field = "text"
+label = "quality.field.text"
+grow = true
+
+[[components.columns]]
+field = "recorded_by"
+label = "quality.field.recorded_by"
+
+# Where enterprise qms hangs "open a CAPA" (ADR 0027, spec 100). Empty in community.
+[[components]]
+id = "capa"
+type = "Card"
+parent = "root"
+plain = true
+slot = "capa"
+
+[[components]]
+id = "talk_card"
+type = "Card"
+parent = "root"
+title = "talk.title"
+
+[[components]]
+id = "talk"
+type = "Conversation"
+parent = "talk_card"
+rows = "/talk"
+around = "/talk_about"
+kind = "complaint"
+screen = "quality.complaint"
+called = "/complaint/title"

@@ -1,0 +1,30 @@
+# What a product sells for (spec 013), hung in its own screen: its list price
+# before tax, in the workspace's own currency, and the VAT rate a quote's line
+# takes when nobody chooses another. Corrected by clicking them. A quote's line
+# fills itself in from these and keeps what it was priced with.
+
+surface = "sales.product_price"
+title = "sales.title.price"
+fills = "products.product#sales"
+
+[[reads]]
+action = "sales.price_of"
+key = "price"
+about = "product"
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "price"
+type = "Detail"
+parent = "root"
+record = "/price"
+update = "sales.set_price"
+rows = [
+  { field = "price", label = "sales.field.list_price", format = "decimal", edit = { input = "decimal", example = "1500" } },
+  { field = "vat", label = "sales.field.vat", edit = { input = "record", from = "tax.for_sale", show = "code", value = "code" } },
+  { field = "currency", label = "sales.field.currency" },
+]

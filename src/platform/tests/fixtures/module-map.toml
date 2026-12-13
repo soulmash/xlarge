@@ -1,0 +1,159 @@
+# Spec 207 as amended (amendment 1, A3; step 5, the acceptance walk): every
+# module of spec 207's module map (its sixteen enterprise rows and its four
+# laboratory rows) and the laboratory glue lims_bridge, each with exactly one
+# destination and the test that proves it after the move. The table
+# "Round 3 destinations (amendment 1)" in the boundary map (spec 219) says
+# the same; tests/module_map.rs holds the two together, holds them to spec
+# 207's own table read through amendment 1, and holds the tree to all three.
+#
+# destination: core | lims | cloud
+#   core   the public xlarge, FSL-1.1-ALv2: what two or more verticals can use (A1).
+#   lims   the private xlarge-lims: the laboratory's alone.
+#   cloud  the private xlarge-cloud (renamed from xlarge-enterprise on
+#          2026-11-25): what a contract forbids publishing (A1).
+#
+# state:
+#   landed     core, in src/modules/<key>: edition community, no path outside
+#              this repository, no laboratory word, crate or lookup.
+#   not-built  core, decided but no crate anywhere yet (filing, spec 186).
+#   elsewhere  lims or cloud: never in this checkout, and refused by the
+#              boundary tests (edition_boundary.rs).
+# Since step 3.C no core row is "arriving" (core, not landed yet); step 5
+# took that state out, so a core module is landed or not built.
+#
+# proof: a core row names its crate's test file in this repository; a lims or
+# cloud row names the repository first ("xlarge-lims: …", "xlarge-cloud: …").
+
+# The destinations spec 207's own table names, before amendment 1: a row for
+# the vertical keeps it (lims); a row for the old tier goes where A1 sends it
+# (cloud for the contracted adapter, core for the rest). Kept here as data so
+# that no Rust file of the core names the old tier (enterprise_boundary.rs).
+[spec_207]
+vertical = "xlarge-lims"
+old_tier = "xlarge-enterprise"
+
+[[module]]
+key = "einvoice"
+destination = "cloud"
+state = "elsewhere"
+proof = "xlarge-cloud: modules/einvoice/tests/, and the self-hosted core + e-document add-on drill (A3)"
+
+[[module]]
+key = "esign"
+destination = "core"
+state = "landed"
+proof = "src/modules/esign/tests/it.rs"
+
+[[module]]
+key = "qms"
+destination = "core"
+state = "landed"
+proof = "src/modules/qms/tests/it.rs"
+
+[[module]]
+key = "procedures"
+destination = "core"
+state = "landed"
+proof = "src/modules/procedures/tests/it.rs"
+
+[[module]]
+key = "recall"
+destination = "core"
+state = "landed"
+proof = "src/modules/recall/tests/it.rs"
+
+[[module]]
+key = "stats"
+destination = "core"
+state = "landed"
+proof = "src/modules/stats/tests/it.rs"
+
+[[module]]
+key = "filing"
+destination = "core"
+state = "not-built"
+proof = "src/modules/filing/tests/it.rs"
+
+[[module]]
+key = "accreditation"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: modules/accreditation/tests/"
+
+[[module]]
+key = "coa"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: modules/coa/tests/"
+
+[[module]]
+key = "eln"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: modules/eln/tests/"
+
+[[module]]
+key = "qc"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: modules/qc/tests/"
+
+[[module]]
+key = "readiness"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: modules/readiness/tests/ and its desk walk e2e/audit-readiness.spec.ts"
+
+[[module]]
+key = "standards"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: modules/standards/tests/"
+
+[[module]]
+key = "stability"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: modules/stability/tests/"
+
+[[module]]
+key = "refstd"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: modules/refstd/tests/"
+
+[[module]]
+key = "impartiality"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: modules/impartiality/tests/"
+
+[[module]]
+key = "lab_methods"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: its import 8b0bbff from xlarge 78b1ef0da9 and its release-check (the acceptance walk of 2026-11-25)"
+
+[[module]]
+key = "lab_samples"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: its import 8b0bbff from xlarge 78b1ef0da9 and its release-check (the acceptance walk of 2026-11-25)"
+
+[[module]]
+key = "lab_results"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: its import 8b0bbff from xlarge 78b1ef0da9 and its release-check (the acceptance walk of 2026-11-25)"
+
+[[module]]
+key = "lab_reports"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: its import 8b0bbff from xlarge 78b1ef0da9 and its release-check (the acceptance walk of 2026-11-25)"
+
+[[module]]
+key = "lims_bridge"
+destination = "lims"
+state = "elsewhere"
+proof = "xlarge-lims: modules/lims_bridge/tests/, a laboratory report signed through the core's esign, a recall fed the laboratory's evidence, a result out of specification followed by one CAPA through the core's qms, and a sample's report rated through qms.owner_of_report"

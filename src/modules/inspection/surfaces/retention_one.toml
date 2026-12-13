@@ -1,0 +1,82 @@
+# One report's retention decision. Legal hold is optional, but its basis and
+# expiry arrive together; the action refuses one without the other.
+
+surface = "inspection.retention_one"
+title = "inspection.title.retention_one"
+profile = "full"
+about = "id"
+
+[query]
+action = "inspection.retention_report"
+key = "report"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "inspection.title.retention_one"
+heading = "/report/number"
+
+[[components]]
+id = "current"
+type = "Detail"
+parent = "root"
+record = "/report"
+rows = [
+  { field = "partner_name", label = "inspection.field.partner" },
+  { field = "inspector_name", label = "inspection.field.inspector" },
+  { field = "retention_state", label = "inspection.field.retention_state", enum_prefix = "inspection.retention_state." },
+  { field = "purpose", label = "inspection.field.purpose" },
+  { field = "retention_until", label = "inspection.field.retention_until", format = "datetime" },
+  { field = "legal_basis", label = "inspection.field.legal_basis" },
+  { field = "legal_hold_until", label = "inspection.field.legal_hold_until", format = "datetime" },
+]
+
+[[components]]
+id = "review"
+type = "Form"
+parent = "root"
+title = "inspection.action.review_retention"
+submit = "inspection.review_retention"
+submit_label = "inspection.action.review_retention"
+version = "/report/retentionVersion"
+after = "screen:inspection.retention"
+
+[[components]]
+id = "purpose"
+type = "Field"
+parent = "review"
+field = "purpose"
+default = "/report/purpose"
+label = "inspection.field.purpose"
+input = "text"
+example = "inspection.example.purpose"
+checks = ["required"]
+
+[[components]]
+id = "retention_until"
+type = "Field"
+parent = "review"
+field = "retentionUntil"
+default = "/report/retentionUntil"
+label = "inspection.field.retention_until"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "legal_basis"
+type = "Field"
+parent = "review"
+field = "legalBasis"
+default = "/report/legalBasis"
+label = "inspection.field.legal_basis"
+input = "text"
+example = "inspection.example.legal_basis"
+
+[[components]]
+id = "legal_hold_until"
+type = "Field"
+parent = "review"
+field = "legalHoldUntil"
+default = "/report/legalHoldUntil"
+label = "inspection.field.legal_hold_until"
+input = "datetime"

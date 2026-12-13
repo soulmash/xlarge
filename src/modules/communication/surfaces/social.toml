@@ -1,0 +1,87 @@
+# Social accounts (spec 192, group D): each network's key state and its basic
+# counts, and one message posted from here. A network with no key is shown and
+# is never called.
+
+surface = "communication.social"
+title = "communication.title.social"
+profile = "full"
+
+[query]
+action = "communication.social_accounts"
+key = "social"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "communication.title.social"
+
+[[components]]
+id = "missing"
+type = "Text"
+parent = "root"
+code = "communication.social_missing_key"
+when = "/social/missingKey"
+
+[[components]]
+id = "post"
+type = "Form"
+parent = "root"
+title = "communication.action.social_post"
+submit = "communication.social_post"
+submit_label = "communication.action.social_post"
+
+[[components]]
+id = "network"
+type = "Field"
+parent = "post"
+field = "network"
+label = "communication.field.social_network"
+input = "choice"
+options = ["mastodon", "x"]
+option_prefix = "communication.social_network."
+checks = ["required"]
+
+[[components]]
+id = "text"
+type = "Field"
+parent = "post"
+field = "text"
+label = "communication.field.social_text"
+input = "note"
+example = "communication.example.social_text"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/social/accounts"
+
+[[components.columns]]
+field = "network"
+label = "communication.field.social_network"
+enum_prefix = "communication.social_network."
+grow = true
+
+[[components.columns]]
+field = "keySet"
+label = "communication.field.social_key_set"
+format = "flag"
+
+[[components.columns]]
+field = "followers"
+label = "communication.field.social_followers"
+format = "number"
+short = true
+
+[[components.columns]]
+field = "following"
+label = "communication.field.social_following"
+format = "number"
+short = true
+
+[[components.columns]]
+field = "posts"
+label = "communication.field.social_posts"
+format = "number"
+short = true

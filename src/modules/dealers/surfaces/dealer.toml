@@ -1,0 +1,147 @@
+# One dealer (spec 086): its card, corrected where it is read; archived and
+# restored; its link to a Yerly business, made by an invitation whose code is
+# shown once under it, and ended; and its orders through the link.
+
+surface = "dealers.dealer"
+title = "dealers.title.dealer"
+profile = "full"
+about = "id"
+
+[query]
+action = "dealers.dealer"
+key = "dealer"
+
+[[reads]]
+action = "dealers.orders"
+key = "orders"
+about = "id"
+page_size = 20
+
+[[components]]
+id = "root"
+type = "Card"
+title = "dealers.title.dealer"
+heading = "/dealer/name"
+subtitle = "/dealer/territory"
+state = "/dealer/tier"
+enum_prefix = "dealers.tier."
+tones = { standard = "neutral", silver = "info", gold = "warning", platinum = "success" }
+
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "dealers.action.archive"
+action = "dealers.archive"
+version = "/dealer/version"
+when = "/dealer/archivable"
+after = "screen:dealers.dealer"
+icon = "ban"
+
+[[components]]
+id = "restore"
+type = "Button"
+parent = "root"
+label = "dealers.action.restore"
+action = "dealers.restore"
+version = "/dealer/version"
+when = "/dealer/restorable"
+after = "screen:dealers.dealer"
+icon = "history"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/dealer"
+update = "dealers.update"
+rows = [
+  { field = "tier", label = "dealers.field.tier", enum_prefix = "dealers.tier.", edit = { input = "choice", options = ["standard", "silver", "gold", "platinum"], option_prefix = "dealers.tier." } },
+  { field = "territory", label = "dealers.field.territory", edit = { input = "text", example = "dealers.example.territory" } },
+  { field = "credit_limit", label = "dealers.field.credit_limit", format = "decimal", edit = { input = "decimal", field = "creditLimit", example = "50000" } },
+  { field = "owed", label = "dealers.field.owed", format = "decimal" },
+  { field = "left", label = "dealers.field.left", format = "decimal" },
+  { field = "currency", label = "dealers.field.currency" },
+  { field = "note", label = "dealers.field.note", edit = { input = "note" } },
+  { field = "listed", label = "dealers.field.listed", format = "flag", edit = { input = "flag" } },
+]
+
+[[components]]
+id = "link_card"
+type = "Card"
+parent = "root"
+title = "dealers.title.link"
+
+[[components]]
+id = "link_hint"
+type = "Text"
+parent = "link_card"
+code = "dealers.text.link"
+
+[[components]]
+id = "invite"
+type = "Form"
+parent = "link_card"
+submit = "dealers.invite"
+submit_label = "dealers.action.invite"
+when = "/dealer/invitable"
+# The code, shown under the form once: only its digest is kept.
+answer = "secret"
+after = "screen:dealers.dealer"
+
+[[components]]
+id = "revoke"
+type = "Button"
+parent = "link_card"
+label = "dealers.action.revoke"
+action = "dealers.revoke"
+when = "/dealer/revocable"
+after = "screen:dealers.dealer"
+icon = "ban"
+
+[[components]]
+id = "link"
+type = "Detail"
+parent = "link_card"
+record = "/dealer/link"
+rows = [
+  { field = "state", label = "dealers.field.link_state", enum_prefix = "dealers.link_state." },
+  { field = "business_name", label = "dealers.field.business" },
+  { field = "invited_at", label = "dealers.field.invited_at", format = "datetime" },
+  { field = "code_until", label = "dealers.field.code_until", format = "datetime" },
+  { field = "claimed_at", label = "dealers.field.claimed_at", format = "datetime" },
+  { field = "last_call_at", label = "dealers.field.last_call_at", format = "datetime" },
+  { field = "revoked_at", label = "dealers.field.revoked_at", format = "datetime" },
+]
+
+[[components]]
+id = "orders_card"
+type = "Card"
+parent = "root"
+title = "dealers.title.orders"
+
+[[components]]
+id = "orders"
+type = "Table"
+parent = "orders_card"
+rows = "/orders"
+
+[[components.columns]]
+field = "created_at"
+label = "dealers.field.created_at"
+format = "datetime"
+
+[[components.columns]]
+field = "reference"
+label = "dealers.field.reference"
+grow = true
+
+[[components.columns]]
+field = "amount"
+label = "dealers.field.amount"
+format = "decimal"
+
+[[components.columns]]
+field = "state"
+label = "dealers.field.state"
+enum_prefix = "dealers.order_state."

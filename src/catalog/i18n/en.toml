@@ -1,0 +1,206 @@
+# Buyer-facing names. The structure of an app lives in apps.toml.
+
+[category.operasyon]
+name = "Operations"
+
+[category.uretim]
+name = "Manufacturing"
+
+[category.laboratuvar]
+name = "Laboratory"
+
+[category.finans]
+name = "Finance"
+
+[category.iliski]
+name = "Relations"
+
+[category.insan]
+name = "People"
+
+[category.hizmet]
+name = "Services"
+
+[app.sales]
+name = "Sales"
+sentence = "Quotes, orders and subscriptions: what was offered to a customer and what they accepted."
+
+[app.purchase]
+name = "Purchasing"
+sentence = "Material requests, orders to suppliers, receipts and the supplier's invoice."
+
+[app.stock]
+name = "Stock"
+sentence = "What is where: places, batches, moves, stocktakes and what the stock is worth."
+
+[app.pos]
+name = "Point of sale"
+sentence = "A sale at the counter in one step: the goods leave the till's shelf and the payment is taken."
+
+[app.quality]
+name = "Quality"
+sentence = "Daily quality: checks, nonconformities, complaints and the checklists people run."
+
+[app.vehicles]
+name = "Vehicles"
+sentence = "The fleet: a vehicle, its driver, and the log of fuel, maintenance and inspections."
+
+[app.visitors]
+name = "Visitors"
+sentence = "Reception's visitors: who is expected, who is in the building and who has left."
+
+[app.weighbridge]
+name = "Weighbridge"
+sentence = "Weighbridge tickets: a vehicle's two weights and the net."
+
+[app.emergency]
+name = "Emergencies"
+sentence = "Emergency plans, the drills that were held and the crisis centre while it is live."
+
+[app.manufacturing]
+name = "Manufacturing"
+sentence = "Bills of materials, the orders that make goods, and work sent to a subcontractor."
+
+[app.instruments]
+name = "Instruments and calibration"
+sentence = "Instruments and fixed assets, the maintenance on them, and whether calibration is current."
+
+[app.laboratory]
+name = "Laboratory"
+sentence = "The laboratory's day: samples, methods, results and reports."
+
+[app.portal]
+name = "Customer portal"
+sentence = "The link a customer opens to see their own samples and reports."
+
+[app.esign]
+name = "Electronic signatures"
+sentence = "The workspace's signing key, and the signatures on its documents."
+
+[app.accreditation]
+name = "Accreditation and certificates"
+sentence = "The laboratory's scope of accreditation, and a lot's certificate of analysis, frozen and signed."
+
+[app.eln]
+name = "Laboratory notebook"
+sentence = "An experiment's pages, signed as they are written, and the logbooks beside them."
+
+[app.qc]
+name = "Quality control"
+sentence = "Control charts, the rule that rejects a run, and proficiency tests."
+
+[app.qms]
+name = "Quality management"
+sentence = "Corrective actions, internal audits, risks and management reviews."
+
+[app.procedures]
+name = "Procedures"
+sentence = "Versioned procedures, the runs people make of them, and a second person's approval."
+
+[app.readiness]
+name = "Audit readiness"
+sentence = "What an auditor will already find, gathered from the rows the laboratory keeps."
+
+[app.standards]
+name = "Standards and transitions"
+sentence = "The documents this laboratory is bound to, and the transition a newer edition opens."
+
+[app.stats]
+name = "Statistics"
+sentence = "Gauge studies, process capability and experiments, read from the data."
+
+[app.stability]
+name = "Stability"
+sentence = "A product's lots in storage, the time points and the shelf life read from the results."
+
+[app.refstd]
+name = "Reference standards"
+sentence = "The reference standards a calibration traces to, and the warning before one of them ends."
+
+[app.recall]
+name = "Recall"
+sentence = "A recall freezes the results and certificates a lot touched, and tells each customer once."
+
+[app.invoice]
+name = "Invoicing"
+sentence = "Sales invoices, their numbers, the e-invoice file and the payments against them."
+
+[app.einvoice]
+name = "E-invoice sending"
+sentence = "Sends an issued invoice to the tax authority and shows what the authority did with it."
+
+[app.edocument]
+name = "E-documents"
+sentence = "Checks the e-invoice file, keeps an incoming draft, and shows the invoice and delivery PDFs. Sending stays with the paid connection."
+
+[app.accounting]
+name = "Accounting"
+sentence = "The books and the bank: the chart, the journal, the statements, and cheques matched to invoices."
+
+[app.odoo]
+name = "Import from Odoo"
+sentence = "Partners, products, the chart and open customer invoices, brought across from an Odoo export."
+
+[app.expense]
+name = "Expenses"
+sentence = "What a person paid for the business, submitted, approved and paid back."
+
+[app.payment]
+name = "Payment"
+sentence = "A workspace's own way to take a payment on a quote or an invoice: a trial demo, a bank transfer, or iyzico. The card stays on the provider's page."
+
+[app.crm]
+name = "CRM"
+sentence = "Leads before the quote, their activities, and one e-mail sent to many who consented."
+
+[app.dealers]
+name = "Dealers"
+sentence = "A partner who sells your products: their price tier and the orders they place."
+
+[app.hr]
+name = "Human resources"
+sentence = "The personnel card, attendance, payroll, recruitment, training, objectives, teams and the suggestion box."
+
+[app.ohs]
+name = "Occupational health and safety"
+sentence = "Incidents and near misses, their causes, and the actions opened from them."
+
+[app.calendar]
+name = "Meetings and events"
+sentence = "Meetings with their agenda and minutes, and the company's events on the same month."
+
+[app.content]
+name = "Content and announcements"
+sentence = "Ready texts a record can use, and announcements on the board."
+
+[app.workplace]
+name = "Workplace"
+sentence = "The cafeteria's menu, catering and cleaning on a schedule."
+
+[app.project]
+name = "Projects"
+sentence = "A customer's project: the task board, the hours logged and the hours not yet billed."
+
+[app.service]
+name = "Field service"
+sentence = "Jobs at a customer's site, repairs at the bench and the work orders given inside."
+
+[app.inspection]
+name = "Inspection"
+sentence = "Plan an inspection, give it to an authorised inspector, and keep the copied checklist, the photo and the frozen report."
+
+[app.impartiality]
+name = "Impartiality"
+sentence = "Records the inspection body's type, the safeguard an inspection carries, and each threat reviewed with its day."
+
+[app.helpdesk]
+name = "Helpdesk"
+sentence = "A customer's tickets, who they were given to and when they closed."
+
+[app.appointment]
+name = "Appointments"
+sentence = "The kinds of appointment on offer, the open hours and what was booked."
+
+[app.website]
+name = "Website"
+sentence = "The public site: its pages, its menu, its redirects and the address a visitor opens."

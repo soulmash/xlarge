@@ -1,0 +1,73 @@
+# Saying something is broken (spec 034): anybody signed in, from a phone. A
+# title, and if known the instrument, the place, how bad it is and whether the
+# instrument can still be used. Who reported it is the session.
+
+surface = "equipment.fault_form"
+title = "equipment.title.fault_form"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+title = "equipment.title.fault_form"
+submit = "equipment.report_fault"
+submit_label = "equipment.action.report_fault"
+after = "screen:equipment.faults"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "root"
+field = "title"
+label = "equipment.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "equipment"
+type = "Field"
+parent = "root"
+field = "equipment"
+label = "equipment.field.equipment"
+input = "record"
+from = "equipment.list"
+show = "code"
+value = "code"
+
+[[components]]
+id = "location"
+type = "Field"
+parent = "root"
+field = "location"
+label = "equipment.field.location"
+input = "text"
+
+[[components]]
+id = "severity"
+type = "Field"
+parent = "root"
+field = "severity"
+label = "equipment.field.severity"
+input = "choice"
+options = ["low", "medium", "high", "critical"]
+option_prefix = "equipment.severity."
+default = "medium"
+
+[[components]]
+id = "stops_use"
+type = "Field"
+parent = "root"
+field = "stops_use"
+label = "equipment.field.stops_use"
+input = "flag"
+# Unticked unless said: a box left alone says nothing is wrong with the
+# instrument (spec 034).
+default = false
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "root"
+field = "description"
+label = "equipment.field.description"
+input = "note"

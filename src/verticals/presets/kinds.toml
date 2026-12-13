@@ -1,0 +1,78 @@
+# The fifteen kinds of business the previous system knew beside the laboratory
+# (spec 081; the previous system's `dto/industry.rs`). A workspace made
+# as one is given these modules and everything they depend on; an owner who
+# applies one is given the same, added to what the workspace has. A module
+# this build does not carry yet is listed in `coming.toml`, shown as coming,
+# and given to a workspace of this kind when a build brings it.
+#
+# The previous system's names, as this one has them: maintenance and fault
+# reports are `equipment`, quality management `quality`, contracts
+# `documents`, people `employees` and `departments`, subscriptions `sales`,
+# material requests `purchase`, the books `accounting` and `bank`. Loading a
+# spreadsheet is every workspace's, so no kind names it.
+#
+# Only the laboratory sows starting rows (its own crate); none of these does.
+
+[[kind]]
+key = "manufacturing"
+modules = ["country", "partners", "stock", "purchase", "sales", "manufacturing", "quality", "accounting", "bank"]
+
+[[kind]]
+key = "retail"
+modules = ["country", "partners", "stock", "purchase", "sales", "pos", "accounting", "bank"]
+
+[[kind]]
+key = "cafe"
+modules = ["country", "partners", "stock", "purchase", "pos"]
+
+[[kind]]
+key = "restaurant"
+modules = ["country", "partners", "stock", "purchase", "pos", "sales"]
+
+[[kind]]
+key = "grocery"
+modules = ["country", "partners", "stock", "purchase", "sales", "pos", "accounting", "bank"]
+
+[[kind]]
+key = "pharmacy"
+modules = ["country", "partners", "stock", "purchase", "sales", "pos", "accounting", "bank"]
+
+[[kind]]
+key = "hairdresser"
+modules = ["country", "partners", "stock", "purchase", "pos", "sales"]
+
+[[kind]]
+key = "wholesale"
+modules = ["country", "partners", "stock", "purchase", "sales", "invoice", "accounting", "bank"]
+
+[[kind]]
+key = "services"
+modules = ["country", "partners", "sales", "project", "service", "invoice"]
+
+[[kind]]
+key = "field_service"
+modules = ["country", "partners", "service", "equipment", "stock", "invoice"]
+
+[[kind]]
+key = "workshop"
+modules = ["country", "partners", "repair", "stock", "purchase"]
+
+[[kind]]
+key = "construction"
+modules = ["country", "partners", "project", "purchase", "stock", "accounting", "bank"]
+
+[[kind]]
+key = "consulting"
+modules = ["country", "partners", "crm", "project", "sales", "invoice"]
+
+[[kind]]
+key = "software"
+modules = [
+  "country", "partners", "crm", "sales", "invoice", "accounting", "bank", "project", "work_orders",
+  "service", "appointment", "documents", "employees", "personnel", "departments", "expense", "helpdesk",
+  "communication", "meetings", "okr", "teams",
+]
+
+[[kind]]
+key = "general"
+modules = ["country", "partners", "stock", "sales", "purchase"]

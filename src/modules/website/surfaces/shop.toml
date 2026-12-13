@@ -1,0 +1,66 @@
+# The merchant's shop terms (spec 191). The words are theirs. An empty box
+# clears them, and checkout then does not ask.
+
+surface = "website.shop"
+title = "website.shop.settings"
+profile = "full"
+
+[query]
+action = "website.shop_setup"
+key = "shop"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "website.shop.settings"
+
+[[components]]
+id = "saved"
+type = "Detail"
+parent = "root"
+record = "/shop"
+rows = [
+  { field = "terms", label = "website.shop.terms_label" },
+]
+
+[[components]]
+id = "edit"
+type = "Form"
+parent = "root"
+submit = "website.save_terms"
+submit_label = "action.save"
+after = "screen:website.shop"
+
+[[components]]
+id = "terms"
+type = "Field"
+parent = "edit"
+field = "terms"
+label = "website.shop.terms_label"
+input = "text"
+
+[[components]]
+id = "extras"
+type = "Form"
+parent = "root"
+submit = "website.set_extra"
+submit_label = "website.action.set_extra"
+after = "screen:website.shop"
+
+[[components]]
+id = "extra_key"
+type = "Field"
+parent = "extras"
+field = "key"
+label = "website.field.extra"
+input = "choice"
+options = ["phone", "company", "note"]
+option_prefix = "website.extra."
+
+[[components]]
+id = "extra_on"
+type = "Field"
+parent = "extras"
+field = "on"
+label = "website.field.extra_on"
+input = "flag"

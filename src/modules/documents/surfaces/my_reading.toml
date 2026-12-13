@@ -1,0 +1,42 @@
+# What the person signed in still has to read (spec 021), oldest first. A row
+# opens the document, where it is read and acknowledged.
+
+surface = "documents.my_reading"
+title = "documents.title.my_reading"
+profile = "full"
+
+[query]
+action = "documents.my_reading"
+key = "reading"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.my_reading"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/reading"
+row_action = "screen:documents.document"
+
+[[components.columns]]
+field = "number"
+label = "documents.field.number"
+
+[[components.columns]]
+field = "title"
+label = "documents.field.title"
+grow = true
+
+[[components.columns]]
+field = "revision"
+label = "documents.field.revision"
+format = "number"
+
+[[components.columns]]
+field = "handed_at"
+label = "documents.field.handed_at"
+format = "datetime"

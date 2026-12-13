@@ -1,0 +1,55 @@
+# The coming bookings during which an instrument's calibration falls due,
+# hung in equipment's bookings screen (ADR 0025, spec 034). A warning that
+# refuses nothing: the booking stands, and a measurement taken after the due
+# day is refused at entry. Shown only when there is one.
+
+surface = "calibration.due_in_bookings"
+title = "calibration.title.due_in_bookings"
+fills = "equipment.bookings#calibration"
+
+[[reads]]
+action = "calibration.due_in_bookings"
+key = "calibration_due"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "calibration.title.due_in_bookings"
+when = "/calibration_due"
+
+[[components]]
+id = "said"
+type = "Text"
+parent = "root"
+code = "calibration.text.due_in_bookings"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/calibration_due"
+row_action = "screen:equipment.booking"
+
+[[components.columns]]
+field = "equipment"
+label = "calibration.field.equipment"
+
+[[components.columns]]
+field = "purpose"
+label = "calibration.field.purpose"
+grow = true
+
+[[components.columns]]
+field = "starts_at"
+label = "calibration.field.starts_at"
+format = "datetime"
+
+[[components.columns]]
+field = "ends_at"
+label = "calibration.field.ends_at"
+format = "datetime"
+
+[[components.columns]]
+field = "due_on"
+label = "calibration.field.due_on"
+format = "date"

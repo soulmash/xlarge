@@ -1,0 +1,159 @@
+//! The consistency check (spec 027; docs/invariants.md 412, 430, 445): every
+//! document the ledger posts against what stands for it in the journal. One
+//! not posted yet, posted at another amount, undone and not yet reversed, or
+//! waiting on a closed month, is a finding — worked out when it is asked,
+//! never stored, errors first. A job runs it twice a day and tells the owner
+//! and the accountant when there is an error.
+
+use rust_decimal::Decimal;
+use serde::Serialize;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::error::Result;
+use xlarge_platform::identity::Role;
+use xlarge_platform::notify;
+
+use std::collections::HashMap;
+
+use crate::{ledger, posting};
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Finding {
+    pub id: String,
+    pub document: String,
+    pub reference: String,
+    pub day: String,
+    /// `error` or `info`.
+    pub severity: String,
+    /// `not_posted`, `not_reversed`, `amount_differs`, `closed_month` or
+    /// `withholding_account`.
+    pub kind: String,
+    /// What the document comes to, and what stands in the journal for it.
+    pub amount: Decimal,
+    pub posted: Option<Decimal>,
+}
+
+/// Every finding, errors first, then by day.
+pub async fn findings(ctx: &Ctx) -> Result<Vec<Finding>> {
+    let handle = ctx.handle();
+    let documents = posting::documents(ctx).await?;
+    let profiles: HashMap<String, posting::Profile> = posting::profiles(handle)
+        .await?
+        .into_iter()
+        .map(|found| (found.id.clone(), found))
+        .collect();
+    let mut out = Vec::new();
+    for document in documents {
+        let standing = posting::standing(handle, &document.document).await?;
+        let wanted = document.live && document.gross > Decimal::ZERO;
+        let (day, kind) = match (&standing, wanted) {
+            (None, true) => (document.day.clone(), "not_posted"),
+            (Some(posted), true) if posted.gross != document.gross => {
+                (ctx.today().to_string(), "amount_differs")
+            }
+            (Some(_), false) => (
+                document
+                    .undone_on
+                    .clone()
+                    .unwrap_or_else(|| ctx.today().to_string()),
+                "not_reversed",
+            ),
+            _ => continue,
+        };
+        // A document whose month is closed is not posted until somebody
+        // reopens it, or asks the accountant (2026-10-03).
+        let closed = ledger::closed(handle, &day[..7]).await?;
+        let (severity, kind) = if closed {
+            // A closed month is the finding, even when the withheld line
+            // also has no account (spec 163).
+            ("error", "closed_month")
+        } else if kind == "not_posted"
+            && document.withheld > Decimal::ZERO
+            && profiles.get(&document.profile).is_some_and(|profile| {
+                profile
+                    .lines
+                    .iter()
+                    .any(|line| line.amount == "withheld" && line.account.is_empty())
+            })
+        {
+            ("error", "withholding_account")
+        } else if kind == "amount_differs" {
+            ("error", kind)
+        } else {
+            ("info", kind)
+        };
+        out.push(Finding {
+            id: document.document.clone(),
+            document: document.document,
+            reference: document.reference,
+            day,
+            severity: severity.into(),
+            kind: kind.into(),
+            amount: document.gross,
+            posted: standing.map(|posted| posted.gross),
+        });
+    }
+    // A payment the closed month refused is not among the documents: posting
+    // it when the month opens would record money that never left. It is a
+    // finding for as long as that month stays closed (spec 142).
+    let places = crate::intake::places(ctx).await?;
+    for row in crate::intake::refused(ctx).await? {
+        let period = row.day.get(..7).unwrap_or("");
+        if period.is_empty() || !ledger::closed(handle, period).await? {
+            continue;
+        }
+        out.push(Finding {
+            id: row.document.clone(),
+            document: row.document,
+            reference: row.reference,
+            day: row.day,
+            severity: "error".into(),
+            kind: "closed_month".into(),
+            amount: crate::intake::rounded(row.amount, places),
+            posted: None,
+        });
+    }
+    out.sort_by(|a, b| {
+        (a.severity != "error", &a.day, &a.document).cmp(&(
+            b.severity != "error",
+            &b.day,
+            &b.document,
+        ))
+    });
+    Ok(out)
+}
+
+/// What one check found, and whether anybody was told.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Checked {
+    pub errors: usize,
+    pub notes: usize,
+}
+
+/// The check run by the job: the owner and the accountant are told of errors,
+/// once a day.
+pub async fn check(ctx: &Ctx) -> Result<Checked> {
+    let found = findings(ctx).await?;
+    let errors = found.iter().filter(|f| f.severity == "error").count();
+    let checked = Checked {
+        errors,
+        notes: found.len() - errors,
+    };
+    if errors > 0 {
+        let today = ctx.today().to_string();
+        for role in [Role::Owner, Role::Accountant] {
+            let mut message =
+                notify::Message::to(notify::To::Role(role), "accounting.alert.findings")
+                    .at(notify::Level::Danger)
+                    .with(serde_json::json!({ "count": errors }))
+                    .pointing_at("screen:accounting.findings");
+            message.rule = Some("accounting.findings".into());
+            // Once a day for each of them: a notice is told once per rule and
+            // what it is about.
+            message.about = Some(format!("{today}:{}", role.as_str()));
+            notify::raise(ctx.handle(), message).await?;
+        }
+    }
+    Ok(checked)
+}

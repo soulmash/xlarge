@@ -1,0 +1,60 @@
+# What is due: instruments whose calibration runs out within thirty days, or
+# already has, soonest first — the list a laboratory plans its calibrations by.
+
+surface = "calibration.due"
+title = "calibration.title.due"
+profile = "full"
+
+[query]
+action = "calibration.due"
+key = "due"
+page_size = 500
+
+[[components]]
+id = "root"
+type = "Card"
+title = "calibration.title.due"
+
+[[components]]
+id = "record"
+type = "Button"
+parent = "root"
+label = "calibration.action.record"
+action = "screen:calibration.record_form"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/due"
+
+[[components.columns]]
+field = "equipment"
+label = "calibration.field.equipment"
+width = "10rem"
+
+[[components.columns]]
+field = "equipmentName"
+label = "calibration.field.equipment_name"
+grow = true
+
+[[components.columns]]
+field = "status"
+label = "calibration.field.status"
+enum_prefix = "calibration.status."
+tones = { in_date = "success", overdue = "danger", missing = "warning", failed = "danger", not_yet_valid = "warning", retired = "neutral", archived = "neutral", no_such_equipment = "danger", parent_not_usable = "danger" }
+
+[[components.columns]]
+field = "calibratedOn"
+label = "calibration.field.calibrated_on"
+format = "date"
+
+[[components.columns]]
+field = "dueOn"
+label = "calibration.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "intervalDays"
+label = "calibration.field.interval_days"
+format = "number"

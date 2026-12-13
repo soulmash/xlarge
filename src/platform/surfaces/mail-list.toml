@@ -1,0 +1,92 @@
+# Sent mail (spec 076): every mail the workspace sent or is sending, the newest
+# first, for the owner and the managers; this hour's and this month's against
+# their limits; and where answers go. A row opens the mail.
+
+surface = "mail.list"
+title = "mail.title.list"
+profile = "full"
+
+[query]
+action = "mail.list"
+key = "mails"
+page_size = 50
+
+[[reads]]
+action = "mail.standing"
+key = "standing"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "mail.title.list"
+
+[[components]]
+id = "hour"
+type = "Metric"
+parent = "root"
+value = "/standing/hour"
+label = "mail.metric.hour"
+icon = "inbox"
+accent = "blue"
+
+[[components]]
+id = "month"
+type = "Metric"
+parent = "root"
+value = "/standing/month"
+label = "mail.metric.month"
+icon = "inbox"
+accent = "teal"
+
+[[components]]
+id = "reply_to"
+type = "Form"
+parent = "root"
+dialog = true
+title = "mail.action.reply_to"
+submit = "mail.set_reply_to"
+submit_label = "action.save"
+after = "screen:mail.list"
+icon = "message-circle"
+
+[[components]]
+id = "address"
+type = "Field"
+parent = "reply_to"
+field = "address"
+label = "mail.field.reply_to"
+input = "email"
+checks = ["email"]
+example = "mail.example.reply_to"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/mails"
+row_action = "screen:mail.one"
+
+[[components.columns]]
+field = "createdAt"
+label = "mail.field.created_at"
+format = "datetime"
+
+[[components.columns]]
+field = "address"
+label = "mail.field.address"
+
+[[components.columns]]
+field = "title"
+label = "mail.field.subject"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "mail.field.kind"
+enum_prefix = ""
+
+[[components.columns]]
+field = "state"
+label = "mail.field.state"
+enum_prefix = "mail.state."
+tones = { draft = "neutral", waiting = "info", sending = "info", sent = "success", given_up = "danger", held = "warning" }

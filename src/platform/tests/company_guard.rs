@@ -1,0 +1,937 @@
+//! A module query on a company-tagged table names the wall (spec 189).
+//!
+//! The scan reads each module's Rust source, not its tests and not the
+//! schema. A query inside a function that does not also name `READ_IN`,
+//! `READ_AND` or `write_company` fails here. The exceptions are listed, each
+//! with why it was left.
+
+use std::path::{Path, PathBuf};
+
+use xlarge_platform::company::TAGGED;
+
+/// A query this scan allows, and why.
+struct Exception {
+    /// Path ending, from `src/modules/`.
+    file: &'static str,
+    /// The function, or the const, the query sits in.
+    item: &'static str,
+    reason: &'static str,
+}
+
+/// Reviewed, and left as they are.
+const EXCEPTIONS: &[Exception] = &[
+    Exception {
+        file: "project/src/work/projects.rs",
+        item: "project_row",
+        reason: "the response joins app_user for the manager; READ_IN and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "project/src/work/projects.rs",
+        item: "tasks_of",
+        reason: "the response joins app_user for the assignee; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "project/src/work/projects.rs",
+        item: "hours_of",
+        reason: "the response joins app_user for the writer and worker; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "project/src/work/tasks.rs",
+        item: "task_row",
+        reason: "the response joins app_user for the assignee; READ_IN and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "project/src/work/hours.rs",
+        item: "hours_row",
+        reason: "the response joins app_user for the writer and worker; READ_IN and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "project/src/work/hours.rs",
+        item: "timesheet",
+        reason: "the response joins app_user for the writer and worker; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "project/src/plan.rs",
+        item: "assignees_of",
+        reason: "the response joins app_user for the assignees; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "work_orders/src/jobs.rs",
+        item: "row",
+        reason: "the response joins app_user for the job's people; READ_IN and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "work_orders/src/jobs.rs",
+        item: "of_card",
+        reason: "the response joins app_user for the job's people; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/making/boms.rs",
+        item: "bill_row",
+        reason: "the response joins the product's display fields; READ_IN and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/making/boms.rs",
+        item: "of_product",
+        reason: "the response joins the product's display fields; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/making/confirming.rs",
+        item: "phantom_of",
+        reason: "the response joins the product's display fields; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/published.rs",
+        item: "bill",
+        reason: "the response joins the product's display fields; READ_IN and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/published.rs",
+        item: "active_bills",
+        reason: "the response joins the product's display fields; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/published.rs",
+        item: "active_bills_of",
+        reason: "the response joins the product's display fields; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/published.rs",
+        item: "named_on_item",
+        reason: "the operator and step authors are app_user links hidden from a company session; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/making/ordering.rs",
+        item: "order_row",
+        reason: "the response joins app_user for the operator and step authors; READ_IN and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/making/ordering.rs",
+        item: "load",
+        reason: "the response joins app_user for step authors; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/floor.rs",
+        item: "run_row",
+        reason: "the response joins app_user for who ran the work; READ_IN and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/floor.rs",
+        item: "open_run_of",
+        reason: "the response joins app_user for who ran the work; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/floor.rs",
+        item: "floor",
+        reason: "the response joins app_user for who ran each row; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/floor.rs",
+        item: "states_between",
+        reason: "the response joins app_user for who changed the state; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/floor.rs",
+        item: "state_now",
+        reason: "the response joins app_user for who changed the state; READ_AND and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "manufacturing/src/floor.rs",
+        item: "STATE_ROW",
+        reason: "set_state, start and stop validate the centre's company before composing this fragment and bind that company into the state row",
+    },
+    Exception {
+        file: "manufacturing/src/floor.rs",
+        item: "a_state_on_a_whole_millisecond_is_inside_the_range",
+        reason: "this unit test writes its own editor-owned fixture; no company session or person-facing query is involved",
+    },
+    Exception {
+        file: "project/src/lib.rs",
+        item: "seed",
+        reason: "the workspace seed creates the single dependency transaction lock on the editor connection; it is not a person's project read",
+    },
+    Exception {
+        file: "project/src/work/hours.rs",
+        item: "THE_DAY",
+        reason: "log, correct and remove validate the parent company before composing this fragment; the day id and stored company come from that visible parent",
+    },
+    Exception {
+        file: "weighbridge/src/tickets.rs",
+        item: "convert_kilograms",
+        reason: "the schema migration uses the editor connection to convert every company's existing tickets; person-facing reads remain company-filtered",
+    },
+    Exception {
+        file: "invoice/src/payee.rs",
+        item: "backfill",
+        reason: "the boot upgrade copies, once, onto every company's issued invoices the seller account their files printed before the copy; no person reads, and each update keeps the invoice's company",
+    },
+    Exception {
+        file: "weighbridge/src/tickets.rs",
+        item: "copy_missing_names",
+        reason: "the boot migration uses the editor connection to fill every company's stored names; each update keeps the ticket's company",
+    },
+    Exception {
+        file: "equipment/src/actions/register.rs",
+        item: "EQUIPMENT_FIELDS",
+        reason: "the enclosing instrument read is company-filtered; the nested meter read follows that instrument and cannot see the outer company binds",
+    },
+    Exception {
+        file: "equipment/src/actions/register.rs",
+        item: "EQUIPMENT_LIST_FIELDS",
+        reason: "the enclosing instrument page is company-filtered; the nested meter read follows that instrument and cannot see the outer company binds",
+    },
+    Exception {
+        file: "equipment/src/actions/doors.rs",
+        item: "seed_plan_due_soon",
+        reason: "this is a workspace maintenance reminder, not a person's read; each plan keeps its company and the alert reader carries every company",
+    },
+    Exception {
+        file: "equipment/src/bookings.rs",
+        item: "BOOKING_FIELDS",
+        reason: "the enclosing booking read is company-filtered; its stopping faults follow the same instrument and cannot see the outer company binds",
+    },
+    Exception {
+        file: "equipment/src/bookings.rs",
+        item: "booking",
+        reason: "the response joins app_user for the booker; READ_IN and its binds keep the wall on the editor connection",
+    },
+    Exception {
+        file: "equipment/src/faults.rs",
+        item: "seed_fault_stops_use",
+        reason: "this is a workspace fault reminder, not a person's read; every fault keeps its company and the alert reader carries every company",
+    },
+    // The laboratory's exceptions (lab_results, lab_samples, lab_methods)
+    // left with its modules (spec 207 step 2.5); its repository scans them.
+    Exception {
+        file: "livechat/src/chat.rs",
+        item: "operator_report",
+        reason: "livechat_conversation is PERMISSIONS NONE; the editor aggregate applies READ_AND and the company binds before any channel is read",
+    },
+    Exception {
+        file: "livechat/src/chat.rs",
+        item: "opens_since",
+        reason: "livechat_conversation is PERMISSIONS NONE; the editor count applies both the source company and READ_AND",
+    },
+    Exception {
+        file: "livechat/src/chat.rs",
+        item: "row",
+        reason: "livechat_conversation is PERMISSIONS NONE; the editor read applies READ_AND and validates the returned company before reading its channel",
+    },
+    Exception {
+        file: "livechat/src/chat.rs",
+        item: "row_by_token",
+        reason: "livechat_conversation is PERMISSIONS NONE; the public token lookup stays on the editor connection with READ_AND and then validates the stored company",
+    },
+    Exception {
+        file: "livechat/src/chat.rs",
+        item: "conversations",
+        reason: "livechat_conversation is PERMISSIONS NONE; the editor list applies READ_AND and its company binds before any channel is read",
+    },
+    Exception {
+        file: "livechat/src/parity.rs",
+        item: "open_chats",
+        reason: "livechat_conversation is PERMISSIONS NONE; the editor routing count applies both the source company and READ_AND",
+    },
+    Exception {
+        file: "campaigns/src/sending.rs",
+        item: "campaign",
+        reason: "campaign_recipient is PERMISSIONS NONE; the visible campaign's company is validated and the editor query applies both that company and READ_AND",
+    },
+    Exception {
+        file: "campaigns/src/sending.rs",
+        item: "recipient_counts",
+        reason: "campaign_recipient is PERMISSIONS NONE; the source campaign's company is validated and the editor aggregate applies both that company and READ_AND",
+    },
+    Exception {
+        file: "campaigns/src/sending.rs",
+        item: "withdraw_by_token",
+        reason: "campaign_recipient is PERMISSIONS NONE; the public token lookup stays on the editor connection with READ_AND and withdraws only in the recipient's stored company",
+    },
+    Exception {
+        file: "campaigns/src/sending.rs",
+        item: "opened",
+        reason: "campaign_recipient is PERMISSIONS NONE; the public token update stays on the editor connection with READ_AND and the trial write keeps the recipient's company",
+    },
+    Exception {
+        file: "campaigns/src/sending.rs",
+        item: "still_waiting",
+        reason: "campaign_recipient is PERMISSIONS NONE; the source campaign's company is validated and the editor count applies both that company and READ_AND",
+    },
+    Exception {
+        file: "campaigns/src/sending.rs",
+        item: "consents",
+        reason: "contact_consent is PERMISSIONS NONE; the narrow consent action stays on the editor connection and applies READ_AND",
+    },
+    Exception {
+        file: "campaigns/src/sending.rs",
+        item: "consent_on",
+        reason: "contact_consent is PERMISSIONS NONE; the send decision stays on the editor connection and applies the recipient's company and READ_AND",
+    },
+    Exception {
+        file: "campaigns/src/sms.rs",
+        item: "campaign",
+        reason: "sms_campaign_recipient is PERMISSIONS NONE; the narrow action validates the campaign company and applies it with READ_AND",
+    },
+    Exception {
+        file: "campaigns/src/mailing.rs",
+        item: "members_of",
+        reason: "mailing_list_member is PERMISSIONS NONE; the aggregate applies the visible list's company and READ_AND",
+    },
+    Exception {
+        file: "campaigns/src/mailing.rs",
+        item: "chosen_from_in",
+        reason: "contact_consent and mailing_list_member are PERMISSIONS NONE; the action validates the parent company and applies it with READ_AND",
+    },
+    Exception {
+        file: "campaigns/src/mailing.rs",
+        item: "hard_bounced_in",
+        reason: "address_bounce is PERMISSIONS NONE; the send decision applies the recipient's company and READ_AND",
+    },
+    Exception {
+        file: "campaigns/src/privacy.rs",
+        item: "sweep",
+        reason: "all campaign personal tables are PERMISSIONS NONE; the retention sweep applies READ_AND and company binds to every select, update and delete",
+    },
+    Exception {
+        file: "campaigns/src/trial.rs",
+        item: "campaign_of_recipient",
+        reason: "campaign_recipient is PERMISSIONS NONE; the recipient was marked through READ_AND and this editor read applies READ_IN before returning its stored company",
+    },
+    Exception {
+        file: "recruitment/src/hiring.rs",
+        item: "APPLICANT_FIELDS",
+        reason: "the enclosing applicant query is company-filtered; its survey and tag subqueries only run for that visible applicant and both children store the applicant's company",
+    },
+    Exception {
+        file: "loyalty/src/actions/document.rs",
+        item: "SPEND",
+        reason: "apply resolves the document's company through its owner, validates it with write_company, and finds the code only in that company before running this static fragment",
+    },
+    Exception {
+        file: "loyalty/src/actions/document.rs",
+        item: "LOWER",
+        reason: "apply resolves the document's company through its owner, validates it with write_company, and finds the card only in that company before running this static fragment",
+    },
+    Exception {
+        file: "loyalty/src/actions/document.rs",
+        item: "RECORD",
+        reason: "apply binds the document's validated company into both rows. The code or card was found only in that company, so the static create cannot cross the wall",
+    },
+    Exception {
+        file: "crm/src/whatsapp.rs",
+        item: "kept",
+        reason: "crm_whatsapp_secret is PERMISSIONS NONE, so the sealed row is read only on the editor connection after write_company validates its derived company; READ_IN_REF is still applied",
+    },
+    Exception {
+        file: "quality/src/issues.rs",
+        item: "CHECK_FIELDS",
+        reason: "the enclosing check is company-filtered and its nonconformity is written in the same transaction with that company. SurrealDB 3.3.5 does not see the outer binds inside this subquery",
+    },
+    Exception {
+        file: "quality/src/issues.rs",
+        item: "INCIDENT_FIELDS",
+        reason: "the enclosing incident is company-filtered and its escalation is written in the same transaction with that company. SurrealDB 3.3.5 does not see the outer binds inside this subquery",
+    },
+    Exception {
+        file: "quality/src/issues.rs",
+        item: "point",
+        reason: "the response joins app_user for the checker, and that table grants a record session no reads. READ_IN and its binds keep the company wall on the editor connection",
+    },
+    Exception {
+        file: "quality/src/issues.rs",
+        item: "check",
+        reason: "the response joins app_user for the checker, and that table grants a record session no reads. READ_IN and its binds keep the company wall on the editor connection",
+    },
+    Exception {
+        file: "quality/src/issues.rs",
+        item: "nonconformity",
+        reason: "the response joins app_user for the owner, and that table grants a record session no reads. READ_IN and its binds keep the company wall on the editor connection",
+    },
+    Exception {
+        file: "quality/src/checklists.rs",
+        item: "template",
+        reason: "the run response joins app_user for who started it, and that table grants a record session no reads. READ_IN and its binds keep the company wall on the editor connection",
+    },
+    Exception {
+        file: "quality/src/checklists.rs",
+        item: "run",
+        reason: "the response joins app_user for who started, completed and ticked it, and that table grants a record session no reads. READ_IN and its binds keep the company wall on the editor connection",
+    },
+    Exception {
+        file: "invoice/src/collections.rs",
+        item: "PAYMENT_RECORDED",
+        reason: "the bank module runs this statement inside its own transaction. \
+                 The invoice was already read through get, which is company-filtered. \
+                 Binding $xl_open here would break that caller, and this lane does not own bank",
+    },
+    Exception {
+        file: "invoice/src/collections.rs",
+        item: "PAYMENT_VOIDED",
+        reason: "the same statement the bank runs for a void. The payment's invoice was \
+                 already refused when this request cannot see it",
+    },
+    Exception {
+        file: "invoice/src/collections.rs",
+        item: "PAYMENT_REFUNDED",
+        reason: "the same statement the payment's refund runs inside its own \
+                 transaction. The payment was already read through payment, which \
+                 is company-filtered, and its predicate keeps the wall",
+    },
+    Exception {
+        file: "invoice/src/collections.rs",
+        item: "alert_rules",
+        reason: "the overdue rule is stored and run by the alert reader, which binds only \
+                 $today. It is a workspace rule, so the reader carries every company. \
+                 A person's own rule carries only that person's companies. A person's lists are filtered",
+    },
+    Exception {
+        file: "pos/src/counter.rs",
+        item: "THROUGH_TILL",
+        reason: "the predicate is READ_IN, copied because a const fragment cannot \
+                 format another const. Callers bind $xl_open and $xl_companies. \
+                 The words are the company wall (spec 189)",
+    },
+    Exception {
+        file: "pos/src/counter.rs",
+        item: "THROUGH_SALE",
+        reason: "the same copied READ_IN predicate, on the sale instead of the till. \
+                 Callers bind $xl_open and $xl_companies (spec 189)",
+    },
+    Exception {
+        file: "pos/src/counter.rs",
+        item: "loyalty_discount_statement",
+        reason: "loyalty runs this fixed UPDATE inside its own transaction and \
+                 binds only $document and $amount. The sale was already read \
+                 through a company-filtered get. Binding $xl_open here would \
+                 break that caller. The update does not change the company",
+    },
+    Exception {
+        file: "pos/src/approvals.rs",
+        item: "definitions",
+        reason: "the effect runs inside the approver's transaction, which binds \
+                 only $input, $about and $decider. The ask went through discount, \
+                 which reads the sale through sale, and that read is company-filtered. \
+                 Binding $xl_open here would break the approver. The update does \
+                 not change the company",
+    },
+    Exception {
+        file: "pos/src/counter/drafts.rs",
+        item: "invoice",
+        reason: "the counter stamps pos_sale on the draft it just wrote through the invoice \
+                 module, which stored the company. This lane does not own pos",
+    },
+    Exception {
+        file: "accounting/src/statements.rs",
+        item: "consolidated_trial_balance",
+        reason: "the role is the wall: the owner and a manager read every company's books. \
+                 The record session filters by membership, so this read uses the editor connection",
+    },
+    Exception {
+        file: "accounting/src/ledger.rs",
+        item: "backfill_ledgers",
+        reason: "the schema migration uses the editor connection to bring every company in one \
+                 workspace forward; each mirror keeps its source company, and all person-facing \
+                 journal reads remain company-filtered",
+    },
+    Exception {
+        file: "sales/src/actions/price.rs",
+        item: "loyalty_discount_statement",
+        reason: "loyalty runs this statement inside its own transaction, and that crate \
+                 binds only the document and the amount. The document was already read \
+                 through document_gross, which is company-filtered. This lane does not own loyalty",
+    },
+    Exception {
+        file: "purchase/src/approvals.rs",
+        item: "definitions",
+        reason: "the effect runs inside the approver's transaction, which binds only \
+                 $input, $about, $decider and $request_id. The order was submitted \
+                 through ask_for_approval, which reads it through row, and that read \
+                 is company-filtered. Binding $xl_open here would break the approver",
+    },
+    Exception {
+        file: "purchase/src/payments.rs",
+        item: "PAYMENT_RECORDED",
+        reason: "the bank module runs this statement inside its own transaction. \
+                 The invoice was already read through settled, which is company-filtered. \
+                 Binding $xl_open here would break that caller, and this lane does not own bank",
+    },
+    Exception {
+        file: "purchase/src/payments.rs",
+        item: "PAYMENT_VOIDED",
+        reason: "the same statement the bank runs for a void. The payment's invoice was \
+                 already refused when this request cannot see it",
+    },
+    Exception {
+        file: "purchase/src/intercompany.rs",
+        item: "find_by_source",
+        reason: "the bill is found by the source invoice, in the other company's books. \
+                 The issuer need not be a member of that company. get and post are the \
+                 company wall",
+    },
+    Exception {
+        file: "purchase/src/intercompany.rs",
+        item: "insert_bill",
+        reason: "the bill is written into the other company's books while the issuer \
+                 is working in their own. The unique index on the source invoice is \
+                 the second-bill wall, and the editor connection is what can write it",
+    },
+    Exception {
+        file: "payment/src/approvals.rs",
+        item: "definitions",
+        reason: "the effect runs inside the approver's transaction, which binds only \
+                 $input, $about, $asker, $request_id and $decider. The ask went \
+                 through settings::save, which checks the company with write_company \
+                 and the IBAN against that company's live accounts. Binding $xl_open \
+                 here would break the approver. The update keeps the company",
+    },
+    Exception {
+        file: "payment/src/settings.rs",
+        item: "iban_for",
+        reason: "the IBAN a transfer shows is the one the document's company named, \
+                 read for that company by name: a customer's pay page has no company \
+                 of its own. The document's company was read through the wall \
+                 (engine::document_company), and bank's account_iban checks the \
+                 account inside READ_IN",
+    },
+    Exception {
+        file: "stock/src/approvals.rs",
+        item: "definitions",
+        reason: "the effect runs inside the approver's transaction, which binds only \
+                 $input, $about, $asker, $request_id and $decider. The ask went \
+                 through ask_to_adjust, which checks the shelf's company with \
+                 write_company. Binding $xl_open here would break the approver. \
+                 The statement stores the shelf warehouse's company",
+    },
+    Exception {
+        file: "stock/src/hooks.rs",
+        item: "refuse_if_it_moved",
+        reason: "a product is one record for the workspace. A move in any company \
+                 means it has been on a shelf, so turning it into a service is \
+                 refused from every move. The editor connection sees every company",
+    },
+    Exception {
+        file: "stock/src/actions/moving.rs",
+        item: "move_body",
+        reason: "the statements of one move, run only inside move_stock_booked and moves_statement's caller, both of which take write_company first and bind its $writer and $restricted, which the statements check on the shelves' company",
+    },
+    Exception {
+        file: "stock/src/worth.rs",
+        item: "the_catch_up_costs_a_line_as_the_event_does",
+        reason: "this test compares the schema event's words with the catch-up's. \
+                 It does not query the table",
+    },
+    Exception {
+        file: "payroll/src/rates.rs",
+        item: "delete",
+        reason: "a rate is a shared list, like the chart. A closed run of any \
+                 company used it, so this read is not narrowed to the company \
+                 the person is working in. The editor connection sees every run",
+    },
+    Exception {
+        file: "purchase/src/intercompany_pay.rs",
+        item: "of_invoice",
+        reason: "the payment is company A's row, and company B's reader of the \
+                 bill still lists it. The invoice was already read through settled, \
+                 which is company-filtered. The same reason a supplier payment is listed",
+    },
+    Exception {
+        file: "purchase/src/intercompany.rs",
+        item: "cancel_source",
+        reason: "cancelling the source invoice cancels the other company's draft, or \
+                 leaves a posted bill as it is. The issuer need not be a member of \
+                 that company. The editor connection is what can write it",
+    },
+    Exception {
+        file: "sales/src/subscriptions.rs",
+        item: "renew",
+        reason: "the daily job reads every company's subscriptions and writes each \
+                 subscription's own order. The list, the row and the figures are the \
+                 wall. The job stays open on purpose",
+    },
+    Exception {
+        file: "okr/src/goals.rs",
+        item: "FIELDS",
+        reason: "the parent objective is company-filtered, and every key result stores \
+                 that objective's company when it is created",
+    },
+    Exception {
+        file: "service/src/jobs.rs",
+        item: "job_row",
+        reason: "READ_IN and its bound companies are the wall. The editor read also \
+                 projects the technician's email; the company record session hides \
+                 that field and returns null to the job form",
+    },
+    Exception {
+        file: "customer_portal/src/actions.rs",
+        item: "open",
+        reason: "opening a link runs before a session exists. The unique secret hash \
+                 finds the one row and the company it names; every action after that \
+                 runs under the narrowed session",
+    },
+    Exception {
+        file: "customer_portal/src/quotes.rs",
+        item: "live_link",
+        reason: "portal_link is PERMISSIONS NONE, so the row is read on the editor \
+                 connection with READ_IN and its company binds. Another company live \
+                 link is never returned",
+    },
+    Exception {
+        file: "customer_portal/src/lib.rs",
+        item: "give_old_links_a_company",
+        reason: "a schema migration before any request. It reads the links that have \
+                 no company yet and writes the company the rule gives them",
+    },
+];
+
+const FILTERED_FIRST_REASON: &str = "the id was read through a company-filtered helper before \
+     this statement; the statement keeps that id and does not change its company";
+const FILTERED_FIRST: &[(&str, &[&str])] = &[
+    (
+        "okr/src/goals.rs",
+        &[
+            "update",
+            "move_to",
+            "add_key_result",
+            "record_value",
+            "remove_key_result",
+        ],
+    ),
+    (
+        "service/src/jobs.rs",
+        &[
+            "update",
+            "reschedule",
+            "start",
+            "add",
+            "remove_line",
+            "completion_state",
+            "completion_write",
+            "complete",
+            "cancel",
+            "invoice",
+        ],
+    ),
+    ("workplace/src/cafeteria.rs", &["update"]),
+    ("workplace/src/catering.rs", &["update", "delete"]),
+    (
+        "workplace/src/cleaning.rs",
+        &["create_task", "update_task", "archive_task"],
+    ),
+];
+
+fn modules() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../modules")
+}
+
+fn sources() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut stack = vec![modules()];
+    while let Some(dir) = stack.pop() {
+        let entries =
+            std::fs::read_dir(&dir).unwrap_or_else(|_| panic!("readable: {}", dir.display()));
+        for entry in entries {
+            let path = entry.expect("an entry").path();
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if path.is_dir() {
+                if name != "target" && name != "tests" {
+                    stack.push(path);
+                }
+            } else if name.ends_with(".rs")
+                && path.components().any(|part| part.as_os_str() == "src")
+            {
+                out.push(path);
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+fn step(text: &str, at: usize) -> usize {
+    at + text[at..].chars().next().map_or(1, |c| c.len_utf8())
+}
+
+fn line_of(text: &str, at: usize) -> usize {
+    text[..at].matches('\n').count() + 1
+}
+
+fn commented(text: &str, at: usize) -> bool {
+    let start = text[..at].rfind('\n').map_or(0, |newline| newline + 1);
+    text[start..].trim_start().starts_with("//")
+}
+
+struct Item {
+    name: String,
+    start: usize,
+    end: usize,
+}
+
+/// Functions, and the consts a query can sit in when it is not inside one.
+fn items(text: &str) -> Vec<Item> {
+    let mut out = Vec::new();
+    let bytes = text.as_bytes();
+    let mut at = 0;
+    while at < bytes.len() {
+        if commented(text, at) {
+            at = text[at..].find('\n').map_or(text.len(), |n| at + n + 1);
+            continue;
+        }
+        if let Some(header) = starts_fn(text, at) {
+            let open = text[at + header.len()..]
+                .find('{')
+                .map(|n| at + header.len() + n);
+            let Some(open) = open else {
+                at += header.len();
+                continue;
+            };
+            let end = close_brace(text, open);
+            out.push(Item {
+                name: header
+                    .rsplit([' ', '\n'])
+                    .next()
+                    .unwrap_or(header)
+                    .to_string(),
+                start: at,
+                end,
+            });
+            at = open + 1;
+            continue;
+        }
+        if let Some(header) = starts_const(text, at) {
+            let end = const_end(text, at + header.len());
+            out.push(Item {
+                name: header
+                    .rsplit([' ', '\n'])
+                    .next()
+                    .unwrap_or(header)
+                    .to_string(),
+                start: at,
+                end,
+            });
+            at = end + 1;
+            continue;
+        }
+        at = step(text, at);
+    }
+    out
+}
+
+/// A const ends at the `;` that is not inside a brace or a string. A query
+/// stored in the string has its own semicolons, and those do not end the const.
+fn const_end(text: &str, from: usize) -> usize {
+    let bytes = text.as_bytes();
+    let mut depth = 0i32;
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut at = from;
+    while at < bytes.len() {
+        let byte = bytes[at];
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if byte == b'\\' {
+                escaped = true;
+            } else if byte == b'"' {
+                in_string = false;
+            }
+        } else {
+            match byte {
+                b'"' => in_string = true,
+                b'{' => depth += 1,
+                b'}' => depth -= 1,
+                b';' if depth == 0 => return at,
+                _ => {}
+            }
+        }
+        at += 1;
+    }
+    text.len()
+}
+
+fn starts_fn(text: &str, at: usize) -> Option<&str> {
+    let rest = &text[at..];
+    for prefix in ["async fn ", "fn "] {
+        if rest.starts_with(prefix) && (at == 0 || text.as_bytes()[at - 1].is_ascii_whitespace()) {
+            let name_at = prefix.len();
+            let name_end = rest[name_at..]
+                .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                .map_or(rest.len(), |n| name_at + n);
+            if name_end > name_at {
+                return Some(&rest[..name_end]);
+            }
+        }
+    }
+    None
+}
+
+fn starts_const(text: &str, at: usize) -> Option<&str> {
+    let rest = &text[at..];
+    if rest.starts_with("const ") && (at == 0 || text.as_bytes()[at - 1].is_ascii_whitespace()) {
+        let name_at = "const ".len();
+        let name_end = rest[name_at..]
+            .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .map_or(rest.len(), |n| name_at + n);
+        if name_end > name_at {
+            return Some(&rest[..name_end]);
+        }
+    }
+    None
+}
+
+fn close_brace(text: &str, open: usize) -> usize {
+    let mut depth = 0usize;
+    for (at, byte) in text.bytes().enumerate().skip(open) {
+        match byte {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return at;
+                }
+            }
+            _ => {}
+        }
+    }
+    text.len()
+}
+
+fn queries(text: &str, table: &str) -> Vec<usize> {
+    let mut found = Vec::new();
+    let bytes = text.as_bytes();
+    let record = format!("type::record('{table}'");
+    let page = format!("table: \"{table}\"");
+    let mut at = 0;
+    while at < bytes.len() {
+        if commented(text, at) {
+            at = text[at..].find('\n').map_or(text.len(), |n| at + n + 1);
+            continue;
+        }
+        if text[at..].starts_with(&record) || text[at..].starts_with(&page) {
+            if verb_before(text, at) || text[at..].starts_with(&page) {
+                found.push(at);
+            }
+            at += table.len();
+            continue;
+        }
+        if let Some(verb) = verb_at(text, at) {
+            let after = at + verb.len();
+            let rest = text[after..].trim_start();
+            if rest.starts_with(table)
+                && rest
+                    .as_bytes()
+                    .get(table.len())
+                    .is_none_or(|byte| !byte.is_ascii_alphanumeric() && *byte != b'_')
+            {
+                found.push(at);
+            }
+            at = after;
+            continue;
+        }
+        at = step(text, at);
+    }
+    found
+}
+
+fn verb_at(text: &str, at: usize) -> Option<&str> {
+    const VERBS: [&str; 5] = ["FROM ", "UPDATE ", "CREATE ", "DELETE ", "UPSERT "];
+    let rest = &text[at..];
+    let before_ok = at == 0 || !text.as_bytes()[at - 1].is_ascii_alphanumeric();
+    if !before_ok {
+        return None;
+    }
+    VERBS.into_iter().find(|verb| rest.starts_with(verb))
+}
+
+/// `UPDATE type::record('invoice'` and `FROM type::record('invoice'`.
+/// `invoice = type::record('invoice'` is a foreign key, not a query on the table.
+fn verb_before(text: &str, at: usize) -> bool {
+    let before = text[..at].trim_end();
+    ["FROM", "UPDATE", "CREATE", "DELETE", "UPSERT"]
+        .into_iter()
+        .any(|verb| before.ends_with(verb))
+}
+
+fn walled(body: &str) -> bool {
+    ["READ_IN", "READ_AND", "write_company"]
+        .into_iter()
+        .any(|token| body.contains(token))
+}
+
+/// A read that names the helper also runs on the person's company session
+/// (spec 189). A paged read does that inside `page::read`, which this scan
+/// does not see, so naming `extend_binds` is the same promise. A write that
+/// shares its transaction with the number series stays on `.guarded(`, which
+/// is the editor connection: the series table grants select only.
+fn on_the_session(body: &str) -> bool {
+    let reads = body.contains("READ_IN") || body.contains("READ_AND");
+    if !reads || !body.contains(".conn()") {
+        return true;
+    }
+    body.contains("company_read") || body.contains("extend_binds") || body.contains(".guarded(")
+}
+
+fn allowed(file: &str, item: &str) -> bool {
+    EXCEPTIONS
+        .iter()
+        .any(|exception| file.ends_with(exception.file) && exception.item == item)
+        || FILTERED_FIRST
+            .iter()
+            .any(|(path, items)| file.ends_with(path) && items.contains(&item))
+}
+
+#[test]
+fn every_tagged_query_names_the_company_wall() {
+    let mut missed = Vec::new();
+    for path in sources() {
+        let text = std::fs::read_to_string(&path).expect("source");
+        let file = path.display().to_string();
+        let owned = items(&text);
+        for table in TAGGED {
+            for at in queries(&text, table) {
+                let item = owned
+                    .iter()
+                    .filter(|item| item.start <= at && at <= item.end)
+                    .min_by_key(|item| item.end - item.start);
+                let Some(item) = item else {
+                    missed.push(format!(
+                        "{file}:{} sits outside a function and is not an exception",
+                        line_of(&text, at)
+                    ));
+                    continue;
+                };
+                let body = &text[item.start..=item.end];
+                if !walled(body) && !allowed(&file, &item.name) {
+                    missed.push(format!(
+                        "{file}:{} in {} queries {table} without READ_IN, READ_AND or write_company",
+                        line_of(&text, at),
+                        item.name
+                    ));
+                    continue;
+                }
+                if !on_the_session(body) && !allowed(&file, &item.name) {
+                    missed.push(format!(
+                        "{file}:{} in {} reads {table} through the helper but not on the company session",
+                        line_of(&text, at),
+                        item.name
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        missed.is_empty(),
+        "a company-tagged query is missing the wall:\n{}",
+        missed.join("\n")
+    );
+    assert!(!FILTERED_FIRST_REASON.is_empty());
+    for exception in EXCEPTIONS {
+        assert!(!exception.reason.is_empty(), "an exception needs a reason");
+        assert!(
+            sources()
+                .iter()
+                .any(|path| path.display().to_string().ends_with(exception.file)),
+            "exception {} no longer has a file",
+            exception.file
+        );
+    }
+}

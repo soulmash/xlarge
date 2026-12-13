@@ -1,0 +1,52 @@
+# An issued invoice as XRechnung 3.0 UBL. The download reads `printed.xml`.
+
+surface = "invoice.xrechnung_ubl"
+title = "invoice.title.invoice"
+profile = "full"
+about = "id"
+
+[query]
+action = "invoice.xrechnung_ubl"
+key = "rows"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.invoice"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rows"
+
+[[components.columns]]
+field = "position"
+label = "invoice.field.position"
+
+[[components.columns]]
+field = "description"
+label = "invoice.field.description"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "invoice.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unit_price"
+label = "invoice.field.unit_price"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "vat_code"
+label = "invoice.field.vat_code"
+
+[[components.columns]]
+field = "net"
+label = "invoice.field.net"
+format = "money"
+currency_field = "currency"

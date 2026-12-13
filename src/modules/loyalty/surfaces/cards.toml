@@ -1,0 +1,110 @@
+# The cards a customer carries: their points, or the balance of a gift card or
+# an e-wallet.
+
+surface = "loyalty.cards"
+title = "loyalty.title.cards"
+profile = "full"
+
+[query]
+action = "loyalty.cards"
+key = "cards"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "loyalty.title.cards"
+
+[[components]]
+id = "issue"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "loyalty.action.issue_card"
+submit = "loyalty.issue_card"
+submit_label = "loyalty.action.issue_card"
+after = "screen:loyalty.cards"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "issue"
+field = "code"
+label = "loyalty.field.code"
+input = "text"
+example = "loyalty.example.card_code"
+checks = ["required"]
+
+[[components]]
+id = "program"
+type = "Field"
+parent = "issue"
+field = "program"
+label = "loyalty.field.program"
+input = "record"
+from = "loyalty.programs"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "issue"
+field = "partner"
+label = "loyalty.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "issue"
+field = "kind"
+label = "loyalty.field.card_kind"
+input = "choice"
+options = ["points", "gift_card", "ewallet"]
+option_prefix = "loyalty.card_kind."
+
+[[components]]
+id = "balance"
+type = "Field"
+parent = "issue"
+field = "balanceKurus"
+label = "loyalty.field.balance"
+input = "number"
+example = "0"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/cards"
+search = true
+row_action = "screen:loyalty.card"
+
+[[components.columns]]
+field = "code"
+label = "loyalty.field.code"
+
+[[components.columns]]
+field = "partner_name"
+label = "loyalty.field.partner"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "loyalty.field.card_kind"
+enum_prefix = "loyalty.card_kind."
+
+[[components.columns]]
+field = "points"
+label = "loyalty.field.points"
+
+[[components.columns]]
+field = "balance_kurus"
+label = "loyalty.field.balance"
+format = "kurus"

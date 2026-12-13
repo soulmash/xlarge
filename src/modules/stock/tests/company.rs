@@ -1,0 +1,2813 @@
+//! A warehouse belongs to one company (spec 189). Its moves, pickings and
+//! valuation lines follow it. A person who belongs only to one company does
+//! not see another's. A transfer between two companies' shelves is refused.
+
+use chrono::NaiveDate;
+use rust_decimal::Decimal;
+use serde::Deserialize;
+use serde_json::json;
+use surrealdb::types::SurrealValue;
+use xlarge_module_sales::model::NewLine;
+use xlarge_module_sales::orders::{self, NewOrder};
+use xlarge_module_stock::actions;
+use xlarge_module_stock::counts;
+use xlarge_module_stock::delivery::{self, ShipLine};
+use xlarge_module_stock::landed::{self, At, NewLanded};
+use xlarge_module_stock::levels;
+use xlarge_module_stock::model::Moving;
+use xlarge_module_stock::picking_batch::{self, Opening};
+use xlarge_module_stock::published;
+use xlarge_module_stock::reorder::{self, NewRule};
+use xlarge_module_stock::routes;
+use xlarge_module_stock::transfers::{self, NewTransfer};
+use xlarge_module_stock::unit_cost;
+use xlarge_module_stock::warehouses::{self, NewWarehouse};
+use xlarge_module_stock::worth;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::page::Page;
+use xlarge_platform::registry::Registry;
+use xlarge_platform::tenant;
+
+fn d(text: &str) -> Decimal {
+    Decimal::from_str_exact(text).expect("a number")
+}
+
+fn page() -> Page {
+    Page {
+        limit: Some(200),
+        ..Page::default()
+    }
+}
+
+async fn workspace() -> Result<(Db, Handle, String)> {
+    let db = Db::in_memory().await?;
+    tenant::create(
+        &db,
+        tenant::NewTenant {
+            key: "acme".into(),
+            name: "Acme".into(),
+            timezone: Some("UTC".into()),
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await?;
+    xlarge_platform::entitlement::grant(&db, "acme", "stock", None, None).await?;
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    identity::migrate(&handle).await?;
+    xlarge_module_uom::migrate(&handle).await?;
+    xlarge_module_uom::actions::seed(&handle).await?;
+    xlarge_module_products::migrate(&handle).await?;
+    xlarge_module_products::actions::create(
+        &handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "ACID-1".into(),
+            name: "Sulphuric acid".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "KG".into(),
+            kind: None,
+        },
+    )
+    .await?;
+    xlarge_module_stock::migrate(&handle).await?;
+    xlarge_module_stock::actions::seed(&handle).await?;
+    let owner = identity::create_user(
+        &handle,
+        NewUser {
+            email: "owner@acme.test".into(),
+            name: "Owner".into(),
+            role: Role::Owner,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    Ok((db, handle, owner.id))
+}
+
+async fn open_as(db: &Db, token: &str) -> Result<Ctx> {
+    Ctx::open(db, &Store::in_memory(), "acme", token).await
+}
+
+#[tokio::test]
+async fn a_warehouse_and_its_stock_stay_behind_their_company() -> Result<()> {
+    let (db, handle, _owner) = workspace().await?;
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let token = grant.token;
+    let home = open_as(&db, &token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &token).await?;
+    assert_eq!(south.current_company().as_deref(), Some("south"));
+
+    let opened = warehouses::add_warehouse(
+        south.handle(),
+        NewWarehouse {
+            code: "SOUTH".into(),
+            name: "South depot".into(),
+            address: None,
+            receipt_steps: None,
+            delivery_steps: None,
+            quality_on_receipt: None,
+        },
+    )
+    .await?;
+    actions::move_stock(
+        south.handle(),
+        south.actor(),
+        "receipt",
+        Moving {
+            sku: "ACID-1".into(),
+            lot: None,
+            from: "SUPPLIER".into(),
+            to: "SOUTH-STOCK".into(),
+            qty: d("2"),
+            unit: None,
+            value: Some(d("10")),
+            reference: Some("R-SOUTH".into()),
+        },
+        "2026-11-17",
+    )
+    .await?;
+    handle
+        .conn()
+        .query(
+            "CREATE stock_picking SET
+                 code = 'SO-PICK', origin = 'south-origin', sequence = 1,
+                 operation = 'OUT', source = 'SOUTH-STOCK', destination = 'CUSTOMER',
+                 state = 'draft', company = type::record('company', 'south'),
+                 warehouse = type::record('stock_warehouse', $wh);",
+        )
+        .bind(("wh", opened.id.clone()))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+
+    let mut companies = handle
+        .conn()
+        .query(
+            "SELECT VALUE record::id(company) FROM stock_move WHERE reference = 'R-SOUTH';
+             SELECT VALUE record::id(company) FROM stock_move_cost WHERE reference = 'R-SOUTH';",
+        )
+        .await
+        .map_err(AppError::from)?;
+    let move_companies: Vec<String> = companies.take(0).map_err(AppError::from)?;
+    let cost_companies: Vec<String> = companies.take(1).map_err(AppError::from)?;
+    assert!(!move_companies.is_empty());
+    assert!(move_companies.iter().all(|company| company == "south"));
+    assert!(!cost_companies.is_empty());
+    assert!(cost_companies.iter().all(|company| company == "south"));
+
+    let day = NaiveDate::from_ymd_opt(2026, 11, 17).expect("a day");
+    let south_worth = worth::on_day(south.handle(), day, "UTC").await?;
+    assert!(south_worth.iter().any(|row| row.sku == "ACID-1"));
+    let south_moves = actions::moves(south.handle(), page()).await?;
+    assert!(
+        south_moves
+            .rows
+            .iter()
+            .any(|row| row.reference.as_deref() == Some("R-SOUTH"))
+    );
+    let south_houses = warehouses::warehouses(south.handle(), page()).await?;
+    assert!(south_houses.rows.iter().any(|row| row.code == "SOUTH"));
+    let south_picks = routes::pickings_of(south.handle(), "south-origin").await?;
+    assert_eq!(south_picks.len(), 1);
+
+    let clerk = identity::create_user(
+        &handle,
+        NewUser {
+            email: "clerk@acme.test".into(),
+            name: "Clerk".into(),
+            role: Role::Staff,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "the", &clerk.id).await?;
+    let clerk_grant =
+        identity::sign_in(&handle, "clerk@acme.test", "a long enough password").await?;
+    let only_the = open_as(&db, &clerk_grant.token).await?;
+    assert_eq!(only_the.companies(), vec!["the".to_string()]);
+    let home_worth = worth::on_day(only_the.handle(), day, "UTC").await?;
+    assert!(home_worth.iter().all(|row| row.sku != "ACID-1"));
+    let home_moves = actions::moves(only_the.handle(), page()).await?;
+    assert!(
+        home_moves
+            .rows
+            .iter()
+            .all(|row| row.reference.as_deref() != Some("R-SOUTH"))
+    );
+    let home_houses = warehouses::warehouses(only_the.handle(), page()).await?;
+    assert!(home_houses.rows.iter().any(|row| row.code == "ANA"));
+    assert!(home_houses.rows.iter().all(|row| row.code != "SOUTH"));
+    let home_picks = routes::pickings_of(only_the.handle(), "south-origin").await?;
+    assert!(home_picks.is_empty());
+
+    identity::set_current_company(&handle, &session, &user, "the").await?;
+    let back = open_as(&db, &token).await?;
+    assert_eq!(back.current_company().as_deref(), Some("the"));
+    let moved = actions::move_stock(
+        back.handle(),
+        back.actor(),
+        "transfer",
+        Moving {
+            sku: "ACID-1".into(),
+            lot: None,
+            from: "STOCK".into(),
+            to: "SOUTH-STOCK".into(),
+            qty: d("1"),
+            unit: None,
+            value: None,
+            reference: None,
+        },
+        "2026-11-17",
+    )
+    .await;
+    match moved {
+        Err(err) => assert_eq!(err.code, "stock.other_company"),
+        Ok(_) => panic!("a transfer between two companies was accepted"),
+    }
+    let drafted = transfers::new_transfer(
+        &back,
+        NewTransfer {
+            from: "STOCK".into(),
+            to: "SOUTH-STOCK".into(),
+            note: None,
+        },
+    )
+    .await;
+    match drafted {
+        Err(err) => assert_eq!(err.code, "stock.other_company"),
+        Ok(_) => panic!("a transfer document between two companies was accepted"),
+    }
+    Ok(())
+}
+
+/// A warehouse written before the company field still reads as `company:the`.
+/// Moves stay append-only, so the migration does not rewrite them: a missing
+/// company reads as the first company.
+#[tokio::test]
+async fn an_old_warehouse_stays_with_the_company() -> Result<()> {
+    let (_db, handle, _owner) = workspace().await?;
+    handle
+        .conn()
+        .query(
+            "REMOVE FIELD IF EXISTS company ON stock_warehouse;
+             REMOVE FIELD IF EXISTS company ON stock_picking;
+             UPDATE _schema_version:stock SET fingerprint = NONE;",
+        )
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    xlarge_module_stock::migrate(&handle).await?;
+    let mut response = handle
+        .conn()
+        .query(
+            "SELECT VALUE record::id(company ?? type::record('company', 'the'))
+             FROM stock_warehouse WHERE code = 'ANA'",
+        )
+        .await
+        .map_err(AppError::from)?;
+    let companies: Vec<String> = response.take(0).map_err(AppError::from)?;
+    assert_eq!(companies, vec!["the".to_string()]);
+    Ok(())
+}
+
+async fn shelf(ctx: &Ctx, place: &str, qty: &str, value: &str, reference: &str) -> Result<String> {
+    let moved = actions::move_stock(
+        ctx.handle(),
+        ctx.actor(),
+        "receipt",
+        Moving {
+            sku: "ACID-1".into(),
+            lot: None,
+            from: "SUPPLIER".into(),
+            to: place.into(),
+            qty: d(qty),
+            unit: None,
+            value: Some(d(value)),
+            reference: Some(reference.into()),
+        },
+        "2026-11-17",
+    )
+    .await?;
+    Ok(moved
+        .into_iter()
+        .find(|line| line.location == place)
+        .expect("the shelf line")
+        .id)
+}
+
+fn acid_worth(
+    rows: &[xlarge_module_stock::worth::Worth],
+) -> Option<xlarge_module_stock::worth::Worth> {
+    rows.iter().find(|row| row.sku == "ACID-1").cloned()
+}
+
+/// A landed cost takes the company of its receipts. Another company does not
+/// read it, a mix of companies is refused, and the books entry names that
+/// company. Posting the other company's cost does not change this company's
+/// valuation.
+#[tokio::test]
+async fn a_landed_cost_stays_with_the_receipts_company() -> Result<()> {
+    let (db, handle, _owner) = workspace().await?;
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let token = grant.token;
+    let home = open_as(&db, &token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    let home_move = shelf(&home, "STOCK", "10", "1000", "R-HOME").await?;
+
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &token).await?;
+    warehouses::add_warehouse(
+        south.handle(),
+        NewWarehouse {
+            code: "SOUTH".into(),
+            name: "South depot".into(),
+            address: None,
+            receipt_steps: None,
+            delivery_steps: None,
+            quality_on_receipt: None,
+        },
+    )
+    .await?;
+    let south_move = shelf(&south, "SOUTH-STOCK", "2", "20", "R-SOUTH").await?;
+    let mixed = landed::add(
+        south.handle(),
+        south.actor(),
+        "2026-11-17",
+        NewLanded {
+            code: "MIX".into(),
+            kind: "freight".into(),
+            method: "equal".into(),
+            amount: 100,
+            moves: vec![home_move.clone(), south_move.clone()],
+            note: None,
+        },
+    )
+    .await;
+    assert_eq!(
+        mixed.expect_err("two companies").code,
+        "stock.landed_other_company"
+    );
+
+    identity::set_current_company(&handle, &session, &user, "the").await?;
+    let back = open_as(&db, &token).await?;
+    let made = landed::add(
+        back.handle(),
+        back.actor(),
+        "2026-11-17",
+        NewLanded {
+            code: "HOME-NAV".into(),
+            kind: "freight".into(),
+            method: "qty".into(),
+            amount: 300,
+            moves: vec![home_move],
+            note: None,
+        },
+    )
+    .await?;
+    assert_eq!(made.company, "the");
+    let posted = landed::post(
+        &back,
+        At {
+            id: made.id.clone(),
+            version: made.version,
+        },
+    )
+    .await?;
+    assert_eq!(posted.state, "posted");
+    assert_eq!(posted.company, "the");
+    let mut response = handle
+        .conn()
+        .query("SELECT VALUE payload.company FROM _outbox WHERE payload.reference = 'HOME-NAV'")
+        .await
+        .map_err(AppError::from)?;
+    let booked: Vec<serde_json::Value> = response.take(0).map_err(AppError::from)?;
+    assert_eq!(booked, vec![serde_json::json!("the")]);
+
+    let clerk = identity::create_user(
+        &handle,
+        NewUser {
+            email: "clerk@acme.test".into(),
+            name: "Clerk".into(),
+            role: Role::Staff,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "the", &clerk.id).await?;
+    let clerk_grant =
+        identity::sign_in(&handle, "clerk@acme.test", "a long enough password").await?;
+    let only = open_as(&db, &clerk_grant.token).await?;
+    let day = NaiveDate::from_ymd_opt(2026, 11, 17).expect("a day");
+    let before = worth::on_day(only.handle(), day, "UTC").await?;
+
+    let south_doc = landed::add(
+        south.handle(),
+        south.actor(),
+        "2026-11-17",
+        NewLanded {
+            code: "SOUTH-NAV".into(),
+            kind: "customs".into(),
+            method: "qty".into(),
+            amount: 500,
+            moves: vec![south_move.clone()],
+            note: None,
+        },
+    )
+    .await?;
+    assert_eq!(south_doc.company, "south");
+    landed::post(
+        &south,
+        At {
+            id: south_doc.id.clone(),
+            version: south_doc.version,
+        },
+    )
+    .await?;
+    let after = worth::on_day(only.handle(), day, "UTC").await?;
+    assert_eq!(acid_worth(&before), acid_worth(&after));
+
+    let hidden = landed::document(only.handle(), &south_doc.id).await;
+    assert_eq!(
+        hidden.expect_err("the other company").code,
+        "stock.no_such_landed_cost"
+    );
+    let rows = landed::list(only.handle(), page()).await?;
+    assert!(rows.rows.iter().all(|row| row.id != south_doc.id));
+    assert!(rows.rows.iter().any(|row| row.code == "HOME-NAV"));
+    let stolen = landed::add(
+        only.handle(),
+        only.actor(),
+        "2026-11-17",
+        NewLanded {
+            code: "STOLEN".into(),
+            kind: "freight".into(),
+            method: "qty".into(),
+            amount: 100,
+            moves: vec![south_move],
+            note: None,
+        },
+    )
+    .await;
+    assert_eq!(
+        stolen.expect_err("the move is hidden").code,
+        "stock.no_such_move"
+    );
+
+    let reading = only.handle().company_read();
+    let mut response = reading
+        .conn()
+        .query("SELECT code FROM stock_landed_cost")
+        .await
+        .map_err(AppError::from)?;
+    let seen: Vec<serde_json::Value> = response.take(0).map_err(AppError::from)?;
+    let seen = serde_json::to_string(&seen).unwrap_or_default();
+    assert!(
+        !seen.contains("SOUTH-NAV"),
+        "a query on the company session still hides the other company's cost; saw {seen}"
+    );
+    assert!(seen.contains("HOME-NAV"), "saw {seen}");
+    reading
+        .conn()
+        .query(
+            "UPDATE type::record('stock_landed_cost', $id) SET
+                 note = 'stolen', version = version + 1",
+        )
+        .bind(("id", south_doc.id.clone()))
+        .await
+        .ok();
+    let kept = landed::document(&handle, &south_doc.id).await?;
+    assert_eq!(kept.note, None);
+    assert_eq!(kept.company, "south");
+    Ok(())
+}
+
+/// A landed cost written before the field reads as the workspace's first
+/// company, and a migrate leaves it readable.
+#[tokio::test]
+async fn a_landed_cost_from_before_the_field_still_reads() -> Result<()> {
+    let (_db, handle, owner) = workspace().await?;
+    handle
+        .conn()
+        .query("REMOVE FIELD IF EXISTS company ON stock_landed_cost")
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    handle
+        .conn()
+        .query(
+            "CREATE stock_landed_cost:old SET code = 'OLD-NAV', kind = 'freight',
+                 method = 'equal', amount = 100, day = '2026-11-17',
+                 by = type::record('app_user', $by);",
+        )
+        .bind(("by", owner))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    handle
+        .conn()
+        .query(
+            "DEFINE FIELD OVERWRITE company ON stock_landed_cost TYPE record<company>
+                 DEFAULT type::record('company', 'the')
+                 VALUE $before.company ?? $value ?? type::record('company', 'the');",
+        )
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    let old = landed::document(&handle, "old").await?;
+    assert_eq!(old.code, "OLD-NAV");
+    assert_eq!(old.company, "the");
+    xlarge_module_stock::migrate(&handle).await?;
+    let old = landed::document(&handle, "old").await?;
+    assert_eq!(old.code, "OLD-NAV");
+    assert_eq!(old.company, "the");
+    Ok(())
+}
+
+/// A pick list takes the company of its transfers. Another company does not
+/// read it, and transfers from two companies are not one list.
+#[tokio::test]
+async fn a_pick_list_stays_with_its_transfers_company() -> Result<()> {
+    let (db, handle, owner) = workspace().await?;
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let token = grant.token;
+    let home = open_as(&db, &token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    let home_pick = routes::open_picking(
+        home.handle(),
+        "HOME-O",
+        "pick",
+        "STOCK",
+        "CUSTOMER",
+        "ACID-1",
+        d("1"),
+    )
+    .await?;
+
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &token).await?;
+    warehouses::add_warehouse(
+        south.handle(),
+        NewWarehouse {
+            code: "SOUTH".into(),
+            name: "South depot".into(),
+            address: None,
+            receipt_steps: None,
+            delivery_steps: None,
+            quality_on_receipt: None,
+        },
+    )
+    .await?;
+    let product = xlarge_module_products::published::by_sku(&handle, "ACID-1")
+        .await?
+        .expect("a product");
+    handle
+        .conn()
+        .query(
+            "CREATE stock_picking:southpick SET
+                 code = 'SOUTH-PICK', origin = 'south-origin', sequence = 1,
+                 operation = 'pick', source = 'SOUTH-STOCK', destination = 'CUSTOMER',
+                 state = 'draft', company = type::record('company', 'south');
+             CREATE stock_picking_line SET
+                 picking = stock_picking:southpick,
+                 product = type::record('product', $product),
+                 qty = 1dec, done = 0dec;",
+        )
+        .bind(("product", product.id))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+
+    let mixed = picking_batch::open(
+        &south,
+        Opening {
+            kind: "batch".into(),
+            pickings: vec![home_pick.id.clone(), "southpick".into()],
+            responsible: owner.clone(),
+        },
+    )
+    .await;
+    assert_eq!(
+        mixed.expect_err("two companies").code,
+        "stock.batch_other_company"
+    );
+
+    identity::set_current_company(&handle, &session, &user, "the").await?;
+    let back = open_as(&db, &token).await?;
+    let made = picking_batch::open(
+        &back,
+        Opening {
+            kind: "batch".into(),
+            pickings: vec![home_pick.id],
+            responsible: owner.clone(),
+        },
+    )
+    .await?;
+    assert_eq!(made.company, "the");
+    assert!(made.code.starts_with("TOP-"));
+
+    let south_list = picking_batch::open(
+        &south,
+        Opening {
+            kind: "batch".into(),
+            pickings: vec!["southpick".into()],
+            responsible: owner.clone(),
+        },
+    )
+    .await?;
+    assert_eq!(south_list.company, "south");
+
+    let clerk = identity::create_user(
+        &handle,
+        NewUser {
+            email: "clerk-pick@acme.test".into(),
+            name: "Clerk".into(),
+            role: Role::Staff,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "the", &clerk.id).await?;
+    let clerk_grant =
+        identity::sign_in(&handle, "clerk-pick@acme.test", "a long enough password").await?;
+    let only = open_as(&db, &clerk_grant.token).await?;
+    let hidden = picking_batch::get(only.handle(), &south_list.id).await;
+    assert_eq!(
+        hidden.expect_err("the other company").code,
+        "stock.no_such_pick_batch"
+    );
+    let rows = picking_batch::list(only.handle()).await?;
+    assert!(rows.iter().all(|row| row.id != south_list.id));
+    assert!(rows.iter().any(|row| row.code == made.code));
+    let reading = only.handle().company_read();
+    let mut response = reading
+        .conn()
+        .query("SELECT code FROM stock_pick_batch")
+        .await
+        .map_err(AppError::from)?;
+    let seen: Vec<serde_json::Value> = response.take(0).map_err(AppError::from)?;
+    let seen = serde_json::to_string(&seen).unwrap_or_default();
+    assert!(
+        !seen.contains(&south_list.code),
+        "a query on the company session still hides the other company's list; saw {seen}"
+    );
+    reading
+        .conn()
+        .query("UPDATE type::record('stock_pick_batch', $id) SET driver = 'stolen'")
+        .bind(("id", south_list.id.clone()))
+        .await
+        .ok();
+    let kept = picking_batch::get(&handle, &south_list.id).await?;
+    assert_eq!(kept.driver, None);
+    assert_eq!(kept.company, "south");
+    Ok(())
+}
+
+/// A pick list written before the field reads as the workspace's first company.
+#[tokio::test]
+async fn a_pick_list_from_before_the_field_still_reads() -> Result<()> {
+    let (_db, handle, owner) = workspace().await?;
+    handle
+        .conn()
+        .query("REMOVE FIELD IF EXISTS company ON stock_pick_batch")
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    handle
+        .conn()
+        .query(
+            "CREATE stock_pick_batch:old SET code = 'TOP-OLD', kind = 'batch',
+                 responsible = type::record('app_user', $by);",
+        )
+        .bind(("by", owner))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    handle
+        .conn()
+        .query(
+            "DEFINE FIELD OVERWRITE company ON stock_pick_batch TYPE record<company>
+                 DEFAULT type::record('company', 'the')
+                 VALUE $before.company ?? $value ?? type::record('company', 'the');",
+        )
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    let old = picking_batch::get(&handle, "old").await?;
+    assert_eq!(old.code, "TOP-OLD");
+    assert_eq!(old.company, "the");
+    xlarge_module_stock::migrate(&handle).await?;
+    let old = picking_batch::get(&handle, "old").await?;
+    assert_eq!(old.code, "TOP-OLD");
+    assert_eq!(old.company, "the");
+    Ok(())
+}
+
+/// A transfer between one company's shelves is that company's document.
+/// A person in another company does not list it, read
+/// it, add to it, send, receive or cancel it, nor start one between those
+/// shelves, and the shelves keep what they hold. The company's own person
+/// still does all of it. Every call goes through the registry, as the door's.
+#[tokio::test]
+async fn a_transfer_stays_with_its_shelves_company() -> Result<()> {
+    let (db, handle, _owner) = workspace().await?;
+    transfers::ensure_transit_place(&handle).await?;
+    let mut registry = Registry::new();
+    registry.add(actions::definitions())?;
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let token = grant.token;
+    let home = open_as(&db, &token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &token).await?;
+    for (code, name) in [("SOUTH", "South depot"), ("SOUTH2", "South annex")] {
+        warehouses::add_warehouse(
+            south.handle(),
+            NewWarehouse {
+                code: code.into(),
+                name: name.into(),
+                address: None,
+                receipt_steps: None,
+                delivery_steps: None,
+                quality_on_receipt: None,
+            },
+        )
+        .await?;
+    }
+    actions::move_stock(
+        south.handle(),
+        south.actor(),
+        "receipt",
+        Moving {
+            sku: "ACID-1".into(),
+            lot: None,
+            from: "SUPPLIER".into(),
+            to: "SOUTH-STOCK".into(),
+            qty: d("5"),
+            unit: None,
+            value: Some(d("50")),
+            reference: Some("R-SOUTH-TRF".into()),
+        },
+        "2026-11-17",
+    )
+    .await?;
+    let product = xlarge_module_products::published::by_sku(&handle, "ACID-1")
+        .await?
+        .expect("a product")
+        .id;
+    let drafted = registry
+        .call(
+            &south,
+            "stock.new_transfer",
+            json!({ "from": "SOUTH-STOCK", "to": "SOUTH2-STOCK" }),
+        )
+        .await?;
+    let id = drafted["id"].as_str().expect("an id").to_string();
+    let code = drafted["code"].as_str().expect("a code").to_string();
+    registry
+        .call(
+            &south,
+            "stock.transfer_line",
+            json!({ "id": id, "sku": "ACID-1", "qty": "2" }),
+        )
+        .await?;
+    let stored: Vec<String> = handle
+        .conn()
+        .query(
+            "SELECT VALUE IF company = NONE THEN 'none' ELSE record::id(company) END
+             FROM type::record('stock_transfer', $id)",
+        )
+        .bind(("id", id.clone()))
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert_eq!(stored, vec!["south".to_string()]);
+
+    let clerk = identity::create_user(
+        &handle,
+        NewUser {
+            email: "clerk-transfer@acme.test".into(),
+            name: "Clerk".into(),
+            role: Role::Manager,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "the", &clerk.id).await?;
+    let clerk_grant = identity::sign_in(
+        &handle,
+        "clerk-transfer@acme.test",
+        "a long enough password",
+    )
+    .await?;
+    let only_the = open_as(&db, &clerk_grant.token).await?;
+    assert_eq!(only_the.companies(), vec!["the".to_string()]);
+
+    let listed = registry
+        .call(&only_the, "stock.transfers", json!({ "limit": 200 }))
+        .await?;
+    let rows = listed["rows"].as_array().cloned().unwrap_or_default();
+    assert!(
+        rows.iter().all(|row| row["id"] != json!(id)),
+        "the other company's transfer was on the list: {listed}"
+    );
+    let found = registry
+        .call(
+            &only_the,
+            "stock.transfers",
+            json!({ "limit": 200, "query": code }),
+        )
+        .await?;
+    assert!(
+        found["rows"].as_array().is_none_or(Vec::is_empty),
+        "a search found the other company's transfer: {found}"
+    );
+    for (action, input) in [
+        ("stock.transfer_document", json!({ "id": id })),
+        (
+            "stock.transfer_line",
+            json!({ "id": id, "sku": "ACID-1", "qty": "1" }),
+        ),
+        ("stock.send_transfer", json!({ "id": id })),
+        ("stock.receive_transfer", json!({ "id": id })),
+        ("stock.cancel_transfer", json!({ "id": id })),
+    ] {
+        let refused = registry
+            .call(&only_the, action, input)
+            .await
+            .expect_err(action);
+        assert_eq!(refused.code, "stock.no_such_transfer", "{action}");
+    }
+    let started = registry
+        .call(
+            &only_the,
+            "stock.new_transfer",
+            json!({ "from": "SOUTH-STOCK", "to": "SOUTH2-STOCK" }),
+        )
+        .await
+        .expect_err("a transfer between another company's shelves");
+    assert_eq!(started.code, "identity.not_in_company");
+    let reading = only_the.handle().company_read();
+    let seen: Vec<String> = reading
+        .conn()
+        .query("SELECT VALUE code FROM stock_transfer")
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert!(
+        !seen.contains(&code),
+        "a query on the company session still showed the other company's transfer"
+    );
+
+    let kept = transfers::transfer(&handle, &id).await?;
+    assert_eq!(kept.state, "draft");
+    assert_eq!(kept.lines.len(), 1);
+    assert_eq!(place_qty(&handle, "SOUTH-STOCK", &product).await?, d("5"));
+    assert_eq!(place_qty(&handle, "TRANSIT", &product).await?, d("0"));
+    assert_eq!(place_qty(&handle, "SOUTH2-STOCK", &product).await?, d("0"));
+
+    let listed = registry
+        .call(&south, "stock.transfers", json!({ "limit": 200 }))
+        .await?;
+    assert!(
+        listed["rows"]
+            .as_array()
+            .is_some_and(|rows| rows.iter().any(|row| row["id"] == json!(id))),
+        "south's own person lost the transfer: {listed}"
+    );
+    let read = registry
+        .call(&south, "stock.transfer_document", json!({ "id": id }))
+        .await?;
+    assert_eq!(read["code"], json!(code));
+    registry
+        .call(
+            &south,
+            "stock.transfer_line",
+            json!({ "id": id, "sku": "ACID-1", "qty": "1" }),
+        )
+        .await?;
+    registry
+        .call(&south, "stock.send_transfer", json!({ "id": id }))
+        .await?;
+    assert_eq!(place_qty(&handle, "SOUTH-STOCK", &product).await?, d("2"));
+    assert_eq!(place_qty(&handle, "TRANSIT", &product).await?, d("3"));
+    let received = registry
+        .call(&south, "stock.receive_transfer", json!({ "id": id }))
+        .await?;
+    assert_eq!(received["state"], json!("received"));
+    assert_eq!(place_qty(&handle, "TRANSIT", &product).await?, d("0"));
+    assert_eq!(place_qty(&handle, "SOUTH2-STOCK", &product).await?, d("3"));
+    let second = registry
+        .call(
+            &south,
+            "stock.new_transfer",
+            json!({ "from": "SOUTH2-STOCK", "to": "SOUTH-STOCK" }),
+        )
+        .await?;
+    let cancelled = registry
+        .call(
+            &south,
+            "stock.cancel_transfer",
+            json!({ "id": second["id"] }),
+        )
+        .await?;
+    assert_eq!(cancelled["state"], json!("cancelled"));
+    Ok(())
+}
+
+/// A transfer written before the company field is given the company of the
+/// shelf it leaves when the module is brought forward, not `company:the`
+/// for every old row.
+#[tokio::test]
+async fn an_old_transfer_takes_its_shelfs_company() -> Result<()> {
+    let (db, handle, owner) = workspace().await?;
+    let mut registry = Registry::new();
+    registry.add(actions::definitions())?;
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let home = open_as(&db, &grant.token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &grant.token).await?;
+    warehouses::add_warehouse(
+        south.handle(),
+        NewWarehouse {
+            code: "SOUTH".into(),
+            name: "South depot".into(),
+            address: None,
+            receipt_steps: None,
+            delivery_steps: None,
+            quality_on_receipt: None,
+        },
+    )
+    .await?;
+    handle
+        .conn()
+        .query(
+            "REMOVE FIELD IF EXISTS company ON stock_transfer;
+             LET $south_stock = (SELECT VALUE id FROM stock_location WHERE code = 'SOUTH-STOCK')[0];
+             LET $south_input = (SELECT VALUE id FROM stock_location WHERE code = 'SOUTH-INPUT')[0];
+             LET $stock = (SELECT VALUE id FROM stock_location WHERE code = 'STOCK')[0];
+             LET $shelf = (CREATE ONLY stock_location CONTENT { code: 'SHELF-2', name: 'Shelf 2',
+                                                               kind: 'internal' } RETURN VALUE id);
+             CREATE stock_transfer:old_south SET code = 'TRF-OLD-S', from_location = $south_stock,
+                 to_location = $south_input, by = type::record('app_user', $by);
+             CREATE stock_transfer:old_home SET code = 'TRF-OLD-H', from_location = $stock,
+                 to_location = $shelf, by = type::record('app_user', $by);
+             UPDATE _schema_version:stock SET fingerprint = NONE;",
+        )
+        .bind(("by", owner))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    xlarge_module_stock::migrate(&handle).await?;
+
+    let stored: Vec<String> = handle
+        .conn()
+        .query(
+            "SELECT VALUE IF company = NONE THEN 'none' ELSE record::id(company) END
+             FROM [stock_transfer:old_south, stock_transfer:old_home]",
+        )
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert_eq!(stored, vec!["south".to_string(), "the".to_string()]);
+
+    let clerk = identity::create_user(
+        &handle,
+        NewUser {
+            email: "clerk-old@acme.test".into(),
+            name: "Clerk".into(),
+            role: Role::Manager,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "the", &clerk.id).await?;
+    let clerk_grant =
+        identity::sign_in(&handle, "clerk-old@acme.test", "a long enough password").await?;
+    let only_the = open_as(&db, &clerk_grant.token).await?;
+    let hidden = registry
+        .call(
+            &only_the,
+            "stock.transfer_document",
+            json!({ "id": "old_south" }),
+        )
+        .await
+        .expect_err("the other company's old transfer");
+    assert_eq!(hidden.code, "stock.no_such_transfer");
+    let own = registry
+        .call(
+            &only_the,
+            "stock.transfer_document",
+            json!({ "id": "old_home" }),
+        )
+        .await?;
+    assert_eq!(own["code"], json!("TRF-OLD-H"));
+    let theirs = registry
+        .call(
+            &south,
+            "stock.transfer_document",
+            json!({ "id": "old_south" }),
+        )
+        .await?;
+    assert_eq!(theirs["company"], json!("south"));
+    Ok(())
+}
+
+/// A shelf with no warehouse is `company:the`, at every stock wall.
+/// Between it and another company's shelf, neither a transfer
+/// document nor a move by hand is made, either way, and a draft written to it
+/// before the wall held is refused when it is sent. Every call goes through the
+/// registry, as the door's; the shelves and the running costs stay as they were.
+#[tokio::test]
+async fn a_shelf_with_no_warehouse_is_the_first_company_at_every_stock_wall() -> Result<()> {
+    let (db, handle, _owner) = workspace().await?;
+    transfers::ensure_transit_place(&handle).await?;
+    let mut registry = Registry::new();
+    registry.add(actions::definitions())?;
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let token = grant.token;
+    let home = open_as(&db, &token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &token).await?;
+    let depot = warehouses::add_warehouse(
+        south.handle(),
+        NewWarehouse {
+            code: "SOUTH".into(),
+            name: "South depot".into(),
+            address: None,
+            receipt_steps: None,
+            delivery_steps: None,
+            quality_on_receipt: None,
+        },
+    )
+    .await?;
+    shelf(&south, "SOUTH-STOCK", "5", "50", "R-SOUTH-LOOSE").await?;
+    let product = xlarge_module_products::published::by_sku(&handle, "ACID-1")
+        .await?
+        .expect("a product")
+        .id;
+
+    // Old data: a shelf that was South's when a draft was written to it, and
+    // has since lost its warehouse.
+    handle
+        .conn()
+        .query(
+            "CREATE stock_location CONTENT { code: 'LOOSE', name: 'Loose shelf', kind: 'internal',
+                 warehouse: type::record('stock_warehouse', $wh) };",
+        )
+        .bind(("wh", depot.id.clone()))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    let old = registry
+        .call(
+            &south,
+            "stock.new_transfer",
+            json!({ "from": "SOUTH-STOCK", "to": "LOOSE" }),
+        )
+        .await?;
+    let old_id = old["id"].as_str().expect("an id").to_string();
+    registry
+        .call(
+            &south,
+            "stock.transfer_line",
+            json!({ "id": old_id, "sku": "ACID-1", "qty": "1" }),
+        )
+        .await?;
+    handle
+        .conn()
+        .query(
+            "UPDATE stock_location SET warehouse = NONE, version = version + 1
+                 WHERE code = 'LOOSE';",
+        )
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    let loose_house: Vec<bool> = handle
+        .conn()
+        .query("SELECT VALUE warehouse = NONE FROM stock_location WHERE code = 'LOOSE'")
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert_eq!(loose_house, vec![true], "the shelf still has a warehouse");
+
+    identity::set_current_company(&handle, &session, &user, "the").await?;
+    let back = open_as(&db, &token).await?;
+    shelf(&back, "LOOSE", "3", "60", "R-LOOSE").await?;
+
+    let costs = || async {
+        let rows: Vec<CostRow> = handle
+            .conn()
+            .query(
+                "SELECT record::id(company ?? type::record('company', 'the')) AS company,
+                        qty, value FROM stock_cost ORDER BY company",
+            )
+            .await
+            .map_err(AppError::from)?
+            .take(0)
+            .map_err(AppError::from)?;
+        Ok::<_, AppError>(
+            rows.into_iter()
+                .map(|row| (row.company, row.qty, row.value))
+                .collect::<Vec<_>>(),
+        )
+    };
+    let costs_before = costs().await?;
+    assert_eq!(
+        costs_before,
+        vec![
+            ("south".to_string(), d("5"), d("50")),
+            ("the".to_string(), d("3"), d("60")),
+        ]
+    );
+
+    for (ctx, from, to) in [
+        (&south, "SOUTH-STOCK", "LOOSE"),
+        (&back, "LOOSE", "SOUTH-STOCK"),
+    ] {
+        let drafted = registry
+            .call(ctx, "stock.new_transfer", json!({ "from": from, "to": to }))
+            .await
+            .expect_err("a transfer document between two companies");
+        assert_eq!(drafted.code, "stock.other_company", "{from} to {to}");
+        let moved = registry
+            .call(
+                ctx,
+                "stock.transfer",
+                json!({ "sku": "ACID-1", "from": from, "to": to, "qty": "1" }),
+            )
+            .await
+            .expect_err("a move between two companies");
+        assert_eq!(moved.code, "stock.other_company", "{from} to {to}");
+    }
+    let sent = registry
+        .call(&south, "stock.send_transfer", json!({ "id": old_id }))
+        .await
+        .expect_err("an old draft between two companies");
+    assert_eq!(sent.code, "stock.other_company");
+
+    let kept = transfers::transfer(&handle, &old_id).await?;
+    assert_eq!(kept.state, "draft");
+    assert_eq!(place_qty(&handle, "SOUTH-STOCK", &product).await?, d("5"));
+    assert_eq!(place_qty(&handle, "LOOSE", &product).await?, d("3"));
+    assert_eq!(place_qty(&handle, "TRANSIT", &product).await?, d("0"));
+    assert_eq!(costs().await?, costs_before);
+    Ok(())
+}
+
+/// A stocktake belongs to the company of the shelf it counts: a person of
+/// another company does not list, read, count, close or cancel it, nor open
+/// one on that company's shelf.
+#[tokio::test]
+async fn a_stocktake_stays_with_its_shelfs_company() -> Result<()> {
+    let (db, handle, _owner) = workspace().await?;
+    let mut registry = Registry::new();
+    registry.add(actions::definitions())?;
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let token = grant.token;
+    let home = open_as(&db, &token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    // South's manager, who decides a stocktake difference south asks for.
+    let decider = identity::create_user(
+        &handle,
+        NewUser {
+            email: "south-count@acme.test".into(),
+            name: "South".into(),
+            role: Role::Manager,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "south", &decider.id).await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &token).await?;
+    warehouses::add_warehouse(
+        south.handle(),
+        NewWarehouse {
+            code: "SOUTH".into(),
+            name: "South depot".into(),
+            address: None,
+            receipt_steps: None,
+            delivery_steps: None,
+            quality_on_receipt: None,
+        },
+    )
+    .await?;
+    actions::move_stock(
+        south.handle(),
+        south.actor(),
+        "receipt",
+        Moving {
+            sku: "ACID-1".into(),
+            lot: None,
+            from: "SUPPLIER".into(),
+            to: "SOUTH-STOCK".into(),
+            qty: d("5"),
+            unit: None,
+            value: Some(d("50")),
+            reference: Some("R-SOUTH-COUNT".into()),
+        },
+        "2026-11-17",
+    )
+    .await?;
+    let counted = registry
+        .call(
+            &south,
+            "stock.open_count",
+            json!({ "place": "SOUTH-STOCK" }),
+        )
+        .await?;
+    let id = counted["id"].as_str().expect("an id").to_string();
+    let code = counted["code"].as_str().expect("a code").to_string();
+    registry
+        .call(
+            &south,
+            "stock.count_line",
+            json!({ "id": id, "sku": "ACID-1", "place": "SOUTH-STOCK", "counted": "4" }),
+        )
+        .await?;
+    // A second stocktake with nothing counted: closing it raises nothing, so
+    // only the wall stands between it and a person of another company.
+    let quiet = registry
+        .call(
+            &south,
+            "stock.open_count",
+            json!({ "place": "SOUTH-STOCK" }),
+        )
+        .await?;
+    let quiet = quiet["id"].as_str().expect("an id").to_string();
+    let stored: Vec<String> = handle
+        .conn()
+        .query(
+            "SELECT VALUE IF company = NONE THEN 'none' ELSE record::id(company) END
+             FROM [type::record('stock_count', $id), type::record('stock_count', $quiet)]",
+        )
+        .bind(("id", id.clone()))
+        .bind(("quiet", quiet.clone()))
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert_eq!(stored, vec!["south".to_string(), "south".to_string()]);
+
+    let clerk = identity::create_user(
+        &handle,
+        NewUser {
+            email: "clerk-count@acme.test".into(),
+            name: "Clerk".into(),
+            role: Role::Manager,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "the", &clerk.id).await?;
+    let clerk_grant =
+        identity::sign_in(&handle, "clerk-count@acme.test", "a long enough password").await?;
+    let only_the = open_as(&db, &clerk_grant.token).await?;
+    assert_eq!(only_the.companies(), vec!["the".to_string()]);
+
+    let listed = registry
+        .call(&only_the, "stock.counts", json!({ "limit": 200 }))
+        .await?;
+    let rows = listed["rows"].as_array().cloned().unwrap_or_default();
+    assert!(
+        rows.iter()
+            .all(|row| row["id"] != json!(id) && row["id"] != json!(quiet)),
+        "the other company's stocktake was on the list: {listed}"
+    );
+    let found = registry
+        .call(
+            &only_the,
+            "stock.counts",
+            json!({ "limit": 200, "query": code }),
+        )
+        .await?;
+    assert!(
+        found["rows"].as_array().is_none_or(Vec::is_empty),
+        "a search found the other company's stocktake: {found}"
+    );
+    for (action, input) in [
+        ("stock.count", json!({ "id": id })),
+        (
+            "stock.count_line",
+            json!({ "id": id, "sku": "ACID-1", "place": "SOUTH-STOCK", "counted": "1" }),
+        ),
+        ("stock.close_count", json!({ "id": id })),
+        ("stock.close_count", json!({ "id": quiet })),
+        ("stock.cancel_count", json!({ "id": id })),
+        ("stock.cancel_count", json!({ "id": quiet })),
+    ] {
+        let refused = registry
+            .call(&only_the, action, input.clone())
+            .await
+            .expect_err(action);
+        assert_eq!(refused.code, "stock.no_such_count", "{action} {input}");
+    }
+    let opened = registry
+        .call(
+            &only_the,
+            "stock.open_count",
+            json!({ "place": "SOUTH-STOCK" }),
+        )
+        .await
+        .expect_err("a stocktake of another company's shelf");
+    assert_eq!(opened.code, "identity.not_in_company");
+    let own = registry
+        .call(&only_the, "stock.open_count", json!({ "place": "STOCK" }))
+        .await?;
+    let own_company: Vec<String> = handle
+        .conn()
+        .query("SELECT VALUE record::id(company) FROM type::record('stock_count', $id)")
+        .bind(("id", own["id"].as_str().expect("an id").to_string()))
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert_eq!(own_company, vec!["the".to_string()]);
+    let reading = only_the.handle().company_read();
+    let seen: Vec<String> = reading
+        .conn()
+        .query("SELECT VALUE code FROM stock_count")
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert!(
+        !seen.contains(&code),
+        "a query on the company session still showed the other company's stocktake"
+    );
+
+    let kept = counts::count(&handle, &id).await?;
+    assert_eq!(kept.state, "open");
+    assert_eq!(kept.lines.len(), 1);
+    assert_eq!(kept.lines[0].counted, Some(d("4")));
+    assert_eq!(kept.lines[0].request, None);
+    assert_eq!(counts::count(&handle, &quiet).await?.state, "open");
+
+    let listed = registry
+        .call(&south, "stock.counts", json!({ "limit": 200 }))
+        .await?;
+    assert!(
+        listed["rows"]
+            .as_array()
+            .is_some_and(|rows| rows.iter().any(|row| row["id"] == json!(id))),
+        "south's own person lost the stocktake: {listed}"
+    );
+    let read = registry
+        .call(&south, "stock.count", json!({ "id": id }))
+        .await?;
+    assert_eq!(read["code"], json!(code));
+    assert_eq!(read["company"], json!("south"));
+    registry
+        .call(
+            &south,
+            "stock.count_line",
+            json!({ "id": id, "sku": "ACID-1", "place": "SOUTH-STOCK", "counted": "3" }),
+        )
+        .await?;
+    let closed = registry
+        .call(&south, "stock.close_count", json!({ "id": id }))
+        .await?;
+    assert_eq!(closed["state"], json!("closed"));
+    assert!(
+        closed["lines"][0]["request"].is_string(),
+        "the difference was not asked for: {closed}"
+    );
+    let cancelled = registry
+        .call(&south, "stock.cancel_count", json!({ "id": quiet }))
+        .await?;
+    assert_eq!(cancelled["state"], json!("cancelled"));
+    Ok(())
+}
+
+/// A stocktake written before the company field is given the company of its
+/// shelf when the module is brought forward, closed and cancelled ones too,
+/// which otherwise never change.
+#[tokio::test]
+async fn an_old_stocktake_takes_its_shelfs_company() -> Result<()> {
+    let (db, handle, owner) = workspace().await?;
+    let mut registry = Registry::new();
+    registry.add(actions::definitions())?;
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let home = open_as(&db, &grant.token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &grant.token).await?;
+    warehouses::add_warehouse(
+        south.handle(),
+        NewWarehouse {
+            code: "SOUTH".into(),
+            name: "South depot".into(),
+            address: None,
+            receipt_steps: None,
+            delivery_steps: None,
+            quality_on_receipt: None,
+        },
+    )
+    .await?;
+    handle
+        .conn()
+        .query(
+            "REMOVE FIELD IF EXISTS company ON stock_count;
+             LET $south_stock = (SELECT VALUE id FROM stock_location WHERE code = 'SOUTH-STOCK')[0];
+             LET $stock = (SELECT VALUE id FROM stock_location WHERE code = 'STOCK')[0];
+             CREATE stock_count:old_open SET code = 'SAY-OLD-O', location = $south_stock,
+                 state = 'open', opened_on = '2026-01-05', by = type::record('app_user', $by);
+             CREATE stock_count:old_closed SET code = 'SAY-OLD-C', location = $south_stock,
+                 state = 'closed', opened_on = '2026-01-05', closed_on = '2026-01-06',
+                 by = type::record('app_user', $by);
+             CREATE stock_count:old_cancelled SET code = 'SAY-OLD-X', location = $stock,
+                 state = 'cancelled', opened_on = '2026-01-05', by = type::record('app_user', $by);
+             UPDATE _schema_version:stock SET fingerprint = NONE;",
+        )
+        .bind(("by", owner))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    xlarge_module_stock::migrate(&handle).await?;
+
+    let stored: Vec<String> = handle
+        .conn()
+        .query(
+            "SELECT VALUE IF company = NONE THEN 'none' ELSE record::id(company) END
+             FROM [stock_count:old_open, stock_count:old_closed, stock_count:old_cancelled]",
+        )
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert_eq!(
+        stored,
+        vec!["south".to_string(), "south".to_string(), "the".to_string()]
+    );
+    let states: Vec<String> = handle
+        .conn()
+        .query(
+            "SELECT VALUE state
+             FROM [stock_count:old_open, stock_count:old_closed, stock_count:old_cancelled]",
+        )
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert_eq!(states, vec!["open", "closed", "cancelled"]);
+    let reopened = handle
+        .conn()
+        .query("UPDATE stock_count:old_closed SET state = 'open'")
+        .await
+        .map_err(AppError::from)?
+        .check();
+    assert!(reopened.is_err(), "a closed stocktake opened again");
+
+    let clerk = identity::create_user(
+        &handle,
+        NewUser {
+            email: "clerk-old-count@acme.test".into(),
+            name: "Clerk".into(),
+            role: Role::Manager,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "the", &clerk.id).await?;
+    let clerk_grant = identity::sign_in(
+        &handle,
+        "clerk-old-count@acme.test",
+        "a long enough password",
+    )
+    .await?;
+    let only_the = open_as(&db, &clerk_grant.token).await?;
+    for id in ["old_open", "old_closed"] {
+        let hidden = registry
+            .call(&only_the, "stock.count", json!({ "id": id }))
+            .await
+            .expect_err("the other company's old stocktake");
+        assert_eq!(hidden.code, "stock.no_such_count", "{id}");
+    }
+    let own = registry
+        .call(&only_the, "stock.count", json!({ "id": "old_cancelled" }))
+        .await?;
+    assert_eq!(own["code"], json!("SAY-OLD-X"));
+    let theirs = registry
+        .call(&south, "stock.count", json!({ "id": "old_closed" }))
+        .await?;
+    assert_eq!(theirs["company"], json!("south"));
+    Ok(())
+}
+
+async fn place_qty(handle: &Handle, place: &str, product: &str) -> Result<Decimal> {
+    let mut response = handle
+        .conn()
+        .query(
+            "SELECT VALUE qty FROM stock_on_hand
+             WHERE location.code = $place AND product = type::record('product', $product)",
+        )
+        .bind(("place", place.to_string()))
+        .bind(("product", product.to_string()))
+        .await
+        .map_err(AppError::from)?;
+    let rows: Vec<Decimal> = response.take(0).map_err(AppError::from)?;
+    Ok(rows.into_iter().sum())
+}
+
+async fn order_for(
+    ctx: &Ctx,
+    partner: &str,
+    sku: &str,
+    qty: &str,
+) -> Result<xlarge_module_sales::orders::Order> {
+    let order = orders::create(
+        ctx,
+        NewOrder {
+            partner: partner.to_string(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    orders::add_line(
+        ctx,
+        NewLine {
+            id: order.row.id.clone(),
+            version: None,
+            panel: None,
+            product: Some(sku.to_string()),
+            variant: None,
+            description: None,
+            qty: d(qty),
+            unit: None,
+            unit_price: Some(d("10")),
+            discount: None,
+            vat_code: Some("KDV20".into()),
+        },
+    )
+    .await?;
+    let order = orders::get(ctx.handle(), &order.row.id).await?;
+    orders::confirm(
+        ctx,
+        xlarge_module_sales::model::At {
+            id: order.row.id.clone(),
+            version: order.row.version,
+        },
+    )
+    .await
+}
+
+/// Company A's shelves are not company B's to count, promise or ship (spec 189).
+/// Three on STOCK and ten on SOUTH-STOCK: a person in the first company sees
+/// three, may hold three, and a note the second company wrote is not theirs.
+#[tokio::test]
+async fn a_person_in_one_company_does_not_count_or_ship_the_other() -> Result<()> {
+    let (db, handle, _owner) = workspace().await?;
+    xlarge_platform::entitlement::grant(&db, "acme", "sales", None, None).await?;
+    xlarge_module_partners::migrate(&handle).await?;
+    xlarge_module_tax::migrate(&handle).await?;
+    xlarge_module_tax::actions::seed(&handle).await?;
+    xlarge_module_currency::migrate(&handle).await?;
+    xlarge_module_currency::actions::seed(&handle).await?;
+    xlarge_module_sales::migrate(&handle).await?;
+    xlarge_module_sales::extend(&handle).await?;
+    xlarge_module_products::actions::create(
+        &handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "WALL".into(),
+            name: "Wall drum".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "KG".into(),
+            kind: Some("stocked".into()),
+        },
+    )
+    .await?;
+    let product = xlarge_module_products::published::by_sku(&handle, "WALL")
+        .await?
+        .expect("the drum")
+        .id;
+    let customer = xlarge_module_partners::actions::create(
+        &handle,
+        serde_json::from_value(serde_json::json!({ "name": "Deniz Su", "kind": "customer" }))
+            .expect("a partner"),
+    )
+    .await?
+    .id;
+
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let token = grant.token;
+    let home = open_as(&db, &token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    actions::move_stock(
+        home.handle(),
+        home.actor(),
+        "receipt",
+        Moving {
+            sku: "WALL".into(),
+            lot: None,
+            from: "SUPPLIER".into(),
+            to: "STOCK".into(),
+            qty: d("3"),
+            unit: None,
+            value: Some(d("10")),
+            reference: Some("R-HOME".into()),
+        },
+        "2026-11-18",
+    )
+    .await?;
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &token).await?;
+    warehouses::add_warehouse(
+        south.handle(),
+        NewWarehouse {
+            code: "SOUTH".into(),
+            name: "South depot".into(),
+            address: None,
+            receipt_steps: None,
+            delivery_steps: None,
+            quality_on_receipt: None,
+        },
+    )
+    .await?;
+    actions::move_stock(
+        south.handle(),
+        south.actor(),
+        "receipt",
+        Moving {
+            sku: "WALL".into(),
+            lot: None,
+            from: "SUPPLIER".into(),
+            to: "SOUTH-STOCK".into(),
+            qty: d("10"),
+            unit: None,
+            value: Some(d("10")),
+            reference: Some("R-SOUTH-WALL".into()),
+        },
+        "2026-11-18",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "the").await?;
+    let home = open_as(&db, &token).await?;
+    assert!(home.companies().iter().any(|company| company == "the"));
+    assert!(home.companies().iter().any(|company| company == "south"));
+
+    let order = order_for(&home, &customer, "WALL", "8").await?;
+    let line = order.lines[0].row.id.clone();
+    let line_product = order.lines[0]
+        .row
+        .product_id
+        .clone()
+        .expect("the line names the drum");
+    let err = delivery::hold(&handle, &order.row.id, &line, &line_product, d("4"))
+        .await
+        .expect_err("four is more than this company's three");
+    assert_eq!(err.code, "stock.over_reserved");
+
+    let clerk = identity::create_user(
+        &handle,
+        NewUser {
+            email: "clerk@acme.test".into(),
+            name: "Clerk".into(),
+            role: Role::Staff,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "the", &clerk.id).await?;
+    let clerk_grant =
+        identity::sign_in(&handle, "clerk@acme.test", "a long enough password").await?;
+    let only_the = open_as(&db, &clerk_grant.token).await?;
+    assert_eq!(only_the.companies(), vec!["the".to_string()]);
+    assert_eq!(only_the.current_company().as_deref(), Some("the"));
+
+    let clerk_rows = actions::on_hand(only_the.handle(), page(), Some("WALL")).await?;
+    assert!(
+        clerk_rows
+            .rows
+            .iter()
+            .all(|row| row.location != "SOUTH-STOCK"),
+        "the other company's shelf was on the list"
+    );
+    assert_eq!(
+        clerk_rows
+            .rows
+            .iter()
+            .find(|row| row.location == "STOCK")
+            .map(|row| row.qty),
+        Some(d("3"))
+    );
+    let owner_rows = actions::on_hand(home.handle(), page(), Some("WALL")).await?;
+    assert!(
+        owner_rows
+            .rows
+            .iter()
+            .any(|row| row.location == "SOUTH-STOCK")
+    );
+    assert_eq!(
+        levels::levels(only_the.handle(), Some(&product))
+            .await?
+            .iter()
+            .map(|level| level.on_hand)
+            .sum::<Decimal>(),
+        d("3")
+    );
+    assert_eq!(
+        published::on_hand(only_the.handle(), &product).await?,
+        d("3")
+    );
+    let defaults = xlarge_module_products::variants::live(&handle, &product, false).await?;
+    let default = defaults
+        .iter()
+        .find(|row| row.is_default)
+        .expect("a default");
+    assert_eq!(
+        published::on_hand_of(only_the.handle(), &product, &default.id, true).await?,
+        d("3")
+    );
+    assert_eq!(
+        levels::levels(home.handle(), Some(&product))
+            .await?
+            .iter()
+            .map(|level| level.on_hand)
+            .sum::<Decimal>(),
+        d("13")
+    );
+
+    reorder::set_rule(
+        &handle,
+        NewRule {
+            sku: "WALL".into(),
+            min_qty: d("5"),
+            max_qty: d("8"),
+        },
+    )
+    .await?;
+    let short = reorder::report(only_the.handle()).await?;
+    let wall = short
+        .iter()
+        .find(|row| row.sku == "WALL")
+        .expect("three on the shelf is under the minimum");
+    assert_eq!(wall.on_hand, d("3"));
+
+    let held = delivery::reserve_order(only_the.handle(), &order.row.id).await?;
+    assert_eq!(held.lines[0].reserved, d("3"));
+    assert_eq!(
+        published::first_shelf(only_the.handle()).await?,
+        Some("STOCK".into())
+    );
+
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &token).await?;
+    assert_eq!(
+        published::first_shelf(south.handle()).await?,
+        Some("SOUTH-STOCK".into())
+    );
+    let buyer = xlarge_module_partners::actions::create(
+        south.handle(),
+        serde_json::from_value(serde_json::json!({ "name": "Guney Al", "kind": "customer" }))
+            .expect("a partner"),
+    )
+    .await?
+    .id;
+    let south_order = order_for(&south, &buyer, "WALL", "1").await?;
+    let note = delivery::ship_order(&south, &south_order.row.id).await?;
+    let list = delivery::deliveries(only_the.handle(), page()).await?;
+    assert!(
+        list.rows.iter().all(|row| row.code != note.code),
+        "the other company's note was listed"
+    );
+    let hidden = delivery::delivery(only_the.handle(), &note.id)
+        .await
+        .expect_err("another company's note");
+    assert_eq!(hidden.code, "stock.no_such_delivery");
+    let shown = serde_json::to_string(&hidden).unwrap_or_default();
+    assert!(
+        !shown.contains("Guney"),
+        "the customer name leaked: {shown}"
+    );
+    assert_eq!(place_qty(&handle, "SOUTH-STOCK", &product).await?, d("9"));
+    let refused = delivery::ship_line(
+        &only_the,
+        ShipLine {
+            line: line.clone(),
+            lot: None,
+            from: "SOUTH-STOCK".into(),
+            qty: d("1"),
+        },
+    )
+    .await
+    .expect_err("a shelf of the other company");
+    assert!(
+        refused.code == "stock.not_on_that_shelf" || refused.code == "identity.not_in_company",
+        "unexpected refusal {}",
+        refused.code
+    );
+    assert_eq!(place_qty(&handle, "SOUTH-STOCK", &product).await?, d("9"));
+    assert_eq!(place_qty(&handle, "STOCK", &product).await?, d("3"));
+    Ok(())
+}
+
+struct CostWorld {
+    handle: Handle,
+    a: Ctx,
+    b: Ctx,
+    multi: Ctx,
+}
+
+async fn two_company_costs() -> Result<CostWorld> {
+    let (db, handle, _owner) = workspace().await?;
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let token = grant.token;
+    let home = open_as(&db, &token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    shelf(&home, "STOCK", "4", "40", "COST-A").await?;
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &token).await?;
+    warehouses::add_warehouse(
+        south.handle(),
+        NewWarehouse {
+            code: "SOUTH".into(),
+            name: "South depot".into(),
+            address: None,
+            receipt_steps: None,
+            delivery_steps: None,
+            quality_on_receipt: None,
+        },
+    )
+    .await?;
+    shelf(&south, "SOUTH-STOCK", "10", "300", "COST-B").await?;
+    identity::set_current_company(&handle, &session, &user, "the").await?;
+    let multi = open_as(&db, &token).await?;
+
+    let a_user = identity::create_user(
+        &handle,
+        NewUser {
+            email: "cost-a@acme.test".into(),
+            name: "Cost A".into(),
+            role: Role::Staff,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    let b_user = identity::create_user(
+        &handle,
+        NewUser {
+            email: "cost-b@acme.test".into(),
+            name: "Cost B".into(),
+            role: Role::Staff,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "the", &a_user.id).await?;
+    identity::add_company_member(&handle, "south", &b_user.id).await?;
+    let a_grant = identity::sign_in(&handle, "cost-a@acme.test", "a long enough password").await?;
+    let b_grant = identity::sign_in(&handle, "cost-b@acme.test", "a long enough password").await?;
+    let a = open_as(&db, &a_grant.token).await?;
+    let b = open_as(&db, &b_grant.token).await?;
+    Ok(CostWorld {
+        handle,
+        a,
+        b,
+        multi,
+    })
+}
+
+#[derive(Debug, Deserialize, SurrealValue)]
+struct CostRow {
+    company: String,
+    qty: Decimal,
+    value: Decimal,
+}
+
+async fn visible_costs(handle: &Handle) -> Result<Vec<CostRow>> {
+    let mut response = handle
+        .company_read()
+        .conn()
+        .query(
+            "SELECT record::id(company ?? type::record('company', 'the')) AS company,
+                    qty, value FROM stock_cost ORDER BY company",
+        )
+        .await
+        .map_err(AppError::from)?;
+    response.take(0).map_err(AppError::from)
+}
+
+#[tokio::test]
+async fn each_company_keeps_its_own_cost_quantity_fifo_and_sales_cost() -> Result<()> {
+    let world = two_company_costs().await?;
+    let day = NaiveDate::from_ymd_opt(2026, 11, 17).expect("a day");
+    let a_cost = actions::cost(world.a.handle(), "ACID-1").await?;
+    assert_eq!(a_cost.received_qty, d("4"));
+    assert_eq!(a_cost.received_value, d("40"));
+    assert_eq!(a_cost.on_hand_qty, d("4"));
+    assert_eq!(a_cost.on_hand_value, d("40"));
+    assert_eq!(a_cost.average, Some(d("10")));
+    assert_eq!(a_cost.moving, Some(d("10")));
+    let b_cost = actions::cost(world.b.handle(), "ACID-1").await?;
+    assert_eq!(b_cost.received_qty, d("10"));
+    assert_eq!(b_cost.received_value, d("300"));
+    assert_eq!(b_cost.on_hand_qty, d("10"));
+    assert_eq!(b_cost.on_hand_value, d("300"));
+    assert_eq!(b_cost.average, Some(d("30")));
+    assert_eq!(b_cost.moving, Some(d("30")));
+
+    let a_worth =
+        acid_worth(&worth::on_day(world.a.handle(), day, "UTC").await?).expect("A's value");
+    assert_eq!(a_worth.company, "the");
+    assert_eq!(a_worth.qty, d("4"));
+    assert_eq!(a_worth.average, Some(d("10")));
+    assert_eq!(a_worth.value, d("40"));
+    assert_eq!(a_worth.fifo, d("40"));
+    let b_worth =
+        acid_worth(&worth::on_day(world.b.handle(), day, "UTC").await?).expect("B's value");
+    assert_eq!(b_worth.company, "south");
+    assert_eq!(b_worth.qty, d("10"));
+    assert_eq!(b_worth.average, Some(d("30")));
+    assert_eq!(b_worth.value, d("300"));
+    assert_eq!(b_worth.fifo, d("300"));
+    let both = worth::on_day(world.multi.handle(), day, "UTC").await?;
+    assert_eq!(both.len(), 2);
+    assert!(
+        both.iter()
+            .any(|row| row.company == "the" && row.qty == d("4"))
+    );
+    assert!(
+        both.iter()
+            .any(|row| row.company == "south" && row.qty == d("10"))
+    );
+
+    let product = xlarge_module_products::published::by_sku(&world.handle, "ACID-1")
+        .await?
+        .expect("the product")
+        .id;
+    assert_eq!(
+        unit_cost::moving_kurus(world.a.handle(), &product).await?,
+        Some(1000)
+    );
+    assert_eq!(
+        unit_cost::moving_kurus(world.b.handle(), &product).await?,
+        Some(3000)
+    );
+
+    let a_rows = visible_costs(world.a.handle()).await?;
+    assert_eq!(a_rows.len(), 1);
+    assert_eq!(a_rows[0].company, "the");
+    let both_rows = visible_costs(world.multi.handle()).await?;
+    assert_eq!(both_rows.len(), 2);
+    let south_id = format!("{product}:south");
+    let reading = world.a.handle().company_read();
+    let mut hidden = reading
+        .conn()
+        .query("SELECT id FROM type::record('stock_cost', $id)")
+        .bind(("id", south_id.clone()))
+        .await
+        .map_err(AppError::from)?;
+    let hidden: Vec<serde_json::Value> = hidden.take(0).map_err(AppError::from)?;
+    assert!(hidden.is_empty());
+    reading
+        .conn()
+        .query("UPDATE type::record('stock_cost', $id) SET value = 999dec")
+        .bind(("id", south_id.clone()))
+        .await
+        .ok();
+    reading
+        .conn()
+        .query("DELETE type::record('stock_cost', $id)")
+        .bind(("id", south_id))
+        .await
+        .ok();
+    let unchanged = visible_costs(world.multi.handle()).await?;
+    assert!(
+        unchanged
+            .iter()
+            .any(|row| row.company == "south" && row.qty == d("10") && row.value == d("300"))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_company_cost_migration_rebuilds_the_old_workspace_totals() -> Result<()> {
+    let world = two_company_costs().await?;
+    let product = xlarge_module_products::published::by_sku(&world.handle, "ACID-1")
+        .await?
+        .expect("the product")
+        .id;
+    world
+        .handle
+        .conn()
+        .query(
+            "REMOVE EVENT stock_move_cost_is_written_once ON TABLE stock_move_cost;
+             REMOVE EVENT stock_cost_is_the_moves_to_write ON TABLE stock_cost;
+             DELETE stock_cost;
+             REMOVE FIELD IF EXISTS company ON stock_cost;
+             CREATE type::record('stock_cost', $product) SET
+                 product = type::record('product', $product), variant = NONE,
+                 qty = 14dec, value = 340dec, unvalued = 0dec;
+             UPDATE _schema_version:stock SET fingerprint = NONE;",
+        )
+        .bind(("product", product))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    xlarge_module_stock::migrate(&world.handle).await?;
+
+    let rows = visible_costs(world.multi.handle()).await?;
+    assert_eq!(rows.len(), 2);
+    assert!(
+        rows.iter()
+            .any(|row| { row.company == "the" && row.qty == d("4") && row.value == d("40") })
+    );
+    assert!(
+        rows.iter()
+            .any(|row| { row.company == "south" && row.qty == d("10") && row.value == d("300") })
+    );
+    let a_cost = actions::cost(world.a.handle(), "ACID-1").await?;
+    let b_cost = actions::cost(world.b.handle(), "ACID-1").await?;
+    assert_eq!(a_cost.moving, Some(d("10")));
+    assert_eq!(b_cost.moving, Some(d("30")));
+
+    let refused = world
+        .handle
+        .conn()
+        .query("DELETE stock_cost")
+        .await
+        .map_err(AppError::from)?
+        .check();
+    assert!(
+        refused.is_err(),
+        "the migration restored the derived-row guard"
+    );
+    Ok(())
+}
+
+/// The valuation lines an old build wrote cannot be changed field by field:
+/// every column below `company` is READONLY. The company pass replaces them,
+/// and the old running row is zeroed in the same transaction, so a rebuild
+/// that stops leaves the old value to be tried again instead of a zero.
+#[tokio::test]
+async fn the_company_cost_migration_replaces_the_old_valuation_lines() -> Result<()> {
+    let world = two_company_costs().await?;
+    let product = xlarge_module_products::published::by_sku(&world.handle, "ACID-1")
+        .await?
+        .expect("the product")
+        .id;
+    world
+        .handle
+        .conn()
+        .query(
+            "REMOVE EVENT stock_move_cost_is_written_once ON TABLE stock_move_cost;
+             REMOVE EVENT stock_cost_is_the_moves_to_write ON TABLE stock_cost;
+             DELETE stock_cost;
+             REMOVE FIELD IF EXISTS company ON stock_cost;
+             REMOVE FIELD IF EXISTS company ON stock_move_cost;
+             CREATE type::record('stock_cost', $product) SET
+                 product = type::record('product', $product), variant = NONE,
+                 qty = 14dec, value = 340dec, unvalued = 0dec;
+             DELETE stock_move_cost;
+             LET $m = (SELECT * FROM stock_move ORDER BY at, id LIMIT 1)[0];
+             CREATE stock_move_cost SET
+                 move = $m.id, product = $m.product, variant = $m.variant,
+                 location = $m.location, reason = $m.reason, reference = $m.reference,
+                 qty = $m.qty, value = 999dec, on_hand_qty = 999dec,
+                 on_hand_value = 999dec, average = 999dec, unvalued = 0dec,
+                 at = $m.at, moved_on = $m.moved_on;
+             UPDATE _schema_version:stock SET fingerprint = NONE;",
+        )
+        .bind(("product", product))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    xlarge_module_stock::migrate(&world.handle).await?;
+
+    let rows = visible_costs(world.multi.handle()).await?;
+    assert_eq!(rows.len(), 2);
+    assert!(
+        rows.iter()
+            .any(|row| { row.company == "the" && row.qty == d("4") && row.value == d("40") })
+    );
+    assert!(
+        rows.iter()
+            .any(|row| { row.company == "south" && row.qty == d("10") && row.value == d("300") })
+    );
+    let mut lines: Vec<String> = world
+        .handle
+        .conn()
+        .query("SELECT VALUE <string> math::fixed(value, 4) FROM stock_move_cost")
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    lines.sort();
+    assert_eq!(lines, ["300", "40"], "the old line was replaced");
+
+    // Offered again, as the next boot offers a file whose apply stopped: the
+    // pass finds nothing to replace and the totals stay where they were.
+    xlarge_platform::schema::carried_before(&world.handle, &["stock".to_string()]).await?;
+    xlarge_module_stock::migrate(&world.handle).await?;
+    let again = visible_costs(world.multi.handle()).await?;
+    assert_eq!(again.len(), 2);
+    assert!(
+        again
+            .iter()
+            .any(|row| { row.company == "the" && row.qty == d("4") && row.value == d("40") })
+    );
+    assert!(
+        again
+            .iter()
+            .any(|row| { row.company == "south" && row.qty == d("10") && row.value == d("300") })
+    );
+    let mut lines_again: Vec<String> = world
+        .handle
+        .conn()
+        .query("SELECT VALUE <string> math::fixed(value, 4) FROM stock_move_cost")
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    lines_again.sort();
+    assert_eq!(lines_again, lines);
+    Ok(())
+}
+
+/// The cost pass is one transaction. A refusal after it leaves the old running
+/// totals and the old line, not the zero it writes first, so the file can be
+/// offered again and do the work.
+#[tokio::test]
+async fn a_stopped_cost_rebuild_leaves_the_old_totals_to_run_again() -> Result<()> {
+    let world = two_company_costs().await?;
+    let product = xlarge_module_products::published::by_sku(&world.handle, "ACID-1")
+        .await?
+        .expect("the product")
+        .id;
+    world
+        .handle
+        .conn()
+        .query(
+            "REMOVE EVENT stock_move_cost_is_written_once ON TABLE stock_move_cost;
+             REMOVE EVENT stock_cost_is_the_moves_to_write ON TABLE stock_cost;
+             REMOVE EVENT stock_location_of_these_kinds_issues_to_work ON TABLE stock_location;
+             DELETE stock_cost;
+             REMOVE FIELD IF EXISTS company ON stock_cost;
+             REMOVE FIELD IF EXISTS company ON stock_move_cost;
+             CREATE type::record('stock_cost', $product) SET
+                 product = type::record('product', $product), variant = NONE,
+                 qty = 14dec, value = 340dec, unvalued = 0dec;
+             DELETE stock_move_cost;
+             LET $m = (SELECT * FROM stock_move ORDER BY at, id LIMIT 1)[0];
+             CREATE stock_move_cost SET
+                 move = $m.id, product = $m.product, variant = $m.variant,
+                 location = $m.location, reason = $m.reason, reference = $m.reference,
+                 qty = $m.qty, value = 999dec, on_hand_qty = 999dec,
+                 on_hand_value = 999dec, average = 999dec, unvalued = 0dec,
+                 at = $m.at, moved_on = $m.moved_on;
+             CREATE stock_location SET code = 'BROKEN', name = 'Broken',
+                 kind = 'customer', issues_to_work = false;
+             UPDATE _schema_version:stock SET fingerprint = NONE;",
+        )
+        .bind(("product", product))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    let stopped = xlarge_module_stock::migrate(&world.handle).await;
+    assert!(
+        stopped.is_err(),
+        "a broken place refuses the warehouse pass"
+    );
+
+    let held: Vec<Decimal> = world
+        .handle
+        .conn()
+        .query("SELECT VALUE value FROM stock_cost")
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert_eq!(held, [d("340")], "the zero was rolled back with the pass");
+    let line: Vec<Decimal> = world
+        .handle
+        .conn()
+        .query("SELECT VALUE value FROM stock_move_cost")
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert_eq!(line, [d("999")], "the old valuation line is still there");
+
+    // The place is put right and the next boot runs the pass from the old
+    // rows: the file was never recorded after the refusal.
+    world
+        .handle
+        .conn()
+        .query(
+            "UPDATE stock_location SET issues_to_work = true, version = version + 1
+             WHERE code = 'BROKEN';",
+        )
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    xlarge_module_stock::migrate(&world.handle).await?;
+
+    let rows = visible_costs(world.multi.handle()).await?;
+    assert_eq!(rows.len(), 2);
+    assert!(
+        rows.iter()
+            .any(|row| { row.company == "the" && row.qty == d("4") && row.value == d("40") })
+    );
+    assert!(
+        rows.iter()
+            .any(|row| { row.company == "south" && row.qty == d("10") && row.value == d("300") })
+    );
+    let mut lines: Vec<String> = world
+        .handle
+        .conn()
+        .query("SELECT VALUE <string> math::fixed(value, 4) FROM stock_move_cost")
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    lines.sort();
+    assert_eq!(lines, ["300", "40"], "the old line was replaced");
+    Ok(())
+}
+
+/// The company a stock request waits in, by its id.
+async fn waits_in(handle: &Handle, request: &str) -> Result<Vec<String>> {
+    handle
+        .conn()
+        .query("SELECT VALUE record::id(company) FROM type::record('approval_request', $id)")
+        .bind(("id", request.to_string()))
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)
+}
+
+/// A difference and an issue wait in the company of the shelf they change,
+/// whichever company the asker works in: a product belongs to every company.
+/// One asked before requests had a company is given it when the module starts.
+#[tokio::test]
+async fn a_stock_request_waits_in_the_company_of_its_shelf() -> Result<()> {
+    let (db, handle, _owner) = workspace().await?;
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let home = open_as(&db, &grant.token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    let manager = identity::create_user(
+        &handle,
+        NewUser {
+            email: "south@acme.test".into(),
+            name: "South".into(),
+            role: Role::Manager,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "south", &manager.id).await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &grant.token).await?;
+    warehouses::add_warehouse(
+        south.handle(),
+        NewWarehouse {
+            code: "SOUTH".into(),
+            name: "South depot".into(),
+            address: None,
+            receipt_steps: None,
+            delivery_steps: None,
+            quality_on_receipt: None,
+        },
+    )
+    .await?;
+    handle
+        .conn()
+        .query("CREATE approval_policy SET subject = 'stock.issuing', steps = ['manager']")
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+
+    identity::set_current_company(&handle, &session, &user, "the").await?;
+    let back = open_as(&db, &grant.token).await?;
+    let moving = |from: &str, to: &str| Moving {
+        sku: "ACID-1".into(),
+        lot: None,
+        from: from.into(),
+        to: to.into(),
+        qty: d("1"),
+        unit: None,
+        value: None,
+        reference: None,
+    };
+    let found = actions::ask_to_adjust(&back, moving("COUNT", "SOUTH-STOCK")).await?;
+    let issued = actions::issue(&back, moving("SOUTH-STOCK", "SCRAP")).await?;
+    let issued = issued["request"].as_str().expect("a request").to_string();
+    for request in [&found, &issued] {
+        assert_eq!(waits_in(&handle, request).await?, ["south"]);
+    }
+
+    handle
+        .conn()
+        .query("UPDATE approval_request SET company = company:the")
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    xlarge_module_stock::seed(&handle).await?;
+    for request in [&found, &issued] {
+        assert_eq!(waits_in(&handle, request).await?, ["south"]);
+    }
+    Ok(())
+}
+
+fn qty_of(value: &serde_json::Value) -> Decimal {
+    match value {
+        serde_json::Value::String(text) => d(text),
+        serde_json::Value::Number(number) => d(&number.to_string()),
+        other => panic!("not a quantity: {other}"),
+    }
+}
+
+/// What one person sees on one shelf through `stock.on_hand`, if any.
+async fn on_hand_at(registry: &Registry, ctx: &Ctx, place: &str) -> Result<Option<Decimal>> {
+    let listed = registry
+        .call(
+            ctx,
+            "stock.on_hand",
+            json!({ "limit": 200, "sku": "ACID-1" }),
+        )
+        .await?;
+    Ok(listed["rows"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .find(|row| row["location"] == json!(place))
+        .map(|row| qty_of(&row["qty"])))
+}
+
+/// A new shelf belongs to a company. Added under
+/// another shelf it is in that shelf's warehouse; added with no parent it is in
+/// a warehouse of the company its maker works in. A shelf with no warehouse
+/// read as the first company's, so a person of another company could take\
+/// stock off a shelf a southern person had just made inside SOUTH.
+#[tokio::test]
+async fn a_new_shelf_belongs_to_its_parents_or_its_makers_company() -> Result<()> {
+    let (db, handle, _owner) = workspace().await?;
+    let mut registry = Registry::new();
+    registry.add(actions::definitions())?;
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let token = grant.token;
+    let home = open_as(&db, &token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &token).await?;
+    warehouses::add_warehouse(
+        south.handle(),
+        NewWarehouse {
+            code: "SOUTH".into(),
+            name: "South depot".into(),
+            address: None,
+            receipt_steps: None,
+            delivery_steps: None,
+            quality_on_receipt: None,
+        },
+    )
+    .await?;
+
+    let southerner = identity::create_user(
+        &handle,
+        NewUser {
+            email: "south-clerk@acme.test".into(),
+            name: "South clerk".into(),
+            role: Role::Manager,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "south", &southerner.id).await?;
+    let southern_grant =
+        identity::sign_in(&handle, "south-clerk@acme.test", "a long enough password").await?;
+    let only_south = open_as(&db, &southern_grant.token).await?;
+    assert_eq!(only_south.companies(), vec!["south".to_string()]);
+    assert_eq!(only_south.current_company().as_deref(), Some("south"));
+
+    let clerk = identity::create_user(
+        &handle,
+        NewUser {
+            email: "the-clerk@acme.test".into(),
+            name: "Clerk".into(),
+            role: Role::Manager,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&handle, "the", &clerk.id).await?;
+    let clerk_grant =
+        identity::sign_in(&handle, "the-clerk@acme.test", "a long enough password").await?;
+    let only_the = open_as(&db, &clerk_grant.token).await?;
+    assert_eq!(only_the.companies(), vec!["the".to_string()]);
+
+    // Under SOUTH-STOCK: SOUTH's shelf.
+    let bin = registry
+        .call(
+            &only_south,
+            "stock.add_location",
+            json!({ "code": "BIN", "name": "Bin", "kind": "internal", "parent": "SOUTH-STOCK" }),
+        )
+        .await?;
+    assert_eq!(bin["warehouse"], json!("SOUTH"), "{bin}");
+    registry
+        .call(
+            &only_south,
+            "stock.receive",
+            json!({
+                "sku": "ACID-1", "from": "SUPPLIER", "to": "BIN",
+                "qty": "2", "value": "10", "reference": "R-BIN",
+            }),
+        )
+        .await?;
+    assert_eq!(
+        on_hand_at(&registry, &only_south, "BIN").await?,
+        Some(d("2"))
+    );
+    assert_eq!(on_hand_at(&registry, &only_the, "BIN").await?, None);
+    let refused = registry
+        .call(
+            &only_the,
+            "stock.issue",
+            json!({ "sku": "ACID-1", "from": "BIN", "to": "PRODUCTION", "qty": "1" }),
+        )
+        .await
+        .expect_err("a shelf of the other company");
+    assert_eq!(refused.code, "identity.not_in_company");
+    let product = xlarge_module_products::published::by_sku(&handle, "ACID-1")
+        .await?
+        .expect("a product")
+        .id;
+    assert_eq!(place_qty(&handle, "BIN", &product).await?, d("2"));
+
+    // No parent, working in south: SOUTH's shelf. Working in the first
+    // company: Ana depo's.
+    let loose = registry
+        .call(
+            &only_south,
+            "stock.add_location",
+            json!({ "code": "LOOSE", "name": "Loose", "kind": "internal" }),
+        )
+        .await?;
+    assert_eq!(loose["warehouse"], json!("SOUTH"), "{loose}");
+    let spare = registry
+        .call(
+            &only_the,
+            "stock.add_location",
+            json!({ "code": "SPARE", "name": "Spare", "kind": "internal" }),
+        )
+        .await?;
+    assert_eq!(spare["warehouse"], json!("ANA"), "{spare}");
+
+    // Not under the first company's shelf, by adding or by moving one there.
+    let sneaked = registry
+        .call(
+            &only_south,
+            "stock.add_location",
+            json!({ "code": "SNEAK", "name": "Sneak", "kind": "internal", "parent": "STOCK" }),
+        )
+        .await
+        .expect_err("a shelf under another company's");
+    assert_eq!(sneaked.code, "identity.not_in_company");
+    let made: Vec<String> = handle
+        .conn()
+        .query("SELECT VALUE code FROM stock_location WHERE code = 'SNEAK'")
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert!(made.is_empty(), "the refused shelf was made");
+    let change = json!({
+        "id": bin["id"], "version": bin["version"], "parent": "STOCK",
+    });
+    let moved = registry
+        .call(&only_south, "stock.update_location", change.clone())
+        .await
+        .expect_err("a southern shelf under the first company's");
+    assert_eq!(moved.code, "identity.not_in_company");
+    let moved = registry
+        .call(&south, "stock.update_location", change)
+        .await
+        .expect_err("a person in both companies still keeps a shelf in its own");
+    assert_eq!(moved.code, "stock.parent_other_company");
+    assert_eq!(moved.field.as_deref(), Some("parent"));
+    let kept = registry
+        .call(&only_south, "stock.location", json!({ "id": bin["id"] }))
+        .await?;
+    assert_eq!(kept["parent"], json!("SOUTH-STOCK"));
+    assert_eq!(kept["warehouse"], json!("SOUTH"));
+    let under_the = registry
+        .call(
+            &only_the,
+            "stock.update_location",
+            json!({ "id": spare["id"], "version": spare["version"], "parent": "SOUTH-STOCK" }),
+        )
+        .await
+        .expect_err("a first-company shelf under a southern one");
+    assert_eq!(under_the.code, "identity.not_in_company");
+
+    // A company with no warehouse has nowhere to put a shelf.
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string(), "south".to_string()],
+        Some("south"),
+        "north",
+        "North",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "north").await?;
+    let north = open_as(&db, &token).await?;
+    assert_eq!(north.current_company().as_deref(), Some("north"));
+    let nowhere = registry
+        .call(
+            &north,
+            "stock.add_location",
+            json!({ "code": "NORTH-BIN", "name": "North bin", "kind": "internal" }),
+        )
+        .await
+        .expect_err("a company with no warehouse");
+    assert_eq!(nowhere.code, "stock.company_has_no_warehouse");
+    Ok(())
+}
+
+/// A shelf written before shelves took a company is filled on upgrade from
+/// its parent's warehouse, and only a shelf that hangs on nothing with one
+/// goes to Ana depo.
+#[tokio::test]
+async fn an_old_shelf_takes_its_parents_warehouse_before_ana() -> Result<()> {
+    let (db, handle, _owner) = workspace().await?;
+    let grant = identity::sign_in(&handle, "owner@acme.test", "a long enough password").await?;
+    let token = grant.token;
+    let home = open_as(&db, &token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &user, "south").await?;
+    let south = open_as(&db, &token).await?;
+    warehouses::add_warehouse(
+        south.handle(),
+        NewWarehouse {
+            code: "SOUTH".into(),
+            name: "South depot".into(),
+            address: None,
+            receipt_steps: None,
+            delivery_steps: None,
+            quality_on_receipt: None,
+        },
+    )
+    .await?;
+    let old = "CREATE stock_location SET code = $bin, name = 'Old bin', kind = 'internal',
+                   parent = (SELECT VALUE id FROM stock_location WHERE code = 'SOUTH-STOCK')[0];
+               CREATE stock_location SET code = $box, name = 'Old box', kind = 'internal',
+                   parent = (SELECT VALUE id FROM stock_location WHERE code = $bin)[0];
+               CREATE stock_location SET code = $loose, name = 'Old loose', kind = 'internal';";
+    let houses = "SELECT code, warehouse.code AS warehouse FROM stock_location
+                  WHERE code IN [$bin, $box, $loose] ORDER BY code";
+    #[derive(Debug, PartialEq, Deserialize, SurrealValue)]
+    struct Placed {
+        code: String,
+        warehouse: Option<String>,
+    }
+    let placed = |code: &str, warehouse: &str| Placed {
+        code: code.to_string(),
+        warehouse: Some(warehouse.to_string()),
+    };
+
+    handle
+        .conn()
+        .query(format!(
+            "{old} UPDATE _schema_version:stock SET fingerprint = NONE;"
+        ))
+        .bind(("bin", "OLD-BIN"))
+        .bind(("box", "OLD-BOX"))
+        .bind(("loose", "OLD-LOOSE"))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    xlarge_module_stock::migrate(&handle).await?;
+    let found: Vec<Placed> = handle
+        .conn()
+        .query(houses)
+        .bind(("bin", "OLD-BIN"))
+        .bind(("box", "OLD-BOX"))
+        .bind(("loose", "OLD-LOOSE"))
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert_eq!(
+        found,
+        vec![
+            placed("OLD-BIN", "SOUTH"),
+            placed("OLD-BOX", "SOUTH"),
+            placed("OLD-LOOSE", "ANA"),
+        ]
+    );
+
+    // The seed's own pass reads the same way.
+    handle
+        .conn()
+        .query(old)
+        .bind(("bin", "SEED-BIN"))
+        .bind(("box", "SEED-BOX"))
+        .bind(("loose", "SEED-LOOSE"))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    warehouses::ensure_default(&handle).await?;
+    let found: Vec<Placed> = handle
+        .conn()
+        .query(houses)
+        .bind(("bin", "SEED-BIN"))
+        .bind(("box", "SEED-BOX"))
+        .bind(("loose", "SEED-LOOSE"))
+        .await
+        .map_err(AppError::from)?
+        .take(0)
+        .map_err(AppError::from)?;
+    assert_eq!(
+        found,
+        vec![
+            placed("SEED-BIN", "SOUTH"),
+            placed("SEED-BOX", "SOUTH"),
+            placed("SEED-LOOSE", "ANA"),
+        ]
+    );
+    Ok(())
+}

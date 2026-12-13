@@ -1,0 +1,170 @@
+# What is still open for the person asking (spec 178). Overdue, today, and
+# planned are three lists of the same read. A to-do can stand on its own.
+
+surface = "activities.mine"
+title = "activities.title.mine"
+profile = "full"
+
+[query]
+action = "activities.mine"
+key = "mine"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "activities.title.mine"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "activities.text.mine"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "activities.action.add"
+submit = "activities.add_mine"
+submit_label = "activities.action.add"
+after = "screen:activities.mine"
+
+[[components]]
+id = "add_type"
+type = "Field"
+parent = "add"
+field = "type"
+label = "activities.field.type"
+input = "choice"
+options = ["call", "meeting", "email", "todo", "upload"]
+option_prefix = "activities.type."
+checks = ["required"]
+
+[[components]]
+id = "add_summary"
+type = "Field"
+parent = "add"
+field = "summary"
+label = "activities.field.summary"
+input = "text"
+example = "activities.example.summary"
+checks = ["required"]
+
+[[components]]
+id = "add_note"
+type = "Field"
+parent = "add"
+field = "note"
+label = "activities.field.note"
+input = "note"
+example = "activities.example.note"
+
+[[components]]
+id = "add_due"
+type = "Field"
+parent = "add"
+field = "dueOn"
+label = "activities.field.due_on"
+input = "date"
+example = "2099-06-01"
+
+[[components]]
+id = "overdue_card"
+type = "Card"
+parent = "root"
+title = "activities.group.overdue"
+
+[[components]]
+id = "overdue"
+type = "Table"
+parent = "overdue_card"
+rows = "/mine/overdue"
+row_action = "screen:activities.one"
+
+[[components.columns]]
+field = "summary"
+label = "activities.field.summary"
+grow = true
+enum_prefix = ""
+
+[[components.columns]]
+field = "typeName"
+label = "activities.field.type"
+
+[[components.columns]]
+field = "dueOn"
+label = "activities.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "activities.field.state"
+enum_prefix = "activities.state."
+
+[[components]]
+id = "today_card"
+type = "Card"
+parent = "root"
+title = "activities.group.today"
+
+[[components]]
+id = "today"
+type = "Table"
+parent = "today_card"
+rows = "/mine/today"
+row_action = "screen:activities.one"
+
+[[components.columns]]
+field = "summary"
+label = "activities.field.summary"
+grow = true
+enum_prefix = ""
+
+[[components.columns]]
+field = "typeName"
+label = "activities.field.type"
+
+[[components.columns]]
+field = "dueOn"
+label = "activities.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "activities.field.state"
+enum_prefix = "activities.state."
+
+[[components]]
+id = "planned_card"
+type = "Card"
+parent = "root"
+title = "activities.group.planned"
+
+[[components]]
+id = "planned"
+type = "Table"
+parent = "planned_card"
+rows = "/mine/planned"
+row_action = "screen:activities.one"
+
+[[components.columns]]
+field = "summary"
+label = "activities.field.summary"
+grow = true
+enum_prefix = ""
+
+[[components.columns]]
+field = "typeName"
+label = "activities.field.type"
+
+[[components.columns]]
+field = "dueOn"
+label = "activities.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "activities.field.state"
+enum_prefix = "activities.state."

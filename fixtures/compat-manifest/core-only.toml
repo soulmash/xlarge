@@ -1,0 +1,13 @@
+# A compatibility manifest (spec 207) for the core-only self-host image: the
+# community core alone, no cloud and no vertical. `just clean-core` is this
+# shape's build. The commit and the digest are placeholders of the right
+# length, not real ones. The format is in docs/editions.md.
+format = 1
+
+[core]
+repository = "yerly-tech/xlarge"
+tag = "v26.11.0"
+commit = "1111111111111111111111111111111111111111"
+
+[image]
+digest = "sha256:5555555555555555555555555555555555555555555555555555555555555555"

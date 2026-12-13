@@ -1,0 +1,51 @@
+key = "country"
+name = "Country"
+group = "master_data"
+edition = "community"
+schema_version = 3
+# The package calls the chart, the tax seed and the export position only
+# where the workspace has those modules (spec 186). Listing them in
+# depends_on would pull the ledger into the free plan.
+depends_on = []
+uses = ["accounting", "tax", "invoice"]
+
+[extends]
+schema = ["invoice_line", "fiscal_position", "fiscal_position_tax"]
+actions = ["country.choose", "country.current"]
+hooks = []
+events = []
+approvals = []
+surfaces = ["country.package"]
+slots = []
+# The package runs when a country is chosen. It is not a once-seed: a later
+# account or rate still arrives, and a workspace with no country is left to
+# the seeds that already ran.
+seeds = []
+i18n = ["en", "tr", "de"]
+# Reading the package is everybody's. Choosing it is the owner's and a
+# manager's: it decides the chart and the taxes the workspace starts with.
+permissions = ["country.read", "country.admin"]
+
+[[extends.nav]]
+surface = "country.package"
+label = "country.nav"
+group = "system"
+icon = "map-pin"
+order = 26
+
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = []
+held = []
+quantities = []
+
+[invariants.later]
+
+[invariants.refuted]
+
+# Choosing a country configures the workspace. It is not a question about
+# a record, so an agent is not offered it.
+[agent]
+not_a_tool = ["country.choose", "country.current"]

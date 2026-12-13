@@ -1,0 +1,115 @@
+# One person's clock (spec 112): clock in, a break and back, clock out, at
+# the server's moment; today's lines, and the minutes worked today and this
+# week against the roster's.
+
+surface = "attendance.clock"
+title = "attendance.title.clock"
+profile = "full"
+
+[query]
+action = "attendance.clock"
+key = "clock"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "attendance.title.clock"
+state = "/clock/now"
+enum_prefix = "attendance.now."
+tones = { out = "neutral", in = "success", on_break = "warning" }
+
+[[components]]
+id = "in"
+type = "Button"
+parent = "root"
+label = "attendance.action.clock_in"
+action = "attendance.clock_in"
+variant = "primary"
+when = "/clock/mayClockIn"
+after = "screen:attendance.clock"
+icon = "check"
+
+[[components]]
+id = "break"
+type = "Button"
+parent = "root"
+label = "attendance.action.start_break"
+action = "attendance.start_break"
+when = "/clock/mayBreak"
+after = "screen:attendance.clock"
+icon = "alarm-clock"
+
+[[components]]
+id = "back"
+type = "Button"
+parent = "root"
+label = "attendance.action.end_break"
+action = "attendance.end_break"
+variant = "primary"
+when = "/clock/mayComeBack"
+after = "screen:attendance.clock"
+icon = "check"
+
+[[components]]
+id = "out"
+type = "Button"
+parent = "root"
+label = "attendance.action.clock_out"
+action = "attendance.clock_out"
+when = "/clock/mayClockOut"
+after = "screen:attendance.clock"
+icon = "log-out"
+
+[[components]]
+id = "today"
+type = "Metric"
+parent = "root"
+label = "attendance.metric.today"
+value = "/clock/todayMinutes"
+format = "number"
+hint = "attendance.metric.minutes"
+icon = "alarm-clock"
+accent = "info"
+
+[[components]]
+id = "week"
+type = "Metric"
+parent = "root"
+label = "attendance.metric.week"
+value = "/clock/weekMinutes"
+format = "number"
+hint = "attendance.metric.minutes"
+icon = "calendar"
+accent = "teal"
+
+[[components]]
+id = "planned"
+type = "Metric"
+parent = "root"
+label = "attendance.metric.planned"
+value = "/clock/weekPlanned"
+format = "number"
+hint = "attendance.metric.minutes"
+icon = "calendar-clock"
+accent = "purple"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/clock/items"
+
+[[components.columns]]
+field = "at"
+label = "attendance.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "kind"
+label = "attendance.field.kind"
+enum_prefix = "attendance.line."
+grow = true
+
+[[components.columns]]
+field = "reason"
+label = "attendance.field.reason"

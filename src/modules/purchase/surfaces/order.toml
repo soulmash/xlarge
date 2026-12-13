@@ -1,0 +1,484 @@
+# One purchase order (spec 019): its supplier, currency and note, its lines and
+# what arrived for each; sent for approval, taken back, or cancelled. A line
+# opens its own screen, where goods are received for it.
+
+surface = "purchase.order"
+title = "purchase.title.order"
+profile = "full"
+about = "id"
+
+[query]
+action = "purchase.order"
+key = "order"
+
+# Its conversation (spec 077): whoever may read this order's history talks
+# on it here, and the people they name are told.
+[[reads]]
+action = "talk.on"
+key = "talk"
+about = "id"
+with = { kind = "purchase_order" }
+page_size = 20
+
+[[reads]]
+action = "talk.about"
+key = "talk_about"
+about = "id"
+with = { kind = "purchase_order" }
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.order"
+heading = "/order/code"
+subtitle = "/order/partnerName"
+
+[[components]]
+id = "submit"
+type = "Button"
+parent = "root"
+label = "purchase.action.submit"
+variant = "primary"
+action = "purchase.submit"
+version = "/order/version"
+when = "/order/draft"
+after = "screen:purchase.order"
+icon = "check"
+
+[[components]]
+id = "withdraw"
+type = "Button"
+parent = "root"
+label = "purchase.action.withdraw"
+action = "purchase.withdraw"
+version = "/order/version"
+when = "/order/waiting"
+after = "screen:purchase.order"
+icon = "history"
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "purchase.action.cancel"
+action = "purchase.cancel"
+version = "/order/version"
+when = "/order/cancellable"
+after = "screen:purchase.order"
+icon = "x"
+
+[[components]]
+id = "mail"
+type = "Button"
+parent = "root"
+label = "purchase.action.send_order"
+action = "purchase.send_order"
+when = "/order/sendable"
+after = "screen:purchase.order"
+icon = "file-text"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/order"
+update = "purchase.update_order"
+when = "/order/open"
+rows = [
+  { field = "partner_name", label = "purchase.field.supplier", edit = { input = "record", field = "partner", from = "partners.suppliers", show = "name", value = "id", checks = ["required"] } },
+  { field = "currency", label = "purchase.field.currency", edit = { input = "record", from = "currency.list", show = "code", value = "code", checks = ["required"] } },
+  { field = "state", label = "purchase.field.state", enum_prefix = "purchase.order_state." },
+  { field = "billing", label = "purchase.field.billing", enum_prefix = "purchase.billing." },
+  { field = "billable_qty", label = "purchase.field.billable_qty", format = "decimal" },
+  { field = "qty_warns", label = "purchase.field.qty_warns" },
+  { field = "locked", label = "purchase.field.locked" },
+  { field = "dropship", label = "purchase.field.dropship", format = "flag" },
+  { field = "supplier_despatch", label = "purchase.field.supplier_despatch" },
+  { field = "net", label = "purchase.field.net", format = "decimal" },
+  { field = "note", label = "purchase.field.note", edit = { input = "note", example = "purchase.example.note" } },
+]
+
+[[components]]
+id = "as_sent"
+type = "Detail"
+parent = "root"
+record = "/order"
+unless = "/order/open"
+rows = [
+  { field = "partner_name", label = "purchase.field.supplier" },
+  { field = "currency", label = "purchase.field.currency" },
+  { field = "state", label = "purchase.field.state", enum_prefix = "purchase.order_state." },
+  { field = "billing", label = "purchase.field.billing", enum_prefix = "purchase.billing." },
+  { field = "billable_qty", label = "purchase.field.billable_qty", format = "decimal" },
+  { field = "qty_warns", label = "purchase.field.qty_warns" },
+  { field = "locked", label = "purchase.field.locked" },
+  { field = "dropship", label = "purchase.field.dropship", format = "flag" },
+  { field = "supplier_despatch", label = "purchase.field.supplier_despatch" },
+  { field = "net", label = "purchase.field.net", format = "decimal" },
+  { field = "approved_by", label = "purchase.field.approved_by" },
+  { field = "approved_at", label = "purchase.field.approved_at", format = "datetime" },
+  { field = "note", label = "purchase.field.note" },
+]
+
+[[components]]
+id = "lock"
+type = "Button"
+parent = "root"
+label = "purchase.action.lock_order"
+action = "purchase.lock_order"
+version = "/order/version"
+when = "/order/unlocked"
+after = "screen:purchase.order"
+icon = "lock"
+
+[[components]]
+id = "unlock"
+type = "Button"
+parent = "root"
+label = "purchase.action.unlock_order"
+action = "purchase.unlock_order"
+version = "/order/version"
+when = "/order/locked"
+after = "screen:purchase.order"
+icon = "lock"
+
+[[components]]
+id = "despatch"
+type = "Form"
+parent = "root"
+title = "purchase.action.note_waybill"
+submit = "purchase.note_waybill"
+submit_label = "purchase.action.note_waybill"
+when = "/order/dropship"
+after = "screen:purchase.order"
+
+[[components]]
+id = "despatch_number"
+type = "Field"
+parent = "despatch"
+field = "number"
+label = "purchase.field.supplier_despatch"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "billing"
+type = "Form"
+parent = "root"
+title = "purchase.action.set_billing"
+submit = "purchase.set_billing"
+submit_label = "purchase.action.set_billing"
+version = "/order/version"
+when = "/order/unlocked"
+after = "screen:purchase.order"
+
+[[components]]
+id = "billing_choice"
+type = "Field"
+parent = "billing"
+field = "billing"
+label = "purchase.field.billing"
+input = "choice"
+options = ["ordered", "received"]
+option_prefix = "purchase.billing."
+default = "received"
+
+[[components]]
+id = "add_line"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "purchase.action.add_line"
+submit = "purchase.add_line"
+submit_label = "purchase.action.add_line"
+when = "/order/open"
+after = "screen:purchase.order"
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "add_line"
+field = "product"
+label = "purchase.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "add_line"
+field = "qty"
+label = "purchase.field.qty"
+input = "decimal"
+example = "10"
+checks = ["required"]
+
+[[components]]
+id = "unit_price"
+type = "Field"
+parent = "add_line"
+field = "unitPrice"
+label = "purchase.field.unit_price"
+input = "decimal"
+example = "120"
+checks = ["required"]
+
+[[components]]
+id = "vat"
+type = "Field"
+parent = "add_line"
+field = "vatCode"
+label = "purchase.field.vat"
+input = "record"
+from = "tax.for_purchase"
+show = "code"
+value = "code"
+checks = ["required"]
+
+# Two attributes of one product, quantities typed at once (spec 187).
+[[components]]
+id = "add_matrix"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "layers"
+title = "purchase.action.matrix"
+submit = "purchase.apply_matrix"
+submit_label = "purchase.action.matrix"
+when = "/order/open"
+after = "screen:purchase.order"
+matrix = "purchase.order_matrix"
+matrix_field = "product"
+
+[[components]]
+id = "matrix_product"
+type = "Field"
+parent = "add_matrix"
+field = "product"
+label = "purchase.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "matrix_vat"
+type = "Field"
+parent = "add_matrix"
+field = "vatCode"
+label = "purchase.field.vat"
+input = "record"
+from = "tax.for_purchase"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/order/lines"
+row_action = "screen:purchase.order_line"
+
+[[components.columns]]
+field = "position"
+label = "purchase.field.position"
+
+[[components.columns]]
+field = "description"
+label = "purchase.field.description"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "purchase.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unit"
+label = "purchase.field.unit"
+
+[[components.columns]]
+field = "unit_price"
+label = "purchase.field.unit_price"
+format = "decimal"
+
+[[components.columns]]
+field = "net"
+label = "purchase.field.net"
+format = "decimal"
+
+[[components.columns]]
+field = "received"
+label = "purchase.field.received"
+format = "decimal"
+
+# The supplier's invoice (spec 079): it bills what arrived and was not billed
+# yet; the amounts are the receipts at the order's prices and VAT rates unless
+# the paper says otherwise.
+[[components]]
+id = "enter_invoice"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "file-text"
+title = "purchase.action.enter_invoice"
+submit = "purchase.enter_invoice"
+submit_label = "purchase.action.enter_invoice"
+when = "/order/billable"
+after = "screen:purchase.order"
+
+[[components]]
+id = "invoice_number"
+type = "Field"
+parent = "enter_invoice"
+field = "number"
+label = "purchase.field.invoice_number"
+input = "text"
+example = "ABC2026000000012"
+checks = ["required"]
+
+[[components]]
+id = "invoice_day"
+type = "Field"
+parent = "enter_invoice"
+field = "day"
+label = "purchase.field.invoice_day"
+input = "date"
+example = "2026-10-01"
+checks = ["required"]
+
+[[components]]
+id = "invoice_net"
+type = "Field"
+parent = "enter_invoice"
+field = "net"
+label = "purchase.field.invoice_net"
+input = "decimal"
+example = "1050"
+
+[[components]]
+id = "invoice_vat"
+type = "Field"
+parent = "enter_invoice"
+field = "vat"
+label = "purchase.field.invoice_vat"
+input = "decimal"
+example = "210"
+
+# The same paper, dated ahead. It is entered on that day when the supplier
+# has opted in (spec 196).
+[[components]]
+id = "hold_bill"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "calendar"
+title = "purchase.action.hold_bill"
+submit = "purchase.hold_bill"
+submit_label = "purchase.action.hold_bill"
+when = "/order/billable"
+after = "screen:purchase.order"
+
+[[components]]
+id = "hold_number"
+type = "Field"
+parent = "hold_bill"
+field = "number"
+label = "purchase.field.invoice_number"
+input = "text"
+example = "ABC2026000000012"
+checks = ["required"]
+
+[[components]]
+id = "hold_day"
+type = "Field"
+parent = "hold_bill"
+field = "day"
+label = "purchase.field.invoice_day"
+input = "date"
+example = "2026-12-01"
+checks = ["required"]
+
+[[components]]
+id = "hold_net"
+type = "Field"
+parent = "hold_bill"
+field = "net"
+label = "purchase.field.invoice_net"
+input = "decimal"
+example = "1050"
+
+[[components]]
+id = "hold_vat"
+type = "Field"
+parent = "hold_bill"
+field = "vat"
+label = "purchase.field.invoice_vat"
+input = "decimal"
+example = "210"
+
+[[components]]
+id = "invoices_card"
+type = "Card"
+parent = "root"
+title = "purchase.title.invoices"
+when = "/order/invoiced"
+
+[[components]]
+id = "invoices"
+type = "Table"
+parent = "invoices_card"
+rows = "/order/invoices"
+row_action = "screen:purchase.supplier_invoice"
+
+[[components.columns]]
+field = "number"
+label = "purchase.field.invoice_number"
+grow = true
+
+[[components.columns]]
+field = "day"
+label = "purchase.field.invoice_day"
+format = "date"
+
+[[components.columns]]
+field = "net"
+label = "purchase.field.net"
+format = "decimal"
+
+[[components.columns]]
+field = "vat"
+label = "purchase.field.vat"
+format = "decimal"
+
+[[components.columns]]
+field = "difference"
+label = "purchase.field.invoice_difference"
+format = "decimal"
+
+[[components.columns]]
+field = "open"
+label = "purchase.field.open"
+format = "decimal"
+
+[[components]]
+id = "talk_card"
+type = "Card"
+parent = "root"
+title = "talk.title"
+
+[[components]]
+id = "talk"
+type = "Conversation"
+parent = "talk_card"
+rows = "/talk"
+around = "/talk_about"
+kind = "purchase_order"
+screen = "purchase.order"
+called = "/order/code"

@@ -1,0 +1,47 @@
+# One field of the workspace's own (spec 134), opened from the list. Its
+# label, choices, whether a list finds by it, whether it is personal and the
+# rule that answers it are corrected by clicking them, at the version
+# this screen read; its kind, key and type are what the field is. Removing it
+# removes every value of it.
+
+surface = "fields.one"
+title = "fields.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "fields.field"
+key = "field"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "fields.title.one"
+heading = "/field/label"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "fields.action.remove"
+action = "fields.remove"
+version = "/field/version"
+after = "screen:fields.list"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/field"
+update = "fields.change"
+rows = [
+  { field = "kind", label = "fields.field.kind", enum_prefix = "audit.kind." },
+  { field = "key", label = "fields.field.key" },
+  { field = "type", label = "fields.field.type", enum_prefix = "fields.type." },
+  { field = "label", label = "fields.field.label", edit = { input = "text", checks = ["required"] } },
+  { field = "choices", label = "fields.field.choices", format = "list", edit = { input = "note" } },
+  { field = "searched", label = "fields.field.searched", format = "flag", edit = { input = "flag" } },
+  { field = "personal", label = "fields.field.personal", format = "flag", edit = { input = "flag" } },
+  { field = "rule", label = "fields.field.rule", edit = { input = "record", from = "rules.tables", show = "name", value = "key" } },
+]

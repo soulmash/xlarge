@@ -1,0 +1,153 @@
+# One fault (spec 034): seen, worked on and resolved, each a button at the
+# version this screen read; the work that fixes it opened or linked from here,
+# and its state shown; what it says corrected by clicking it while it is open.
+
+surface = "equipment.fault"
+title = "equipment.title.fault"
+profile = "full"
+about = "id"
+
+[query]
+action = "equipment.fault"
+key = "fault"
+
+# Its conversation (spec 077): whoever may read this fault's history talks
+# on it here, and the people they name are told.
+[[reads]]
+action = "talk.on"
+key = "talk"
+about = "id"
+with = { kind = "equipment_fault" }
+page_size = 20
+
+[[reads]]
+action = "talk.about"
+key = "talk_about"
+about = "id"
+with = { kind = "equipment_fault" }
+
+[[components]]
+id = "root"
+type = "Card"
+title = "equipment.title.fault"
+heading = "/fault/title"
+subtitle = "/fault/equipment"
+state = "/fault/state"
+enum_prefix = "equipment.fault_state."
+tones = { reported = "warning", acknowledged = "info", in_progress = "info", resolved = "success" }
+
+[[components]]
+id = "acknowledge"
+type = "Button"
+parent = "root"
+label = "equipment.action.acknowledge_fault"
+variant = "primary"
+action = "equipment.acknowledge_fault"
+version = "/fault/version"
+when = "/fault/acknowledgeable"
+after = "screen:equipment.fault"
+icon = "check"
+
+[[components]]
+id = "start"
+type = "Button"
+parent = "root"
+label = "equipment.action.start_fault"
+action = "equipment.start_fault"
+version = "/fault/version"
+when = "/fault/startable"
+after = "screen:equipment.fault"
+icon = "wrench"
+
+[[components]]
+id = "open_request"
+type = "Button"
+parent = "root"
+label = "equipment.action.fault_request"
+action = "equipment.fault_request"
+version = "/fault/version"
+when = "/fault/requestable"
+after = "screen:equipment.fault"
+icon = "plus"
+
+[[components]]
+id = "link"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "link"
+title = "equipment.action.link_fault"
+submit = "equipment.link_fault"
+submit_label = "equipment.action.link_fault"
+version = "/fault/version"
+when = "/fault/requestable"
+after = "screen:equipment.fault"
+
+[[components]]
+id = "request"
+type = "Field"
+parent = "link"
+field = "request"
+label = "equipment.field.request"
+input = "record"
+from = "equipment.requests"
+show = "title"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "resolve"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check-circle"
+title = "equipment.action.resolve_fault"
+submit = "equipment.resolve_fault"
+submit_label = "equipment.action.resolve_fault"
+version = "/fault/version"
+when = "/fault/open"
+after = "screen:equipment.fault"
+
+[[components]]
+id = "resolution"
+type = "Field"
+parent = "resolve"
+field = "resolution"
+label = "equipment.field.resolution"
+input = "note"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/fault"
+update = "equipment.update_fault"
+rows = [
+  { field = "title", label = "equipment.field.title", edit = { input = "text", checks = ["required"] } },
+  { field = "equipment", label = "equipment.field.equipment", edit = { input = "record", from = "equipment.list", show = "code", value = "code" } },
+  { field = "location", label = "equipment.field.location", edit = { input = "text" } },
+  { field = "severity", label = "equipment.field.severity", enum_prefix = "equipment.severity.", edit = { input = "choice", options = ["low", "medium", "high", "critical"], option_prefix = "equipment.severity." } },
+  { field = "stops_use", label = "equipment.field.stops_use", format = "flag", edit = { input = "flag" } },
+  { field = "description", label = "equipment.field.description", edit = { input = "note" } },
+  { field = "request_title", label = "equipment.field.request" },
+  { field = "request_state", label = "equipment.field.request_state", enum_prefix = "equipment.state." },
+  { field = "created_at", label = "equipment.field.reported_at", format = "datetime" },
+  { field = "resolved_at", label = "equipment.field.resolved_at", format = "datetime" },
+  { field = "resolution", label = "equipment.field.resolution" },
+]
+
+[[components]]
+id = "talk_card"
+type = "Card"
+parent = "root"
+title = "talk.title"
+
+[[components]]
+id = "talk"
+type = "Conversation"
+parent = "talk_card"
+rows = "/talk"
+around = "/talk_about"
+kind = "equipment_fault"
+screen = "equipment.fault"
+called = "/fault/title"

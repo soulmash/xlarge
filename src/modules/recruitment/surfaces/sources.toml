@@ -1,0 +1,46 @@
+# The catalogue of sources an applicant can come from (spec 178).
+
+surface = "recruitment.sources"
+title = "recruitment.title.sources"
+profile = "full"
+
+[query]
+action = "recruitment.sources"
+key = "rows"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "recruitment.title.sources"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "recruitment.action.add_source"
+submit = "recruitment.add_source"
+submit_label = "recruitment.action.add_source"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "create"
+field = "name"
+label = "recruitment.field.name"
+input = "text"
+checks = ["required"]
+example = "recruitment.example.source_name"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rows"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "recruitment.field.name"
+grow = true

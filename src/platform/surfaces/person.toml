@@ -1,0 +1,236 @@
+# One person who may sign in here (spec 035): who they are, their role, and
+# whether they sign in with a code from an app. An owner resets that app for
+# a lost phone; the person's sessions end and they are told by mail.
+
+surface = "identity.person"
+title = "identity.title.person"
+profile = "full"
+about = "id"
+
+[query]
+action = "identity.person"
+key = "person"
+
+# What this person may open, and why (spec 037): read by the leaders and by
+# the person themselves; anybody else is given no rows and the card is not
+# drawn. A row opens the module's screen, where it is closed or opened.
+[[reads]]
+action = "identity.access"
+key = "access"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "identity.title.person"
+heading = "/person/name"
+
+[[components]]
+id = "reset"
+type = "Button"
+parent = "root"
+label = "identity.action.second_step_reset"
+action = "identity.second_step_reset"
+when = "/person/secondStep"
+after = "screen:identity.people"
+icon = "lock"
+
+[[components]]
+id = "passkeys"
+type = "Button"
+parent = "root"
+label = "auth.title.passkeys"
+action = "screen:identity.person-passkeys"
+context = { id = "/person/id" }
+when = "/person/mayManagePasskeys"
+icon = "key"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/person"
+rows = [
+  { field = "email", label = "identity.field.email" },
+  { field = "name", label = "identity.field.name" },
+  { field = "role", label = "identity.field.role", enum_prefix = "identity.role." },
+  { field = "state", label = "identity.field.state", enum_prefix = "identity.state." },
+  { field = "secondStep", label = "identity.field.second_step", format = "flag" },
+]
+
+# A delegation on a manager, and until when (spec 149). One of the three
+# sentences, for anyone who can open the screen. The controls are the
+# owner's, and only on a manager.
+[[components]]
+id = "delegation_date"
+type = "Text"
+parent = "root"
+code = "identity.text.delegation_until_date"
+params = { date = "/person/delegationDate" }
+when = "/person/delegationDate"
+
+[[components]]
+id = "delegation_time"
+type = "Text"
+parent = "root"
+code = "identity.text.delegation_until_time"
+params = { when = "/person/delegationWhen" }
+when = "/person/delegationWhen"
+
+[[components]]
+id = "delegation_open"
+type = "Text"
+parent = "root"
+code = "identity.text.delegation_no_end"
+when = "/person/delegationOpen"
+
+[[components]]
+id = "delegate"
+type = "Card"
+parent = "root"
+title = "identity.action.delegate"
+when = "/person/mayGrant"
+
+[[components]]
+id = "until_date"
+type = "Form"
+parent = "delegate"
+dialog = true
+title = "identity.choice.until_date"
+submit = "identity.delegate"
+submit_label = "identity.action.delegate"
+after = "screen:identity.person"
+
+[[components]]
+id = "until_date_on"
+type = "Field"
+parent = "until_date"
+field = "date"
+label = "identity.choice.until_date"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "until_time"
+type = "Form"
+parent = "delegate"
+dialog = true
+title = "identity.choice.until_time"
+submit = "identity.delegate"
+submit_label = "identity.action.delegate"
+after = "screen:identity.person"
+
+[[components]]
+id = "until_time_at"
+type = "Field"
+parent = "until_time"
+field = "until"
+label = "identity.choice.until_time"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "no_end"
+type = "Button"
+parent = "delegate"
+label = "identity.choice.no_end"
+action = "identity.delegate"
+after = "screen:identity.person"
+
+[[components]]
+id = "recall"
+type = "Button"
+parent = "delegate"
+label = "identity.action.recall"
+action = "identity.recall"
+when = "/person/mayRecall"
+after = "screen:identity.person"
+
+# One exact permission on top of the role, added and taken off here.
+[[components]]
+id = "added_card"
+type = "Card"
+parent = "root"
+title = "identity.title.added"
+when = "/person/mayAdd"
+
+[[components]]
+id = "added"
+type = "Table"
+parent = "added_card"
+rows = "/person/addedRows"
+
+[[components.columns]]
+field = "permission"
+label = "identity.field.permission"
+grow = true
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "added_card"
+dialog = true
+title = "identity.action.add"
+submit = "identity.give"
+submit_label = "identity.action.add"
+after = "screen:identity.person"
+
+[[components]]
+id = "add_permission"
+type = "Field"
+parent = "add"
+field = "permission"
+label = "identity.field.permission"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "remove"
+type = "Form"
+parent = "added_card"
+dialog = true
+title = "identity.action.remove"
+submit = "identity.take"
+submit_label = "identity.action.remove"
+when = "/person/hasAdded"
+after = "screen:identity.person"
+
+[[components]]
+id = "remove_permission"
+type = "Field"
+parent = "remove"
+field = "permission"
+label = "identity.field.permission"
+input = "choice"
+options_at = "/person/added"
+checks = ["required"]
+
+[[components]]
+id = "access_card"
+type = "Card"
+parent = "root"
+title = "identity.title.access"
+when = "/access/0"
+
+[[components]]
+id = "access"
+type = "Table"
+parent = "access_card"
+rows = "/access"
+row_action = "screen:identity.module_access"
+
+[[components.columns]]
+field = "name"
+label = "identity.field.module"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "open"
+label = "identity.field.may_open"
+format = "flag"
+
+[[components.columns]]
+field = "why"
+label = "identity.field.why"
+enum_prefix = "identity.access."

@@ -1,0 +1,82 @@
+# The incident register (spec 115): newest first, by state and kind,
+# searched by number and words; without who was hurt or how unless the reader
+# is one of the workspace's health readers.
+
+surface = "ohs.incidents"
+title = "ohs.title.incidents"
+profile = "full"
+
+[query]
+action = "ohs.list"
+key = "incidents"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "ohs.title.incidents"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "ohs.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "ohs.field.state"
+input = "choice"
+options = ["all", "reported", "investigating", "actions", "closed"]
+option_prefix = "ohs.state."
+default = "all"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "filter"
+field = "kind"
+label = "ohs.field.kind"
+input = "choice"
+options = ["all", "injury", "near_miss", "damage"]
+option_prefix = "ohs.kind."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/incidents"
+search = true
+row_action = "screen:ohs.incident"
+
+[[components.columns]]
+field = "code"
+label = "ohs.field.code"
+
+[[components.columns]]
+field = "when"
+label = "ohs.field.occurred_at"
+
+[[components.columns]]
+field = "kind"
+label = "ohs.field.kind"
+enum_prefix = "ohs.kind."
+
+[[components.columns]]
+field = "department_name"
+label = "ohs.field.department"
+
+[[components.columns]]
+field = "what"
+label = "ohs.field.what"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "ohs.field.state"
+enum_prefix = "ohs.state."
+tones = { reported = "info", investigating = "warning", actions = "warning", closed = "success" }

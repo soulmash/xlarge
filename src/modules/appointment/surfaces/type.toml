@@ -1,0 +1,69 @@
+# One appointment type (spec 125): its name, how many at once, whether
+# customers may book it, its days and hours; and today's slots on its grid.
+surface = "appointment.type"
+title = "appointment.title.type"
+profile = "full"
+about = "id"
+
+[query]
+action = "appointment.type"
+key = "type"
+
+[[reads]]
+action = "appointment.slots"
+key = "slots"
+about = "kind"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "appointment.title.type"
+heading = "/type/name"
+subtitle = "/type/hours"
+state = "/type/inUse"
+enum_prefix = "appointment.in_use."
+tones = { true = "success", false = "neutral" }
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/type"
+update = "appointment.update_type"
+rows = [
+  { field = "name", label = "appointment.field.name", edit = { input = "text", example = "appointment.example.name" } },
+  { field = "minutes", label = "appointment.field.minutes", format = "number" },
+  { field = "capacity", label = "appointment.field.capacity", format = "number", edit = { input = "number", example = "2" } },
+  { field = "weekdays", label = "appointment.field.weekdays", edit = { input = "text", example = "appointment.example.weekdays" } },
+  { field = "opens", label = "appointment.field.opens", edit = { input = "text", example = "09:00" } },
+  { field = "closes", label = "appointment.field.closes", edit = { input = "text", example = "12:00" } },
+  { field = "bookable", label = "appointment.field.bookable", format = "flag", edit = { input = "flag" } },
+  { field = "archived", label = "appointment.field.archived", format = "flag", edit = { input = "flag" } },
+]
+
+[[components]]
+id = "slots_card"
+type = "Card"
+parent = "root"
+title = "appointment.title.slots_today"
+
+[[components]]
+id = "slots"
+type = "Table"
+parent = "slots_card"
+rows = "/slots"
+
+[[components.columns]]
+field = "time"
+label = "appointment.field.time"
+grow = true
+
+[[components.columns]]
+field = "free"
+label = "appointment.field.free"
+format = "number"
+
+[[components.columns]]
+field = "full"
+label = "appointment.field.full"
+format = "flag"

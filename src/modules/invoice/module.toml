@@ -1,0 +1,439 @@
+key = "invoice"
+name = "Invoice"
+group = "commercial"
+edition = "community"
+schema_version = 29
+# A customer is a partner, lines are products at a selling VAT rate in a
+# currency the workspace offers, and a draft is written from a sales order.
+depends_on = ["partners", "products", "tax", "currency", "sales"]
+# An issued invoice's own screen reads back what the documents module posted
+# about it (spec 192, group E).
+uses = ["documents"]
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = ["sales_order_line"]  # a line stays once the order has its invoice (spec 178, A40)
+actions = [
+  "invoice.invoices", "invoice.orders_to_invoice", "invoice.invoice", "invoice.create", "invoice.from_order", "invoice.update",
+  "invoice.add_line", "invoice.remove_line", "invoice.delete_draft", "invoice.issue", "invoice.cancel",
+  "invoice.sheet", "invoice.ubl", "invoice.peppol", "invoice.cii",
+  "invoice.xrechnung_ubl", "invoice.xrechnung_cii", "invoice.facturx", "invoice.facturx_pdf",
+  "invoice.identity", "invoice.set_identity",
+  "invoice.partner_fiscal", "invoice.set_partner_fiscal", "invoice.withholding_codes",
+  "invoice.fiscal_positions", "invoice.fiscal_position", "invoice.save_fiscal_position",
+  "invoice.map_fiscal_tax", "invoice.map_fiscal_account",
+  "invoice.record_payment", "invoice.payment", "invoice.void_payment", "invoice.start_return",
+  "invoice.return", "invoice.add_return_line", "invoice.void_return", "invoice.return_sheet",
+  "invoice.receivables", "invoice.credits", "invoice.aging", "invoice.invoiced_month",
+  "invoice.credit_note", "invoice.debit_note", "invoice.rewrite_tax_tags",
+  "invoice.set_rounding", "invoice.set_incoterm", "invoice.set_autopost", "invoice.send",
+  "invoice.product_margins", "invoice.product_letter", "invoice.set_product_letter",
+  "invoice.save_payment_term", "invoice.apply_payment_term",
+  "invoice.tax_by_tag",
+  "invoice.tax_policy", "invoice.set_tax_policy", "invoice.add_tax_group",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["invoice.invoices", "invoice.invoice", "invoice.sheet", "invoice.ubl", "invoice.peppol", "invoice.cii", "invoice.xrechnung_ubl", "invoice.xrechnung_cii", "invoice.facturx", "invoice.identity", "invoice.partner_fiscal", "invoice.withholding", "invoice.fiscal_positions", "invoice.fiscal_position", "invoice.tax_policy", "invoice.payment", "invoice.return", "invoice.return_sheet", "invoice.receivables", "invoice.aging", "invoice.invoiced", "invoice.margins"]
+slots = ["invoice.partner_fiscal", "invoice.invoiced"]  # its cards on a partner's screen and on the sales performance screen
+seeds = []
+i18n = ["en", "tr", "de"]
+permissions = ["invoice.read", "invoice.write", "invoice.admin"]
+
+[[extends.nav]]
+surface = "invoice.invoices"
+label = "invoice.nav.invoices"
+group = "commercial"
+icon = "file-text"
+order = 50
+
+# What is owed and how long it has been (spec 026).
+[[extends.nav]]
+surface = "invoice.receivables"
+label = "invoice.nav.receivables"
+group = "commercial"
+icon = "inbox"
+order = 51
+
+[[extends.nav]]
+surface = "invoice.aging"
+label = "invoice.nav.aging"
+group = "commercial"
+icon = "calendar-clock"
+order = 52
+
+# Sales beside purchases, in whole kurus (spec 178).
+[[extends.nav]]
+surface = "invoice.margins"
+label = "invoice.nav.margins"
+group = "commercial"
+icon = "gauge"
+order = 53
+
+[[extends.nav]]
+surface = "invoice.identity"
+label = "invoice.nav.identity"
+group = "system"
+icon = "stamp"
+order = 60
+
+# The withholding codes a line may name (spec 163). The table ships empty.
+[[extends.nav]]
+surface = "invoice.withholding"
+label = "invoice.nav.withholding"
+group = "system"
+icon = "list-checks"
+order = 61
+
+# Which taxes and accounts a partner or a country takes (spec 178).
+[[extends.nav]]
+surface = "invoice.fiscal_positions"
+label = "invoice.nav.fiscal_positions"
+group = "system"
+icon = "stamp"
+order = 62
+
+# Prices included or excluded, rounded per line or per document (spec 178).
+[[extends.nav]]
+surface = "invoice.tax_policy"
+label = "invoice.nav.tax_policy"
+group = "system"
+icon = "stamp"
+order = 63
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check invoice` reads this and
+# refuses a rule that is neither held, deferred nor refused — a rule cannot be
+# lost by being left out of the list below.
+
+# An issued invoice keeps its customer for the tax law's ten years, in the copy
+# it made when it was issued (spec 030): the monthly erasure job counts a
+# partner's years from the last one issued to them.
+[[keeps]]
+table = "invoice"
+link = "partner"
+day = "issued_on"
+
+# The address an invoice was e-mailed to goes when that customer is erased.
+[[personal]]
+table = "invoice_sent"
+fields = ["address"]
+of = "partner"
+
+# The address a product's own letter was sent to goes with that customer.
+[[personal]]
+table = "invoice_product_sent"
+fields = ["address"]
+of = "partner"
+
+# What a report may read here (spec 148, part D): the invoice headers, and the
+# payments recorded against them. A line is reached through its invoice; it is
+# not a source of its own.
+[[reportable]]
+name = "invoice"
+table = "invoice"
+date = "written_on"
+
+[[reportable.fields]]
+name = "number"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "state"
+kind = "enum"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "kind"
+kind = "enum"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "partner"
+kind = "ref:partner"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "customer_name"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "currency"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "issued_on"
+kind = "date"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "due_on"
+kind = "date"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "written_on"
+kind = "date"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "payment_days"
+kind = "number"
+filter = true
+sort = true
+show = true
+sum = true
+
+[[reportable.fields]]
+name = "rate"
+kind = "number"
+filter = true
+sort = true
+show = true
+sum = true
+
+[[reportable.fields]]
+name = "total"
+kind = "money"
+filter = true
+sort = true
+show = true
+sum = true
+
+[[reportable.fields]]
+name = "created_at"
+kind = "datetime"
+filter = true
+sort = true
+show = true
+
+[[reportable]]
+name = "payments"
+table = "invoice_payment"
+date = "paid_on"
+
+[[reportable.fields]]
+name = "invoice"
+kind = "ref:invoice"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "customer"
+kind = "ref:partner"
+path = "invoice.partner"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "paid_on"
+kind = "date"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "amount"
+kind = "money"
+filter = true
+sort = true
+show = true
+sum = true
+
+[[reportable.fields]]
+name = "method"
+kind = "enum"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "reference"
+kind = "text"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "voided_at"
+kind = "datetime"
+filter = true
+sort = true
+
+[[reportable.fields]]
+name = "created_at"
+kind = "datetime"
+filter = true
+sort = true
+show = true
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+# The chosen country package validates these fields against its own official list.
+fields = ["invoice_line.exemption_code", "fiscal_position.exemption_code", "fiscal_position_tax.exemption_code"]
+
+[invariants]
+# The previous system's table names this module is the home of. The check works
+# from these rather than from the rules you thought to mention.
+legacy_tables = ["invoices", "invoice_lines", "invoice_payments", "invoice_counters"]
+# Rule numbers enforced here today. Each needs a test that tries to break it,
+# marked `// invariant <n>` in tests/.
+held = [
+  # Freeze, numbering and states.
+  379, 381, 382, 383, 384, 385, 386, 388, 389, 390, 391, 393, 396, 397, 398,
+  # What an issued invoice carries.
+  392, 394, 403, 404, 405, 406, 409, 410, 411,
+  # What is paid and open, worked out (spec 026).
+  373, 374, 375, 376, 377,
+]
+# Every number this module stores, as table.column — the positive form of
+# "nothing derivable is stored", so a new numeric column cannot appear without
+# somebody saying what kind of number it is. `version` is the counter the
+# database moves on every write; it is listed because a counter is a number and
+# a list with exceptions is a list nobody keeps.
+quantities = [
+  # The rate an invoice in another currency was turned at, its terms in days,
+  # and its version; the identity's version.
+  "invoice.rate", "invoice.payment_days", "invoice.version", "invoice_identity.version",
+  "invoice_partner.version", "invoice.places",
+  # A payment's amount and version; a return's version and what came back.
+  "invoice_payment.amount", "invoice_payment.version", "invoice_return.version",
+  "invoice_return_line.qty", "invoice.total",
+  # What a line charged: its place, how much, at what price, discount and VAT.
+  # The fraction copied onto the line, and the fraction the empty table holds (spec 163).
+  "invoice_line.position", "invoice_line.qty", "invoice_line.unit_price",
+  "invoice_line.discount", "invoice_line.loyalty_discount", "invoice_line.vat_rate",
+  "invoice_line.signed_gross",
+  "invoice_line.withholding_fraction", "invoice_withholding.fraction",
+  # What a line came to when its invoice was issued: net, VAT and withholding,
+  # kept so an issued invoice reads one amount everywhere.
+  "invoice_line.issued_net", "invoice_line.issued_vat", "invoice_line.issued_withheld",
+  # A price note's net. Its VAT is the original line's rate, worked out, not stored.
+  "invoice_note_line.net",
+  # The cash-rounding plug stored on an issued invoice (spec 178).
+  "invoice.rounding",
+  # A payment term's early discount, and the installments copied onto an
+  # invoice or kept on the term (spec 178). Amounts are worked out.
+  "invoice.payment_discount_percent", "invoice.payment_discount_days",
+  "payment_term.discount_percent", "payment_term.discount_days",
+  "payment_term_line.position", "payment_term_line.percent", "payment_term_line.days",
+  "invoice_payment_line.position", "invoice_payment_line.percent", "invoice_payment_line.days",
+  # A fiscal position's version, and the selling rate it maps to, as a percent.
+  "fiscal_position.version", "fiscal_position_tax.to_rate",
+  # A down payment's paid gross, in whole minor units, and the VAT percent it
+  # was split at (spec 191). The line's signed gross is the same money.
+  "invoice_down_payment.gross_minor", "invoice_down_payment.rate",
+  # How many issued lines a dated tag rewrite moved (spec 196). The tags
+  # themselves are words.
+  "tax_tag_rewrite.lines",
+]
+
+# Rule number to the phase that will hold it, or to the module it really
+# belongs to: 108 = "P4"
+[invariants.later]
+378 = "P5"   # the customs declaration id written after issue: the enterprise sending module.
+380 = "P4"   # a return invoice's reference: specs 025 and 026 (the one who returns issues it).
+387 = "P4"   # a return invoice's own series: specs 025 and 026.
+395 = "P4"   # a return invoice's reference and profile: specs 025 and 026.
+402 = "P4"   # one active return invoice per sale: specs 025 and 026.
+407 = "P4"   # a return invoice names its original: specs 025 and 026.
+412 = "accounting"   # an invoice whose posting does not match is a finding (spec 027).
+430 = "accounting"   # the invoice and ledger consistency check (spec 027).
+445 = "accounting"   # its findings, errors first (spec 027).
+463 = "bank"   # bank statement matching against open invoices (spec 028).
+704 = "P6"   # the reports' average invoice value.
+706 = "P6"   # the laboratory's revenue reports.
+
+# Rule number to why it does not apply here. A reason, never a phase — a rule
+# that is merely early belongs in [invariants.later].
+[invariants.refuted]
+399 = "about another tenant's receivables through shared tables. Here a workspace is a database: there is no shared table to see through, measured by tenant_boundary.rs."
+400 = "the same, for the aging."
+401 = "the same, for invoices."
+452 = "the same, for the consistency report."
+470 = "the same, for bank lines."
+408 = "about a line's net stored at four places. Here no amount is stored: a line's net is worked out at the currency's own places, half up, wherever it is read (contract rule 3), and the totals are the sums of the rounded lines (410)."
+
+# What only a person may run here (spec 211 §3): every write moves money, and
+# sending one leaves the workspace. An agent under a lending is refused each
+# with `agent.needs_the_person`, a script is never granted one, and the boot
+# test fails if a write of this module is left out.
+[gates]
+money = [
+  "invoice.set_product_letter",
+  "invoice.create",
+  "invoice.from_order",
+  "invoice.update",
+  "invoice.add_line",
+  "invoice.remove_line",
+  "invoice.delete_draft",
+  "invoice.issue",
+  "invoice.cancel",
+  "invoice.set_identity",
+  "invoice.set_partner_fiscal",
+  "invoice.record_payment",
+  "invoice.void_payment",
+  "invoice.start_return",
+  "invoice.add_return_line",
+  "invoice.void_return",
+  "invoice.credit_note",
+  "invoice.debit_note",
+  "invoice.rewrite_tax_tags",
+  "invoice.set_rounding",
+  "invoice.set_incoterm",
+  "invoice.set_autopost",
+  "invoice.save_fiscal_position",
+  "invoice.map_fiscal_tax",
+  "invoice.map_fiscal_account",
+  "invoice.save_payment_term",
+  "invoice.apply_payment_term",
+  "invoice.set_tax_policy",
+  "invoice.add_tax_group",
+]
+outgoing = ["invoice.send"]
+
+# What an automation rule may name here (spec 178). Anything else is closed.
+[[automation]]
+table = "invoice"
+company = "company"
+
+# A payment keeps no company of its own. Its invoice does.
+[[automation]]
+table = "invoice_payment"
+company = "invoice.company"

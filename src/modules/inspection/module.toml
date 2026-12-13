@@ -1,0 +1,100 @@
+key = "inspection"
+name = "Inspection"
+group = "commercial"
+edition = "community"
+schema_version = 3
+# The customer is a partner. The inspector is a person on the staff.
+depends_on = ["partners", "employees"]
+uses = []
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []
+actions = [
+  "inspection.list", "inspection.get", "inspection.today",
+  "inspection.regions", "inspection.schemes", "inspection.templates", "inspection.template",
+  "inspection.authorisations",
+  "inspection.plan", "inspection.assign", "inspection.update", "inspection.cancel",
+  "inspection.add_region", "inspection.add_scheme", "inspection.add_template", "inspection.add_item",
+  "inspection.authorise", "inspection.withdraw",
+  "inspection.start", "inspection.tick", "inspection.add_photo", "inspection.remove_photo",
+  "inspection.complete", "inspection.conclude", "inspection.issue", "inspection.amend",
+  "inspection.retention_queue", "inspection.retention_report", "inspection.review_retention",
+  "inspection.sweep_retention",
+]
+hooks = []
+events = ["inspection.erases_reports"]
+approvals = []
+surfaces = [
+  "inspection.list", "inspection.one", "inspection.today",
+  "inspection.regions", "inspection.schemes", "inspection.templates", "inspection.template",
+  "inspection.authorisations", "inspection.retention", "inspection.retention_one",
+]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the register and the inspections. write: the inspector's own work.
+# admin: planning, assigning, the register, cancelling and amending.
+# retention: the owner and the accounts it designates decide purpose, expiry and
+# legal hold, and are the only readers while a report is under hold.
+permissions = ["inspection.read", "inspection.write", "inspection.admin", "inspection.retention"]
+
+[[extends.nav]]
+surface = "inspection.today"
+label = "inspection.nav.today"
+group = "daily_work"
+icon = "clipboard-list"
+order = 43
+
+[[extends.nav]]
+surface = "inspection.list"
+label = "inspection.nav.inspections"
+group = "commercial"
+icon = "list-checks"
+order = 31
+
+[[extends.nav]]
+surface = "inspection.retention"
+label = "inspection.nav.retention"
+group = "commercial"
+icon = "shield-check"
+order = 32
+
+# What a later edition may read when it refuses an assignment. There is no
+# independence type on these rows.
+[publishes]
+fields = [
+  "inspection.item",
+  "inspection.inspector",
+  "inspection.region",
+  "inspection.scheme",
+  "inspection.code",
+  "inspection.state",
+]
+
+# Names frozen into a regulated PDF, its photo takers, and an amendment's
+# free-text reason. Retention and the erasure subscriber clear these together
+# with the file; legal hold keeps them available to the retention role alone.
+[[personal]]
+table = "inspection_report"
+fields = ["partner_name", "inspector_name", "photo_taker_names", "reason"]
+
+[invariants]
+legacy_tables = []
+held = []
+quantities = [
+  "inspection_region.version",
+  "inspection_scheme.version",
+  "inspection_authorisation.version",
+  "inspection_template.version",
+  "inspection_template_item.position",
+  "inspection.version",
+  "inspection_line.position",
+  "inspection_report.revision",
+  "inspection_report.retention_version",
+]
+
+[invariants.later]
+
+[invariants.refuted]

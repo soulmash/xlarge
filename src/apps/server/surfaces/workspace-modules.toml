@@ -1,0 +1,292 @@
+# The owner sets the workspace up (spec 081): every module of this build, on,
+# off or paid here (spec 084), with what it is for and what it needs; the modules still to
+# come; and the kinds of business and the bundles an owner applies. The owner
+# switches and a manager reads: the buttons send what only the owner may, so
+# a manager is drawn none of them.
+
+surface = "workspace.modules"
+title = "workspace.title.modules"
+profile = "full"
+
+[query]
+action = "workspace.modules"
+key = "set"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workspace.title.modules"
+
+[[components]]
+id = "intro"
+type = "Text"
+parent = "root"
+code = "workspace.text.intro"
+unless = "/set/plan"
+
+# A plan (spec 145) speaks in apps. The module list below is a server of
+# one's own, where there is no plan. Buying stays for a later task.
+[[components]]
+id = "plan"
+type = "Text"
+parent = "root"
+code = "workspace.text.plan"
+params = { plan = "/set/plan/name" }
+when = "/set/plan"
+
+[[components]]
+id = "grandfathered"
+type = "Text"
+parent = "root"
+code = "workspace.text.grandfathered"
+when = "/set/grandfathered"
+
+[[components]]
+id = "apps"
+type = "Table"
+parent = "root"
+rows = "/set/apps"
+when = "/set/plan"
+
+[[components.columns]]
+field = "id"
+label = "workspace.field.app"
+enum_prefix = ""
+
+[[components.columns]]
+field = "name"
+label = "workspace.field.name"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "workspace.field.state"
+enum_prefix = "workspace.state."
+tones = { included = "success", grandfathered = "info", needs_standart = "warning", needs_kurumsal = "warning", not_in_this_edition = "neutral", on = "success", off = "neutral", read_only = "warning" }
+
+[[components.columns]]
+field = "about"
+label = "workspace.field.about"
+enum_prefix = ""
+
+[[components]]
+id = "trial_text"
+type = "Text"
+parent = "root"
+code = "workspace.text.trial_apps"
+when = "/set/trial"
+
+[[components]]
+id = "trial_switch"
+type = "Form"
+parent = "root"
+submit = "workspace.switch_app"
+submit_label = "workspace.action.switch_app"
+after = "screen:workspace.modules"
+when = "/set/trial"
+
+[[components]]
+id = "trial_app"
+type = "Field"
+parent = "trial_switch"
+field = "id"
+label = "workspace.field.app"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "keep_text"
+type = "Text"
+parent = "root"
+code = "workspace.text.keep_app"
+when = "/set/choosing"
+
+[[components]]
+id = "keep"
+type = "Form"
+parent = "root"
+submit = "workspace.keep_app"
+submit_label = "workspace.action.keep_app"
+after = "screen:workspace.modules"
+when = "/set/choosing"
+
+[[components]]
+id = "keep_app"
+type = "Field"
+parent = "keep"
+field = "id"
+label = "workspace.field.app"
+input = "text"
+checks = ["required"]
+
+# On the hosted service (spec 084): one sentence says what paid means.
+[[components]]
+id = "paid"
+type = "Text"
+parent = "root"
+code = "workspace.text.paid"
+when = "/set/hosted"
+unless = "/set/plan"
+
+[[components]]
+id = "everything"
+type = "Button"
+parent = "root"
+label = "workspace.action.everything_on"
+action = "workspace.everything_on"
+after = "screen:workspace.modules"
+when = "/set/mayAll"
+unless = "/set/plan"
+icon = "layers"
+
+# The menu's order: the owner's alone, so a manager is drawn no button.
+[[components]]
+id = "menu"
+type = "Button"
+parent = "root"
+label = "workspace.action.menu"
+action = "screen:workspace.menu"
+icon = "move"
+
+# The menu anyone who has not chosen sees first (spec 153). The owner's
+# alone: the form sends what only the owner may, so a manager is drawn none.
+[[components]]
+id = "menu_mode"
+type = "Form"
+parent = "root"
+submit = "workspace.set_menu_mode"
+submit_label = "workspace.action.set_menu_mode"
+after = "screen:workspace.modules"
+
+[[components]]
+id = "menu_mode_field"
+type = "Field"
+parent = "menu_mode"
+field = "mode"
+label = "workspace.field.menu_mode"
+input = "choice"
+options = ["simple", "advanced"]
+option_prefix = "shell.mode."
+checks = ["required"]
+default = "/set/menuDefault"
+
+[[components]]
+id = "modules"
+type = "Table"
+parent = "root"
+rows = "/set/modules"
+row_action = "screen:workspace.module"
+unless = "/set/plan"
+
+[[components.columns]]
+field = "name"
+label = "workspace.field.module"
+enum_prefix = ""
+# The module's stage from its manifest: a beta name wears the mark, and a
+# stable one has nothing under `stage`.
+mark = "stage"
+mark_prefix = "module.stage."
+mark_tones = { beta = "info" }
+
+[[components.columns]]
+field = "state"
+label = "workspace.field.state"
+enum_prefix = "workspace.state."
+tones = { on = "success", on_paid = "success", off = "neutral", paid = "warning", asked = "info", enterprise = "neutral" }
+
+[[components.columns]]
+field = "needs"
+label = "workspace.field.needs"
+format = "list"
+enum_prefix = ""
+
+[[components.columns]]
+field = "about"
+label = "workspace.field.about"
+enum_prefix = ""
+grow = true
+
+# Modules no version carries yet, by name: given by themselves, where a kind
+# or a bundle applied here wants them, when a version brings them.
+[[components]]
+id = "coming_card"
+type = "Card"
+parent = "root"
+title = "workspace.title.coming"
+unless = "/set/plan"
+
+[[components]]
+id = "coming_text"
+type = "Text"
+parent = "coming_card"
+code = "workspace.text.coming"
+
+[[components]]
+id = "coming"
+type = "Table"
+parent = "coming_card"
+rows = "/set/coming"
+
+[[components.columns]]
+field = "name"
+label = "workspace.field.module"
+enum_prefix = ""
+grow = true
+
+[[components]]
+id = "kinds_card"
+type = "Card"
+parent = "root"
+title = "workspace.title.kinds"
+unless = "/set/plan"
+
+[[components]]
+id = "kinds_text"
+type = "Text"
+parent = "kinds_card"
+code = "workspace.text.kinds"
+
+[[components]]
+id = "kinds"
+type = "Table"
+parent = "kinds_card"
+rows = "/set/kinds"
+row_action = "screen:workspace.preset"
+
+[[components.columns]]
+field = "name"
+label = "workspace.field.name"
+enum_prefix = ""
+grow = true
+
+[[components]]
+id = "bundles_card"
+type = "Card"
+parent = "root"
+title = "workspace.title.bundles"
+unless = "/set/plan"
+
+[[components]]
+id = "bundles_text"
+type = "Text"
+parent = "bundles_card"
+code = "workspace.text.bundles"
+
+[[components]]
+id = "bundles"
+type = "Table"
+parent = "bundles_card"
+rows = "/set/bundles"
+row_action = "screen:workspace.preset"
+
+[[components.columns]]
+field = "name"
+label = "workspace.field.name"
+enum_prefix = ""
+
+[[components.columns]]
+field = "about"
+label = "workspace.field.about"
+enum_prefix = ""
+grow = true

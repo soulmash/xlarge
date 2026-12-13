@@ -1,0 +1,43 @@
+# One ready text (spec 122): corrected in place, its placeholders named;
+# put away and brought back.
+
+surface = "content_templates.text"
+title = "content_templates.title.text"
+profile = "full"
+about = "id"
+
+[query]
+action = "content_templates.text"
+key = "text"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "content_templates.title.text"
+heading = "/text/title"
+
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "content_templates.action.archive"
+action = "content_templates.archive"
+version = "/text/version"
+after = "screen:content_templates.texts"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/text"
+update = "content_templates.write"
+rows = [
+  { field = "title", label = "content_templates.field.title", edit = { input = "text", checks = ["required"] } },
+  { field = "category", label = "content_templates.field.category", edit = { input = "text", example = "content_templates.example.category" } },
+  { field = "subject", label = "content_templates.field.subject", edit = { input = "text", example = "content_templates.example.subject" } },
+  { field = "kind", label = "content_templates.field.kind", enum_prefix = "content_templates.kind." },
+  { field = "language", label = "content_templates.field.language", enum_prefix = "content_templates.language." },
+  { field = "body", label = "content_templates.field.body", edit = { input = "note", example = "content_templates.example.body" } },
+  { field = "placeholders", label = "content_templates.field.placeholders" },
+]

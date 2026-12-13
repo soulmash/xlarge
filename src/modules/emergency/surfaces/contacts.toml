@@ -1,0 +1,123 @@
+# The emergency contact book (spec 126): the numbers and people to call, by
+# kind; one written here.
+surface = "emergency.contacts"
+title = "emergency.title.contacts"
+profile = "full"
+
+[query]
+action = "emergency.contacts"
+key = "contacts"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "emergency.title.contacts"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "emergency.action.add_contact"
+submit = "emergency.add_contact"
+submit_label = "emergency.action.add_contact"
+after = "screen:emergency.contacts"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "add"
+field = "kind"
+label = "emergency.field.kind"
+input = "choice"
+options = ["fire_brigade", "ambulance", "police", "gas", "electricity", "water", "doctor", "internal", "other"]
+option_prefix = "emergency.kind."
+default = "fire_brigade"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "emergency.field.name"
+input = "text"
+example = "emergency.example.name"
+checks = ["required"]
+
+[[components]]
+id = "phone"
+type = "Field"
+parent = "add"
+field = "phone"
+label = "emergency.field.phone"
+input = "text"
+example = "112"
+checks = ["required"]
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "add"
+field = "note"
+label = "emergency.field.note"
+input = "text"
+example = "emergency.example.note"
+
+[[components]]
+id = "plan"
+type = "Field"
+parent = "add"
+field = "plan"
+label = "emergency.field.plan"
+input = "record"
+from = "emergency.plans"
+show = "title"
+value = "id"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "emergency.action.show"
+
+[[components]]
+id = "filter_kind"
+type = "Field"
+parent = "filter"
+field = "kind"
+label = "emergency.field.kind"
+input = "choice"
+options = ["all", "fire_brigade", "ambulance", "police", "gas", "electricity", "water", "doctor", "internal", "other"]
+option_prefix = "emergency.kind."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/contacts"
+search = true
+
+[[components.columns]]
+field = "kind"
+label = "emergency.field.kind"
+enum_prefix = "emergency.kind."
+
+[[components.columns]]
+field = "name"
+label = "emergency.field.name"
+grow = true
+
+[[components.columns]]
+field = "phone"
+label = "emergency.field.phone"
+
+[[components.columns]]
+field = "planTitle"
+label = "emergency.field.plan"
+
+[[components.columns]]
+field = "note"
+label = "emergency.field.note"

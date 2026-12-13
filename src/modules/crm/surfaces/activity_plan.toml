@@ -1,0 +1,151 @@
+# One activity plan (spec 196): its steps, in order, and applying all of
+# them to a lead in one step. A step says what, how many days after the plan
+# is applied it is due, and whether the lead's salesperson or one named
+# person is given it.
+
+surface = "crm.activity_plan"
+title = "crm.title.activity_plan"
+profile = "full"
+about = "id"
+
+[query]
+action = "crm.activity_plan"
+key = "plan"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.activity_plan"
+heading = "/plan/name"
+
+[[components]]
+id = "add_step"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "crm.action.add_plan_step"
+submit = "crm.add_plan_step"
+submit_label = "crm.action.add_plan_step"
+after = "screen:crm.activity_plan"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "add_step"
+field = "kind"
+label = "crm.field.kind"
+input = "choice"
+options = ["call", "meeting", "email", "note", "todo"]
+option_prefix = "crm.kind."
+checks = ["required"]
+
+[[components]]
+id = "summary"
+type = "Field"
+parent = "add_step"
+field = "summary"
+label = "crm.field.summary"
+input = "text"
+example = "crm.example.plan_summary"
+checks = ["required"]
+
+[[components]]
+id = "days_after"
+type = "Field"
+parent = "add_step"
+field = "daysAfter"
+label = "crm.field.days_after"
+input = "number"
+example = "2"
+
+[[components]]
+id = "assignee"
+type = "Field"
+parent = "add_step"
+field = "assignee"
+label = "crm.field.assignee"
+input = "choice"
+options = ["person", "salesperson"]
+option_prefix = "crm.assignee."
+default = "salesperson"
+
+[[components]]
+id = "person"
+type = "Field"
+parent = "add_step"
+field = "person"
+label = "crm.field.person"
+input = "record"
+from = "crm.people"
+show = "email"
+value = "email"
+option_prefix = ""
+
+[[components]]
+id = "apply"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "crm.action.apply_activity_plan"
+submit = "crm.apply_activity_plan"
+submit_label = "crm.action.apply_activity_plan"
+after = "screen:crm.activity_plan"
+
+[[components]]
+id = "lead"
+type = "Field"
+parent = "apply"
+field = "lead"
+label = "crm.field.lead"
+input = "record"
+from = "crm.leads"
+show = "title"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "on"
+type = "Field"
+parent = "apply"
+field = "on"
+label = "crm.field.applied_on"
+input = "date"
+example = "2026-11-20"
+
+[[components]]
+id = "steps_card"
+type = "Card"
+parent = "root"
+title = "crm.title.steps"
+
+[[components]]
+id = "steps"
+type = "Table"
+parent = "steps_card"
+rows = "/plan/items"
+
+[[components.columns]]
+field = "kind"
+label = "crm.field.kind"
+enum_prefix = "crm.kind."
+
+[[components.columns]]
+field = "summary"
+label = "crm.field.summary"
+grow = true
+
+[[components.columns]]
+field = "daysAfter"
+label = "crm.field.days_after"
+format = "number"
+
+[[components.columns]]
+field = "assignee"
+label = "crm.field.assignee"
+enum_prefix = "crm.assignee."
+
+[[components.columns]]
+field = "person"
+label = "crm.field.person"

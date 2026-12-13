@@ -1,0 +1,109 @@
+# One check point (spec 022): its tolerance, corrected by clicking — checks
+# already made keep the one they were judged by — and its checks, newest
+# first. A value is recorded here; the server says whether it passes, and a
+# failing one opens a nonconformity.
+
+surface = "quality.point"
+title = "quality.title.point"
+profile = "full"
+about = "id"
+
+[query]
+action = "quality.point"
+key = "point"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "quality.title.point"
+heading = "/point/name"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/point"
+update = "quality.update_point"
+rows = [
+  { field = "name", label = "quality.field.point_name", edit = { input = "text", example = "quality.example.point_name" } },
+  { field = "unit", label = "quality.field.unit", edit = { input = "text", example = "quality.example.unit" } },
+  { field = "min_value", label = "quality.field.min_value", format = "decimal", edit = { input = "decimal", field = "minValue", example = "6.5" } },
+  { field = "max_value", label = "quality.field.max_value", format = "decimal", edit = { input = "decimal", field = "maxValue", example = "7.5" } },
+  { field = "active", label = "quality.field.active", format = "flag", edit = { input = "flag" } },
+  { field = "note", label = "quality.field.note", edit = { input = "note", example = "quality.example.note" } },
+  { field = "scope", label = "quality.field.scope", edit = { input = "text", example = "quality.example.scope" } },
+]
+
+[[components]]
+id = "record"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "quality.action.record_check"
+submit = "quality.record_check"
+submit_label = "quality.action.record_check"
+when = "/point/active"
+after = "screen:quality.point"
+
+[[components]]
+id = "value"
+type = "Field"
+parent = "record"
+field = "value"
+label = "quality.field.value"
+input = "decimal"
+example = "7.1"
+checks = ["required"]
+
+[[components]]
+id = "made_on"
+type = "Field"
+parent = "record"
+field = "madeOn"
+label = "quality.field.made_on"
+input = "text"
+example = "quality.example.made_on"
+
+[[components]]
+id = "check_note"
+type = "Field"
+parent = "record"
+field = "note"
+label = "quality.field.note"
+input = "text"
+example = "quality.example.note"
+
+[[components]]
+id = "checks"
+type = "Table"
+parent = "root"
+rows = "/point/checks"
+
+[[components.columns]]
+field = "checked_at"
+label = "quality.field.checked_at"
+format = "datetime"
+
+[[components.columns]]
+field = "value"
+label = "quality.field.value"
+format = "decimal"
+
+[[components.columns]]
+field = "passed"
+label = "quality.field.passed"
+format = "flag"
+
+[[components.columns]]
+field = "made_on"
+label = "quality.field.made_on"
+grow = true
+
+[[components.columns]]
+field = "nonconformity"
+label = "quality.field.nonconformity"
+
+[[components.columns]]
+field = "checked_by"
+label = "quality.field.checked_by"

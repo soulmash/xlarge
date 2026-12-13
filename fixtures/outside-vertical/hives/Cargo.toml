@@ -1,0 +1,30 @@
+# The vertical's one module (spec 207 step 2.3): hives and what their scales
+# weigh. It is a module crate like any in `src/modules`, plus the one file a
+# module of a vertical adds, `src/extra.rs`, where it answers the community
+# server's `ExtraModule`. Its dependencies are written out: outside the
+# community workspace there is no `workspace = true` to inherit.
+
+[package]
+name = "apiary-hives"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+authors = ["Yerly Tech"]
+publish = false
+license = "FSL-1.1-ALv2"
+autotests = false
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+rust_decimal = { version = "1", features = ["serde-str"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+surrealdb = { version = "3.3.5", features = ["kv-mem", "protocol-ws", "protocol-http", "rustls"] }
+xlarge = { path = "../../../src/apps/server" }
+xlarge-platform = { path = "../../../src/platform" }
+
+[dev-dependencies]
+toml = "1"
+
+[lints]
+workspace = true

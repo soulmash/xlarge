@@ -1,0 +1,264 @@
+key = "crm"
+name = "Leads"
+group = "commercial"
+edition = "community"
+schema_version = 12
+# A lead may be a partner's, and a won one becomes a partner.
+depends_on = ["partners"]
+# A won lead's quote where the workspace has sales (spec 081);
+# docs/module-contract.md, rule 10.
+uses = ["sales"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+  "crm.leads", "crm.lead", "crm.create", "crm.update", "crm.move", "crm.win", "crm.lose",
+  "crm.reopen", "crm.make_partner", "crm.quote", "crm.add_activity", "crm.done_activity",
+  "crm.merge", "crm.tag",
+  "crm.activities_due", "crm.stages", "crm.stage", "crm.open_stages", "crm.add_stage", "crm.rename_stage",
+  "crm.archive_stage", "crm.restore_stage", "crm.remove_stage", "crm.reasons", "crm.add_reason",
+  "crm.archive_reason", "crm.pipeline", "crm.form", "crm.set_form", "crm.people",
+  "crm.partner_leads",
+  "crm.pipelines", "crm.add_pipeline", "crm.deals", "crm.deal", "crm.open_deal",
+  "crm.schedule_meeting",
+  "crm.move_deal", "crm.win_deal", "crm.lose_deal", "crm.reopen_deal",
+  "crm.open_deal_stages", "crm.figures", "crm.set_stage_robot",
+  "crm.stage_robot", "crm.robot_remind", "crm.robot_todo", "crm.robot_quote",
+  "crm.whatsapp", "crm.set_whatsapp", "crm.receive_whatsapp",
+  "crm.whatsapp_thread", "crm.send_whatsapp", "crm.whatsapp_status",
+  "crm.set_team", "crm.teams", "crm.set_assign_rule", "crm.assign_rules",
+  "crm.assign_lead", "crm.assign_deal", "crm.set_recurring", "crm.mrr", "crm.outcomes",
+  "crm.mine", "crm.reveal", "crm.set_reveal", "crm.add_reveal_rule",
+  "crm.archive_reveal_rule", "crm.reveal_visitor",
+  "crm.forecast", "crm.duplicates",
+  "crm.activity_plans", "crm.activity_plan", "crm.add_activity_plan", "crm.add_plan_step",
+  "crm.apply_activity_plan",
+  "crm.recurring_plans", "crm.add_recurring_plan", "crm.set_recurring_plan",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = [
+  "crm.leads", "crm.lead", "crm.pipeline", "crm.stages", "crm.stage", "crm.form", "crm.partner_leads",
+  "crm.deals", "crm.deal", "crm.pipelines", "crm.figures", "crm.whatsapp", "crm.mine", "crm.reveal",
+  "crm.forecast", "crm.activity_plans", "crm.activity_plan",
+]
+slots = ["crm.partner_leads"]  # a partner's leads on their screen
+seeds = ["crm.pipeline", "crm.reasons", "crm.form"]
+i18n = ["en", "tr", "de"]
+# Reading is everybody's who reads; leads and activities the operators' and
+# up; stages, reasons and the form the owner's and a manager's.
+permissions = ["crm.read", "crm.write", "crm.admin"]
+
+[[extends.nav]]
+surface = "crm.leads"
+label = "crm.nav.leads"
+group = "commercial"
+icon = "users"
+order = 5
+
+[[extends.nav]]
+surface = "crm.pipeline"
+label = "crm.nav.pipeline"
+group = "commercial"
+icon = "dashboard"
+order = 6
+
+[[extends.nav]]
+surface = "crm.stages"
+label = "crm.nav.stages"
+group = "system"
+icon = "list-checks"
+order = 60
+
+[[extends.nav]]
+surface = "crm.form"
+label = "crm.nav.form"
+group = "system"
+icon = "link"
+order = 61
+
+[[extends.nav]]
+surface = "crm.deals"
+label = "crm.nav.deals"
+group = "commercial"
+icon = "notebook"
+order = 7
+
+[[extends.nav]]
+surface = "crm.pipelines"
+label = "crm.nav.pipelines"
+group = "system"
+icon = "layers"
+order = 62
+
+[[extends.nav]]
+surface = "crm.figures"
+label = "crm.nav.figures"
+group = "commercial"
+icon = "gauge"
+order = 8
+
+[[extends.nav]]
+surface = "crm.whatsapp"
+label = "crm.nav.whatsapp"
+group = "system"
+icon = "message-circle"
+order = 63
+
+[[extends.nav]]
+surface = "crm.mine"
+label = "crm.nav.mine"
+group = "commercial"
+icon = "search"
+order = 9
+
+[[extends.nav]]
+surface = "crm.reveal"
+label = "crm.nav.reveal"
+group = "system"
+icon = "shield-check"
+order = 64
+
+[[extends.nav]]
+surface = "crm.forecast"
+label = "crm.nav.forecast"
+group = "commercial"
+icon = "gauge"
+order = 10
+
+[[extends.nav]]
+surface = "crm.activity_plans"
+label = "crm.nav.activity_plans"
+group = "system"
+icon = "list-checks"
+order = 65
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+# The person to talk to, their address and phone, and what they wrote on the
+# website (spec 030): erased when asked, carried by a takeout.
+[[personal]]
+table = "crm_lead"
+fields = ["contact", "email", "phone", "message", "referred_by"]
+kept_from = "created_at"
+
+# The person named on a deal, apart from the customer record (spec 030, 174).
+[[personal]]
+table = "crm_deal"
+fields = ["contact", "email", "phone", "message"]
+kept_from = "created_at"
+
+# A WhatsApp thread's number, user id and profile name go with the lead
+# (spec 030, spec 175).
+[[personal]]
+table = "crm_whatsapp_thread"
+fields = ["user_id", "phone", "profile_name"]
+of = "lead"
+
+# What the customer wrote. Erasing the lead clears it. The chain records
+# that a message arrived, not the words.
+[[personal]]
+table = "crm_whatsapp_message"
+fields = ["body"]
+of = "lead"
+
+# What a person answered. The same erasure clears it. Declared here so the
+# words are not an undeclared personal field; the erasure test is later.
+[[personal]]
+table = "crm_whatsapp_reply"
+fields = ["body"]
+of = "lead"
+
+# The words intended before Meta is called. The same erasure clears them.
+[[personal]]
+table = "crm_whatsapp_intent"
+fields = ["body"]
+of = "lead"
+
+# The open card follows the thread the way a record's conversation does
+# (spec 077). A new message or reply moves it, and a receipt bumps the
+# thread's own version when the reply is already stored.
+[[follows]]
+table = "crm_whatsapp_thread"
+reads = ["crm.whatsapp_thread"]
+
+[[follows.changed_by]]
+table = "crm_whatsapp_message"
+link = "thread"
+
+[[follows.changed_by]]
+table = "crm_whatsapp_reply"
+link = "thread"
+
+[invariants]
+# The previous system's table names this module is the home of. Its
+# `crm_opportunities` was never a table of rows: opportunities were kept on
+# leads and stages, as here, and no rule names it, so it stays parked.
+legacy_tables = ["crm_leads", "crm_stages", "crm_activities"]
+# Rule numbers enforced here today, each with a test that tries to break it.
+held = [
+  # The figures and the first stage are read, never kept.
+  342, 343, 347, 348,
+  # Activities only on a lead of this workspace; a new lead active, in the
+  # first stage, worth nought and unlikely unless somebody said; its moves.
+  # A deal is the same three states, apart from its stage (spec 174,
+  # decided 2026-11-08).
+  351, 352, 356, 367, 370,
+  # One workspace never reads, moves or reaches into another's leads,
+  # stages or figures; no first stage before any is sown.
+  358, 359, 364, 365, 368,
+]
+quantities = [
+  "crm_stage.position", "crm_stage.version", "crm_stage.days", "crm_reason.version",
+  "crm_pipeline.position", "crm_pipeline.version",
+  "crm_deal.amount", "crm_deal.version",
+  "crm_lead.worth", "crm_lead.likelihood", "crm_lead.version",
+  "crm_activity.version", "crm_form.version",
+  # What the website's form took on one day, never past two hundred.
+  "crm_form_day.taken",
+  "crm_reveal.version", "crm_reveal_rule.version",
+  "crm_whatsapp.version",
+  "crm_whatsapp_thread.version",
+  "crm_team_member.sequence", "crm_assign_rule.sequence", "crm_assign_turn.at",
+  "crm_deal.monthly_kurus", "crm_deal.recurring_kurus",
+  "crm_recurring_plan.months", "crm_recurring_plan.position", "crm_recurring_plan.version",
+  "crm_activity_plan.version", "crm_activity_plan_step.days_after",
+  "crm_activity_plan_step.sequence", "crm_activity_plan_step.version",
+]
+
+[invariants.later]
+# 339 names campaigns too: spec 123's, which claims campaigns.
+
+[invariants.refuted]
+350 = "the previous system sowed five stages with the last one flagged as won; this one sows four (New, Qualified, Proposal, Negotiation) and keeps won as the lead's state apart from its stage, so a won lead reopened is back where it was (spec 091, decision 3); sowing twice makes nothing more, held by seed::once"
+
+# What only a person may run here (spec 211 §3): a WhatsApp reply leaves the
+# workspace. An agent under a lending is refused it with
+# `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["crm.send_whatsapp"]
+# Asking the lead-data provider for companies, and looking a visitor's
+# company up, spend the workspace's credits.
+money = ["crm.mine", "crm.reveal_visitor"]
+
+# What an automation rule may name here (spec 178). Anything else is closed.
+[[automation]]
+table = "crm_lead"
+company = "company_ref"
+
+[automation.writes]
+stage = "crm.move"
+
+[[automation]]
+table = "crm_deal"
+company = "company_ref"
+
+[automation.writes]
+stage = "crm.move_deal"

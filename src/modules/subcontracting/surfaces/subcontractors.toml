@@ -1,0 +1,92 @@
+# The subcontractors (spec 117): suppliers registered once, each with the
+# place of stock's it holds; one registered here.
+
+surface = "subcontracting.subcontractors"
+title = "subcontracting.title.subcontractors"
+profile = "full"
+
+[query]
+action = "subcontracting.subcontractors"
+key = "subcontractors"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "subcontracting.title.subcontractors"
+
+[[components]]
+id = "register"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "subcontracting.action.register"
+submit = "subcontracting.register"
+submit_label = "subcontracting.action.register"
+after = "screen:subcontracting.subcontractors"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "register"
+field = "partner"
+label = "subcontracting.field.partner"
+input = "record"
+from = "partners.suppliers"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "specialty"
+type = "Field"
+parent = "register"
+field = "specialty"
+label = "subcontracting.field.specialty"
+input = "text"
+example = "subcontracting.example.specialty"
+
+# The link is shown once, on this page, the way a customer's link is: a dialog
+# would close when the list is read again and take the only copy with it.
+# The record is the subcontractor's own, not the supplier card: the portal
+# looks the order up by that record.
+[[components]]
+id = "issue"
+type = "Form"
+parent = "root"
+title = "subcontracting.action.issue_link"
+submit = "subcontracting.issue_link"
+submit_label = "subcontracting.action.issue_link"
+answer = "secretLink"
+after = "screen:subcontracting.subcontractors"
+
+[[components]]
+id = "issue_who"
+type = "Field"
+parent = "issue"
+field = "subcontractor"
+label = "subcontracting.field.subcontractor"
+input = "record"
+from = "subcontracting.subcontractors"
+show = "partnerName"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/subcontractors"
+
+[[components.columns]]
+field = "partnerName"
+label = "subcontracting.field.subcontractor"
+grow = true
+
+[[components.columns]]
+field = "specialty"
+label = "subcontracting.field.specialty"
+
+[[components.columns]]
+field = "place"
+label = "subcontracting.field.place"

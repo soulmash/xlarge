@@ -1,0 +1,54 @@
+# A cheque as a printed leaf (spec 178): its number, payee, amount and due day.
+
+surface = "bank.cheque_sheet"
+title = "bank.title.cheque"
+profile = "full"
+about = "id"
+
+[query]
+action = "bank.cheque_sheet"
+key = "rows"
+language = true
+page_size = 20
+
+[[components]]
+id = "root"
+type = "Card"
+title = "bank.title.cheque"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rows"
+
+[[components.columns]]
+field = "number"
+label = "bank.field.number"
+
+[[components.columns]]
+field = "partner_name"
+label = "bank.field.partner"
+grow = true
+
+[[components.columns]]
+field = "bank"
+label = "bank.field.bank"
+
+[[components.columns]]
+field = "due_on"
+label = "bank.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "amount"
+label = "bank.field.amount"
+format = "money"
+currency_field = "currency"
+
+[[components]]
+id = "leaves"
+type = "ChequeLeaf"
+parent = "root"
+rows = "/leaves"
+state_prefix = "bank.cheque_leaf_state."

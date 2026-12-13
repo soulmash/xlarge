@@ -1,0 +1,99 @@
+# The knowledge base (spec 121): searched by words in any case; one drafted
+# here, one opened.
+
+surface = "helpdesk.articles"
+title = "helpdesk.title.articles"
+profile = "full"
+
+[query]
+action = "helpdesk.articles"
+key = "articles"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "helpdesk.title.articles"
+
+[[components]]
+id = "write"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "helpdesk.action.write_article"
+submit = "helpdesk.write_article"
+submit_label = "helpdesk.action.write_article"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "write"
+field = "title"
+label = "helpdesk.field.title"
+input = "text"
+example = "helpdesk.example.title"
+checks = ["required"]
+
+[[components]]
+id = "category"
+type = "Field"
+parent = "write"
+field = "category"
+label = "helpdesk.field.category"
+input = "text"
+example = "helpdesk.example.category"
+
+[[components]]
+id = "tags"
+type = "Field"
+parent = "write"
+field = "tags"
+label = "helpdesk.field.tags"
+input = "text"
+example = "helpdesk.example.tags"
+
+[[components]]
+id = "body"
+type = "Field"
+parent = "write"
+field = "body"
+label = "helpdesk.field.article_body"
+input = "note"
+example = "helpdesk.example.article_body"
+
+[[components]]
+id = "search"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "helpdesk.action.search"
+
+[[components]]
+id = "query"
+type = "Field"
+parent = "search"
+field = "query"
+label = "helpdesk.field.words"
+input = "text"
+example = "helpdesk.example.words"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/articles"
+row_action = "screen:helpdesk.article"
+
+[[components.columns]]
+field = "title"
+label = "helpdesk.field.title"
+grow = true
+
+[[components.columns]]
+field = "category"
+label = "helpdesk.field.category"
+
+[[components.columns]]
+field = "publishedOn"
+label = "helpdesk.field.published_on"
+format = "date"

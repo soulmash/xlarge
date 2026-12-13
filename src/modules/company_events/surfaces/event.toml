@@ -1,0 +1,581 @@
+# One event (spec 111): when, where and for whom; whether this person is
+# coming; changed or cancelled by whoever organised it or a manager, those
+# coming told; and who answered.
+
+surface = "company_events.event"
+title = "company_events.title.event"
+profile = "full"
+about = "id"
+
+[query]
+action = "company_events.get"
+key = "event"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "company_events.title.event"
+heading = "/event/title"
+subtitle = "/event/when"
+state = "/event/state"
+enum_prefix = "company_events.state."
+tones = { new = "info", booked = "info", announced = "success", done = "success", cancelled = "neutral" }
+
+[[components]]
+id = "answer"
+type = "Form"
+parent = "root"
+submit = "company_events.answer"
+submit_label = "company_events.action.answer"
+when = "/event/planned"
+after = "screen:company_events.event"
+
+[[components]]
+id = "coming"
+type = "Field"
+parent = "answer"
+field = "mine"
+label = "company_events.field.i_am_coming"
+input = "flag"
+default = "/event/mine"
+
+[[components]]
+id = "cancel"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "ban"
+title = "company_events.action.cancel"
+submit = "company_events.cancel"
+submit_label = "company_events.action.cancel"
+version = "/event/version"
+when = "/event/planned"
+after = "screen:company_events.event"
+
+[[components]]
+id = "reason"
+type = "Field"
+parent = "cancel"
+field = "reason"
+label = "company_events.field.reason"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/event"
+update = "company_events.update"
+rows = [
+  { field = "title", label = "company_events.field.title", edit = { input = "text" } },
+  { field = "when", label = "company_events.field.when" },
+  { field = "place", label = "company_events.field.place", edit = { input = "text" } },
+  { field = "audience", label = "company_events.field.audience", enum_prefix = "company_events.audience." },
+  { field = "for_whom", label = "company_events.field.for_whom" },
+  { field = "organiser_email", label = "company_events.field.organiser" },
+  { field = "note", label = "company_events.field.note", edit = { input = "note" } },
+  { field = "state", label = "company_events.field.state", enum_prefix = "company_events.state.", edit = { input = "choice", options = ["new", "booked", "announced", "done"], option_prefix = "company_events.state." } },
+  { field = "reason", label = "company_events.field.reason" },
+]
+
+# Badges (spec 190): one page per confirmed attendee, and every one of them.
+[[components]]
+id = "badges"
+type = "Button"
+parent = "root"
+label = "company_events.action.badges"
+action = "screen:company_events.badges"
+icon = "id-card"
+
+[[components]]
+id = "answers"
+type = "Table"
+parent = "root"
+rows = "/event/items"
+
+[[components.columns]]
+field = "name"
+label = "company_events.field.person"
+grow = true
+
+[[components.columns]]
+field = "coming"
+label = "company_events.field.coming"
+format = "flag"
+
+# A session on the agenda (spec 188): time, room, speakers, and the course
+# code when the quiz belongs to this session. The public page shows the same
+# rows. The form is only while the event is planned.
+[[components]]
+id = "agenda"
+type = "Table"
+parent = "root"
+title = "company_events.title.agenda"
+rows = "/event/sessions"
+
+[[components.columns]]
+field = "title"
+label = "company_events.field.title"
+grow = true
+
+[[components.columns]]
+field = "when"
+label = "company_events.field.when"
+
+[[components.columns]]
+field = "room"
+label = "company_events.field.room"
+
+[[components.columns]]
+field = "who"
+label = "company_events.field.speakers"
+
+[[components.columns]]
+field = "tagsLine"
+label = "company_events.field.tags"
+
+[[components.columns]]
+field = "quiz"
+label = "company_events.field.quiz"
+
+[[components.columns]]
+field = "live"
+label = "company_events.field.live"
+
+[[components]]
+id = "session"
+type = "Form"
+parent = "root"
+submit = "company_events.add_session"
+submit_label = "company_events.action.add_session"
+when = "/event/planned"
+after = "screen:company_events.event"
+
+[[components]]
+id = "session_title"
+type = "Field"
+parent = "session"
+field = "title"
+label = "company_events.field.title"
+input = "text"
+example = "company_events.example.session_title"
+checks = ["required"]
+
+[[components]]
+id = "session_starts"
+type = "Field"
+parent = "session"
+field = "startsAt"
+label = "company_events.field.starts_at"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "session_ends"
+type = "Field"
+parent = "session"
+field = "endsAt"
+label = "company_events.field.ends_at"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "session_room"
+type = "Field"
+parent = "session"
+field = "room"
+label = "company_events.field.room"
+input = "text"
+example = "company_events.example.room"
+
+[[components]]
+id = "session_speakers"
+type = "Field"
+parent = "session"
+field = "speakers"
+label = "company_events.field.speakers"
+input = "text"
+example = "company_events.example.speakers"
+
+[[components]]
+id = "session_bios"
+type = "Field"
+parent = "session"
+field = "bios"
+label = "company_events.field.bios"
+input = "note"
+example = "company_events.example.bios"
+
+[[components]]
+id = "session_photos"
+type = "Field"
+parent = "session"
+field = "photos"
+label = "company_events.field.photos"
+input = "text"
+example = "company_events.example.photos"
+
+[[components]]
+id = "session_tags"
+type = "Field"
+parent = "session"
+field = "tags"
+label = "company_events.field.tags"
+input = "text"
+example = "company_events.example.tags"
+
+[[components]]
+id = "session_quiz"
+type = "Field"
+parent = "session"
+field = "quiz"
+label = "company_events.field.quiz"
+input = "text"
+example = "company_events.example.quiz"
+
+[[components]]
+id = "session_live"
+type = "Field"
+parent = "session"
+field = "live"
+label = "company_events.field.live"
+input = "text"
+example = "company_events.example.live"
+
+[[components]]
+id = "booths"
+type = "Table"
+parent = "root"
+title = "company_events.title.booths"
+rows = "/event/booths"
+
+[[components.columns]]
+field = "name"
+label = "company_events.field.title"
+grow = true
+
+[[components.columns]]
+field = "priceKurus"
+label = "company_events.field.price"
+format = "number"
+
+[[components.columns]]
+field = "count"
+label = "company_events.field.count"
+format = "number"
+
+[[components]]
+id = "booth"
+type = "Form"
+parent = "root"
+submit = "company_events.add_booth"
+submit_label = "company_events.action.add_booth"
+when = "/event/planned"
+after = "screen:company_events.event"
+
+[[components]]
+id = "booth_name"
+type = "Field"
+parent = "booth"
+field = "name"
+label = "company_events.field.title"
+input = "text"
+example = "company_events.example.booth"
+checks = ["required"]
+
+[[components]]
+id = "booth_price"
+type = "Field"
+parent = "booth"
+field = "priceKurus"
+label = "company_events.field.price"
+input = "number"
+example = "150000"
+checks = ["required"]
+
+[[components]]
+id = "booth_count"
+type = "Field"
+parent = "booth"
+field = "count"
+label = "company_events.field.count"
+input = "number"
+example = "4"
+checks = ["required"]
+
+# One named booth of a type (spec 190). An exhibitor books it on the public page.
+[[components]]
+id = "spots"
+type = "Table"
+parent = "root"
+title = "company_events.title.spots"
+rows = "/event/spots"
+
+[[components.columns]]
+field = "name"
+label = "company_events.field.title"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "company_events.field.booth_state"
+enum_prefix = "company_events.booths."
+
+[[components.columns]]
+field = "priceKurus"
+label = "company_events.field.price"
+format = "number"
+
+[[components]]
+id = "spot"
+type = "Form"
+parent = "root"
+submit = "company_events.add_booth_spot"
+submit_label = "company_events.action.add_booth_spot"
+when = "/event/planned"
+after = "screen:company_events.event"
+
+[[components]]
+id = "spot_type"
+type = "Field"
+parent = "spot"
+field = "boothType"
+label = "company_events.field.booth_type"
+input = "text"
+example = "company_events.example.booth"
+checks = ["required"]
+
+[[components]]
+id = "spot_name"
+type = "Field"
+parent = "spot"
+field = "name"
+label = "company_events.field.title"
+input = "text"
+example = "company_events.example.spot"
+checks = ["required"]
+
+[[components]]
+id = "sponsors"
+type = "Table"
+parent = "root"
+title = "company_events.title.sponsors"
+rows = "/event/sponsors"
+
+[[components.columns]]
+field = "name"
+label = "company_events.field.title"
+grow = true
+
+[[components.columns]]
+field = "level"
+label = "company_events.field.level"
+
+[[components.columns]]
+field = "logo"
+label = "company_events.field.logo"
+
+[[components]]
+id = "sponsor"
+type = "Form"
+parent = "root"
+submit = "company_events.add_sponsor"
+submit_label = "company_events.action.add_sponsor"
+when = "/event/planned"
+after = "screen:company_events.event"
+
+[[components]]
+id = "sponsor_name"
+type = "Field"
+parent = "sponsor"
+field = "name"
+label = "company_events.field.title"
+input = "text"
+example = "company_events.example.sponsor"
+checks = ["required"]
+
+[[components]]
+id = "sponsor_level"
+type = "Field"
+parent = "sponsor"
+field = "level"
+label = "company_events.field.level"
+input = "text"
+example = "company_events.example.level"
+checks = ["required"]
+
+[[components]]
+id = "sponsor_logo"
+type = "Field"
+parent = "sponsor"
+field = "logo"
+label = "company_events.field.logo"
+input = "text"
+example = "company_events.example.logo"
+
+[[components]]
+id = "exhibitor"
+type = "Form"
+parent = "root"
+submit = "company_events.set_exhibitor"
+submit_label = "company_events.action.set_exhibitor"
+when = "/event/planned"
+after = "screen:company_events.event"
+
+[[components]]
+id = "exhibitor_sponsor"
+type = "Field"
+parent = "exhibitor"
+field = "sponsor"
+label = "company_events.field.sponsor"
+input = "text"
+example = "company_events.example.sponsor"
+checks = ["required"]
+
+[[components]]
+id = "exhibitor_description"
+type = "Field"
+parent = "exhibitor"
+field = "description"
+label = "company_events.field.description"
+input = "text"
+example = "company_events.example.description"
+
+[[components]]
+id = "exhibitor_website"
+type = "Field"
+parent = "exhibitor"
+field = "website"
+label = "company_events.field.website"
+input = "text"
+example = "company_events.example.website"
+
+[[components]]
+id = "exhibitor_booth"
+type = "Field"
+parent = "exhibitor"
+field = "booth"
+label = "company_events.field.booth"
+input = "text"
+example = "company_events.example.spot"
+
+# Questions a registration answers (spec 190), and the export of those answers.
+[[components]]
+id = "questions"
+type = "Table"
+parent = "root"
+title = "company_events.title.questions"
+rows = "/event/questions"
+
+[[components.columns]]
+field = "prompt"
+label = "company_events.field.prompt"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "company_events.field.question_kind"
+enum_prefix = "company_events.question_kind."
+
+[[components.columns]]
+field = "scope"
+label = "company_events.field.question_scope"
+enum_prefix = "company_events.question_scope."
+
+[[components.columns]]
+field = "choicesLine"
+label = "company_events.field.choices"
+
+[[components]]
+id = "question"
+type = "Form"
+parent = "root"
+submit = "company_events.add_question"
+submit_label = "company_events.action.add_question"
+when = "/event/planned"
+after = "screen:company_events.event"
+
+[[components]]
+id = "question_prompt"
+type = "Field"
+parent = "question"
+field = "prompt"
+label = "company_events.field.prompt"
+input = "text"
+example = "company_events.example.prompt"
+checks = ["required"]
+
+[[components]]
+id = "question_kind"
+type = "Field"
+parent = "question"
+field = "kind"
+label = "company_events.field.question_kind"
+input = "choice"
+options = ["text", "one", "several"]
+option_prefix = "company_events.question_kind."
+default = "text"
+checks = ["required"]
+
+[[components]]
+id = "question_scope"
+type = "Field"
+parent = "question"
+field = "scope"
+label = "company_events.field.question_scope"
+input = "choice"
+options = ["registration", "attendee"]
+option_prefix = "company_events.question_scope."
+default = "registration"
+checks = ["required"]
+
+[[components]]
+id = "question_choices"
+type = "Field"
+parent = "question"
+field = "choices"
+label = "company_events.field.choices"
+input = "text"
+example = "company_events.example.choices"
+
+[[components]]
+id = "registration_answers"
+type = "Table"
+parent = "root"
+title = "company_events.title.registration_answers"
+rows = "/event/registrationAnswers"
+
+[[components.columns]]
+field = "name"
+label = "company_events.field.person"
+grow = true
+
+[[components.columns]]
+field = "email"
+label = "company_events.field.email"
+
+[[components.columns]]
+field = "scope"
+label = "company_events.field.question_scope"
+enum_prefix = "company_events.question_scope."
+
+[[components.columns]]
+field = "attendee"
+label = "company_events.field.attendee"
+
+[[components.columns]]
+field = "prompt"
+label = "company_events.field.prompt"
+
+[[components.columns]]
+field = "answer"
+label = "company_events.field.answer"
+
+[[components]]
+id = "answers_csv"
+type = "Button"
+parent = "root"
+label = "company_events.action.export_answers"
+action = "export:company_events.event?shape=csv&table=registration_answers"
+icon = "download"

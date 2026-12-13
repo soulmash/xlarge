@@ -1,0 +1,27 @@
+# The ledger's card on a partner's screen (spec 027): their balance today,
+# from the journal lines that name them.
+
+surface = "accounting.partner_balance"
+title = "accounting.title.partner_balance"
+fills = "partners.partner#work"
+
+[[reads]]
+action = "accounting.partner_balance"
+key = "balance"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "balance"
+type = "Detail"
+parent = "root"
+record = "/balance"
+rows = [
+  { field = "debit", label = "accounting.field.debit", format = "money" },
+  { field = "credit", label = "accounting.field.credit", format = "money" },
+  { field = "balance", label = "accounting.field.balance", format = "money" },
+]

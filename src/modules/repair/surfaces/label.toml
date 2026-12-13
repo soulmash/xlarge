@@ -1,0 +1,57 @@
+# What one repair order's label says, as it will be printed (spec 178).
+# Taken away as labels (`?shape=label`), the row is one sticker: its first
+# column is the QR code and the big line, the rest are printed small under it.
+
+surface = "repair.label"
+title = "repair.title.label"
+profile = "full"
+about = "id"
+
+[query]
+action = "repair.labels"
+key = "labels"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "repair.title.label"
+
+[[components]]
+id = "print"
+type = "Button"
+parent = "root"
+label = "repair.action.print_label"
+action = "export:repair.label?shape=label"
+variant = "primary"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/labels"
+
+[[components.columns]]
+field = "code"
+label = "repair.field.code"
+
+[[components.columns]]
+field = "sku"
+label = "repair.field.product"
+
+[[components.columns]]
+field = "lot"
+label = "repair.field.lot"
+
+[[components.columns]]
+field = "partnerName"
+label = "repair.field.partner"
+
+[[components.columns]]
+field = "description"
+label = "repair.field.description"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "repair.field.state"
+enum_prefix = "repair.state."

@@ -1,0 +1,15 @@
+# The rows of a load that did not go in, handed back as a file with their
+# reasons (spec 133): taken away as it is, never shown.
+surface = "imports.rejected"
+title = "imports.title.rejected"
+profile = "full"
+about = "job"
+
+[query]
+action = "imports.rejected"
+key = "rejected"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "imports.title.rejected"

@@ -1,0 +1,71 @@
+# The internal audits (spec 101). Not the closed ones, unless a state is asked for.
+
+surface = "qms.audits"
+title = "qms.title.audits"
+profile = "full"
+
+[query]
+action = "qms.audits"
+key = "audits"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.audits"
+
+[[components]]
+id = "plan"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.plan"
+submit = "qms.plan_audit"
+submit_label = "qms.action.plan"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "plan"
+field = "title"
+label = "qms.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "planned"
+type = "Field"
+parent = "plan"
+field = "plannedOn"
+label = "qms.field.planned_on"
+input = "date"
+example = "2026-10-15"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/audits"
+search = true
+row_action = "screen:qms.audit"
+
+[[components.columns]]
+field = "number"
+label = "qms.field.number"
+
+[[components.columns]]
+field = "title"
+label = "qms.field.title"
+grow = true
+
+[[components.columns]]
+field = "plannedOn"
+label = "qms.field.planned_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "qms.field.state"
+enum_prefix = "qms.state."

@@ -1,0 +1,115 @@
+# Short links (spec 178): a code that opens a page, and how often it was opened.
+# The count is a number. Nothing of who opened it is kept.
+
+surface = "links.list"
+title = "links.title.list"
+profile = "full"
+
+[query]
+action = "links.list"
+key = "links"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "links.title.list"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "links.text.list"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "links.action.create"
+submit = "links.create"
+submit_label = "links.action.create"
+after = "screen:links.list"
+
+[[components]]
+id = "create_url"
+type = "Field"
+parent = "create"
+field = "url"
+label = "links.field.url"
+input = "text"
+example = "links.example.url"
+checks = ["required"]
+
+[[components]]
+id = "create_title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "links.field.title"
+input = "text"
+
+[[components]]
+id = "create_source"
+type = "Field"
+parent = "create"
+field = "source"
+label = "links.field.source"
+input = "text"
+example = "links.example.source"
+
+[[components]]
+id = "create_medium"
+type = "Field"
+parent = "create"
+field = "medium"
+label = "links.field.medium"
+input = "text"
+example = "links.example.medium"
+
+[[components]]
+id = "create_campaign"
+type = "Field"
+parent = "create"
+field = "campaign"
+label = "links.field.campaign"
+input = "text"
+example = "links.example.campaign"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/links"
+
+[[components.columns]]
+field = "code"
+label = "links.field.code"
+
+[[components.columns]]
+field = "title"
+label = "links.field.title"
+
+[[components.columns]]
+field = "url"
+label = "links.field.url"
+format = "link"
+grow = true
+
+[[components.columns]]
+field = "clicks"
+label = "links.field.clicks"
+format = "number"
+
+[[components.columns]]
+field = "source"
+label = "links.field.source"
+
+[[components.columns]]
+field = "medium"
+label = "links.field.medium"
+
+[[components.columns]]
+field = "campaign"
+label = "links.field.campaign"

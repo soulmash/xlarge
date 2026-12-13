@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "yerly-xl": {
+      "command": "cargo",
+      "args": [
+        "run", "--quiet", "--bin", "xlarge-server", "--",
+        "--db", "${XLARGE_DB:-ws://127.0.0.1:8001}",
+        "mcp", "--tenant", "${XLARGE_TENANT:-dev}"
+      ],
+      "env": {
+        "XLARGE_TOKEN": "${XLARGE_TOKEN}"
+      }
+    }
+  }
+}

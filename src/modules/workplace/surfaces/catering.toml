@@ -1,0 +1,132 @@
+# Catering (spec 129): one month of what was served, its heads and its cost.
+surface = "workplace.catering"
+title = "workplace.title.catering"
+profile = "full"
+
+[query]
+action = "workplace.catering"
+key = "catering"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workplace.title.catering"
+subtitle = "/catering/month"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "workplace.action.create_catering"
+submit = "workplace.create_catering"
+submit_label = "workplace.action.create_catering"
+
+[[components]]
+id = "create_day"
+type = "Field"
+parent = "create"
+field = "day"
+label = "workplace.field.day"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "create_what"
+type = "Field"
+parent = "create"
+field = "what"
+label = "workplace.field.what"
+input = "text"
+example = "workplace.example.what"
+checks = ["required"]
+
+[[components]]
+id = "create_supplier"
+type = "Field"
+parent = "create"
+field = "supplier"
+label = "workplace.field.supplier"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "create_headcount"
+type = "Field"
+parent = "create"
+field = "headcount"
+label = "workplace.field.headcount"
+input = "number"
+checks = ["required"]
+
+[[components]]
+id = "create_cost"
+type = "Field"
+parent = "create"
+field = "unitCost"
+label = "workplace.field.unit_cost"
+input = "money"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "workplace.action.show"
+
+[[components]]
+id = "month"
+type = "Field"
+parent = "filter"
+field = "month"
+label = "workplace.field.month"
+input = "text"
+example = "workplace.example.month"
+
+[[components]]
+id = "heads"
+type = "Metric"
+parent = "root"
+label = "workplace.field.heads"
+value = "/catering/heads"
+
+[[components]]
+id = "cost"
+type = "Metric"
+parent = "root"
+label = "workplace.field.cost"
+value = "/catering/cost"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/catering/items"
+row_action = "screen:workplace.catering_record"
+
+[[components.columns]]
+field = "day"
+label = "workplace.field.day"
+format = "date"
+
+[[components.columns]]
+field = "what"
+label = "workplace.field.what"
+grow = true
+
+[[components.columns]]
+field = "supplierName"
+label = "workplace.field.supplier"
+
+[[components.columns]]
+field = "headcount"
+label = "workplace.field.headcount"
+format = "number"
+
+[[components.columns]]
+field = "cost"
+label = "workplace.field.cost"
+format = "money"

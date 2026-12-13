@@ -1,0 +1,119 @@
+# Returns to a supplier (spec 025): goods of a receipt sent back, newest
+# first, each with the return invoice it wrote, to be issued from the
+# invoice's own screen.
+
+surface = "purchase.returns"
+title = "purchase.title.returns"
+profile = "full"
+
+[query]
+action = "purchase.returns"
+key = "returns"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.returns"
+
+[[components]]
+id = "send"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "package-minus"
+title = "purchase.action.return_to_supplier"
+submit = "purchase.return_to_supplier"
+submit_label = "purchase.action.return_to_supplier"
+after = "screen:purchase.returns"
+
+[[components]]
+id = "receipt"
+type = "Field"
+parent = "send"
+field = "receipt"
+label = "purchase.field.receipt"
+input = "record"
+from = "purchase.receipts"
+show = "label"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "send"
+field = "qty"
+label = "purchase.field.qty"
+input = "decimal"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "reason"
+type = "Field"
+parent = "send"
+field = "reason"
+label = "purchase.field.reason"
+input = "text"
+example = "purchase.example.reason"
+checks = ["required"]
+
+[[components]]
+id = "number"
+type = "Field"
+parent = "send"
+field = "supplierInvoiceNumber"
+label = "purchase.field.supplier_invoice_number"
+input = "text"
+example = "purchase.example.supplier_invoice_number"
+checks = ["required"]
+
+[[components]]
+id = "date"
+type = "Field"
+parent = "send"
+field = "supplierInvoiceDate"
+label = "purchase.field.supplier_invoice_date"
+input = "date"
+example = "purchase.example.supplier_invoice_date"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/returns"
+search = true
+
+[[components.columns]]
+field = "code"
+label = "purchase.field.code"
+
+[[components.columns]]
+field = "partnerName"
+label = "purchase.field.supplier"
+grow = true
+
+[[components.columns]]
+field = "orderCode"
+label = "purchase.field.order"
+
+[[components.columns]]
+field = "product"
+label = "purchase.field.product"
+
+[[components.columns]]
+field = "qty"
+label = "purchase.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "value"
+label = "purchase.field.cost_out"
+format = "decimal"
+
+[[components.columns]]
+field = "returnedOn"
+label = "purchase.field.returned_on"
+format = "date"

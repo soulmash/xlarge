@@ -1,0 +1,128 @@
+# One emergency plan (spec 126): its steps, assembly point and leader; its
+# drills, newest first, and its contacts.
+surface = "emergency.plan"
+title = "emergency.title.plan"
+profile = "full"
+about = "id"
+
+[query]
+action = "emergency.plan"
+key = "plan"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "emergency.title.plan"
+heading = "/plan/title"
+subtitle = "/plan/assemblyPoint"
+state = "/plan/standing"
+enum_prefix = "emergency.standing."
+tones = { ok = "success", due = "warning", overdue = "danger", put_away = "neutral" }
+
+[[components]]
+id = "drill"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "emergency.action.add_drill"
+submit = "emergency.add_drill"
+submit_label = "emergency.action.add_drill"
+after = "screen:emergency.plan"
+
+[[components]]
+id = "held_on"
+type = "Field"
+parent = "drill"
+field = "heldOn"
+label = "emergency.field.held_on"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "participants"
+type = "Field"
+parent = "drill"
+field = "participants"
+label = "emergency.field.participants"
+input = "number"
+example = "24"
+
+[[components]]
+id = "learnt"
+type = "Field"
+parent = "drill"
+field = "learnt"
+label = "emergency.field.learnt"
+input = "note"
+example = "emergency.example.learnt"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/plan"
+update = "emergency.update"
+rows = [
+  { field = "hazard", label = "emergency.field.hazard", enum_prefix = "emergency.hazard." },
+  { field = "steps", label = "emergency.field.steps", edit = { input = "note", example = "emergency.example.steps" } },
+  { field = "assemblyPoint", label = "emergency.field.assembly_point", edit = { input = "text", example = "emergency.example.assembly_point" } },
+  { field = "leaderEmail", label = "emergency.field.leader" },
+  { field = "intervalMonths", label = "emergency.field.interval_months", format = "number", edit = { input = "number", example = "12" } },
+  { field = "lastDrillOn", label = "emergency.field.last_drill_on", format = "date" },
+  { field = "dueOn", label = "emergency.field.due_on", format = "date" },
+  { field = "active", label = "emergency.field.active", format = "flag", edit = { input = "flag" } },
+]
+
+[[components]]
+id = "drills_card"
+type = "Card"
+parent = "root"
+title = "emergency.title.drills"
+
+[[components]]
+id = "drills"
+type = "Table"
+parent = "drills_card"
+rows = "/plan/items"
+
+[[components.columns]]
+field = "heldOn"
+label = "emergency.field.held_on"
+format = "date"
+
+[[components.columns]]
+field = "participants"
+label = "emergency.field.participants"
+format = "number"
+
+[[components.columns]]
+field = "learnt"
+label = "emergency.field.learnt"
+grow = true
+
+[[components]]
+id = "contacts_card"
+type = "Card"
+parent = "root"
+title = "emergency.title.contacts"
+
+[[components]]
+id = "contacts"
+type = "Table"
+parent = "contacts_card"
+rows = "/plan/contacts"
+
+[[components.columns]]
+field = "kind"
+label = "emergency.field.kind"
+enum_prefix = "emergency.kind."
+
+[[components.columns]]
+field = "name"
+label = "emergency.field.name"
+grow = true
+
+[[components.columns]]
+field = "phone"
+label = "emergency.field.phone"

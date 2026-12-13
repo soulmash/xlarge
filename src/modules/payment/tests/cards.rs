@@ -1,0 +1,355 @@
+//! Stored cards (spec 192, group F): the number goes to the provider once and
+//! only its token is written; a charge names the token in whole minor units; a
+//! delete forgets the card here and at the provider.
+
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::{LazyLock, Mutex};
+
+use xlarge_module_payment::cards::{self, CardIn, Charge, Charged, Token};
+use xlarge_platform::clock::Clock;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::registry::Registry;
+use xlarge_platform::tenant;
+
+struct Fake;
+
+static FAKE: Fake = Fake;
+
+/// Descriptions this fake was asked to charge, so a second click is visible.
+static CHARGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+impl cards::Cards for Fake {
+    fn store<'a>(
+        &'a self,
+        card: &'a CardIn,
+        _key: Option<&'a str>,
+        _base: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Token>> + Send + 'a>> {
+        Box::pin(async move {
+            assert_eq!(card.provider, "iyzico");
+            Ok(Token {
+                token: "token-1".into(),
+                brand: "VISA".into(),
+                last_four: "1111".into(),
+            })
+        })
+    }
+
+    fn charge<'a>(
+        &'a self,
+        provider: &'a str,
+        token: &'a str,
+        charge: &'a Charge,
+        _key: Option<&'a str>,
+        _base: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Charged>> + Send + 'a>> {
+        Box::pin(async move {
+            assert_eq!(provider, "iyzico");
+            assert_eq!(token, "token-1");
+            assert_eq!(charge.amount_kurus, 12345);
+            CHARGED
+                .lock()
+                .expect("charges")
+                .push(charge.description.clone());
+            // Sent, and no answer in time: the money may have been taken.
+            if charge.description.starts_with("timeout-") {
+                assert!(
+                    charge
+                        .idempotency_key
+                        .as_deref()
+                        .is_some_and(|once| once.starts_with("xlarge-card-charge-")),
+                    "the provider is sent the claim's key"
+                );
+                return Err(AppError::new("egress.unreachable").on_field("url"));
+            }
+            // The provider answered: the card was declined, nothing taken.
+            if charge.description.starts_with("declined-") {
+                return Err(AppError::new("payment.card_declined").with("provider", "iyzico"));
+            }
+            Ok(Charged {
+                reference: "pay-1".into(),
+                state: "success".into(),
+                amount_kurus: charge.amount_kurus,
+            })
+        })
+    }
+
+    fn forget<'a>(
+        &'a self,
+        _provider: &'a str,
+        token: &'a str,
+        _key: Option<&'a str>,
+        _base: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>> {
+        Box::pin(async move {
+            assert_eq!(token, "token-1");
+            Ok(())
+        })
+    }
+}
+
+static WIRED: LazyLock<()> = LazyLock::new(|| cards::wire(&FAKE));
+
+async fn ready() -> Result<(Handle, Ctx)> {
+    let db = Db::in_memory()
+        .await?
+        .with_clock(Clock::fixed("2026-11-16T09:00:00Z").expect("an instant"));
+    tenant::create(
+        &db,
+        tenant::NewTenant {
+            key: "acme".into(),
+            name: "Acme".into(),
+            timezone: Some("UTC".into()),
+            base_currency: Some("TRY".into()),
+            state: None,
+        },
+    )
+    .await?;
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    identity::migrate(&handle).await?;
+    xlarge_platform::entitlement::grant(&db, "acme", "payment", Some("for a test".into()), None)
+        .await?;
+    xlarge_module_payment::migrate(&handle).await?;
+    identity::create_user(
+        &handle,
+        NewUser {
+            email: "owner@example.com".into(),
+            name: "Owner".into(),
+            role: Role::Owner,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    let grant = identity::sign_in(&handle, "owner@example.com", "a long enough password").await?;
+    let store = Store::in_memory();
+    let ctx = Ctx::open(&db, &store, "acme", &grant.token).await?;
+    Ok((handle, ctx))
+}
+
+fn card() -> CardIn {
+    CardIn {
+        provider: "iyzico".into(),
+        card_number: "4111 1111 1111 1111".into(),
+        holder: "Ada Lens".into(),
+        expire_month: "12".into(),
+        expire_year: "2030".into(),
+        cvc: "123".into(),
+        label: Some("Company card".into()),
+    }
+}
+
+#[tokio::test]
+async fn the_number_is_not_kept_and_the_token_is() -> Result<()> {
+    LazyLock::force(&WIRED);
+    let (handle, ctx) = ready().await?;
+    let stored = cards::store(&ctx, card()).await?;
+    assert_eq!(stored.card_token, "token-1");
+    assert_eq!(stored.last_four, "1111");
+    assert_eq!(stored.brand, "VISA");
+    // Nothing in the table holds a card number.
+    let raw = serde_json::to_string(&cards::listed(&handle).await?)
+        .map_err(|_| xlarge_platform::error::AppError::internal("test"))?;
+    assert!(!raw.contains("4111"), "{raw}");
+    assert!(!raw.contains("1111 1111"), "{raw}");
+    // The list is what `payment.read` is shown. The provider's token pays.
+    assert!(!raw.contains("token-1"), "{raw}");
+    assert!(!raw.contains("cardToken"), "{raw}");
+    Ok(())
+}
+
+/// A log of what the person typed would be the number and the CVC. `Debug`
+/// on `CardIn` prints both. The same rule as `Save` and `NoticeIn`.
+#[test]
+fn the_typed_card_is_not_debug() {
+    let source = include_str!("../src/cards.rs");
+    let at = source.find("pub struct CardIn").expect("CardIn");
+    let head = &source[..at];
+    let derive = head.rfind("derive(").expect("the derive above CardIn");
+    let line_end = head[derive..].find('\n').unwrap_or(0);
+    let line = &head[derive..derive + line_end];
+    assert!(
+        !line.contains("Debug"),
+        "CardIn must not derive Debug: {line}"
+    );
+}
+
+#[tokio::test]
+async fn a_charge_names_the_token_and_deleting_forgets_the_card() -> Result<()> {
+    LazyLock::force(&WIRED);
+    let (handle, ctx) = ready().await?;
+    let stored = cards::store(&ctx, card()).await?;
+    let charged = cards::charge(
+        &ctx,
+        cards::Charging {
+            card: stored.id.clone(),
+            amount_kurus: 12345,
+            currency: None,
+            description: None,
+            idempotency_key: None,
+        },
+    )
+    .await?;
+    assert_eq!(charged.amount_kurus, 12345);
+    assert_eq!(charged.reference, "pay-1");
+    cards::delete(&ctx, &stored.id).await?;
+    assert!(cards::listed(&handle).await?.is_empty());
+    Ok(())
+}
+
+/// The same idempotency key is one charge. A second click does not ask the
+/// provider again and does not write a second row.
+#[tokio::test]
+async fn a_second_click_with_the_same_key_does_not_charge_again() -> Result<()> {
+    LazyLock::force(&WIRED);
+    let (handle, ctx) = ready().await?;
+    let stored = cards::store(&ctx, card()).await?;
+    let mark = format!("idem-{}", xlarge_platform::ids::new_id());
+    let asking = cards::Charging {
+        card: stored.id.clone(),
+        amount_kurus: 12345,
+        currency: None,
+        description: Some(mark.clone()),
+        idempotency_key: Some("charge-once".into()),
+    };
+    let first = cards::charge(&ctx, asking.clone()).await?;
+    let second = cards::charge(&ctx, asking).await?;
+    assert_eq!(first.reference, second.reference);
+    assert_eq!(first.amount_kurus, second.amount_kurus);
+    let times = CHARGED
+        .lock()
+        .expect("charges")
+        .iter()
+        .filter(|description| *description == &mark)
+        .count();
+    assert_eq!(times, 1, "the provider was asked more than once");
+    let mut rows = handle
+        .conn()
+        .query("SELECT * FROM card_charge WHERE idempotency_key = $key")
+        .bind(("key", "charge-once"))
+        .await
+        .map_err(xlarge_platform::error::AppError::from)?;
+    let found: Vec<serde_json::Value> = rows
+        .take(0)
+        .map_err(xlarge_platform::error::AppError::from)?;
+    assert_eq!(found.len(), 1, "{found:?}");
+    Ok(())
+}
+
+fn times(mark: &str) -> usize {
+    CHARGED
+        .lock()
+        .expect("charges")
+        .iter()
+        .filter(|description| *description == mark)
+        .count()
+}
+
+/// The provider did not answer in time, so it may have taken the money. The
+/// claim stays until it has answered: the same key again, at once or later,
+/// does not ask the provider a second time.
+#[tokio::test]
+async fn a_charge_that_timed_out_is_not_taken_again_with_the_same_key() -> Result<()> {
+    LazyLock::force(&WIRED);
+    let (_handle, ctx) = ready().await?;
+    let stored = cards::store(&ctx, card()).await?;
+    let mark = format!("timeout-{}", xlarge_platform::ids::new_id());
+    let asking = cards::Charging {
+        card: stored.id.clone(),
+        amount_kurus: 12345,
+        currency: None,
+        description: Some(mark.clone()),
+        idempotency_key: Some(format!("key-{mark}")),
+    };
+    let (left, right) = tokio::join!(
+        cards::charge(&ctx, asking.clone()),
+        cards::charge(&ctx, asking.clone()),
+    );
+    let codes = [
+        left.expect_err("no answer").code,
+        right.expect_err("no answer").code,
+    ];
+    assert!(
+        codes.contains(&"egress.unreachable".to_string()),
+        "{codes:?}"
+    );
+    let again = cards::charge(&ctx, asking)
+        .await
+        .expect_err("still no answer");
+    assert_eq!(again.code, "payment.charge_in_flight");
+    assert_eq!(times(&mark), 1, "the provider was asked more than once");
+    Ok(())
+}
+
+/// A card the provider declined took nothing, so the same key may try again.
+#[tokio::test]
+async fn a_declined_charge_may_be_tried_again_with_the_same_key() -> Result<()> {
+    LazyLock::force(&WIRED);
+    let (_handle, ctx) = ready().await?;
+    let stored = cards::store(&ctx, card()).await?;
+    let mark = format!("declined-{}", xlarge_platform::ids::new_id());
+    let asking = cards::Charging {
+        card: stored.id.clone(),
+        amount_kurus: 12345,
+        currency: None,
+        description: Some(mark.clone()),
+        idempotency_key: Some(format!("key-{mark}")),
+    };
+    for _ in 0..2 {
+        let declined = cards::charge(&ctx, asking.clone())
+            .await
+            .expect_err("declined");
+        assert_eq!(declined.code, "payment.card_declined");
+    }
+    assert_eq!(times(&mark), 2);
+    Ok(())
+}
+
+/// The door stores the action's input on the chain. The card number, the CVC
+/// and the provider token are not that record, and they are not the answer.
+#[tokio::test]
+async fn storing_a_card_does_not_write_the_number_or_the_cvc_on_the_chain() -> Result<()> {
+    LazyLock::force(&WIRED);
+    let (handle, ctx) = ready().await?;
+    let mut registry = Registry::new();
+    registry.add(xlarge_module_payment::actions::definitions())?;
+    let number = "4242424242424242";
+    let cvc = "918273";
+    let answer = registry
+        .call(
+            &ctx,
+            "payment.store_card",
+            serde_json::json!({
+                "provider": "iyzico",
+                "cardNumber": number,
+                "holder": "Ada Lens",
+                "expireMonth": "12",
+                "expireYear": "2030",
+                "cvc": cvc,
+            }),
+        )
+        .await?;
+    let shown = answer.to_string();
+    assert!(!shown.contains(number), "{shown}");
+    assert!(!shown.contains(cvc), "{shown}");
+    assert!(!shown.contains("token-1"), "{shown}");
+    let mut rows = handle
+        .conn()
+        .query("SELECT * FROM audit")
+        .await
+        .map_err(xlarge_platform::error::AppError::from)?;
+    let found: Vec<serde_json::Value> = rows
+        .take(0)
+        .map_err(xlarge_platform::error::AppError::from)?;
+    assert!(!found.is_empty(), "the chain has the write");
+    let chain = serde_json::to_string(&found).expect("text");
+    assert!(!chain.contains(number), "{chain}");
+    assert!(!chain.contains(cvc), "{chain}");
+    assert!(!chain.contains("token-1"), "{chain}");
+    assert!(chain.contains("[redacted]"), "{chain}");
+    Ok(())
+}

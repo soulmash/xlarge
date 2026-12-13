@@ -1,0 +1,4 @@
+-- What this module adds to another module's tables.
+--
+-- Empty. The invoice screen's sending slot stays with the paid connection,
+-- and this module does not add a column to a table it does not own.

@@ -1,0 +1,52 @@
+# Signing one report. The key stays on the signer's computer.
+surface = "qualified.sign"
+title = "qualified.title"
+profile = "full"
+about = "sample"
+
+[query]
+action = "qualified.open"
+key = "sign"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qualified.title"
+heading = "/sign/documentName"
+
+[[components]]
+id = "meaning"
+type = "Text"
+parent = "root"
+code = "qualified.meaning"
+
+[[components]]
+id = "signed"
+type = "Detail"
+parent = "root"
+record = "/sign"
+when = "/sign/present"
+rows = [
+  { field = "signer", label = "qualified.field.signer" },
+  { field = "issuer", label = "qualified.field.issuer" },
+  { field = "serial", label = "qualified.field.serial" },
+  { field = "digest", label = "qualified.field.digest" },
+]
+
+[[components]]
+id = "pair"
+type = "Form"
+parent = "root"
+submit = "qualified.finish"
+submitLabel = "qualified.action.sign"
+pair = "/sign"
+unless = "/sign/present"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "pair"
+field = "code"
+label = "qualified.field.code"
+input = "text"
+checks = ["required"]

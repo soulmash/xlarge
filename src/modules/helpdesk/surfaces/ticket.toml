@@ -1,0 +1,208 @@
+# One ticket (spec 121): given to somebody, moved, answered, an internal note
+# the customer never sees; its thread; the articles it points to.
+
+surface = "helpdesk.ticket"
+title = "helpdesk.title.ticket"
+profile = "full"
+about = "id"
+
+[query]
+action = "helpdesk.ticket"
+key = "ticket"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "helpdesk.title.ticket"
+heading = "/ticket/code"
+subtitle = "/ticket/title"
+state = "/ticket/state"
+enum_prefix = "helpdesk.state."
+tones = { open = "info", in_progress = "warning", waiting = "neutral", solved = "success", closed = "neutral" }
+
+[[components]]
+id = "move"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "chevron-right"
+title = "helpdesk.action.move"
+submit = "helpdesk.move"
+submit_label = "helpdesk.action.move"
+version = "/ticket/version"
+after = "screen:helpdesk.ticket"
+
+[[components]]
+id = "move_to"
+type = "Field"
+parent = "move"
+field = "to"
+label = "helpdesk.field.state"
+input = "choice"
+options = ["in_progress", "waiting", "solved", "closed", "open"]
+option_prefix = "helpdesk.state."
+default = "in_progress"
+checks = ["required"]
+
+[[components]]
+id = "assign"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "helpdesk.action.assign"
+submit = "helpdesk.assign"
+submit_label = "helpdesk.action.assign"
+version = "/ticket/version"
+after = "screen:helpdesk.ticket"
+
+[[components]]
+id = "assignee"
+type = "Field"
+parent = "assign"
+field = "assignee"
+label = "helpdesk.field.assignee"
+input = "record"
+from = "helpdesk.people"
+show = "email"
+value = "id"
+
+[[components]]
+id = "reply"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "message-circle"
+title = "helpdesk.action.reply"
+submit = "helpdesk.reply"
+submit_label = "helpdesk.action.reply"
+after = "screen:helpdesk.ticket"
+
+[[components]]
+id = "reply_body"
+type = "Field"
+parent = "reply"
+field = "body"
+label = "helpdesk.field.body"
+input = "note"
+example = "helpdesk.example.reply"
+checks = ["required"]
+
+[[components]]
+id = "reply_internal"
+type = "Field"
+parent = "reply"
+field = "internal"
+label = "helpdesk.field.internal"
+input = "flag"
+
+[[components]]
+id = "reply_file"
+type = "Field"
+parent = "reply"
+field = "file"
+label = "helpdesk.field.file"
+input = "file"
+accept = "application/pdf,image/*"
+retention = "ordinary"
+
+[[components]]
+id = "link"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "link"
+title = "helpdesk.action.link_article"
+submit = "helpdesk.link_article"
+submit_label = "helpdesk.action.link_article"
+version = "/ticket/version"
+after = "screen:helpdesk.ticket"
+
+[[components]]
+id = "link_article"
+type = "Field"
+parent = "link"
+field = "article"
+label = "helpdesk.field.article"
+input = "record"
+from = "helpdesk.articles"
+show = "title"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/ticket"
+rows = [
+  { field = "partnerName", label = "helpdesk.field.partner" },
+  { field = "priority", label = "helpdesk.field.priority", enum_prefix = "helpdesk.priority." },
+  { field = "dueOn", label = "helpdesk.field.due_on", format = "date" },
+  { field = "assigneeEmail", label = "helpdesk.field.assignee" },
+  { field = "settledOn", label = "helpdesk.field.settled_on", format = "date" },
+]
+
+[[components]]
+id = "late"
+type = "Text"
+parent = "root"
+code = "helpdesk.text.late"
+when = "/ticket/late"
+
+# Opened from a letter whose sender the mail server did not prove.
+[[components]]
+id = "sender_unproved"
+type = "Text"
+parent = "root"
+code = "helpdesk.text.sender_unproved"
+when = "/ticket/senderUnproved"
+
+[[components]]
+id = "thread_card"
+type = "Card"
+parent = "root"
+title = "helpdesk.title.thread"
+
+[[components]]
+id = "thread"
+type = "Table"
+parent = "thread_card"
+rows = "/ticket/items"
+
+[[components.columns]]
+field = "createdAt"
+label = "helpdesk.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "author"
+label = "helpdesk.field.author"
+
+[[components.columns]]
+field = "body"
+label = "helpdesk.field.body"
+grow = true
+
+[[components.columns]]
+field = "internal"
+label = "helpdesk.field.internal"
+format = "flag"
+
+[[components]]
+id = "linked_card"
+type = "Card"
+parent = "root"
+title = "helpdesk.title.linked"
+
+[[components]]
+id = "linked"
+type = "Table"
+parent = "linked_card"
+rows = "/ticket/linked"
+row_action = "screen:helpdesk.article"
+
+[[components.columns]]
+field = "title"
+label = "helpdesk.field.article"
+grow = true

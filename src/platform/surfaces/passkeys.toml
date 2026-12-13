@@ -1,0 +1,124 @@
+# A person's own passkeys: register a named discoverable credential, rename it,
+# or revoke it. Adding and revoking require the server's recent-proof check.
+
+surface = "auth.passkeys"
+title = "auth.title.passkeys"
+profile = "full"
+
+[query]
+action = "auth.passkeys"
+key = "auth.passkeys"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "auth.title.passkeys"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "auth.text.passkeys"
+
+[[components]]
+id = "register"
+type = "Form"
+parent = "root"
+dialog = true
+title = "auth.action.passkey_add"
+submit = "auth.passkey_register"
+submit_label = "auth.action.passkey_add"
+after = "screen:auth.passkeys"
+
+[[components]]
+id = "register_name"
+type = "Field"
+parent = "register"
+field = "name"
+label = "auth.field.passkey_name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "rename"
+type = "Form"
+parent = "root"
+dialog = true
+title = "auth.action.passkey_rename"
+submit = "auth.passkey_rename"
+submit_label = "auth.action.passkey_rename"
+after = "screen:auth.passkeys"
+when = "/auth.passkeys/0"
+
+[[components]]
+id = "rename_key"
+type = "Field"
+parent = "rename"
+field = "id"
+label = "auth.field.passkey"
+input = "choice"
+options_at = "/auth.passkeys"
+value = "id"
+show = "name"
+checks = ["required"]
+
+[[components]]
+id = "rename_name"
+type = "Field"
+parent = "rename"
+field = "name"
+label = "auth.field.passkey_new_name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "revoke"
+type = "Form"
+parent = "root"
+dialog = true
+title = "auth.action.passkey_revoke"
+submit = "auth.passkey_revoke"
+submit_label = "auth.action.passkey_revoke"
+after = "screen:auth.passkeys"
+confirm = true
+when = "/auth.passkeys/0"
+
+[[components]]
+id = "revoke_key"
+type = "Field"
+parent = "revoke"
+field = "id"
+label = "auth.field.passkey"
+input = "choice"
+options_at = "/auth.passkeys"
+value = "id"
+show = "name"
+checks = ["required"]
+
+[[components]]
+id = "empty"
+type = "Text"
+parent = "root"
+code = "auth.text.no_passkeys"
+unless = "/auth.passkeys/0"
+
+[[components]]
+id = "list"
+type = "Table"
+parent = "root"
+rows = "/auth.passkeys"
+
+[[components.columns]]
+field = "name"
+label = "auth.field.passkey_name"
+grow = true
+
+[[components.columns]]
+field = "createdAt"
+label = "auth.field.passkey_created"
+format = "datetime"
+
+[[components.columns]]
+field = "lastUsedAt"
+label = "auth.field.last_used"
+format = "datetime"

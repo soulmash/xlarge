@@ -1,0 +1,79 @@
+# Product margins (spec 178): sales beside purchases for a period, in whole
+# kuruş. The screen opens on today. A cost that nobody set stays blank.
+
+surface = "invoice.margins"
+title = "invoice.title.margins"
+profile = "full"
+
+[query]
+action = "invoice.product_margins"
+key = "margins"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.margins"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "invoice.action.show"
+
+[[components]]
+id = "start"
+type = "Field"
+parent = "filter"
+field = "start"
+label = "invoice.field.margin_start"
+input = "date"
+
+[[components]]
+id = "end"
+type = "Field"
+parent = "filter"
+field = "end"
+label = "invoice.field.margin_end"
+input = "date"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/margins"
+
+[[components.columns]]
+field = "product"
+label = "invoice.field.margin_product"
+grow = true
+
+[[components.columns]]
+field = "sold"
+label = "invoice.field.sold_kurus"
+format = "number"
+
+[[components.columns]]
+field = "cost"
+label = "invoice.field.cost_kurus"
+format = "number"
+
+[[components.columns]]
+field = "margin"
+label = "invoice.field.margin_kurus"
+format = "number"
+
+[[components.columns]]
+field = "boughtQty"
+label = "invoice.field.bought_qty"
+format = "decimal"
+
+[[components.columns]]
+field = "purchaseTotal"
+label = "invoice.field.purchase_total"
+format = "number"
+
+[[components.columns]]
+field = "averagePurchase"
+label = "invoice.field.average_purchase"
+format = "number"

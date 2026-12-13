@@ -1,0 +1,52 @@
+# Invoice's card on the sales performance screen (spec 026): each
+# salesperson's invoices issued this month, net of what came back, in the
+# workspace's currency, against their target, with the commission on it.
+
+surface = "invoice.invoiced"
+title = "invoice.title.invoiced"
+fills = "sales.performance#invoiced"
+
+[[reads]]
+action = "invoice.invoiced_month"
+key = "invoiced"
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/invoiced"
+
+[[components.columns]]
+field = "name"
+label = "invoice.field.salesperson"
+grow = true
+
+[[components.columns]]
+field = "invoices"
+label = "invoice.field.invoices"
+format = "number"
+
+[[components.columns]]
+field = "invoiced"
+label = "invoice.field.invoiced_net"
+format = "money"
+
+[[components.columns]]
+field = "target"
+label = "invoice.field.target"
+format = "money"
+
+[[components.columns]]
+field = "reached"
+label = "invoice.field.reached"
+format = "money"
+
+[[components.columns]]
+field = "commission"
+label = "invoice.field.commission"
+format = "money"

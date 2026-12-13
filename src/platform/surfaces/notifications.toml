@@ -1,0 +1,73 @@
+# Everything this person has been told, as data (spec 008).
+#
+# The bell keeps what is new; this page keeps everything, read or not, newest
+# first. A row opens what the notice points at and marks it read on the way;
+# "mark all read" says how many it marked, and pressed again marks none and
+# changes nothing (rule 170).
+
+surface = "notify.page"
+title = "notify.title.page"
+profile = "full"
+
+[query]
+action = "notify.all"
+key = "notices"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "notify.title.page"
+
+[[components]]
+id = "read_all"
+type = "Button"
+parent = "root"
+label = "notify.action.read_all"
+action = "notify.read_all"
+after = "screen:notify.page"
+icon = "check"
+
+# A leader writes a notice from here (spec 037); the button is not drawn for
+# anybody whose role cannot send one.
+[[components]]
+id = "broadcast"
+type = "Button"
+parent = "root"
+label = "notify.title.broadcast"
+action = "screen:notify.broadcast_form"
+icon = "message-circle"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/notices"
+# Each notice points somewhere of its own: the click asks `notify.open`, which
+# marks it read and answers with where it points.
+row_opens = "notify.open"
+
+[[components.columns]]
+field = "level"
+label = "notify.field.level"
+enum_prefix = "notify.level."
+tones = { info = "info", warning = "warning", danger = "danger" }
+
+[[components.columns]]
+field = "created_at"
+label = "notify.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "code"
+label = "notify.field.sentence"
+# The code is a whole code already; its parameters are the row's own.
+enum_prefix = ""
+params_field = "params"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "notify.field.state"
+enum_prefix = "notify.state."
+tones = { unread = "info", read = "neutral" }

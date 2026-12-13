@@ -1,0 +1,376 @@
+# A course and the revision it freezes (spec 168): one drafted, one changed,
+# one published, one put away, a lesson and a question added to the open
+# draft. A lesson's list and a question's list are their own reads.
+
+surface = "trainings.course_editor"
+title = "trainings.title.course_editor"
+profile = "full"
+
+[query]
+action = "trainings.course_editor"
+key = "courses"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "trainings.title.course_editor"
+
+[[components]]
+id = "draft"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "trainings.action.course_draft"
+submit = "trainings.course_draft"
+submit_label = "trainings.action.course_draft"
+after = "screen:trainings.course_editor"
+
+[[components]]
+id = "draft_code"
+type = "Field"
+parent = "draft"
+field = "code"
+label = "trainings.field.code"
+input = "text"
+example = "trainings.example.code"
+checks = ["required"]
+
+[[components]]
+id = "draft_title"
+type = "Field"
+parent = "draft"
+field = "title"
+label = "trainings.field.title"
+input = "text"
+example = "trainings.example.title"
+checks = ["required"]
+
+[[components]]
+id = "draft_summary"
+type = "Field"
+parent = "draft"
+field = "summary"
+label = "trainings.field.summary"
+input = "note"
+example = "trainings.example.summary"
+
+[[components]]
+id = "draft_training"
+type = "Field"
+parent = "draft"
+field = "training"
+label = "trainings.field.training"
+input = "record"
+from = "trainings.catalogue"
+show = "code"
+value = "id"
+
+[[components]]
+id = "draft_method"
+type = "Field"
+parent = "draft"
+field = "method"
+label = "trainings.field.method"
+input = "record"
+from = "lab_methods.list"
+show = "code"
+value = "id"
+
+[[components]]
+id = "draft_iso"
+type = "Field"
+parent = "draft"
+field = "iso"
+label = "trainings.field.iso"
+input = "choice"
+options = ["iso-iec-17025", "iso-15189"]
+option_prefix = "trainings.iso."
+
+[[components]]
+id = "draft_mark"
+type = "Field"
+parent = "draft"
+field = "passMark"
+label = "trainings.field.pass_mark"
+input = "number"
+example = "80"
+
+[[components]]
+id = "save"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "trainings.action.course_save"
+submit = "trainings.course_save"
+submit_label = "trainings.action.course_save"
+after = "screen:trainings.course_editor"
+
+[[components]]
+id = "save_course"
+type = "Field"
+parent = "save"
+field = "id"
+label = "trainings.field.course"
+input = "record"
+from = "trainings.course_editor"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "save_title"
+type = "Field"
+parent = "save"
+field = "title"
+label = "trainings.field.title"
+input = "text"
+example = "trainings.example.title"
+
+[[components]]
+id = "save_summary"
+type = "Field"
+parent = "save"
+field = "summary"
+label = "trainings.field.summary"
+input = "note"
+example = "trainings.example.summary"
+
+[[components]]
+id = "save_training"
+type = "Field"
+parent = "save"
+field = "training"
+label = "trainings.field.training"
+input = "record"
+from = "trainings.catalogue"
+show = "code"
+value = "id"
+
+[[components]]
+id = "save_method"
+type = "Field"
+parent = "save"
+field = "method"
+label = "trainings.field.method"
+input = "record"
+from = "lab_methods.list"
+show = "code"
+value = "id"
+
+[[components]]
+id = "save_iso"
+type = "Field"
+parent = "save"
+field = "iso"
+label = "trainings.field.iso"
+input = "choice"
+options = ["iso-iec-17025", "iso-15189"]
+option_prefix = "trainings.iso."
+
+[[components]]
+id = "save_mark"
+type = "Field"
+parent = "save"
+field = "passMark"
+label = "trainings.field.pass_mark"
+input = "number"
+example = "80"
+
+[[components]]
+id = "publish"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "upload"
+title = "trainings.action.course_publish"
+submit = "trainings.course_publish"
+submit_label = "trainings.action.course_publish"
+after = "screen:trainings.course_editor"
+
+[[components]]
+id = "publish_course"
+type = "Field"
+parent = "publish"
+field = "id"
+label = "trainings.field.course"
+input = "record"
+from = "trainings.course_editor"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "archive"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "trash"
+title = "trainings.action.course_archive"
+submit = "trainings.course_archive"
+submit_label = "trainings.action.course_archive"
+after = "screen:trainings.course_editor"
+
+[[components]]
+id = "archive_course"
+type = "Field"
+parent = "archive"
+field = "id"
+label = "trainings.field.course"
+input = "record"
+from = "trainings.course_editor"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "lesson"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "trainings.action.lesson_save"
+submit = "trainings.lesson_save"
+submit_label = "trainings.action.lesson_save"
+after = "screen:trainings.course_editor"
+
+[[components]]
+id = "lesson_course"
+type = "Field"
+parent = "lesson"
+field = "course"
+label = "trainings.field.course"
+input = "record"
+from = "trainings.course_editor"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "lesson_title"
+type = "Field"
+parent = "lesson"
+field = "title"
+label = "trainings.field.title"
+input = "text"
+example = "trainings.example.lesson_title"
+checks = ["required"]
+
+[[components]]
+id = "lesson_kind"
+type = "Field"
+parent = "lesson"
+field = "kind"
+label = "trainings.field.kind"
+input = "choice"
+options = ["text", "pdf", "video", "link"]
+option_prefix = "trainings.lesson_kind."
+checks = ["required"]
+
+[[components]]
+id = "lesson_body"
+type = "Field"
+parent = "lesson"
+field = "body"
+label = "trainings.field.body"
+input = "note"
+
+[[components]]
+id = "lesson_file"
+type = "Field"
+parent = "lesson"
+field = "file"
+label = "trainings.field.lesson_file"
+input = "file"
+accept = "application/pdf,video/mp4,video/webm"
+retention = "ordinary"
+
+[[components]]
+id = "question"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "list-checks"
+title = "trainings.action.question_save"
+submit = "trainings.question_save"
+submit_label = "trainings.action.question_save"
+after = "screen:trainings.course_editor"
+
+[[components]]
+id = "question_course"
+type = "Field"
+parent = "question"
+field = "course"
+label = "trainings.field.course"
+input = "record"
+from = "trainings.course_editor"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "question_prompt"
+type = "Field"
+parent = "question"
+field = "prompt"
+label = "trainings.field.prompt"
+input = "note"
+example = "trainings.example.prompt"
+checks = ["required"]
+
+[[components]]
+id = "question_choices"
+type = "Field"
+parent = "question"
+field = "choices"
+label = "trainings.field.choices"
+input = "note"
+example = "trainings.example.choices"
+checks = ["required"]
+
+[[components]]
+id = "question_correct"
+type = "Field"
+parent = "question"
+field = "correct"
+label = "trainings.field.correct"
+input = "number"
+example = "0"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/courses"
+search = true
+
+[[components.columns]]
+field = "code"
+label = "trainings.field.code"
+
+[[components.columns]]
+field = "title"
+label = "trainings.field.title"
+grow = true
+
+[[components.columns]]
+field = "passMark"
+label = "trainings.field.pass_mark"
+format = "number"
+
+[[components.columns]]
+field = "draftNumber"
+label = "trainings.field.draft_number"
+format = "number"
+
+[[components.columns]]
+field = "publishedNumber"
+label = "trainings.field.published_number"
+format = "number"
+
+[[components.columns]]
+field = "archived"
+label = "trainings.field.archived"
+format = "flag"

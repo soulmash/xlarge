@@ -1,0 +1,90 @@
+# One weighing ticket (spec 127): its second weight typed once, the net
+# read; deleted by a manager with the reason.
+surface = "weighbridge.ticket"
+title = "weighbridge.title.ticket"
+profile = "full"
+about = "id"
+
+[query]
+action = "weighbridge.get"
+key = "ticket"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "weighbridge.title.ticket"
+heading = "/ticket/code"
+subtitle = "/ticket/plate"
+
+# The scale through the local device bridge (spec 192, group H): the reading
+# arrives from the box, never typed through this button.
+[[components]]
+id = "scale"
+type = "Button"
+parent = "root"
+label = "weighbridge.action.scale"
+action = "weighbridge.scale"
+icon = "scale"
+
+[[components]]
+id = "second"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "scale"
+title = "weighbridge.action.second"
+submit = "weighbridge.second"
+submit_label = "weighbridge.action.second"
+version = "/ticket/version"
+when = "/ticket/awaitingSecond"
+after = "screen:weighbridge.ticket"
+
+[[components]]
+id = "second_kg"
+type = "Field"
+parent = "second"
+field = "second"
+label = "weighbridge.field.second_kg"
+input = "number"
+example = "5120"
+checks = ["required"]
+
+[[components]]
+id = "delete"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "trash"
+title = "weighbridge.action.delete"
+submit = "weighbridge.delete"
+submit_label = "weighbridge.action.delete"
+when = "/ticket/live"
+
+[[components]]
+id = "delete_reason"
+type = "Field"
+parent = "delete"
+field = "reason"
+label = "weighbridge.field.reason"
+input = "text"
+example = "weighbridge.example.reason"
+checks = ["required"]
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/ticket"
+rows = [
+  { field = "direction", label = "weighbridge.field.direction", enum_prefix = "weighbridge.direction." },
+  { field = "unit", label = "weighbridge.field.unit", enum_prefix = "weighbridge.unit." },
+  { field = "first", label = "weighbridge.field.first_kg", format = "number" },
+  { field = "second", label = "weighbridge.field.second_kg", format = "number" },
+  { field = "net", label = "weighbridge.field.net_kg", format = "number" },
+  { field = "partnerName", label = "weighbridge.field.partner" },
+  { field = "productName", label = "weighbridge.field.product" },
+  { field = "note", label = "weighbridge.field.note" },
+  { field = "createdAt", label = "weighbridge.field.created_at", format = "datetime" },
+  { field = "deletedAt", label = "weighbridge.field.deleted_at", format = "datetime" },
+  { field = "reason", label = "weighbridge.field.reason" },
+]

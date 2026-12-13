@@ -1,0 +1,73 @@
+key = "recall"
+name = "Recall"
+group = "quality"
+edition = "community"
+schema_version = 2
+# A recall freezes the results and certificates a lot touched, and tells
+# each customer once (spec 108, decision 1).
+# A lot is stock's; its story reads purchase, manufacturing and sales, and a
+# customer's address is partners'. Each through its published door.
+depends_on = ["partners", "stock", "purchase", "manufacturing", "sales"]
+uses = []
+
+[extends]
+schema = []
+actions = [
+  "recall.recalls",
+  "recall.recall",
+  "recall.open",
+  "recall.tell",
+  "recall.packs",
+  "recall.pack",
+  "recall.ask_pack",
+  "recall.make_packs",
+  "recall.forget_packs",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = ["recall.recalls", "recall.recall", "recall.packs", "recall.pack"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: a recall and what it froze. write: open one, tell its customers, and
+# ask for a lot's pack. The tier's `recall.admin` was asked for by no action,
+# and the core declares only a permission an action asks for.
+permissions = ["recall.read", "recall.write"]
+
+# A recall and a lot's traceability pack are quality records any business
+# that keeps lots needs. They sat under a vertical's heading in the commercial
+# tier until they joined the core (spec 207 step 3.C).
+[[extends.nav]]
+surface = "recall.recalls"
+label = "recall.nav.recalls"
+group = "quality"
+icon = "package"
+order = 77
+
+[[extends.nav]]
+surface = "recall.packs"
+label = "recall.nav.packs"
+group = "quality"
+icon = "file-text"
+order = 78
+
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = []
+held = []
+# A frozen certificate's revision, as the vertical answered it: a counter,
+# never an amount.
+quantities = ["recall_finding.revision"]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): a recall mailed to the
+# customers leaves the workspace. An agent under a lending is refused it with
+# `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["recall.tell"]

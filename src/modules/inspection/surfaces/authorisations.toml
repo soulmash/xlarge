@@ -1,0 +1,112 @@
+# Who may inspect under a scheme, and in which regions (spec 158). The basis
+# is a name, not a training record.
+
+surface = "inspection.authorisations"
+title = "inspection.title.authorisations"
+profile = "full"
+
+[query]
+action = "inspection.authorisations"
+key = "authorisations"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "inspection.title.authorisations"
+
+[[components]]
+id = "authorise"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "inspection.action.authorise"
+submit = "inspection.authorise"
+submit_label = "inspection.action.authorise"
+
+[[components]]
+id = "employee"
+type = "Field"
+parent = "authorise"
+field = "employee"
+label = "inspection.field.employee"
+input = "record"
+from = "employees.directory"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "scheme"
+type = "Field"
+parent = "authorise"
+field = "scheme"
+label = "inspection.field.scheme"
+input = "record"
+from = "inspection.schemes"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "regions"
+type = "Field"
+parent = "authorise"
+field = "regions"
+label = "inspection.field.regions"
+input = "record"
+from = "inspection.regions"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "basis"
+type = "Field"
+parent = "authorise"
+field = "basis"
+label = "inspection.field.basis"
+input = "text"
+example = "inspection.example.basis"
+
+[[components]]
+id = "withdraw"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "ban"
+title = "inspection.action.withdraw"
+submit = "inspection.withdraw"
+submit_label = "inspection.action.withdraw"
+
+[[components]]
+id = "which"
+type = "Field"
+parent = "withdraw"
+field = "id"
+label = "inspection.field.employee"
+input = "record"
+from = "inspection.authorisations"
+show = "employee_name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/authorisations"
+search = true
+
+[[components.columns]]
+field = "employee_name"
+label = "inspection.field.employee"
+grow = true
+
+[[components.columns]]
+field = "scheme_name"
+label = "inspection.field.scheme"
+
+[[components.columns]]
+field = "region_names"
+label = "inspection.field.regions"

@@ -1,0 +1,62 @@
+# Recording a reading from its certificate. Left empty, the due day is the
+# calibration day plus the programme's interval.
+
+surface = "calibration.record_form"
+title = "calibration.title.record_form"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "calibration.record"
+submit_label = "action.save"
+once = true
+after = "screen:calibration.list"
+
+[[components]]
+id = "equipment"
+type = "Field"
+parent = "root"
+field = "equipment"
+label = "calibration.field.equipment"
+input = "record"
+from = "equipment.list"
+show = "code"
+value = "code"
+
+[[components]]
+id = "calibrated_on"
+type = "Field"
+parent = "root"
+field = "calibrated_on"
+label = "calibration.field.calibrated_on"
+input = "date"
+example = "2026-01-15"
+
+[[components]]
+id = "due_on"
+type = "Field"
+parent = "root"
+field = "due_on"
+label = "calibration.field.due_on"
+input = "date"
+example = "2027-01-15"
+
+[[components]]
+id = "outcome"
+type = "Field"
+parent = "root"
+field = "outcome"
+label = "calibration.field.outcome"
+input = "choice"
+options = ["pass", "fail"]
+option_prefix = "calibration.outcome."
+default = "pass"
+
+[[components]]
+id = "certificate_no"
+type = "Field"
+parent = "root"
+field = "certificate_no"
+label = "calibration.field.certificate_no"
+input = "text"

@@ -1,0 +1,108 @@
+# Nonconformities (spec 022), newest first, found by number or title; the open
+# and investigating ones unless asked. One opened by hand opens its own screen;
+# a failing check, a laboratory result out of specification and an escalated
+# incident open theirs by themselves.
+
+surface = "quality.nonconformities"
+title = "quality.title.nonconformities"
+profile = "full"
+
+[query]
+action = "quality.nonconformities"
+key = "nonconformities"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "quality.title.nonconformities"
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "quality.action.open_nonconformity"
+submit = "quality.open_nonconformity"
+submit_label = "quality.action.open_nonconformity"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "new"
+field = "title"
+label = "quality.field.title"
+input = "text"
+example = "quality.example.nonconformity_title"
+checks = ["required"]
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "new"
+field = "description"
+label = "quality.field.description"
+input = "note"
+example = "quality.example.description"
+
+[[components]]
+id = "severity"
+type = "Field"
+parent = "new"
+field = "severity"
+label = "quality.field.severity"
+input = "choice"
+options = ["minor", "major", "critical"]
+option_prefix = "quality.severity."
+default = "minor"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "quality.action.filter"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "quality.field.state"
+input = "choice"
+options = ["open", "investigating", "closed", "cancelled", "all"]
+option_prefix = "quality.nonconformity_state."
+default = "open"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/nonconformities"
+search = true
+row_action = "screen:quality.nonconformity"
+
+[[components.columns]]
+field = "number"
+label = "quality.field.number"
+
+[[components.columns]]
+field = "title"
+label = "quality.field.title"
+grow = true
+
+[[components.columns]]
+field = "source"
+label = "quality.field.source"
+enum_prefix = "quality.source."
+
+[[components.columns]]
+field = "severity"
+label = "quality.field.severity"
+enum_prefix = "quality.severity."
+
+[[components.columns]]
+field = "state"
+label = "quality.field.state"
+enum_prefix = "quality.nonconformity_state."

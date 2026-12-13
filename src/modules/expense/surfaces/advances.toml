@@ -1,0 +1,200 @@
+# Advances and company cards (spec 178): money given before it is spent, what
+# is left of it, the cards the workspace pays with, and a claim settled against
+# an advance.
+
+surface = "expense.advances"
+title = "expense.title.advances"
+profile = "full"
+
+[query]
+action = "expense.advances"
+key = "advances"
+
+[[reads]]
+action = "expense.cards"
+key = "cards"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "expense.title.advances"
+
+[[components]]
+id = "grant"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "expense.action.grant_advance"
+submit = "expense.grant_advance"
+submit_label = "expense.action.grant_advance"
+after = "screen:expense.advances"
+
+[[components]]
+id = "grant_person"
+type = "Field"
+parent = "grant"
+field = "person"
+label = "expense.field.person"
+input = "email"
+checks = ["required"]
+
+[[components]]
+id = "grant_amount"
+type = "Field"
+parent = "grant"
+field = "amount"
+label = "expense.field.amount"
+input = "decimal"
+example = "expense.example.amount"
+checks = ["required"]
+
+[[components]]
+id = "grant_day"
+type = "Field"
+parent = "grant"
+field = "day"
+label = "expense.field.day"
+input = "date"
+example = "expense.example.day"
+
+[[components]]
+id = "grant_account"
+type = "Field"
+parent = "grant"
+field = "account"
+label = "expense.field.account"
+input = "text"
+example = "expense.example.account"
+
+[[components]]
+id = "grant_note"
+type = "Field"
+parent = "grant"
+field = "note"
+label = "expense.field.note"
+input = "text"
+
+[[components]]
+id = "add_card"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "id-card"
+title = "expense.action.add_card"
+submit = "expense.add_card"
+submit_label = "expense.action.add_card"
+after = "screen:expense.advances"
+
+[[components]]
+id = "card_name"
+type = "Field"
+parent = "add_card"
+field = "name"
+label = "expense.field.card_name"
+input = "text"
+example = "expense.example.card_name"
+checks = ["required"]
+
+[[components]]
+id = "card_account"
+type = "Field"
+parent = "add_card"
+field = "account"
+label = "expense.field.account"
+input = "text"
+example = "expense.example.account"
+
+[[components]]
+id = "card_last_four"
+type = "Field"
+parent = "add_card"
+field = "lastFour"
+label = "expense.field.last_four"
+input = "text"
+example = "expense.example.last_four"
+
+[[components]]
+id = "settle"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "expense.action.settle_advance"
+submit = "expense.settle_advance"
+submit_label = "expense.action.settle_advance"
+after = "screen:expense.advances"
+
+[[components]]
+id = "settle_advance"
+type = "Field"
+parent = "settle"
+field = "advance"
+label = "expense.field.advance"
+input = "text"
+example = "expense.example.advance"
+checks = ["required"]
+
+[[components]]
+id = "settle_claim"
+type = "Field"
+parent = "settle"
+field = "claim"
+label = "expense.field.claim"
+input = "text"
+example = "expense.example.claim"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/advances"
+
+[[components.columns]]
+field = "name"
+label = "expense.field.person"
+grow = true
+
+[[components.columns]]
+field = "code"
+label = "expense.field.advance"
+
+[[components.columns]]
+field = "amount"
+label = "expense.field.amount"
+format = "decimal"
+
+[[components.columns]]
+field = "remaining"
+label = "expense.field.remaining"
+format = "decimal"
+
+[[components.columns]]
+field = "given_on"
+label = "expense.field.day"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "expense.field.state"
+enum_prefix = "expense.advance."
+
+[[components]]
+id = "cards"
+type = "Table"
+parent = "root"
+rows = "/cards"
+
+[[components.columns]]
+field = "name"
+label = "expense.field.card_name"
+grow = true
+
+[[components.columns]]
+field = "account"
+label = "expense.field.account"
+
+[[components.columns]]
+field = "last_four"
+label = "expense.field.last_four"

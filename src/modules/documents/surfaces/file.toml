@@ -1,0 +1,36 @@
+# A document's file in force, as a download (spec 021): the table is its versions.
+
+surface = "documents.file"
+title = "documents.title.document"
+profile = "full"
+about = "id"
+
+[query]
+action = "documents.file"
+key = "rows"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.document"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rows"
+
+[[components.columns]]
+field = "revision"
+label = "documents.field.revision"
+format = "number"
+
+[[components.columns]]
+field = "title"
+label = "documents.field.title"
+grow = true
+
+[[components.columns]]
+field = "file_name"
+label = "documents.field.file"

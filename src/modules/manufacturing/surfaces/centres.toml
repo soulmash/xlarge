@@ -1,0 +1,93 @@
+# The work centres (spec 092): each with what an hour there costs and how many
+# minutes a day it has; a manager adds one.
+
+surface = "manufacturing.centres"
+title = "manufacturing.title.centres"
+profile = "full"
+
+[query]
+action = "manufacturing.centres"
+key = "centres"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.centres"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "manufacturing.action.add_centre"
+submit = "manufacturing.add_centre"
+submit_label = "manufacturing.action.add_centre"
+after = "screen:manufacturing.centres"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "add"
+field = "code"
+label = "manufacturing.field.code"
+input = "text"
+example = "manufacturing.example.centre_code"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "manufacturing.field.name"
+input = "text"
+example = "manufacturing.example.centre_name"
+checks = ["required"]
+
+[[components]]
+id = "rate"
+type = "Field"
+parent = "add"
+field = "rate"
+label = "manufacturing.field.rate"
+input = "decimal"
+example = "120"
+checks = ["required"]
+
+[[components]]
+id = "minutes"
+type = "Field"
+parent = "add"
+field = "minutesADay"
+label = "manufacturing.field.minutes_a_day"
+input = "number"
+example = "480"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/centres"
+search = true
+row_action = "screen:manufacturing.centre"
+
+[[components.columns]]
+field = "code"
+label = "manufacturing.field.code"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.name"
+grow = true
+
+[[components.columns]]
+field = "rate"
+label = "manufacturing.field.rate"
+format = "decimal"
+
+[[components.columns]]
+field = "active"
+label = "manufacturing.field.active"
+format = "flag"

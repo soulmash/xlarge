@@ -1,0 +1,72 @@
+# One visit (spec 127): checked in and out at reception, or cancelled while
+# expected; its words corrected where they are read.
+surface = "visitors.visit"
+title = "visitors.title.visit"
+profile = "full"
+about = "id"
+
+[query]
+action = "visitors.get"
+key = "visit"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "visitors.title.visit"
+heading = "/visit/name"
+subtitle = "/visit/company"
+state = "/visit/state"
+enum_prefix = "visitors.state."
+tones = { expected = "info", in = "success", out = "neutral", cancelled = "neutral" }
+
+[[components]]
+id = "check_in"
+type = "Button"
+parent = "root"
+label = "visitors.action.check_in"
+action = "visitors.check_in"
+version = "/visit/version"
+when = "/visit/expected"
+after = "screen:visitors.visit"
+icon = "check"
+variant = "primary"
+
+[[components]]
+id = "check_out"
+type = "Button"
+parent = "root"
+label = "visitors.action.check_out"
+action = "visitors.check_out"
+version = "/visit/version"
+when = "/visit/inside"
+after = "screen:visitors.visit"
+icon = "log-out"
+variant = "primary"
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "visitors.action.cancel"
+action = "visitors.cancel"
+version = "/visit/version"
+when = "/visit/expected"
+after = "screen:visitors.visit"
+icon = "x"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/visit"
+update = "visitors.update"
+rows = [
+  { field = "name", label = "visitors.field.name", edit = { input = "text", example = "visitors.example.name" } },
+  { field = "company", label = "visitors.field.company", edit = { input = "text", example = "visitors.example.company" } },
+  { field = "hostEmail", label = "visitors.field.host" },
+  { field = "purpose", label = "visitors.field.purpose", edit = { input = "text", example = "visitors.example.purpose" } },
+  { field = "expectedOn", label = "visitors.field.expected_on", format = "date" },
+  { field = "inAt", label = "visitors.field.in_at", format = "datetime" },
+  { field = "outAt", label = "visitors.field.out_at", format = "datetime" },
+  { field = "note", label = "visitors.field.note", edit = { input = "note", example = "visitors.example.note" } },
+]

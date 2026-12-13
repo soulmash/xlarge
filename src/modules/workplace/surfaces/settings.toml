@@ -1,0 +1,23 @@
+# The hour a day's meal marks close (spec 129): a manager's.
+surface = "workplace.settings"
+title = "workplace.title.settings"
+profile = "full"
+
+[query]
+action = "workplace.settings"
+key = "settings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workplace.title.settings"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/settings"
+update = "workplace.set_settings"
+rows = [
+  { field = "cutoffHour", label = "workplace.field.cutoff_hour", format = "number", edit = { input = "number" } },
+]

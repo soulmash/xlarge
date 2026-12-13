@@ -1,0 +1,30 @@
+# Refused applicants kept for a later opening, by their own consent (spec 178).
+
+surface = "recruitment.pool"
+title = "recruitment.title.pool"
+profile = "full"
+
+[query]
+action = "recruitment.pool"
+key = "rows"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "recruitment.title.pool"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rows"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "recruitment.field.name"
+grow = true
+
+[[components.columns]]
+field = "openingTitle"
+label = "recruitment.field.opening"

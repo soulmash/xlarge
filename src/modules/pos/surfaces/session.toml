@@ -1,0 +1,59 @@
+# One till session (spec 178, A46): the cash it opened with, what it has
+# taken, and the Z report kept when it closes.
+
+surface = "pos.session"
+title = "pos.title.session"
+profile = "full"
+about = "id"
+
+[query]
+action = "pos.session"
+key = "session"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "pos.title.session"
+heading = "/session/tillName"
+state = "/session/state"
+enum_prefix = "pos.state."
+tones = { open = "success", closed = "neutral" }
+
+[[components]]
+id = "figures"
+type = "Detail"
+parent = "root"
+record = "/session"
+rows = [
+  { field = "opening_cash", label = "pos.field.opening_cash", format = "decimal" },
+  { field = "expected_cash", label = "pos.field.expected_cash", format = "decimal" },
+  { field = "counted_cash", label = "pos.field.counted_cash", format = "decimal" },
+  { field = "difference", label = "pos.field.difference", format = "decimal" },
+  { field = "receipts", label = "pos.field.receipts" },
+  { field = "gross", label = "pos.field.gross", format = "decimal" },
+  { field = "cash", label = "pos.field.cash", format = "decimal" },
+  { field = "card", label = "pos.field.card", format = "decimal" },
+]
+
+[[components]]
+id = "close"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "pos.action.close_session"
+submit = "pos.close_session"
+submit_label = "pos.action.close_session"
+version = "/session/version"
+when = "/session/open"
+after = "screen:pos.session"
+
+[[components]]
+id = "counted"
+type = "Field"
+parent = "close"
+field = "counted_cash"
+label = "pos.field.counted_cash"
+input = "decimal"
+example = "0"
+checks = ["required"]

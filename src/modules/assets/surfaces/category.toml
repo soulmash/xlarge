@@ -1,0 +1,52 @@
+# One asset category (spec 114, decision 2): renamed or sent to other
+# accounts where it is read, from then on; put away and brought back.
+
+surface = "assets.category"
+title = "assets.title.category"
+profile = "full"
+about = "id"
+
+[query]
+action = "assets.category"
+key = "category"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "assets.title.category"
+
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "assets.action.archive_category"
+action = "assets.archive_category"
+version = "/category/version"
+unless = "/category/archived"
+after = "screen:assets.categories"
+icon = "package-minus"
+
+[[components]]
+id = "restore"
+type = "Button"
+parent = "root"
+label = "assets.action.restore_category"
+action = "assets.restore_category"
+version = "/category/version"
+when = "/category/archived"
+after = "screen:assets.category"
+icon = "history"
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/category"
+update = "assets.update_category"
+rows = [
+  { field = "name", label = "assets.field.category", enum_prefix = "", edit = { input = "text", checks = ["required"] } },
+  { field = "asset_account", label = "assets.field.asset_account", edit = { input = "text", field = "assetAccount", checks = ["required"], example = "255" } },
+  { field = "depreciation_account", label = "assets.field.depreciation_account", edit = { input = "text", field = "depreciationAccount", checks = ["required"], example = "257" } },
+  { field = "expense_account", label = "assets.field.expense_account", edit = { input = "text", field = "expenseAccount", checks = ["required"], example = "770" } },
+  { field = "archived", label = "assets.field.archived", format = "flag" },
+]

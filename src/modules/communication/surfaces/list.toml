@@ -1,0 +1,153 @@
+# The announcement board (spec 128): running ones, pinned first, and coming,
+# ended or one's own; one written here, one opened.
+surface = "communication.list"
+title = "communication.title.board"
+profile = "full"
+
+[query]
+action = "communication.list"
+key = "announcements"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "communication.title.board"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "communication.action.create"
+submit = "communication.create"
+submit_label = "communication.action.create"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "communication.field.title"
+input = "text"
+example = "communication.example.title"
+checks = ["required"]
+
+[[components]]
+id = "body"
+type = "Field"
+parent = "create"
+field = "body"
+label = "communication.field.body"
+input = "note"
+example = "communication.example.body"
+checks = ["required"]
+
+[[components]]
+id = "audience"
+type = "Field"
+parent = "create"
+field = "audience"
+label = "communication.field.audience"
+input = "choice"
+options = ["all", "department", "team"]
+option_prefix = "communication.audience."
+default = "all"
+
+[[components]]
+id = "department"
+type = "Field"
+parent = "create"
+field = "department"
+label = "communication.field.department"
+input = "record"
+from = "departments.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "team"
+type = "Field"
+parent = "create"
+field = "team"
+label = "communication.field.team"
+input = "record"
+from = "teams.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "from_on"
+type = "Field"
+parent = "create"
+field = "fromOn"
+label = "communication.field.from_on"
+input = "date"
+
+[[components]]
+id = "until_on"
+type = "Field"
+parent = "create"
+field = "untilOn"
+label = "communication.field.until_on"
+input = "date"
+
+[[components]]
+id = "pinned"
+type = "Field"
+parent = "create"
+field = "pinned"
+label = "communication.field.pinned"
+input = "flag"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "communication.action.show"
+
+[[components]]
+id = "show"
+type = "Field"
+parent = "filter"
+field = "show"
+label = "communication.field.show"
+input = "choice"
+options = ["running", "coming", "ended", "mine", "all"]
+option_prefix = "communication.show."
+default = "running"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/announcements"
+search = true
+row_action = "screen:communication.announcement"
+
+[[components.columns]]
+field = "title"
+label = "communication.field.title"
+grow = true
+
+[[components.columns]]
+field = "fromOn"
+label = "communication.field.from_on"
+format = "date"
+
+[[components.columns]]
+field = "pinned"
+label = "communication.field.pinned"
+format = "flag"
+
+[[components.columns]]
+field = "read"
+label = "communication.field.read"
+format = "flag"
+
+[[components.columns]]
+field = "standing"
+label = "communication.field.standing"
+enum_prefix = "communication.standing."
+tones = { running = "success", coming = "info", ended = "neutral", withdrawn = "neutral" }

@@ -1,0 +1,64 @@
+# Loading rows pasted from a spreadsheet (spec 010): the previous panel loaded
+# only this way. Choose what they are, paste them with their header, and see
+# what the product makes of them before a single row is written.
+#
+# The same `imports.start` a file goes through, sent the rows instead of a
+# file: kept as a file nobody saved, checked, claimed and loaded exactly as the
+# same text in a file would be, and thrown away when the job ends.
+
+surface = "imports.paste"
+title = "imports.title.paste"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "imports.start"
+submit_label = "imports.action.check"
+after = "screen:imports.jobs"
+
+[[components]]
+id = "action"
+type = "Field"
+parent = "root"
+field = "action"
+label = "imports.field.target"
+input = "record"
+from = "imports.targets"
+# The form's own title, which is a dictionary code, so it is read through the
+# dictionary rather than shown as `partners.title.form` to a person.
+show = "title"
+option_prefix = ""
+value = "action"
+checks = ["required"]
+
+[[components]]
+id = "rows"
+type = "Field"
+parent = "root"
+field = "rows"
+label = "imports.field.rows"
+input = "note"
+checks = ["required"]
+
+# The rows that do not go in, handed back as a file with their reasons, in
+# the language chosen (spec 133).
+[[components]]
+id = "paste_partial"
+type = "Field"
+parent = "root"
+field = "partial"
+label = "imports.field.partial"
+input = "flag"
+default = true
+
+[[components]]
+id = "paste_language"
+type = "Field"
+parent = "root"
+field = "language"
+label = "imports.field.language"
+input = "choice"
+options = ["tr", "en", "de"]
+option_prefix = "reports.language."
+default = "tr"

@@ -1,0 +1,69 @@
+key = "currency"
+name = "Currencies"
+group = "master_data"
+edition = "community"
+schema_version = 3
+depends_on = []
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["currency.list", "currency.get", "currency.switch_on", "currency.switch_off", "currency.rates", "currency.set_rate", "currency.source", "currency.set_source", "currency.fetch_rates"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["currency.list", "currency.currency", "currency.central_bank"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+# Every currency in ISO 4217, with the Turkish lira, the dollar, the euro and
+# the pound switched on. Written on the grant, and a code the list gains later
+# is added on the next one.
+seeds = ["currency.iso_4217"]
+i18n = ["en", "tr", "de"]
+# Reading is everybody's: a quote shows its currency. Choosing which a
+# workspace trades in, and typing a day's rate, are the owner's and a
+# manager's, as they were.
+permissions = ["currency.read", "currency.admin"]
+
+[[extends.nav]]
+surface = "currency.list"
+label = "currency.nav.currency"
+group = "system"
+icon = "scale"
+order = 24
+
+# Where the Central Bank's rates are read from: the owner's and a manager's
+# (spec 023).
+[[extends.nav]]
+surface = "currency.central_bank"
+label = "currency.nav.central_bank"
+group = "system"
+icon = "download"
+order = 25
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+# What a document needs of its currency: the code it prints and how many
+# places an amount in it is written to.
+fields = ["currency.code", "currency.places"]
+
+[invariants]
+legacy_tables = ["exchange_rates"]
+# 454  a workspace's rates are its own: the database is the workspace, so there
+#      is no other workspace's row to read (`a_rate_is_the_workspace_s_own`).
+# 458  a rate typed for a day and a currency replaces the one typed before for
+#      that day, and a code typed in small letters is the same currency.
+held = [454, 458]
+# `places` is ISO 4217's, copied in; `rate` is what a person typed for a day,
+# or the bank's forex buying rate, and `selling` its selling rate beside it
+# (spec 023). None is derived from anything here.
+quantities = ["currency.places", "currency.version", "exchange_rate.rate", "exchange_rate.selling"]
+
+# Rule number to the phase that will hold it, or to the module it really
+# belongs to.
+[invariants.later]
+
+# Rule number to why it does not apply here. A reason, never a phase.
+[invariants.refuted]

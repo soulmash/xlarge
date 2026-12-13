@@ -1,0 +1,41 @@
+# Booking in the portal (spec 125): the open slots of the types a customer
+# may book over the next two weeks, searched; one opened to book it.
+surface = "appointment.portal_book"
+title = "appointment.title.portal_book"
+profile = "full"
+
+[query]
+action = "appointment.portal_slots"
+key = "slots"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "appointment.title.portal_book"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/slots"
+search = true
+row_action = "screen:appointment.portal_slot"
+
+[[components.columns]]
+field = "day"
+label = "appointment.field.day"
+format = "date"
+
+[[components.columns]]
+field = "time"
+label = "appointment.field.time"
+
+[[components.columns]]
+field = "typeName"
+label = "appointment.field.type"
+grow = true
+
+[[components.columns]]
+field = "free"
+label = "appointment.field.free"
+format = "number"

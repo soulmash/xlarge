@@ -1,0 +1,31 @@
+# One account of the chart (spec 027): its name changed, or archived and
+# restored. Its code and kind are kept as they were made.
+
+surface = "accounting.account"
+title = "accounting.title.account"
+profile = "full"
+about = "id"
+
+[query]
+action = "accounting.account"
+key = "account"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.account"
+heading = "/account/code"
+subtitle = "/account/name"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/account"
+update = "accounting.update_account"
+rows = [
+  { field = "code", label = "accounting.field.code" },
+  { field = "name", label = "accounting.field.name", edit = { input = "text", example = "accounting.example.account_name" } },
+  { field = "kind", label = "accounting.field.kind", enum_prefix = "accounting.kind." },
+  { field = "archived", label = "accounting.field.archived", format = "flag", edit = { input = "flag" } },
+]

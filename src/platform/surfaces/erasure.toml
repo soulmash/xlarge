@@ -1,0 +1,241 @@
+# Erasing a person's data (spec 030): the requests, what was erased, and how
+# long each kind of person is kept. The company decides an erasure — it is the
+# data controller — and XL is the tool it decides with; a second person says
+# yes in the approvals inbox. The owner and the managers read it; only the
+# owner asks, from a partner's or an employee's card, and sets the years.
+
+surface = "erasure.page"
+title = "erasure.title.page"
+profile = "full"
+
+[query]
+action = "erasure.requests"
+key = "requests"
+page_size = 50
+
+[[reads]]
+action = "erasure.log"
+key = "log"
+page_size = 50
+
+[[reads]]
+action = "erasure.retention"
+key = "retention"
+
+# How long messages are kept (spec 077): two people's one or two years, a
+# record's conversation never shorter than the records themselves (A33).
+[[reads]]
+action = "talk.years"
+key = "talk_years"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "erasure.title.page"
+
+[[components]]
+id = "who_decides"
+type = "Text"
+parent = "root"
+code = "erasure.text.who_decides"
+
+# How many years a kind of person is kept once their time starts: the day an
+# employee left, a partner's last movement. The monthly job asks for whoever
+# is past it; a person still decides.
+[[components]]
+id = "years"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "calendar"
+title = "erasure.action.set_retention"
+submit = "erasure.set_retention"
+submit_label = "erasure.action.set_retention"
+after = "screen:erasure.page"
+
+[[components]]
+id = "years_kind"
+type = "Field"
+parent = "years"
+field = "kind"
+label = "erasure.field.kind"
+input = "choice"
+options = ["employees", "partner"]
+option_prefix = "erasure.kind."
+checks = ["required"]
+
+[[components]]
+id = "years_years"
+type = "Field"
+parent = "years"
+field = "years"
+label = "erasure.field.years"
+input = "number"
+example = "10"
+checks = ["required"]
+
+[[components]]
+id = "requests_card"
+type = "Card"
+parent = "root"
+title = "erasure.title.requests"
+
+[[components]]
+id = "requests"
+type = "Table"
+parent = "requests_card"
+rows = "/requests"
+
+[[components.columns]]
+field = "createdAt"
+label = "erasure.field.asked_at"
+format = "datetime"
+
+[[components.columns]]
+field = "about"
+label = "erasure.field.about"
+grow = true
+
+[[components.columns]]
+field = "records"
+label = "erasure.field.records"
+
+[[components.columns]]
+field = "reason"
+label = "erasure.field.reason"
+enum_prefix = "erasure.reason."
+
+[[components.columns]]
+field = "state"
+label = "erasure.field.state"
+enum_prefix = "erasure.state."
+
+[[components.columns]]
+field = "requestedBy"
+label = "erasure.field.requested_by"
+
+[[components]]
+id = "log_card"
+type = "Card"
+parent = "root"
+title = "erasure.title.log"
+
+[[components]]
+id = "log"
+type = "Table"
+parent = "log_card"
+rows = "/log"
+
+[[components.columns]]
+field = "number"
+label = "erasure.field.number"
+
+[[components.columns]]
+field = "at"
+label = "erasure.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "kind"
+label = "erasure.field.kind"
+enum_prefix = "erasure.kind."
+
+[[components.columns]]
+field = "fields"
+label = "erasure.field.fields"
+format = "list"
+enum_prefix = "erasure.field."
+grow = true
+
+[[components.columns]]
+field = "reason"
+label = "erasure.field.reason"
+enum_prefix = "erasure.reason."
+
+[[components.columns]]
+field = "requestedBy"
+label = "erasure.field.requested_by"
+
+[[components.columns]]
+field = "decidedBy"
+label = "erasure.field.decided_by"
+
+[[components]]
+id = "retention_card"
+type = "Card"
+parent = "root"
+title = "erasure.title.retention"
+
+[[components]]
+id = "retention"
+type = "Table"
+parent = "retention_card"
+rows = "/retention"
+
+[[components.columns]]
+field = "kind"
+label = "erasure.field.kind"
+enum_prefix = "erasure.kind."
+
+[[components.columns]]
+field = "years"
+label = "erasure.field.years"
+
+[[components.columns]]
+field = "from"
+label = "erasure.field.from"
+enum_prefix = "erasure.from."
+grow = true
+
+[[components]]
+id = "talk_years_card"
+type = "Card"
+parent = "root"
+title = "talk.years.title"
+
+[[components]]
+id = "talk_years_text"
+type = "Text"
+parent = "talk_years_card"
+code = "talk.years.text"
+
+[[components]]
+id = "talk_years_detail"
+type = "Detail"
+parent = "talk_years_card"
+record = "/talk_years"
+rows = [
+  { field = "pairs", label = "talk.field.pairs" },
+  { field = "records", label = "talk.field.records" },
+]
+
+[[components]]
+id = "talk_years_form"
+type = "Form"
+parent = "talk_years_card"
+dialog = true
+icon = "calendar"
+title = "talk.years.title"
+submit = "talk.set_years"
+submit_label = "erasure.action.set_retention"
+after = "screen:erasure.page"
+
+[[components]]
+id = "talk_years_pairs"
+type = "Field"
+parent = "talk_years_form"
+field = "pairs"
+label = "talk.field.pairs"
+input = "number"
+example = "2"
+checks = ["required"]
+
+[[components]]
+id = "talk_years_records"
+type = "Field"
+parent = "talk_years_form"
+field = "records"
+label = "talk.field.records"
+input = "number"
+example = "10"
+checks = ["required"]

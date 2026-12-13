@@ -1,0 +1,164 @@
+# One objective (spec 124): its key results and how far each has come, its
+# progress their mean; achieved and back, or archived.
+surface = "okr.objective"
+title = "okr.title.objective"
+profile = "full"
+about = "id"
+
+[query]
+action = "okr.get"
+key = "objective"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "okr.title.objective"
+heading = "/objective/title"
+subtitle = "/objective/period"
+state = "/objective/state"
+enum_prefix = "okr.state."
+tones = { active = "info", achieved = "success", archived = "neutral" }
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "okr.action.add_key_result"
+submit = "okr.add_key_result"
+submit_label = "okr.action.add_key_result"
+when = "/objective/active"
+after = "screen:okr.objective"
+
+[[components]]
+id = "add_title"
+type = "Field"
+parent = "add"
+field = "title"
+label = "okr.field.key_result"
+input = "text"
+example = "okr.example.key_result"
+checks = ["required"]
+
+[[components]]
+id = "add_unit"
+type = "Field"
+parent = "add"
+field = "unit"
+label = "okr.field.unit"
+input = "text"
+example = "okr.example.unit"
+
+[[components]]
+id = "add_start"
+type = "Field"
+parent = "add"
+field = "start"
+label = "okr.field.start"
+input = "decimal"
+example = "0"
+
+[[components]]
+id = "add_target"
+type = "Field"
+parent = "add"
+field = "target"
+label = "okr.field.target"
+input = "decimal"
+example = "40"
+checks = ["required"]
+
+[[components]]
+id = "add_current"
+type = "Field"
+parent = "add"
+field = "current"
+label = "okr.field.current"
+input = "decimal"
+example = "10"
+
+[[components]]
+id = "achieve"
+type = "Button"
+parent = "root"
+label = "okr.action.achieve"
+action = "okr.achieve"
+version = "/objective/version"
+when = "/objective/active"
+after = "screen:okr.objective"
+icon = "check"
+
+[[components]]
+id = "reactivate"
+type = "Button"
+parent = "root"
+label = "okr.action.reactivate"
+action = "okr.reactivate"
+version = "/objective/version"
+when = "/objective/achieved"
+after = "screen:okr.objective"
+icon = "history"
+
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "okr.action.archive"
+action = "okr.archive"
+version = "/objective/version"
+when = "/objective/active"
+after = "screen:okr.objective"
+icon = "x"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/objective"
+update = "okr.update"
+rows = [
+  { field = "percent", label = "okr.field.percent", format = "decimal" },
+  { field = "keyResults", label = "okr.field.key_results", format = "number" },
+  { field = "ownerName", label = "okr.field.owner" },
+  { field = "period", label = "okr.field.period", edit = { input = "text", example = "okr.example.period" } },
+  { field = "description", label = "okr.field.description", edit = { input = "note", example = "okr.example.description" } },
+]
+
+[[components]]
+id = "results_card"
+type = "Card"
+parent = "root"
+title = "okr.title.key_results"
+
+[[components]]
+id = "results"
+type = "Table"
+parent = "results_card"
+rows = "/objective/items"
+row_action = "screen:okr.key_result"
+
+[[components.columns]]
+field = "title"
+label = "okr.field.key_result"
+grow = true
+
+[[components.columns]]
+field = "start"
+label = "okr.field.start"
+format = "decimal"
+
+[[components.columns]]
+field = "target"
+label = "okr.field.target"
+format = "decimal"
+
+[[components.columns]]
+field = "current"
+label = "okr.field.current"
+format = "decimal"
+
+[[components.columns]]
+field = "percent"
+label = "okr.field.percent"
+format = "decimal"

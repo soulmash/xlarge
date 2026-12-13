@@ -1,0 +1,279 @@
+# One CAPA (spec 100): start it, do the actions, write a cause, record
+# whether it worked, and close it only then.
+
+surface = "qms.capa"
+title = "qms.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "qms.capa"
+key = "capa"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.one"
+heading = "/capa/title"
+subtitle = "/capa/number"
+
+[[components]]
+id = "start"
+type = "Button"
+parent = "root"
+label = "qms.action.start"
+variant = "primary"
+action = "qms.start"
+version = "/capa/version"
+when = "/capa/canStart"
+after = "screen:qms.capa"
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "qms.action.close"
+action = "qms.close"
+version = "/capa/version"
+when = "/capa/ready"
+confirm = true
+after = "screen:qms.capa"
+icon = "check"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.add"
+submit = "qms.add_action"
+submit_label = "qms.action.add"
+version = "/capa/version"
+when = "/capa/open"
+after = "screen:qms.capa"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "add"
+field = "kind"
+label = "qms.field.kind"
+input = "choice"
+options = ["corrective", "preventive"]
+option_prefix = "qms.kind."
+default = "corrective"
+checks = ["required"]
+
+[[components]]
+id = "what"
+type = "Field"
+parent = "add"
+field = "what"
+label = "qms.field.what"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "assignee"
+type = "Field"
+parent = "add"
+field = "assignee"
+label = "qms.field.assignee"
+input = "record"
+from = "quality.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "due"
+type = "Field"
+parent = "add"
+field = "dueOn"
+label = "qms.field.due_on"
+input = "date"
+example = "2026-10-15"
+checks = ["required"]
+
+[[components]]
+id = "cause"
+type = "Form"
+parent = "root"
+dialog = true
+title = "qms.action.add_cause"
+submit = "qms.add_cause"
+submit_label = "qms.action.add_cause"
+version = "/capa/version"
+when = "/capa/open"
+after = "screen:qms.capa"
+
+[[components]]
+id = "category"
+type = "Field"
+parent = "cause"
+field = "category"
+label = "qms.field.category"
+input = "choice"
+options = ["man", "machine", "method", "material", "measurement", "milieu"]
+option_prefix = "qms.category."
+checks = ["required"]
+
+[[components]]
+id = "cause_note"
+type = "Field"
+parent = "cause"
+field = "note"
+label = "qms.field.note"
+input = "note"
+
+[[components]]
+id = "effect"
+type = "Form"
+parent = "root"
+dialog = true
+title = "qms.action.record_effectiveness"
+submit = "qms.record_effectiveness"
+submit_label = "qms.action.record_effectiveness"
+version = "/capa/version"
+when = "/capa/open"
+unless = "/capa/effectiveness"
+after = "screen:qms.capa"
+
+[[components]]
+id = "effective"
+type = "Field"
+parent = "effect"
+field = "effective"
+label = "qms.field.effective"
+input = "flag"
+
+[[components]]
+id = "effect_note"
+type = "Field"
+parent = "effect"
+field = "note"
+label = "qms.field.note"
+input = "note"
+
+[[components]]
+id = "checked"
+type = "Field"
+parent = "effect"
+field = "checkedOn"
+label = "qms.field.checked_on"
+input = "date"
+example = "2026-11-15"
+
+[[components]]
+id = "ready"
+type = "Text"
+parent = "root"
+code = "qms.text.ready"
+when = "/capa/ready"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/capa"
+rows = [
+  { field = "number", label = "qms.field.number" },
+  { field = "state", label = "qms.field.state", enum_prefix = "qms.state." },
+  { field = "sourceKind", label = "qms.field.source", enum_prefix = "qms.source." },
+  { field = "title", label = "qms.field.title" },
+  { field = "openedBy", label = "qms.field.opened_by" },
+  { field = "openedAt", label = "qms.field.opened_at", format = "datetime" },
+]
+
+[[components]]
+id = "worked"
+type = "Detail"
+parent = "root"
+record = "/capa/effectiveness"
+when = "/capa/effectiveness"
+rows = [
+  { field = "effective", label = "qms.field.effective", format = "flag" },
+  { field = "note", label = "qms.field.note" },
+  { field = "checkedBy", label = "qms.field.checked_by" },
+  { field = "checkedOn", label = "qms.field.checked_on", format = "date" },
+]
+
+[[components]]
+id = "actions"
+type = "Table"
+parent = "root"
+rows = "/capa/actions"
+when = "/capa/open"
+row_opens = "qms.finish_action"
+
+[[components.columns]]
+field = "kind"
+label = "qms.field.kind"
+enum_prefix = "qms.kind."
+
+[[components.columns]]
+field = "what"
+label = "qms.field.what"
+grow = true
+
+[[components.columns]]
+field = "assignee"
+label = "qms.field.assignee"
+
+[[components.columns]]
+field = "dueOn"
+label = "qms.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "done"
+label = "qms.field.done"
+format = "flag"
+
+[[components]]
+id = "actions_closed"
+type = "Table"
+parent = "root"
+rows = "/capa/actions"
+unless = "/capa/open"
+
+[[components.columns]]
+field = "kind"
+label = "qms.field.kind"
+enum_prefix = "qms.kind."
+
+[[components.columns]]
+field = "what"
+label = "qms.field.what"
+grow = true
+
+[[components.columns]]
+field = "assignee"
+label = "qms.field.assignee"
+
+[[components.columns]]
+field = "dueOn"
+label = "qms.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "done"
+label = "qms.field.done"
+format = "flag"
+
+[[components]]
+id = "causes"
+type = "Table"
+parent = "root"
+rows = "/capa/causes"
+
+[[components.columns]]
+field = "category"
+label = "qms.field.category"
+enum_prefix = "qms.category."
+
+[[components.columns]]
+field = "note"
+label = "qms.field.note"
+grow = true

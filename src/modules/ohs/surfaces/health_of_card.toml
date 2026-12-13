@@ -1,0 +1,36 @@
+# A staff card's health card (spec 118), hung on the card: the blood group,
+# shown to and written by the health readers alone; with none named, the card
+# says nobody reads or writes it.
+
+surface = "ohs.health_of_card"
+title = "ohs.title.health_card"
+fills = "employees.card#health"
+
+[[reads]]
+action = "ohs.health_card"
+key = "health"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "ohs.title.health_card"
+when = "/health/visible"
+
+[[components]]
+id = "nobody_text"
+type = "Text"
+parent = "root"
+code = "ohs.text.no_health_readers"
+when = "/health/noReaders"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/health"
+update = "ohs.set_blood_group"
+when = "/health/reader"
+rows = [
+  { field = "bloodGroup", label = "ohs.field.blood_group", enum_prefix = "ohs.blood.", edit = { input = "choice", options = ["o_pos", "o_neg", "a_pos", "a_neg", "b_pos", "b_neg", "ab_pos", "ab_neg"], option_prefix = "ohs.blood." } },
+]

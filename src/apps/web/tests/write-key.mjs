@@ -1,0 +1,73 @@
+/** One intent, one idempotency key (spec 032). A retry of the same payload
+ *  keeps the key. A changed payload, or a press after the server has
+ *  answered, draws a new one. The till does not grow a second key. */
+import { readFileSync } from "node:fs";
+
+const { attemptOf, intentHolder, intentSlot, isRepeated, payloadOf, answerKept, noteSessionGrants } =
+  await import("../src/write-key.ts");
+
+const intents = intentHolder();
+const slot = intentSlot("departments.create", "form");
+const same = payloadOf({ code: "A", name: "Alpha" });
+const changed = payloadOf({ name: "Alpha", code: "A" });
+if (same !== changed) throw new Error("the same fields in another order were a new intent");
+
+const first = intents.key(slot, same);
+const retry = intents.key(slot, same);
+if (first !== retry) throw new Error("a retry of the same intent drew a new key");
+if (!/^[0-9a-f]{32}$/.test(first)) throw new Error(`a key is not 128 bits of hex (${first})`);
+
+intents.settle(slot, same, "uncertain");
+if (intents.key(slot, same) !== first) throw new Error("an uncertain attempt forgot its key");
+
+const other = payloadOf({ code: "B", name: "Beta" });
+const second = intents.key(slot, other);
+if (second === first) throw new Error("a different payload reused the key");
+
+intents.settle(slot, other, "landed");
+const again = intents.key(slot, other);
+if (again === second) throw new Error("a press after the write landed reused the key");
+
+intents.settle(slot, other, "refused");
+if (intents.key(slot, other) === again) throw new Error("a refusal did not free the intent");
+
+const elsewhere = intents.key(intentSlot("departments.create", "other"), other);
+if (elsewhere === intents.key(slot, other)) {
+  throw new Error("two controls of one action shared a key");
+}
+
+if (attemptOf(200) !== "landed") throw new Error("a 200 is not landed");
+if (attemptOf(422) !== "refused") throw new Error("a refusal is not refused");
+if (attemptOf(503) !== "uncertain") throw new Error("a busy answer is not uncertain");
+if (attemptOf(429) !== "uncertain") throw new Error("a limited answer is not uncertain");
+if (attemptOf(500) !== "uncertain") throw new Error("a 500 is not uncertain");
+
+if (!isRepeated({ id: "departments:1", repeated: true })) throw new Error("a repeat was not seen");
+if (isRepeated({ id: "departments:1" })) throw new Error("a first answer was taken for a repeat");
+if (answerKept("auth.sign_in")) throw new Error("a sign-in can be finished from a repeat");
+if (!answerKept("customer_portal.open")) {
+  throw new Error("a grant is special only once the caller has named it");
+}
+noteSessionGrants(["customer_portal.open"]);
+if (answerKept("customer_portal.open")) throw new Error("a portal grant can be finished from a repeat");
+if (!answerKept("departments.create")) throw new Error("a create cannot be finished from its id");
+
+const keySource = readFileSync(new URL("../src/write-key.ts", import.meta.url), "utf8");
+if (keySource.includes("customer_portal") || keySource.includes("subcontracting")) {
+  throw new Error("the key helper names a module; that belongs with the caller");
+}
+const door = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
+if (!door.includes("noteSessionGrants")) {
+  throw new Error("the door does not name the grants whose answer is the secret");
+}
+
+const surface = readFileSync(new URL("../src/surface.tsx", import.meta.url), "utf8");
+if (!surface.includes('withRetryKey') || !surface.includes("intentHolder")) {
+  throw new Error("a write through the surface does not carry an idempotency key");
+}
+const offline = readFileSync(new URL("../src/pos-offline.tsx", import.meta.url), "utf8");
+if (offline.includes("idempotency-key") || offline.includes("withRetryKey")) {
+  throw new Error("the till's flush grew a second key beside the sale's own");
+}
+
+console.log("one intent keeps one key, and the till does not grow a second");

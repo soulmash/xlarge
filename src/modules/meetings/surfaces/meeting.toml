@@ -1,0 +1,227 @@
+# One meeting (spec 124): who attends, invited while it is planned; held
+# with its minutes or cancelled with why; the action items decided in it.
+surface = "meetings.meeting"
+title = "meetings.title.meeting"
+profile = "full"
+about = "id"
+
+[query]
+action = "meetings.get"
+key = "meeting"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "meetings.title.meeting"
+heading = "/meeting/title"
+subtitle = "/meeting/when"
+state = "/meeting/state"
+enum_prefix = "meetings.state."
+tones = { planned = "info", held = "success", cancelled = "neutral" }
+
+[[components]]
+id = "invite"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "meetings.action.invite"
+submit = "meetings.invite"
+submit_label = "meetings.action.invite"
+when = "/meeting/planned"
+after = "screen:meetings.meeting"
+
+[[components]]
+id = "invite_person"
+type = "Field"
+parent = "invite"
+field = "person"
+label = "meetings.field.person"
+input = "record"
+from = "meetings.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "uninvite"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-x"
+title = "meetings.action.uninvite"
+submit = "meetings.uninvite"
+submit_label = "meetings.action.uninvite"
+when = "/meeting/planned"
+after = "screen:meetings.meeting"
+
+[[components]]
+id = "uninvite_person"
+type = "Field"
+parent = "uninvite"
+field = "person"
+label = "meetings.field.person"
+input = "record"
+from = "meetings.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "add_action"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "list-checks"
+title = "meetings.action.add_action"
+submit = "meetings.add_action"
+submit_label = "meetings.action.add_action"
+when = "/meeting/open"
+after = "screen:meetings.meeting"
+
+[[components]]
+id = "action_text"
+type = "Field"
+parent = "add_action"
+field = "text"
+label = "meetings.field.text"
+input = "text"
+example = "meetings.example.text"
+checks = ["required"]
+
+[[components]]
+id = "action_person"
+type = "Field"
+parent = "add_action"
+field = "person"
+label = "meetings.field.responsible"
+input = "record"
+from = "meetings.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "action_due"
+type = "Field"
+parent = "add_action"
+field = "dueOn"
+label = "meetings.field.due_on"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "hold"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "meetings.action.hold"
+submit = "meetings.hold"
+submit_label = "meetings.action.hold"
+version = "/meeting/version"
+when = "/meeting/planned"
+after = "screen:meetings.meeting"
+
+[[components]]
+id = "hold_minutes"
+type = "Field"
+parent = "hold"
+field = "minutes"
+label = "meetings.field.minutes"
+input = "note"
+example = "meetings.example.minutes"
+checks = ["required"]
+
+[[components]]
+id = "cancel"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "x"
+title = "meetings.action.cancel"
+submit = "meetings.cancel"
+submit_label = "meetings.action.cancel"
+version = "/meeting/version"
+when = "/meeting/planned"
+after = "screen:meetings.meeting"
+
+[[components]]
+id = "cancel_reason"
+type = "Field"
+parent = "cancel"
+field = "reason"
+label = "meetings.field.reason"
+input = "text"
+example = "meetings.example.reason"
+checks = ["required"]
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/meeting"
+update = "meetings.update"
+rows = [
+  { field = "code", label = "meetings.field.code" },
+  { field = "place", label = "meetings.field.place", edit = { input = "text", example = "meetings.example.place" } },
+  { field = "organiserEmail", label = "meetings.field.organiser" },
+  { field = "agenda", label = "meetings.field.agenda", edit = { input = "note", example = "meetings.example.agenda" } },
+  { field = "minutes", label = "meetings.field.minutes", edit = { input = "note", example = "meetings.example.minutes" } },
+  { field = "reason", label = "meetings.field.reason" },
+  { field = "openActions", label = "meetings.field.open_actions", format = "number" },
+]
+
+[[components]]
+id = "attendees_card"
+type = "Card"
+parent = "root"
+title = "meetings.title.attendees"
+
+[[components]]
+id = "attendees"
+type = "Table"
+parent = "attendees_card"
+rows = "/meeting/attendees"
+
+[[components.columns]]
+field = "email"
+label = "meetings.field.person"
+grow = true
+
+[[components.columns]]
+field = "name"
+label = "meetings.field.name"
+
+[[components]]
+id = "actions_card"
+type = "Card"
+parent = "root"
+title = "meetings.title.actions"
+
+[[components]]
+id = "actions"
+type = "Table"
+parent = "actions_card"
+rows = "/meeting/items"
+row_action = "screen:meetings.action"
+
+[[components.columns]]
+field = "text"
+label = "meetings.field.text"
+grow = true
+
+[[components.columns]]
+field = "email"
+label = "meetings.field.responsible"
+
+[[components.columns]]
+field = "dueOn"
+label = "meetings.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "standing"
+label = "meetings.field.standing"
+enum_prefix = "meetings.standing."
+tones = { open = "info", overdue = "danger", closed = "success" }

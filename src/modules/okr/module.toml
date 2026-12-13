@@ -1,0 +1,63 @@
+key = "okr"
+name = "Objectives and key results"
+group = "organisation"
+edition = "community"
+schema_version = 3
+# An objective's owner is a staff card.
+depends_on = ["employees"]
+uses = []
+
+[extends]
+schema = []
+actions = [
+  "okr.list", "okr.get", "okr.create", "okr.update", "okr.achieve", "okr.reactivate",
+  "okr.archive", "okr.add_key_result",
+  "okr.key_result", "okr.record_value", "okr.remove_key_result",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = ["okr.list", "okr.objective", "okr.key_result"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the objectives. write: objectives and their key results. own: the
+# values of the key results of an objective one owns (the code asks whose).
+permissions = ["okr.read", "okr.write", "okr.own"]
+
+[[extends.nav]]
+surface = "okr.list"
+label = "okr.nav.objectives"
+group = "organisation"
+icon = "check-circle"
+order = 34
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's objectives and their key results.
+legacy_tables = ["objectives", "key_results"]
+held = [
+  # One workspace's objectives and key results are another's never; a key
+  # result under another's objective is one not found.
+  37, 1105, 1106,
+  # Counted and read from the key results, never kept; a removal twice no
+  # fault.
+  1067, 1068, 1075,
+  # New is active; a change of words never moves the state; a move from the
+  # state read; an owner of this workspace; a key result under an objective
+  # there is.
+  1078, 1086, 1087, 1093, 1119,
+]
+quantities = [
+  "objective.version", "key_result.start_value", "key_result.target_value",
+  "key_result.current_value",
+  "key_result.version", "key_result_value.value",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+38 = "there is no tenant context to set: a workspace is its own database (ADR 0008), so no string, empty or not, chooses whose rows a query sees"
+39 = "a request that names no workspace opens no database (ADR 0008): there is no query that runs with no tenant and could return rows"

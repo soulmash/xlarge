@@ -1,0 +1,422 @@
+//! Booths booked one by one (spec 190).
+
+use xlarge_module_company_events::agenda;
+use xlarge_module_company_events::booths;
+use xlarge_module_company_events::exhibit;
+use xlarge_module_company_events::model::{BookAsk, NewBooth, NewBoothSpot, NewEvent};
+use xlarge_module_payment::engine::{self, Step};
+use xlarge_module_payment::model::Save;
+use xlarge_module_payment::published;
+use xlarge_module_payment::settings;
+use xlarge_platform::clock::Clock;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::plan::{self, Draft};
+use xlarge_platform::tenant;
+
+/// Before the June 2027 event, and fixed so an abandoned hold is a fact about
+/// the fixture rather than about the day the test runs.
+const FIXED_NOW: &str = "2026-12-01T09:00:00Z";
+
+async fn fresh() -> Result<Db> {
+    Ok(Db::in_memory()
+        .await?
+        .with_clock(Clock::fixed(FIXED_NOW).expect("an instant")))
+}
+
+async fn workspace(db: &Db, key: &str) -> Result<Handle> {
+    tenant::create(
+        db,
+        tenant::NewTenant {
+            key: key.into(),
+            name: key.into(),
+            timezone: Some("Europe/Istanbul".into()),
+            base_currency: Some("TRY".into()),
+            state: None,
+        },
+    )
+    .await?;
+    for module in [
+        "company_events",
+        "teams",
+        "employees",
+        "departments",
+        "payment",
+    ] {
+        xlarge_platform::entitlement::grant(db, key, module, None, None).await?;
+    }
+    let handle = db.tenant(&TenantId::parse(key)?).await?;
+    identity::migrate(&handle).await?;
+    xlarge_module_departments::migrate(&handle).await?;
+    xlarge_module_employees::migrate(&handle).await?;
+    xlarge_module_teams::migrate(&handle).await?;
+    xlarge_module_company_events::migrate(&handle).await?;
+    xlarge_module_payment::migrate(&handle).await?;
+    Ok(handle)
+}
+
+async fn signed_in(db: &Db, handle: &Handle, key: &str, email: &str, role: Role) -> Result<Ctx> {
+    identity::create_user(
+        handle,
+        NewUser {
+            email: email.into(),
+            name: email.split('@').next().unwrap_or(email).into(),
+            role,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    let grant = identity::sign_in(handle, email, "a long enough password").await?;
+    Ctx::open(db, &Store::in_memory(), key, &grant.token).await
+}
+
+fn meeting(title: &str) -> NewEvent {
+    NewEvent {
+        title: title.into(),
+        starts_at: Some("2027-06-01T09:30".into()),
+        ends_at: Some("2027-06-01T17:00".into()),
+        day: None,
+        place: Some("Hall".into()),
+        note: None,
+        audience: None,
+        department: None,
+        team: None,
+        event_type: None,
+    }
+}
+
+fn trial() -> Draft {
+    Draft {
+        plan: "standart".into(),
+        paid_until: None,
+        kept_app: None,
+        grandfathered: false,
+        trial_started: Some("2026-01-01".into()),
+        trial_ends: Some("2099-01-01".into()),
+        language: Some("en".into()),
+        readonly_until: None,
+        warned_23: false,
+        warned_28: false,
+    }
+}
+
+async fn demo(db: &Db, key: &str) -> Result<Ctx> {
+    plan::keep(db, key, trial()).await?;
+    let ctx = Ctx::system(db, &Store::in_memory(), key).await?;
+    settings::save(
+        &ctx,
+        Save {
+            kind: "demo".into(),
+            enabled: true,
+            live: false,
+            api_key: None,
+            secret: None,
+            fee_profile: None,
+            iban: None,
+            currency: None,
+            version: 0,
+        },
+    )
+    .await?;
+    Ok(ctx)
+}
+
+#[tokio::test]
+async fn two_bookings_cannot_hold_one_booth_and_a_paid_one_uses_the_engine() -> Result<()> {
+    engine::clear_script();
+    let db = fresh().await?;
+    let handle = workspace(&db, "acme").await?;
+    let manager = signed_in(&db, &handle, "acme", "mia@example.com", Role::Manager).await?;
+    let payer = demo(&db, "acme").await?;
+    let event = agenda::create(&manager, meeting("Open day")).await?;
+    let free_type = exhibit::add_booth(
+        &manager,
+        NewBooth {
+            id: event.row.id.clone(),
+            name: "Shell".into(),
+            price_kurus: 0,
+            count: 1,
+        },
+    )
+    .await?;
+    let paid_type = exhibit::add_booth(
+        &manager,
+        NewBooth {
+            id: event.row.id.clone(),
+            name: "Island".into(),
+            price_kurus: 150_000,
+            count: 1,
+        },
+    )
+    .await?;
+    let free = booths::add_spot(
+        &manager,
+        NewBoothSpot {
+            id: event.row.id.clone(),
+            booth_type: free_type.id.clone(),
+            name: "A1".into(),
+        },
+    )
+    .await?;
+    assert_eq!(free.state, "free");
+    assert_eq!(free.price_kurus, 0);
+    let again = booths::add_spot(
+        &manager,
+        NewBoothSpot {
+            id: event.row.id.clone(),
+            booth_type: free_type.id,
+            name: "A2".into(),
+        },
+    )
+    .await;
+    assert_eq!(
+        again.expect_err("the type has one booth").code,
+        "company_events.booths_of_type_full"
+    );
+
+    let paid = booths::add_spot(
+        &manager,
+        NewBoothSpot {
+            id: event.row.id.clone(),
+            booth_type: paid_type.id,
+            name: "B1".into(),
+        },
+    )
+    .await?;
+    assert_eq!(paid.price_kurus, 150_000);
+
+    let mut work = Vec::new();
+    for n in 0..2 {
+        let own = handle.own_session().await?;
+        let booth = free.id.clone();
+        work.push(tokio::spawn(async move {
+            booths::claim(
+                &own,
+                &booth,
+                &format!("Person {n}"),
+                &format!("p{n}@example.com"),
+            )
+            .await
+        }));
+    }
+    let mut booked = 0;
+    let mut held = 0;
+    for task in work {
+        match task.await.expect("the task ran") {
+            Ok(one) if one.state == "booked" => booked += 1,
+            Err(err) if err.code == "company_events.booth_held" => held += 1,
+            other => panic!("{other:?}"),
+        }
+    }
+    assert_eq!((booked, held), (1, 1));
+    let spot = booths::spots(&handle, &event.row.id)
+        .await?
+        .into_iter()
+        .find(|spot| spot.id == free.id)
+        .expect("the booth");
+    assert_eq!(spot.state, "booked");
+
+    let refused = handle
+        .conn()
+        .query(
+            "CREATE event_booth_booking SET event = type::record('event', $event),
+                 booth = type::record('event_booth', $booth), name = 'Raw',
+                 email = 'raw@example.com', price_kurus = 0, state = 'booked'",
+        )
+        .bind(("event", event.row.id.clone()))
+        .bind(("booth", free.id.clone()))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .expect_err("the booth is held")
+        .to_string();
+    assert!(refused.contains("company_events.booth_held"), "{refused}");
+
+    engine::script(Step {
+        paid: false,
+        fee_kurus: 0,
+    });
+    let failed = booths::book(
+        &payer,
+        &paid.id,
+        BookAsk {
+            name: "Ada".into(),
+            email: "ada@example.com".into(),
+            provider: "demo".into(),
+            payer: None,
+            callback: None,
+        },
+    )
+    .await;
+    assert_eq!(
+        failed.expect_err("the payment failed").code,
+        "company_events.booths.payment_failed"
+    );
+    let freed = booths::spots(&handle, &event.row.id)
+        .await?
+        .into_iter()
+        .find(|spot| spot.id == paid.id)
+        .expect("the paid booth");
+    assert_eq!(freed.state, "free");
+
+    engine::clear_script();
+    let done = booths::book(
+        &payer,
+        &paid.id,
+        BookAsk {
+            name: "Bea".into(),
+            email: "bea@example.com".into(),
+            provider: "demo".into(),
+            payer: None,
+            callback: None,
+        },
+    )
+    .await?;
+    assert_eq!(done.state, "booked");
+    assert_eq!(done.price_kurus, 150_000);
+    let payment = done.payment.expect("the attempt");
+    let opened = published::opened(&payer, &payment).await?;
+    assert_eq!(opened.document_kind, "event_booth");
+    assert_eq!(opened.document_id, done.id);
+    assert_eq!(opened.amount_kurus, 150_000);
+    assert_eq!(opened.state, "done");
+    let second = booths::book(
+        &payer,
+        &paid.id,
+        BookAsk {
+            name: "Cem".into(),
+            email: "cem@example.com".into(),
+            provider: "demo".into(),
+            payer: None,
+            callback: None,
+        },
+    )
+    .await;
+    assert_eq!(
+        second.expect_err("already held").code,
+        "company_events.booth_held"
+    );
+
+    let page = booths::listed(&handle, &event.row.id)
+        .await?
+        .expect("a page");
+    let html = booths::list_html("en", &page, Some("company_events.booths.done"));
+    assert!(html.contains("Book a booth"), "{html}");
+    assert!(html.contains("The booth is booked."), "{html}");
+    assert!(html.contains("A1"), "{html}");
+    assert!(html.contains("B1"), "{html}");
+    assert!(!html.contains("name=\"booth\""), "{html}");
+    let turkish = booths::list_html("tr", &page, None);
+    assert!(turkish.contains("Stand ayırt"), "{turkish}");
+    assert!(turkish.contains("Tutuldu"), "{turkish}");
+    let german = booths::list_html("de", &page, None);
+    assert!(german.contains("Stand buchen"), "{german}");
+    assert!(german.contains("Gebucht"), "{german}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_older_booth_type_is_kept_when_spots_arrive() -> Result<()> {
+    let db = fresh().await?;
+    let handle = workspace(&db, "acme").await?;
+    let manager = signed_in(&db, &handle, "acme", "mia@example.com", Role::Manager).await?;
+    let event = agenda::create(&manager, meeting("Open day")).await?;
+    let kind = exhibit::add_booth(
+        &manager,
+        NewBooth {
+            id: event.row.id.clone(),
+            name: "Shell".into(),
+            price_kurus: 250_000,
+            count: 4,
+        },
+    )
+    .await?;
+    handle
+        .conn()
+        .query("UPDATE _schema_version:company_events SET version = 15, fingerprint = NONE;")
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    assert!(
+        xlarge_module_company_events::migrate(&handle).await?,
+        "an older workspace is brought forward"
+    );
+    let still = exhibit::booths(&handle, &event.row.id).await?;
+    assert_eq!(still.len(), 1);
+    assert_eq!(still[0].id, kind.id);
+    assert_eq!(still[0].price_kurus, 250_000);
+    assert_eq!(still[0].count, 4);
+    let spot = booths::add_spot(
+        &manager,
+        NewBoothSpot {
+            id: event.row.id,
+            booth_type: kind.id,
+            name: "A1".into(),
+        },
+    )
+    .await?;
+    assert_eq!(spot.state, "free");
+    assert_eq!(spot.price_kurus, 250_000);
+    Ok(())
+}
+
+/// A paid booth that nobody pays for is free again. The form asks for the
+/// buyer before that booking starts.
+#[tokio::test]
+async fn an_abandoned_booth_is_released_and_the_form_asks_for_the_buyer() -> Result<()> {
+    let db = fresh().await?;
+    let handle = workspace(&db, "acme").await?;
+    let manager = signed_in(&db, &handle, "acme", "mia@example.com", Role::Manager).await?;
+    let event = agenda::create(&manager, meeting("Open day")).await?;
+    let kind = exhibit::add_booth(
+        &manager,
+        NewBooth {
+            id: event.row.id.clone(),
+            name: "Island".into(),
+            price_kurus: 150_000,
+            count: 1,
+        },
+    )
+    .await?;
+    let spot = booths::add_spot(
+        &manager,
+        NewBoothSpot {
+            id: event.row.id.clone(),
+            booth_type: kind.id,
+            name: "B1".into(),
+        },
+    )
+    .await?;
+    let page = booths::listed(&handle, &event.row.id)
+        .await?
+        .expect("a page");
+    let html = booths::list_html("en", &page, None);
+    assert!(html.contains("name=\"payer_name\""), "{html}");
+    assert!(html.contains("name=\"identity_number\""), "{html}");
+    assert!(
+        booths::list_html("tr", &page, None).contains("Kimlik numarası"),
+        "the buyer fields are in Turkish too"
+    );
+    assert!(!html.contains("Pay now"), "no page until a booking");
+
+    let held = booths::claim(&handle, &spot.id, "Ada", "ada@example.com").await?;
+    assert_eq!(held.state, "pending_payment");
+    assert!(held.payment.is_none());
+    let freed =
+        booths::release_before(&manager, handle.now() + chrono::Duration::minutes(1)).await?;
+    assert_eq!(freed, 1);
+    let spot = booths::spots(&handle, &event.row.id)
+        .await?
+        .into_iter()
+        .find(|one| one.id == spot.id)
+        .expect("the booth");
+    assert_eq!(spot.state, "free");
+    let again =
+        booths::release_before(&manager, handle.now() + chrono::Duration::minutes(1)).await?;
+    assert_eq!(again, 0, "a second pass frees nothing");
+    Ok(())
+}

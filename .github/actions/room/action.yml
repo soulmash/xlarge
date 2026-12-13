@@ -1,0 +1,37 @@
+# The runner arrives with 14 GB free on a 72 GB disk, and with a .NET SDK, an
+# Android SDK, a Haskell toolchain and a copy of Boost this project will never
+# use. Deleting them leaves 30 GB — both numbers are from this project's own log
+# and not an estimate. A Rust workspace that links a database and a typesetter
+# into twenty test binaries does not fit in 14, and a linker that runs out of
+# disk does not say so: it dies of a bus error, which reads like a compiler bug.
+#
+# One place rather than three, so the day a job needs more room, the answer is
+# here and every job gets it.
+
+name: room to build in
+description: Delete toolchains this project does not use, and say what is left.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        before=$(df -k --output=avail / | tail -1)
+        echo "before:"
+        df -h /
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+          /usr/local/share/boost
+        after=$(df -k --output=avail / | tail -1)
+        echo "after:"
+        df -h /
+        # `rm -rf` on a path that is not there succeeds without a word, so the
+        # day GitHub changes the runner image this step becomes a minute of
+        # nothing and no other line in this repository would notice — until a
+        # linker dies of a bus error again and the log says nothing about why.
+        freed=$(( (after - before) / 1024 / 1024 ))
+        echo "freed ${freed} GB"
+        if [ "$freed" -lt 5 ]; then
+          echo "::warning::this step freed ${freed} GB, not the ~16 it was written for."
+          echo "::warning::the runner image has probably moved. What is big now:"
+          echo "::warning::  sudo du -xh -d1 / 2>/dev/null | sort -h | tail -20"
+        fi

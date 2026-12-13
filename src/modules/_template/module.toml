@@ -1,0 +1,78 @@
+key = "__KEY__"
+name = "__KEY__"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+# `laboratory` gives it only to a workspace whose kind names it.
+group = "master_data"
+edition = "community"
+schema_version = 1
+depends_on = []
+# Modules reached only where the workspace has them (spec 081); see
+# docs/module-contract.md, rule 10.
+uses = []
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["__KEY__.create", "__KEY__.get", "__KEY__.list", "__KEY__.update", "__KEY__.archive", "__KEY__.restore"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["__KEY__.list"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = []
+i18n = ["en", "tr", "de"]
+permissions = ["__KEY__.read", "__KEY__.write"]
+
+[[extends.nav]]
+surface = "__KEY__.list"
+label = "__KEY__.nav.__KEY__"
+# One of the shell's groups (src/apps/server/src/shell.rs): daily_work,
+# laboratory, quality, commercial, organisation, system or account. And an
+# icon the client draws (xlarge_catalog::icon::ALL); the module tests refuse
+# an entry without one.
+group = "commercial"
+icon = "circle"
+order = 100
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check __KEY__` reads this and
+# refuses a rule that is neither held, deferred nor refused — a rule cannot be
+# lost by being left out of the list below.
+
+# The tables of this module that hold a person, and which fields are theirs
+# (spec 030): erasure clears exactly these, and an action field marked
+# `personal` that no declaration names fails the build. Add `kept_from` for a
+# table kept so many years from a day, `of` for fields that go with another
+# table's person. A table that holds nobody declares nothing.
+# [[personal]]
+# table = "__KEY__"
+# fields = ["name"]
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table names this module is the home of. The check works
+# from these rather than from the rules you thought to mention.
+legacy_tables = []
+# Rule numbers enforced here today. Each needs a test that tries to break it,
+# marked `// invariant <n>` in tests/.
+held = []
+# Every number this module stores, as table.column — the positive form of
+# "nothing derivable is stored", so a new numeric column cannot appear without
+# somebody saying what kind of number it is. `version` is the counter the
+# database moves on every write; it is listed because a counter is a number and
+# a list with exceptions is a list nobody keeps.
+quantities = ["__KEY__.version"]
+
+# Rule number to the phase that will hold it, or to the module it really
+# belongs to: 108 = "P4"
+[invariants.later]
+
+# Rule number to why it does not apply here. A reason, never a phase — a rule
+# that is merely early belongs in [invariants.later].
+[invariants.refuted]

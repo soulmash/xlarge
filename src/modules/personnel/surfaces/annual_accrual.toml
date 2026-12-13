@@ -1,0 +1,88 @@
+# One statutory grant: how the figure was reached and its explicit correction.
+
+surface = "personnel.annual_accrual"
+title = "personnel.title.annual_accrual"
+profile = "full"
+about = "id"
+
+[query]
+action = "personnel.annual_accrual"
+key = "grant"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "personnel.title.annual_accrual"
+heading = "/grant/personName"
+subtitle = "/grant/anniversary"
+
+[[components]]
+id = "explanation"
+type = "Text"
+parent = "root"
+code = "personnel.text.annual_explanation"
+
+[[components]]
+id = "calculation"
+type = "Detail"
+parent = "root"
+record = "/grant"
+rows = [
+  { field = "anniversary", label = "personnel.field.anniversary", format = "date" },
+  { field = "completedYears", label = "personnel.field.completed_years" },
+  { field = "baseDays", label = "personnel.field.base_days" },
+  { field = "ageBand", label = "personnel.field.age_band", enum_prefix = "attendance.age_band." },
+  { field = "ageMinimumDays", label = "personnel.field.age_minimum_days" },
+  { field = "days", label = "personnel.field.original_days" },
+  { field = "effectiveDays", label = "personnel.field.effective_days" },
+  { field = "source", label = "personnel.field.source", enum_prefix = "personnel.accrual_source." },
+  { field = "grantedByName", label = "personnel.field.granted_by" },
+  { field = "createdAt", label = "attendance.field.at", format = "datetime" },
+]
+
+[[components]]
+id = "correct"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "history"
+title = "personnel.action.correct_annual"
+submit = "personnel.correct_annual"
+submit_label = "personnel.action.correct_annual"
+confirm = true
+unless = "/grant/correction"
+after = "screen:personnel.annual_accrual"
+
+[[components]]
+id = "correct_days"
+type = "Field"
+parent = "correct"
+field = "days"
+label = "personnel.field.corrected_days"
+input = "number"
+example = "20"
+default = "/grant/effectiveDays"
+checks = ["required"]
+
+[[components]]
+id = "correct_reason"
+type = "Field"
+parent = "correct"
+field = "reason"
+label = "attendance.field.reason"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "correction"
+type = "Detail"
+parent = "root"
+record = "/grant/correction"
+when = "/grant/correction"
+rows = [
+  { field = "fromDays", label = "personnel.field.original_days" },
+  { field = "days", label = "personnel.field.corrected_days" },
+  { field = "reason", label = "attendance.field.reason" },
+  { field = "correctedByName", label = "personnel.field.corrected_by" },
+  { field = "createdAt", label = "attendance.field.at", format = "datetime" },
+]

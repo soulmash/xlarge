@@ -1,0 +1,327 @@
+//! Returns to a supplier (spec 025): goods received on an order sent back.
+//!
+//! A return, TIA-2026-0001, takes some or all of one receipt — never more than
+//! it brought less what went back before — with a reason and the supplier's
+//! own invoice for the goods. The stock leaves the receipt's batch at the cost
+//! it came in at, prorated; and the return writes the invoice its returner
+//! issues (accountant question 21, a), through the invoice module: of type
+//! IADE, to the supplier, naming their invoice, its line the purchase's — the
+//! VAT rate and the price as bought, the quantity sent back — sealed, to be
+//! issued from its own screen.
+
+use rust_decimal::Decimal;
+use surrealdb::types::SurrealValue;
+use xlarge_platform::company;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::Handle;
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::money::Rounding;
+use xlarge_platform::page::{Cursor, Listing, Page};
+use xlarge_platform::{ids, series};
+
+use crate::model::{NewReturn, PurchaseReturn, Returnable};
+use crate::orders::tidy;
+
+/// The return series: TIA-2026-0001, counted again each year.
+pub const SERIES: &str = "purchase.return";
+
+/// A return is reached through its order (spec 189). The return table is not
+/// tagged; the order is. A row with no company yet is `company:the`.
+///
+/// The names are not `$xl_open`. A page that names that is read on the
+/// company session, and this table is select-full: the application filter
+/// is the wall, on the same connection the receipt's own block already uses.
+const RETURN_IN: &str = "($return_open = true OR \
+     record::id(receipt.order_line.purchase_order.company ?? type::record('company', 'the')) \
+     IN $return_companies)";
+
+/// A receipt a return is made from, through the same order.
+const RECEIPT_IN: &str = "($return_open = true OR \
+     record::id(order_line.purchase_order.company ?? type::record('company', 'the')) \
+     IN $return_companies)";
+
+fn company_binds(handle: &Handle) -> Vec<(&'static str, serde_json::Value)> {
+    let (open, companies) = company::bound(handle);
+    vec![
+        ("return_open", serde_json::Value::Bool(open)),
+        ("return_companies", serde_json::Value::from(companies)),
+    ]
+}
+
+const FIELDS: &str = "record::id(id) AS id, code, record::id(receipt) AS receipt, \
+     receipt.order_line.purchase_order.code AS order_code, \
+     receipt.order_line.purchase_order.partner.name AS partner_name, \
+     receipt.order_line.product.sku AS product, qty, receipt.order_line.unit AS unit, reason, \
+     supplier_invoice_number, supplier_invoice_date, value, \
+     IF invoice = NONE THEN NONE ELSE record::id(invoice) END AS invoice, returned_on, \
+     by.email AS by";
+
+const RETURNABLE: &str = "record::id(id) AS id, \
+     order_line.purchase_order.code + ' · ' + order_line.product.sku + ' · ' + <string> qty \
+         + ' · ' + received_on AS label, \
+     order_line.purchase_order.code AS order_code, order_line.product.sku AS product, qty, \
+     { LET $receipt = $this.id; \
+         <decimal> math::sum((SELECT VALUE qty FROM purchase_return WHERE receipt = $receipt)) } \
+         AS returned, \
+     qty - { LET $receipt = $this.id; \
+         <decimal> math::sum((SELECT VALUE qty FROM purchase_return WHERE receipt = $receipt)) } \
+         AS left, \
+     order_line.unit AS unit, received_on";
+
+async fn the_series(handle: &Handle) -> Result<()> {
+    series::ensure(
+        handle,
+        series::NewSeries {
+            key: SERIES.into(),
+            prefix: "TIA-".into(),
+            padding: 4,
+            reset: series::Reset::Yearly,
+            show_period: true,
+        },
+    )
+    .await
+    .map(|_| ())
+}
+
+pub async fn get(handle: &Handle, id: &str) -> Result<PurchaseReturn> {
+    let (open, companies) = company::bound(handle);
+    let mut response = handle
+        .conn()
+        .query(format!(
+            "SELECT {FIELDS} FROM type::record('purchase_return', $id) WHERE {RETURN_IN}"
+        ))
+        .bind(("id", id.trim().to_string()))
+        .bind(("return_open", open))
+        .bind(("return_companies", companies))
+        .await
+        .map_err(AppError::from)?;
+    let found: Option<PurchaseReturn> = response.take(0).map_err(AppError::from)?;
+    found.ok_or_else(|| AppError::not_found("purchase.no_such_return").on_field("id"))
+}
+
+/// A page of returns, newest first, by code, order or supplier.
+pub async fn list(handle: &Handle, page: Page) -> Result<Listing<PurchaseReturn>> {
+    let mut conditions: Vec<&'static str> = Vec::new();
+    if page.searched().is_some() {
+        conditions.push(
+            "(fn::fold_key(code) CONTAINS fn::fold_key($query) \
+              OR fn::fold_key(receipt.order_line.purchase_order.code) CONTAINS fn::fold_key($query) \
+              OR fn::fold_key(receipt.order_line.purchase_order.partner.name) \
+                 CONTAINS fn::fold_key($query))",
+        );
+    }
+    conditions.push(RETURN_IN);
+    let mut binds = page.query_binds();
+    binds.extend(company_binds(handle));
+    xlarge_platform::page::read(
+        handle,
+        xlarge_platform::page::Source {
+            table: "purchase_return",
+            fields: FIELDS,
+            order_by: "id",
+            sort_key: xlarge_platform::page::SortKey::Id,
+            newest_first: true,
+            filter: &conditions,
+        },
+        &page,
+        binds,
+        |row: &PurchaseReturn| Cursor::by_id(row.id.clone()),
+    )
+    .await
+}
+
+/// A page of receipts, newest first, by order or product: what a return is
+/// made from. One whose goods all went back is still listed, with nothing
+/// left.
+pub async fn receipts(handle: &Handle, page: Page) -> Result<Listing<Returnable>> {
+    let mut conditions: Vec<&'static str> = Vec::new();
+    if page.searched().is_some() {
+        conditions.push(
+            "(fn::fold_key(order_line.purchase_order.code) CONTAINS fn::fold_key($query) \
+              OR fn::fold_key(order_line.product.sku) CONTAINS fn::fold_key($query))",
+        );
+    }
+    conditions.push(RECEIPT_IN);
+    let mut binds = page.query_binds();
+    binds.extend(company_binds(handle));
+    xlarge_platform::page::read(
+        handle,
+        xlarge_platform::page::Source {
+            table: "purchase_receipt",
+            fields: RETURNABLE,
+            order_by: "id",
+            sort_key: xlarge_platform::page::SortKey::Id,
+            newest_first: true,
+            filter: &conditions,
+        },
+        &page,
+        binds,
+        |row: &Returnable| Cursor::by_id(row.id.clone()),
+    )
+    .await
+}
+
+/// What a return needs of its receipt.
+#[derive(serde::Deserialize, SurrealValue)]
+struct Received {
+    id: String,
+    qty: Decimal,
+    returned: Decimal,
+    place: String,
+    lot: Option<String>,
+    /// The variant the receipt shelved; none is the product's own shelf,
+    /// where every receipt written before receipts kept one put its goods.
+    variant: Option<String>,
+    value: Decimal,
+    sku: String,
+    description: String,
+    unit: Option<String>,
+    unit_price: Decimal,
+    discount: Decimal,
+    vat_code: String,
+    vat_rate: Decimal,
+    partner: String,
+    currency: String,
+}
+
+async fn received(handle: &Handle, id: &str) -> Result<Received> {
+    let (open, companies) = company::bound(handle);
+    let mut response = handle
+        .conn()
+        .query(format!(
+            "SELECT record::id(id) AS id, qty,
+                    {{ LET $receipt = $this.id;
+                        <decimal> math::sum((SELECT VALUE qty FROM purchase_return
+                                             WHERE receipt = $receipt)) }} AS returned,
+                    place, lot,
+                    IF variant = NONE THEN NONE ELSE record::id(variant) END AS variant,
+                    value, order_line.product.sku AS sku,
+                    order_line.description AS description, order_line.unit AS unit,
+                    order_line.unit_price AS unit_price, order_line.discount AS discount,
+                    order_line.vat_code AS vat_code,
+                    order_line.vat_rate AS vat_rate,
+                    record::id(order_line.purchase_order.partner) AS partner,
+                    order_line.purchase_order.currency AS currency
+             FROM type::record('purchase_receipt', $id) WHERE {RECEIPT_IN}"
+        ))
+        .bind(("id", id.trim().to_string()))
+        .bind(("return_open", open))
+        .bind(("return_companies", companies))
+        .await
+        .map_err(AppError::from)?;
+    let found: Option<Received> = response.take(0).map_err(AppError::from)?;
+    found.ok_or_else(|| AppError::not_found("purchase.no_such_receipt").on_field("receipt"))
+}
+
+/// Goods of one receipt sent back to their supplier, with the return invoice
+/// written for them.
+pub async fn send_back(ctx: &Ctx, input: NewReturn) -> Result<PurchaseReturn> {
+    let handle = ctx.handle();
+    if input.qty <= Decimal::ZERO {
+        return Err(AppError::new("purchase.quantity_must_be_positive").on_field("qty"));
+    }
+    let reason = tidy(Some(input.reason))
+        .ok_or_else(|| AppError::new("field.required").on_field("reason"))?;
+    let number = tidy(Some(input.supplier_invoice_number))
+        .ok_or_else(|| AppError::new("field.required").on_field("supplierInvoiceNumber"))?;
+    let invoiced_on =
+        chrono::NaiveDate::parse_from_str(input.supplier_invoice_date.trim(), "%Y-%m-%d")
+            .map_err(|_| AppError::new("purchase.bad_day").on_field("supplierInvoiceDate"))?
+            .to_string();
+    the_series(handle).await?;
+    let period = series::period_at(series::Reset::Yearly, ctx.now(), ctx.timezone());
+    let take = series::taking(SERIES, &period, "code")?;
+    // One return at a time: what is left of a receipt is read and spent
+    // before anybody else reads it.
+    let _one_at_a_time = series::hold(handle).await;
+    let found = received(handle, &input.receipt).await?;
+    let left = found.qty - found.returned;
+    if input.qty > left {
+        return Err(AppError::new("purchase.returns_more_than_received")
+            .with("left", left.normalize().to_string())
+            .on_field("qty"));
+    }
+    let base = crate::orders::base_of(ctx).await?;
+    let places = xlarge_module_currency::published::by_code(handle, &base)
+        .await?
+        .and_then(|found| u32::try_from(found.places).ok())
+        .unwrap_or(2);
+    // The cost it came in at, for the part that goes back.
+    let mut value = Rounding::HalfUp.apply(found.value * input.qty / found.qty, places);
+    value.rescale(places);
+    let id = ids::new_id();
+    let today = ctx.today().to_string();
+    // The company check is `received`, above. A receipt this request cannot
+    // see has already returned, so this take does not spend a TIA number.
+    // The code first, so the stock move and the invoice can name it.
+    let mut response = handle
+        .conn()
+        .query(format!("{take} RETURN $code;"))
+        .await
+        .map_err(AppError::from)?;
+    let last = response.num_statements().saturating_sub(1);
+    let code: Option<String> = response.take(last).map_err(AppError::from)?;
+    let code = code.ok_or_else(|| AppError::internal("purchase.return_not_numbered"))?;
+    xlarge_module_stock::published::send_back(
+        handle,
+        &ctx.principal().user,
+        xlarge_module_stock::published::SendingBack {
+            sku: found.sku.clone(),
+            lot: found.lot.clone(),
+            from: found.place.clone(),
+            qty: input.qty,
+            unit: found.unit.clone(),
+            value,
+            reference: code.clone(),
+            // The receipt's, not the line's: an older receipt went to the
+            // default whatever the line named.
+            variant: found.variant.clone(),
+        },
+        &today,
+    )
+    .await?;
+    let invoice = xlarge_module_invoice::published::return_to_supplier(
+        ctx,
+        xlarge_module_invoice::published::ReturnToSupplier {
+            partner: found.partner.clone(),
+            currency: found.currency.clone(),
+            refers_to_number: number.clone(),
+            refers_to_date: invoiced_on.clone(),
+            note: Some(format!("{code}: {reason}")),
+            lines: vec![xlarge_module_invoice::published::ReturnLine {
+                sku: found.sku.clone(),
+                description: found.description.clone(),
+                qty: input.qty,
+                unit: found.unit.clone(),
+                unit_price: found.unit_price * (Decimal::ONE_HUNDRED - found.discount)
+                    / Decimal::ONE_HUNDRED,
+                vat_code: found.vat_code.clone(),
+                vat_rate: found.vat_rate,
+            }],
+        },
+    )
+    .await?;
+    handle
+        .guarded(
+            "CREATE type::record('purchase_return', $id) SET code = $code,
+                 receipt = type::record('purchase_receipt', $receipt), qty = type::decimal($qty),
+                 reason = $reason, supplier_invoice_number = $number,
+                 supplier_invoice_date = $invoiced_on, value = type::decimal($value),
+                 invoice = type::record('invoice', $invoice), returned_on = $today,
+                 by = type::record('app_user', $by);",
+        )
+        .bind("id", id.clone())
+        .bind("code", code)
+        .bind("receipt", found.id)
+        .bind("qty", input.qty.to_string())
+        .bind("reason", reason)
+        .bind("number", number)
+        .bind("invoiced_on", invoiced_on)
+        .bind("value", value.to_string())
+        .bind("invoice", invoice)
+        .bind("today", today)
+        .bind("by", ctx.principal().user.clone())
+        .run()
+        .await?;
+    get(handle, &id).await
+}

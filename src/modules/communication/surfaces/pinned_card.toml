@@ -1,0 +1,31 @@
+# The pinned announcements running today, on the first screen (spec 128),
+# for each person their own audience's.
+surface = "communication.pinned_card"
+title = "communication.title.pinned"
+fills = "shell.dashboard#cards"
+
+[[reads]]
+action = "communication.pinned"
+key = "pinned"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "communication.title.pinned"
+
+[[components]]
+id = "list"
+type = "Table"
+parent = "root"
+rows = "/pinned"
+row_action = "screen:communication.announcement"
+
+[[components.columns]]
+field = "title"
+label = "communication.field.title"
+grow = true
+
+[[components.columns]]
+field = "fromOn"
+label = "communication.field.from_on"
+format = "date"

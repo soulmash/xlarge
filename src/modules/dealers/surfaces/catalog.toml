@@ -1,0 +1,190 @@
+# The dealer catalog (spec 086): the products opened to the dealers at a
+# price before their tier's discount and VAT; closed and opened again with
+# their price kept; the tiers' discounts; and the brand page's text.
+
+surface = "dealers.catalog"
+title = "dealers.title.catalog"
+profile = "full"
+
+[query]
+action = "dealers.catalog"
+key = "catalog"
+page_size = 50
+
+[[reads]]
+action = "dealers.tiers"
+key = "tiers"
+
+[[reads]]
+action = "dealers.brand"
+key = "brand"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "dealers.title.catalog"
+
+[[components]]
+id = "hint"
+type = "Text"
+parent = "root"
+code = "dealers.text.catalog"
+
+[[components]]
+id = "open"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "dealers.action.open_product"
+submit = "dealers.open_product"
+submit_label = "dealers.action.open_product"
+after = "screen:dealers.catalog"
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "open"
+field = "product"
+label = "dealers.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "price"
+type = "Field"
+parent = "open"
+field = "price"
+label = "dealers.field.price"
+input = "decimal"
+example = "dealers.example.price"
+checks = ["required"]
+
+[[components]]
+id = "vat"
+type = "Field"
+parent = "open"
+field = "vat"
+label = "dealers.field.vat"
+input = "record"
+from = "tax.for_sale"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/catalog"
+search = true
+row_action = "screen:dealers.price"
+
+[[components.columns]]
+field = "sku"
+label = "dealers.field.sku"
+
+[[components.columns]]
+field = "name"
+label = "dealers.field.product"
+grow = true
+
+[[components.columns]]
+field = "price"
+label = "dealers.field.price"
+format = "decimal"
+
+[[components.columns]]
+field = "vat"
+label = "dealers.field.vat"
+
+[[components.columns]]
+field = "active"
+label = "dealers.field.active"
+format = "flag"
+
+[[components]]
+id = "tiers_card"
+type = "Card"
+parent = "root"
+title = "dealers.title.tiers"
+
+[[components]]
+id = "standard"
+type = "Detail"
+parent = "tiers_card"
+record = "/tiers/standard"
+update = "dealers.set_tier"
+rows = [
+  { field = "id", label = "dealers.field.tier", enum_prefix = "dealers.tier." },
+  { field = "discount", label = "dealers.field.discount", format = "decimal", edit = { input = "decimal", example = "10" } },
+]
+
+[[components]]
+id = "silver"
+type = "Detail"
+parent = "tiers_card"
+record = "/tiers/silver"
+update = "dealers.set_tier"
+rows = [
+  { field = "id", label = "dealers.field.tier", enum_prefix = "dealers.tier." },
+  { field = "discount", label = "dealers.field.discount", format = "decimal", edit = { input = "decimal", example = "10" } },
+]
+
+[[components]]
+id = "gold"
+type = "Detail"
+parent = "tiers_card"
+record = "/tiers/gold"
+update = "dealers.set_tier"
+rows = [
+  { field = "id", label = "dealers.field.tier", enum_prefix = "dealers.tier." },
+  { field = "discount", label = "dealers.field.discount", format = "decimal", edit = { input = "decimal", example = "10" } },
+]
+
+[[components]]
+id = "platinum"
+type = "Detail"
+parent = "tiers_card"
+record = "/tiers/platinum"
+update = "dealers.set_tier"
+rows = [
+  { field = "id", label = "dealers.field.tier", enum_prefix = "dealers.tier." },
+  { field = "discount", label = "dealers.field.discount", format = "decimal", edit = { input = "decimal", example = "10" } },
+]
+
+[[components]]
+id = "tiers"
+type = "Table"
+parent = "tiers_card"
+rows = "/tiers/tiers"
+
+[[components.columns]]
+field = "id"
+label = "dealers.field.tier"
+enum_prefix = "dealers.tier."
+grow = true
+
+[[components.columns]]
+field = "discount"
+label = "dealers.field.discount"
+format = "decimal"
+
+[[components]]
+id = "brand_card"
+type = "Card"
+parent = "root"
+title = "dealers.title.brand"
+
+[[components]]
+id = "brand"
+type = "Detail"
+parent = "brand_card"
+record = "/brand"
+update = "dealers.set_brand"
+rows = [
+  { field = "text", label = "dealers.field.text", edit = { input = "note" } },
+]

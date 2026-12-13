@@ -1,0 +1,109 @@
+# One subscription (spec 018): its terms, changed while it is a draft or
+# active; started, cancelled, or its next order written now; and the orders it
+# wrote, each opening its own screen.
+
+surface = "sales.subscription"
+title = "sales.title.subscription"
+profile = "full"
+about = "id"
+
+[query]
+action = "sales.subscription"
+key = "subscription"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "sales.title.subscription"
+heading = "/subscription/code"
+subtitle = "/subscription/partnerName"
+
+[[components]]
+id = "activate"
+type = "Button"
+parent = "root"
+label = "sales.action.activate_subscription"
+variant = "primary"
+action = "sales.activate_subscription"
+version = "/subscription/version"
+when = "/subscription/draft"
+after = "screen:sales.subscription"
+icon = "check"
+
+[[components]]
+id = "write_now"
+type = "Button"
+parent = "root"
+label = "sales.action.write_subscription_order"
+action = "sales.write_subscription_order"
+when = "/subscription/active"
+after = "screen:sales.subscription"
+icon = "plus"
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "sales.action.cancel_subscription"
+action = "sales.cancel_subscription"
+version = "/subscription/version"
+when = "/subscription/open"
+after = "screen:sales.subscription"
+icon = "x"
+
+[[components]]
+id = "terms"
+type = "Detail"
+parent = "root"
+record = "/subscription"
+update = "sales.update_subscription"
+when = "/subscription/open"
+rows = [
+  { field = "product", label = "sales.field.product" },
+  { field = "qty", label = "sales.field.qty", format = "decimal", edit = { input = "decimal", example = "1", checks = ["required"] } },
+  { field = "unit_price", label = "sales.field.unit_price", format = "decimal", edit = { input = "decimal", example = "1500", checks = ["required"] } },
+  { field = "currency", label = "sales.field.currency" },
+  { field = "vat_code", label = "sales.field.vat" },
+  { field = "period", label = "sales.field.period", enum_prefix = "sales.period.", edit = { input = "choice", options = ["monthly", "yearly"], option_prefix = "sales.period." } },
+  { field = "start_on", label = "sales.field.start_on", format = "date" },
+  { field = "next_on", label = "sales.field.next_on", format = "date" },
+  { field = "state", label = "sales.field.state", enum_prefix = "sales.subscription_state." },
+  { field = "salesperson", label = "sales.field.salesperson" },
+  { field = "note", label = "sales.field.note", edit = { input = "note", example = "sales.example.note" } },
+]
+
+[[components]]
+id = "as_cancelled"
+type = "Detail"
+parent = "root"
+record = "/subscription"
+unless = "/subscription/open"
+rows = [
+  { field = "product", label = "sales.field.product" },
+  { field = "qty", label = "sales.field.qty", format = "decimal" },
+  { field = "unit_price", label = "sales.field.unit_price", format = "decimal" },
+  { field = "period", label = "sales.field.period", enum_prefix = "sales.period." },
+  { field = "state", label = "sales.field.state", enum_prefix = "sales.subscription_state." },
+]
+
+[[components]]
+id = "orders"
+type = "Table"
+parent = "root"
+rows = "/subscription/orders"
+row_action = "screen:sales.order"
+
+[[components.columns]]
+field = "code"
+label = "sales.field.order_code"
+grow = true
+
+[[components.columns]]
+field = "period_on"
+label = "sales.field.period_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "sales.field.state"
+enum_prefix = "sales.order_state."

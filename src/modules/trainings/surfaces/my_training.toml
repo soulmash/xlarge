@@ -1,0 +1,52 @@
+# My training (spec 168): the caller's own assignments, due days and results.
+# A course opens from a row. The list can be empty, so the walk opens it
+# with nothing assigned.
+
+surface = "trainings.my_training"
+title = "trainings.title.my_training"
+profile = "full"
+
+[query]
+action = "trainings.my_training"
+key = "mine"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "trainings.title.my_training"
+
+[[components]]
+id = "mine"
+type = "Table"
+parent = "root"
+rows = "/mine"
+search = true
+row_action = "screen:trainings.course"
+
+[[components.columns]]
+field = "code"
+label = "trainings.field.code"
+
+[[components.columns]]
+field = "title"
+label = "trainings.field.title"
+grow = true
+
+[[components.columns]]
+field = "dueOn"
+label = "trainings.field.due_on"
+
+[[components.columns]]
+field = "passed"
+label = "trainings.field.passed"
+format = "flag"
+
+[[components.columns]]
+field = "late"
+label = "trainings.field.late"
+format = "flag"
+
+[[components.columns]]
+field = "score"
+label = "trainings.field.score"
+format = "number"

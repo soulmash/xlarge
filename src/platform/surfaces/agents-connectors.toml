@@ -1,0 +1,54 @@
+# The programs a person let act for them (spec 036): each under one set of
+# their rights, until they end it on its own screen. An owner sees everybody's
+# and may end any. Ending one stops it at its next call; the lending it held is
+# taken back on the lendings screen.
+
+surface = "agents.connectors"
+title = "agents.title.connectors"
+profile = "full"
+
+[query]
+action = "agents.connectors"
+key = "connectors"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "agents.title.connectors"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/connectors"
+row_action = "screen:agents.connected"
+
+[[components.columns]]
+field = "name"
+label = "agents.field.client"
+grow = true
+
+[[components.columns]]
+field = "redirectHost"
+label = "agents.field.redirect_host"
+
+[[components.columns]]
+field = "rights"
+label = "agents.field.lent_rights"
+enum_prefix = "agents.rights."
+
+[[components.columns]]
+field = "connectedAt"
+label = "agents.field.connected_at"
+format = "datetime"
+
+[[components.columns]]
+field = "usedAt"
+label = "agents.field.used_at"
+format = "datetime"
+
+[[components.columns]]
+field = "disconnectedAt"
+label = "agents.field.disconnected_at"
+format = "datetime"

@@ -1,0 +1,6 @@
+Code,Account Name,Type,Deprecated
+120,Trade receivables,Receivable,
+120.01,Acme receivable,Receivable,
+131200,Six digits,Receivable,
+199,Suspense,Current Assets,yes
+900,Off balance,Off-Balance Sheet,

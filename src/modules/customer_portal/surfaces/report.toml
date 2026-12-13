@@ -1,0 +1,67 @@
+# A customer's report for one of their own samples: what three people signed,
+# and the same page as a PDF. Opened **about** a sample from the customer's
+# list; a sample that is not theirs is not found.
+
+surface = "customer_portal.report"
+title = "customer_portal.title.report"
+profile = "full"
+about = "sample"
+
+[query]
+action = "customer_portal.report"
+key = "lines"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "customer_portal.title.report"
+
+[[components]]
+id = "download"
+type = "Button"
+parent = "root"
+label = "customer_portal.action.download"
+action = "export:customer_portal.report?shape=pdf"
+variant = "primary"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/lines"
+
+[[components.columns]]
+field = "reportNo"
+label = "customer_portal.field.report_no"
+
+# Whose sample, and which: what the staff's report says of itself, so a page a
+# customer downloads and forwards is not a list of numbers belonging to nobody
+# (the phase-3 audit, spec 010).
+[[components.columns]]
+field = "sampleCode"
+label = "customer_portal.field.sample"
+
+[[components.columns]]
+field = "partnerName"
+label = "customer_portal.field.partner"
+
+[[components.columns]]
+field = "parameter"
+label = "customer_portal.field.parameter"
+grow = true
+
+[[components.columns]]
+field = "value"
+label = "customer_portal.field.value"
+format = "decimal"
+
+[[components.columns]]
+field = "unit"
+label = "customer_portal.field.unit"
+
+[[components.columns]]
+field = "verdict"
+label = "customer_portal.field.verdict"
+enum_prefix = "customer_portal.verdict."
+tones = { in_spec = "success", warning = "warning", out_of_spec = "danger", no_spec = "neutral" }

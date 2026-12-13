@@ -1,0 +1,67 @@
+# A vertical built outside the xlarge workspace (spec 207 step 2.3).
+#
+# This is the template `xlarge-lims` follows: its own workspace, its own
+# lock, its module crates, and a server binary that adds them to the
+# community server through the declared seams only (docs/module-contract.md,
+# "Building a vertical outside this repository"). A vertical in service pins
+# `xlarge`, `xlarge-platform` and each community module by git at one
+# immutable community tag; this fixture writes the pin as a path to the same
+# checkout, so nothing is fetched.
+#
+# The workspace table is what keeps cargo from treating this folder as a
+# member of the workspace above. The root manifest excludes it too.
+
+[workspace]
+resolver = "3"
+members = [".", "hives"]
+default-members = [".", "hives"]
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"
+
+[package]
+name = "outside-vertical"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+authors = ["Yerly Tech"]
+publish = false
+license = "FSL-1.1-ALv2"
+autotests = false
+
+[lib]
+name = "outside_vertical"
+path = "src/lib.rs"
+
+[[bin]]
+name = "apiary-server"
+path = "src/main.rs"
+
+[dependencies]
+apiary-hives = { path = "hives" }
+xlarge = { path = "../../src/apps/server" }
+xlarge-platform = { path = "../../src/platform" }
+
+[dev-dependencies]
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+# A core module, composed beside the vertical's in the tests.
+xlarge-module-partners = { path = "../../src/modules/partners" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true
+
+# The community workspace's profile, so the crates both build share one
+# `target/` and are compiled once.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3

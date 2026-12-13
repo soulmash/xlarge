@@ -1,0 +1,102 @@
+# One appointment (spec 125): done, a no-show, or cancelled with why; who
+# takes it.
+surface = "appointment.appointment"
+title = "appointment.title.appointment"
+profile = "full"
+about = "id"
+
+[query]
+action = "appointment.get"
+key = "appointment"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "appointment.title.appointment"
+heading = "/appointment/typeName"
+subtitle = "/appointment/when"
+state = "/appointment/state"
+enum_prefix = "appointment.state."
+tones = { booked = "info", done = "success", cancelled = "neutral", no_show = "warning" }
+
+[[components]]
+id = "done"
+type = "Button"
+parent = "root"
+label = "appointment.action.done"
+action = "appointment.done"
+version = "/appointment/version"
+when = "/appointment/booked"
+after = "screen:appointment.appointment"
+icon = "check"
+
+[[components]]
+id = "no_show"
+type = "Button"
+parent = "root"
+label = "appointment.action.no_show"
+action = "appointment.no_show"
+version = "/appointment/version"
+when = "/appointment/booked"
+after = "screen:appointment.appointment"
+icon = "user-x"
+
+[[components]]
+id = "cancel"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "x"
+title = "appointment.action.cancel"
+submit = "appointment.cancel"
+submit_label = "appointment.action.cancel"
+version = "/appointment/version"
+when = "/appointment/booked"
+after = "screen:appointment.appointment"
+
+[[components]]
+id = "cancel_reason"
+type = "Field"
+parent = "cancel"
+field = "reason"
+label = "appointment.field.reason"
+input = "text"
+example = "appointment.example.reason"
+
+[[components]]
+id = "assign"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "appointment.action.assign"
+submit = "appointment.assign"
+submit_label = "appointment.action.assign"
+version = "/appointment/version"
+when = "/appointment/booked"
+after = "screen:appointment.appointment"
+
+[[components]]
+id = "assign_taker"
+type = "Field"
+parent = "assign"
+field = "taker"
+label = "appointment.field.taker"
+input = "record"
+from = "appointment.people"
+show = "email"
+value = "email"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/appointment"
+rows = [
+  { field = "partnerName", label = "appointment.field.partner" },
+  { field = "takerEmail", label = "appointment.field.taker" },
+  { field = "note", label = "appointment.field.note" },
+  { field = "fromPortal", label = "appointment.field.from_portal", format = "flag" },
+  { field = "cancelledBy", label = "appointment.field.cancelled_by", enum_prefix = "appointment.by." },
+  { field = "reason", label = "appointment.field.reason" },
+]

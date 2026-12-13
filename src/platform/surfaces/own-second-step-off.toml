@@ -1,0 +1,33 @@
+# Turning a code from an app off (spec 035): it asks for a current code from
+# the app, so a session left open on a shared computer cannot take the step
+# away from its owner. The person's other sessions end; five wrong codes end
+# this one.
+
+surface = "auth.own-second-step-off"
+title = "auth.title.own_second_step_off"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+title = "auth.title.own_second_step_off"
+submit = "auth.second_step_off"
+submit_label = "auth.action.own_second_step_off"
+after = "screen:auth.account"
+
+[[components]]
+id = "what"
+type = "Text"
+parent = "root"
+code = "auth.text.own_second_step_turning_off"
+
+[[components]]
+id = "app_code"
+type = "Field"
+parent = "root"
+field = "appCode"
+label = "auth.field.second_step_code"
+input = "text"
+autofill = "one-time-code"
+example = "123456"
+checks = ["required"]

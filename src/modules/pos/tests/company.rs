@@ -1,0 +1,725 @@
+//! A till belongs to one company (spec 189). Its sessions and its sales follow
+//! it. A person who belongs only to one company does not see another's.
+
+use rust_decimal::Decimal;
+
+use xlarge_module_pos::counter;
+use xlarge_module_pos::model::{
+    Advancing, Closing, GuestDecide, GuestLine, GuestOrderInput, NewFloor, NewLine, NewQuickKey,
+    NewSale, NewSession, NewTable, NewTill, Paying, QuickKeyFilter, QuickKeyGone, Reversing,
+    SaleFilter, Sending, SettingCourse, TableFilter, TicketFilter,
+};
+use xlarge_module_pos::published;
+use xlarge_module_pos::restaurant;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::files::Store;
+use xlarge_platform::identity;
+use xlarge_platform::page::Page;
+
+use crate::rules::{self, ready};
+
+fn page() -> Page {
+    Page {
+        limit: Some(50),
+        ..Page::default()
+    }
+}
+
+async fn open_as(db: &xlarge_platform::db::Db, token: &str) -> Result<Ctx> {
+    Ctx::open(db, &Store::in_memory(), "acme", token).await
+}
+
+#[tokio::test]
+async fn a_till_and_its_sales_stay_behind_their_company() -> Result<()> {
+    let world = ready().await?;
+    let grant =
+        identity::sign_in(&world.handle, "owner@example.com", "a long enough password").await?;
+    let home = open_as(&world.db, &grant.token).await?;
+    let user = home.principal().user.clone();
+    let session = home.principal().session.clone().expect("a session");
+    identity::add_company(
+        &world.handle,
+        Some(&session),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&world.handle, &session, &user, "south").await?;
+    let south = open_as(&world.db, &grant.token).await?;
+    assert_eq!(south.current_company().as_deref(), Some("south"));
+
+    let till = counter::add_till(
+        south.handle(),
+        NewTill {
+            name: "South counter".into(),
+            shelf: "STOCK".into(),
+            discount_limit: None,
+            discount_percent: None,
+            discount_product: None,
+            sms_template: None,
+        },
+    )
+    .await?;
+    let opened = counter::open_session(
+        &south,
+        NewSession {
+            till: till.id.clone(),
+            opening_cash: Some(rules::d("0")),
+            pin: None,
+        },
+    )
+    .await?;
+    let sale = counter::open(
+        &south,
+        NewSale {
+            till: till.id.clone(),
+            partner: None,
+        },
+    )
+    .await?;
+
+    let mut companies = world
+        .handle
+        .conn()
+        .query(
+            "SELECT VALUE record::id(company) FROM type::record('pos_till', $till_id);
+             SELECT VALUE record::id(company) FROM type::record('pos_session', $session_id);
+             SELECT VALUE record::id(company) FROM type::record('pos_sale', $sale_id);",
+        )
+        .bind(("till_id", till.id.clone()))
+        .bind(("session_id", opened.row.id.clone()))
+        .bind(("sale_id", sale.row.id.clone()))
+        .await
+        .map_err(AppError::from)?;
+    let till_company: Vec<String> = companies.take(0).map_err(AppError::from)?;
+    let session_company: Vec<String> = companies.take(1).map_err(AppError::from)?;
+    let sale_company: Vec<String> = companies.take(2).map_err(AppError::from)?;
+    assert_eq!(till_company, vec!["south".to_string()]);
+    assert_eq!(session_company, vec!["south".to_string()]);
+    assert_eq!(sale_company, vec!["south".to_string()]);
+
+    let south_tills = counter::tills(south.handle(), page()).await?;
+    assert!(
+        south_tills
+            .rows
+            .iter()
+            .any(|row| row.name == "South counter")
+    );
+
+    identity::add_company_member(&world.handle, "the", &world.clerk.principal().user).await?;
+    let clerk_grant =
+        identity::sign_in(&world.handle, "clerk@example.com", "a long enough password").await?;
+    let only_the = open_as(&world.db, &clerk_grant.token).await?;
+    assert_eq!(only_the.companies(), vec!["the".to_string()]);
+
+    let home_tills = counter::tills(only_the.handle(), page()).await?;
+    assert!(
+        home_tills
+            .rows
+            .iter()
+            .any(|row| row.name == "Front counter")
+    );
+    assert!(
+        home_tills
+            .rows
+            .iter()
+            .all(|row| row.name != "South counter")
+    );
+    let hidden = counter::till(only_the.handle(), &till.id).await;
+    match hidden {
+        Err(err) => assert_eq!(err.code, "pos.no_such_till"),
+        Ok(_) => panic!("a till of another company was visible"),
+    }
+    let hidden_session = counter::session_row(only_the.handle(), &opened.row.id).await;
+    match hidden_session {
+        Err(err) => assert_eq!(err.code, "pos.no_such_session"),
+        Ok(_) => panic!("a session of another company was visible"),
+    }
+    let home_sales = counter::sales(&only_the, page(), SaleFilter::default()).await?;
+    assert!(home_sales.rows.iter().all(|row| row.id != sale.row.id));
+    Ok(())
+}
+
+/// A till and a completed sale written before the company field still belong
+/// to `company:the`, with the sale's money unchanged. The backfill is an
+/// update, and a completed sale refuses an update that moves its money, so
+/// this is the case the rehearsal at bce99de4 tripped over (spec 198).
+/// The old till also has no discount limit, and the old sale no loyalty
+/// amount and no tip: those are none, and the backfill writes nought.
+#[tokio::test]
+async fn an_old_till_and_a_completed_sale_stay_with_the_company() -> Result<()> {
+    let world = ready().await?;
+    let by = world.owner.principal().user.clone();
+    world
+        .handle
+        .conn()
+        .query(
+            "CREATE pos_sale SET
+                 till = type::record('pos_till', $till),
+                 state = 'completed',
+                 sold = [{
+                     product: 'paper', sku: 'REH-PAPER', name: 'Rehearsal paper',
+                     qty: 1dec, list_price: 150dec, price: 150dec, vat: 'KDV20', rate: 20dec
+                 }],
+                 cash = 180dec,
+                 by = type::record('app_user', $by),
+                 version = 1,
+                 completed_on = '2026-11-01';
+             DEFINE FIELD OVERWRITE company ON pos_till TYPE option<record<company>>;
+             DEFINE FIELD OVERWRITE discount_limit ON pos_till TYPE option<decimal>;
+             DEFINE FIELD OVERWRITE company ON pos_session TYPE option<record<company>>;
+             DEFINE FIELD OVERWRITE company ON pos_sale TYPE option<record<company>>;
+             DEFINE FIELD OVERWRITE loyalty_discount ON pos_sale TYPE option<int>;
+             DEFINE FIELD OVERWRITE tip ON pos_sale TYPE option<decimal>;
+             UPDATE pos_till SET company = NONE, discount_limit = NONE, version = version + 1;
+             UPDATE pos_session SET company = NONE, version = version + 1;
+             UPDATE pos_sale SET company = NONE, loyalty_discount = NONE, tip = NONE,
+                 version = version + 1 WHERE sold[0].sku = 'REH-PAPER';
+             REMOVE FIELD IF EXISTS company ON pos_till;
+             REMOVE FIELD IF EXISTS discount_limit ON pos_till;
+             REMOVE FIELD IF EXISTS company ON pos_session;
+             REMOVE FIELD IF EXISTS company ON pos_sale;
+             REMOVE FIELD IF EXISTS loyalty_discount ON pos_sale;
+             REMOVE FIELD IF EXISTS tip ON pos_sale;
+             UPDATE _schema_version:pos SET fingerprint = NONE;",
+        )
+        .bind(("till", world.till.clone()))
+        .bind(("by", by))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    let mut gone = world
+        .handle
+        .conn()
+        .query(
+            "SELECT VALUE discount_limit = NONE FROM pos_till WHERE name = 'Front counter';
+             SELECT VALUE loyalty_discount = NONE AND tip = NONE
+                 FROM pos_sale WHERE sold[0].sku = 'REH-PAPER';",
+        )
+        .await
+        .map_err(AppError::from)?;
+    let limit_gone: Vec<bool> = gone.take(0).map_err(AppError::from)?;
+    let amounts_gone: Vec<bool> = gone.take(1).map_err(AppError::from)?;
+    assert_eq!(
+        limit_gone,
+        vec![true],
+        "the old till still has a discount limit"
+    );
+    assert_eq!(
+        amounts_gone,
+        vec![true],
+        "the old sale still has a loyalty amount or a tip"
+    );
+    xlarge_module_pos::migrate(&world.handle).await?;
+    let mut response = world
+        .handle
+        .conn()
+        .query(
+            "SELECT VALUE record::id(company) FROM pos_till WHERE name = 'Front counter';
+             SELECT VALUE record::id(company) FROM pos_sale WHERE sold[0].sku = 'REH-PAPER';
+             SELECT VALUE <string>cash FROM pos_sale WHERE sold[0].sku = 'REH-PAPER';
+             SELECT VALUE <string>sold[0].qty FROM pos_sale WHERE sold[0].sku = 'REH-PAPER';
+             SELECT VALUE <string>sold[0].price FROM pos_sale WHERE sold[0].sku = 'REH-PAPER';
+             SELECT VALUE <string>discount_limit FROM pos_till WHERE name = 'Front counter';
+             SELECT VALUE <string>loyalty_discount FROM pos_sale WHERE sold[0].sku = 'REH-PAPER';
+             SELECT VALUE <string>tip FROM pos_sale WHERE sold[0].sku = 'REH-PAPER';
+             SELECT VALUE version FROM pos_till WHERE name = 'Front counter';
+             SELECT VALUE version FROM pos_sale WHERE sold[0].sku = 'REH-PAPER';",
+        )
+        .await
+        .map_err(AppError::from)?;
+    let companies: Vec<String> = response.take(0).map_err(AppError::from)?;
+    let sale_company: Vec<String> = response.take(1).map_err(AppError::from)?;
+    let cash: Vec<String> = response.take(2).map_err(AppError::from)?;
+    let qty: Vec<String> = response.take(3).map_err(AppError::from)?;
+    let price: Vec<String> = response.take(4).map_err(AppError::from)?;
+    let limit: Vec<String> = response.take(5).map_err(AppError::from)?;
+    let loyalty: Vec<String> = response.take(6).map_err(AppError::from)?;
+    let tip: Vec<String> = response.take(7).map_err(AppError::from)?;
+    let till_version: Vec<i64> = response.take(8).map_err(AppError::from)?;
+    let sale_version: Vec<i64> = response.take(9).map_err(AppError::from)?;
+    assert_eq!(companies, vec!["the".to_string()]);
+    assert_eq!(sale_company, vec!["the".to_string()]);
+    assert_eq!(money(&cash), Decimal::from(180));
+    assert_eq!(money(&qty), Decimal::from(1));
+    assert_eq!(money(&price), Decimal::from(150));
+    assert_eq!(money(&limit), Decimal::ZERO);
+    assert_eq!(money(&loyalty), Decimal::ZERO);
+    assert_eq!(money(&tip), Decimal::ZERO);
+    // A line written before guest flags has neither key. The list still
+    // answers, and an absent flag reads as not a guest and already confirmed.
+    let listed = counter::sales(
+        &world.owner,
+        page(),
+        SaleFilter {
+            day: Some("2026-11-01".into()),
+            till: None,
+        },
+    )
+    .await?;
+    assert_eq!(listed.rows.len(), 1);
+    assert_eq!(listed.rows[0].lines[0].sku, "REH-PAPER");
+    assert!(!listed.rows[0].lines[0].guest);
+    assert!(listed.rows[0].lines[0].confirmed);
+    let again = xlarge_module_pos::migrate(&world.handle).await?;
+    assert!(!again, "a second migration wrote the pos schema again");
+    let mut held = world
+        .handle
+        .conn()
+        .query(
+            "SELECT VALUE version FROM pos_till WHERE name = 'Front counter';
+             SELECT VALUE version FROM pos_sale WHERE sold[0].sku = 'REH-PAPER';",
+        )
+        .await
+        .map_err(AppError::from)?;
+    let till_again: Vec<i64> = held.take(0).map_err(AppError::from)?;
+    let sale_again: Vec<i64> = held.take(1).map_err(AppError::from)?;
+    assert_eq!(till_again, till_version);
+    assert_eq!(sale_again, sale_version);
+    Ok(())
+}
+
+/// A completed sale's old major-unit loyalty amount moves to whole minor units
+/// once. The completed-sale rule remains in force after the migration.
+#[tokio::test]
+async fn an_old_completed_sales_loyalty_discount_migrates_once() -> Result<()> {
+    let world = ready().await?;
+    world
+        .handle
+        .guarded(
+            "DEFINE FIELD OVERWRITE loyalty_discount ON pos_sale TYPE decimal DEFAULT 0dec
+                 ASSERT $value >= 0dec;
+             CREATE type::record('pos_sale', 'old-loyalty') SET
+                 till = type::record('pos_till', $till), state = 'completed',
+                 sold = [{product: 'paper', sku: 'OLD-PAPER', name: 'Old paper',
+                     qty: 1dec, list_price: 150dec, price: 150dec, vat: 'KDV20', rate: 20dec}],
+                 cash = 168dec, loyalty_discount = 12dec,
+                 by = type::record('app_user', $by), version = 1,
+                 completed_on = '2026-11-01';
+             UPDATE _schema_version:pos SET fingerprint = NONE;",
+        )
+        .bind("till", world.till.clone())
+        .bind("by", world.owner.principal().user.clone())
+        .run()
+        .await?;
+    xlarge_module_pos::migrate(&world.handle).await?;
+    world
+        .handle
+        .conn()
+        .query("UPDATE _schema_version:pos SET fingerprint = NONE")
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    xlarge_module_pos::migrate(&world.handle).await?;
+    xlarge_module_pos::migrate(&world.handle).await?;
+
+    let mut response = world
+        .handle
+        .conn()
+        .query(
+            "SELECT VALUE loyalty_discount FROM pos_sale
+                 WHERE id = type::record('pos_sale', 'old-loyalty')",
+        )
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    let discount: Vec<i64> = response.take(0).map_err(AppError::from)?;
+    assert_eq!(discount, [1200]);
+    let refused = world
+        .handle
+        .conn()
+        .query(
+            "UPDATE type::record('pos_sale', 'old-loyalty')
+                 SET loyalty_discount = loyalty_discount + 1, version = version + 1",
+        )
+        .await
+        .map_err(AppError::from)?
+        .check();
+    assert!(refused.is_err(), "the completed-sale guard stays in force");
+    Ok(())
+}
+
+async fn pos_books(handle: &xlarge_platform::db::Handle) -> Result<Vec<(String, String)>> {
+    let told = books_told(handle).await?;
+    Ok(told
+        .into_iter()
+        .filter(|(document, _)| document.starts_with("pos_"))
+        .collect())
+}
+
+async fn books_told(handle: &xlarge_platform::db::Handle) -> Result<Vec<(String, String)>> {
+    let mut response = handle
+        .conn()
+        .query(
+            "SELECT payload.document AS document, payload.company AS company
+             FROM _outbox WHERE name = 'books.entry_due'",
+        )
+        .await
+        .map_err(AppError::from)?;
+    let rows: Vec<serde_json::Value> = response.take(0).map_err(AppError::from)?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            (
+                row["document"].as_str().unwrap_or_default().to_string(),
+                row["company"].as_str().unwrap_or_default().to_string(),
+            )
+        })
+        .collect())
+}
+
+#[tokio::test]
+async fn a_sale_tells_the_books_its_own_company_not_the_one_working_now() -> Result<()> {
+    let world = ready().await?;
+    let grant =
+        identity::sign_in(&world.handle, "owner@example.com", "a long enough password").await?;
+    let home = open_as(&world.db, &grant.token).await?;
+    let user = home.principal().user.clone();
+    let signed = home.principal().session.clone().expect("a session");
+    identity::add_company(
+        &world.handle,
+        Some(&signed),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&world.handle, &signed, &user, "south").await?;
+    let south = open_as(&world.db, &grant.token).await?;
+
+    let till = counter::add_till(
+        south.handle(),
+        NewTill {
+            name: "South counter".into(),
+            shelf: "STOCK".into(),
+            discount_limit: None,
+            discount_percent: None,
+            discount_product: None,
+            sms_template: None,
+        },
+    )
+    .await?;
+    let opened = counter::open_session(
+        &south,
+        NewSession {
+            till: till.id.clone(),
+            opening_cash: Some(rules::d("0")),
+            pin: None,
+        },
+    )
+    .await?;
+    let draft = counter::open(
+        &south,
+        NewSale {
+            till: till.id,
+            partner: None,
+        },
+    )
+    .await?;
+    let draft = counter::add_line(
+        &south,
+        NewLine {
+            id: draft.row.id.clone(),
+            version: draft.row.version,
+            product: "PAPER".into(),
+            qty: rules::d("1"),
+            price: None,
+        },
+    )
+    .await?;
+
+    // The person is working in the first company. The sale still belongs to south.
+    identity::set_current_company(&world.handle, &signed, &user, "the").await?;
+    let home = open_as(&world.db, &grant.token).await?;
+    assert_eq!(home.current_company().as_deref(), Some("the"));
+    let sold = counter::complete(
+        &home,
+        Paying {
+            id: draft.row.id.clone(),
+            version: draft.row.version,
+            cash: Some(rules::d("40")),
+            card: Some(rules::d("40")),
+            transfer: Some(rules::d("40")),
+        },
+    )
+    .await?;
+    let told = pos_books(&world.handle).await?;
+    assert_eq!(told.len(), 3, "{told:?}");
+    assert!(
+        told.iter().all(|(_, company)| company == "south"),
+        "{told:?}"
+    );
+
+    counter::reverse(
+        &home,
+        Reversing {
+            id: sold.row.id.clone(),
+            version: sold.row.version,
+            reason: "Wrong item".into(),
+        },
+    )
+    .await?;
+    let told = pos_books(&world.handle).await?;
+    assert_eq!(told.len(), 6, "{told:?}");
+    assert!(
+        told.iter().all(|(_, company)| company == "south"),
+        "{told:?}"
+    );
+
+    let session = counter::session_row(home.handle(), &opened.row.id).await?;
+    counter::close_session(
+        &home,
+        Closing {
+            id: session.id,
+            version: session.version,
+            counted_cash: rules::d("10"),
+            pin: None,
+        },
+    )
+    .await?;
+    let told = pos_books(&world.handle).await?;
+    assert_eq!(told.len(), 7, "{told:?}");
+    assert!(
+        told.iter().all(|(_, company)| company == "south"),
+        "{told:?}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn another_companys_kitchen_tables_and_quick_keys_stay_behind_its_till() -> Result<()> {
+    let world = ready().await?;
+    let grant =
+        identity::sign_in(&world.handle, "owner@example.com", "a long enough password").await?;
+    let home = open_as(&world.db, &grant.token).await?;
+    let user = home.principal().user.clone();
+    let signed = home.principal().session.clone().expect("a session");
+    identity::add_company(
+        &world.handle,
+        Some(&signed),
+        &user,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&world.handle, &signed, &user, "south").await?;
+    let south = open_as(&world.db, &grant.token).await?;
+
+    let south_till = counter::add_till(
+        south.handle(),
+        NewTill {
+            name: "South counter".into(),
+            shelf: "STOCK".into(),
+            discount_limit: None,
+            discount_percent: None,
+            discount_product: None,
+            sms_template: None,
+        },
+    )
+    .await?;
+    let floor = restaurant::add_floor(
+        &world.handle,
+        NewFloor {
+            name: "Ground floor".into(),
+        },
+    )
+    .await?;
+    let front = restaurant::add_table(
+        &world.handle,
+        NewTable {
+            floor: floor.id.clone(),
+            till: world.till.clone(),
+            name: "Front 1".into(),
+            seats: Some(2),
+        },
+    )
+    .await?;
+    let south_table = restaurant::add_table(
+        south.handle(),
+        NewTable {
+            floor: floor.id.clone(),
+            till: south_till.id.clone(),
+            name: "South 1".into(),
+            seats: Some(2),
+        },
+    )
+    .await?;
+    let mut product = world
+        .handle
+        .conn()
+        .query("SELECT VALUE record::id(id) FROM product WHERE sku = 'PAPER' LIMIT 1")
+        .await
+        .map_err(AppError::from)?;
+    let product: Option<String> = product.take(0).map_err(AppError::from)?;
+    let product = product.expect("the paper");
+    let key = counter::add_quick_key(
+        south.handle(),
+        NewQuickKey {
+            till: south_till.id.clone(),
+            product,
+            position: Some(1),
+        },
+    )
+    .await?;
+
+    counter::open_session(
+        &south,
+        NewSession {
+            till: south_till.id.clone(),
+            opening_cash: Some(rules::d("0")),
+            pin: None,
+        },
+    )
+    .await?;
+    let order = restaurant::open_table(&south, &south_table.id).await?;
+    let order = counter::add_line(
+        &south,
+        NewLine {
+            id: order.row.id.clone(),
+            version: order.row.version,
+            product: "PAPER".into(),
+            qty: rules::d("1"),
+            price: None,
+        },
+    )
+    .await?;
+    let order = restaurant::set_course(
+        &south,
+        SettingCourse {
+            id: order.row.id.clone(),
+            version: order.row.version,
+            position: 1,
+            course: "starter".into(),
+        },
+    )
+    .await?;
+    let tickets = restaurant::send_to_kitchen(
+        &south,
+        Sending {
+            id: order.row.id,
+            version: order.row.version,
+            course: Some("starter".into()),
+        },
+    )
+    .await?;
+    assert_eq!(tickets.len(), 1);
+    let ticket = &tickets[0];
+
+    let guest = published::guest_order(
+        &world.handle,
+        &south_table.qr_token,
+        GuestOrderInput {
+            lines: vec![GuestLine {
+                sku: "PAPER".into(),
+                qty: rules::d("1"),
+                course: Some("main".into()),
+            }],
+            note: None,
+        },
+    )
+    .await?;
+
+    identity::add_company_member(&world.handle, "the", &world.clerk.principal().user).await?;
+    let clerk_grant =
+        identity::sign_in(&world.handle, "clerk@example.com", "a long enough password").await?;
+    let clerk = open_as(&world.db, &clerk_grant.token).await?;
+    assert_eq!(clerk.companies(), vec!["the".to_string()]);
+
+    let listed = restaurant::tables(clerk.handle(), page(), TableFilter::default()).await?;
+    let names: Vec<&str> = listed.rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(names, vec!["Front 1"], "{names:?}");
+    assert!(
+        listed
+            .rows
+            .iter()
+            .all(|row| row.qr_token != south_table.qr_token),
+        "another company's QR was on the list"
+    );
+    assert_eq!(listed.rows[0].qr_token, front.qr_token);
+
+    let kitchen = restaurant::tickets(clerk.handle(), page(), TicketFilter::default()).await?;
+    assert!(
+        kitchen.rows.iter().all(|row| row.id != ticket.id),
+        "another company's kitchen ticket was listed"
+    );
+    let moved = restaurant::advance(
+        &clerk,
+        Advancing {
+            id: ticket.id.clone(),
+            version: ticket.version,
+            state: "preparing".into(),
+        },
+    )
+    .await;
+    assert!(moved.is_err(), "advanced another company's ticket");
+    let still = restaurant::tickets(&world.handle, page(), TicketFilter::default()).await?;
+    let kept = still
+        .rows
+        .iter()
+        .find(|row| row.id == ticket.id)
+        .expect("the ticket");
+    assert_eq!(kept.state, "new");
+
+    let guests = restaurant::guest_orders(clerk.handle(), page(), None).await?;
+    assert!(
+        guests.rows.iter().all(|row| row.id != guest.id),
+        "another company's guest order was listed"
+    );
+    let refused = restaurant::refuse_guest_order(
+        &clerk,
+        GuestDecide {
+            id: guest.id.clone(),
+            version: guest.version,
+        },
+    )
+    .await;
+    assert!(refused.is_err(), "refused another company's guest order");
+    let pending = published::guest_order_row(&world.handle, &guest.id).await?;
+    assert_eq!(pending.state, "pending");
+
+    let removed =
+        counter::remove_quick_key(clerk.handle(), QuickKeyGone { id: key.id.clone() }).await;
+    assert!(removed.is_err(), "removed another company's quick key");
+    let keys = counter::quick_keys(
+        &world.handle,
+        QuickKeyFilter {
+            till: south_till.id.clone(),
+        },
+    )
+    .await?;
+    assert_eq!(keys.len(), 1);
+
+    let planted = restaurant::add_table(
+        clerk.handle(),
+        NewTable {
+            floor: floor.id,
+            till: south_till.id,
+            name: "South 2".into(),
+            seats: Some(2),
+        },
+    )
+    .await;
+    match planted {
+        Err(err) => assert_eq!(err.code, "pos.no_such_till"),
+        Ok(_) => panic!("a table was pointed at another company's till"),
+    }
+    Ok(())
+}
+
+fn money(values: &[String]) -> Decimal {
+    assert_eq!(values.len(), 1, "expected one amount, got {values:?}");
+    Decimal::from_str_exact(values[0].trim().trim_end_matches("dec"))
+        .unwrap_or_else(|_| panic!("not money: {}", values[0]))
+        .normalize()
+}

@@ -1,0 +1,33 @@
+#!/bin/sh
+# get.yerly.tech: fetch the xlarge binary, then place it.
+# Every release is signed twice: Ed25519 (xlarge.sig, Minisign) and ML-DSA-87
+# (xlarge.mldsa, FIPS 204), and `xlarge update` takes a release only when both
+# signatures hold (spec 234). This first install checks less: TLS to
+# get.yerly.tech and the Ed25519 signature, which minisign has to accept before
+# the binary is placed. No program a Mac or a Windows machine has checks
+# ML-DSA; docs/installer.md shows how to check xlarge.mldsa by hand.
+# The public key is xlarge.pub beside this script, or $XLARGE_PUB.
+# This file does not carry a key: the release tooling has not written one yet.
+# Authenticode is a later step, once that certificate exists.
+set -eu
+
+pub=${XLARGE_PUB:-xlarge.pub}
+dest=${DEST:-/usr/local/bin/xlarge}
+base=https://get.yerly.tech
+
+if ! command -v minisign >/dev/null 2>&1; then
+  echo "minisign is required before the binary can be placed" >&2
+  exit 1
+fi
+if [ ! -f "$pub" ]; then
+  echo "the Minisign public key is not here ($pub); the binary was not placed" >&2
+  exit 1
+fi
+
+tmp=$(mktemp)
+trap 'rm -f "$tmp" "$tmp.sig"' EXIT
+curl -fsSL "$base/xlarge" -o "$tmp"
+curl -fsSL "$base/xlarge.sig" -o "$tmp.sig"
+minisign -V -p "$pub" -m "$tmp"
+install -m 0755 "$tmp" "$dest"
+echo "xlarge is in $dest. This install checked the Ed25519 signature (xlarge.sig) over TLS; the ML-DSA-87 signature (xlarge.mldsa) was not checked here. Every xlarge update checks both." >&2

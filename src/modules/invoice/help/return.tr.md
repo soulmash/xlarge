@@ -1,0 +1,24 @@
++++
+id = "invoice.return"
+module = "invoice"
+lang = "tr"
+title = "Müşteri iadesini kaydetmek"
+screens = ["invoice.invoice", "invoice.return"]
+asks = ["müşteri malı geri gönderdi", "iade faturası girmek", "gider pusulası çıkarmak"]
++++
+Müşteri faturaladığınız malın bir kısmını geri gönderdiğinde iadeyi belgesiyle birlikte o faturaya kaydedersiniz. İade, faturada açık kalan tutarı düşürür.
+
+## Nasıl yapılır
+1. İadenin ait olduğu kesilmiş faturayı **Faturalar** ya da **Tahsilat takibi** listesinden açın.
+2. **İade kaydet**'e tıklayın.
+3. **Belge** alanında **Müşterinin iade faturası**, **Gider pusulası** ya da **İade formu**'nu seçin. Müşterinin iade faturasıysa numarasını **Müşterinin iade faturası numarası** alanına yazın. **Belge tarihi**'ni girip yine **İade kaydet**'e tıklayın.
+4. Açılan iade ekranında **İade satırı ekle**'ye tıklayın; faturadaki satırın **Sıra** numarasını ve geri gelen **Miktar**'ı yazın.
+5. Gider pusulası ya da iade formunu **PDF olarak indir** ile alın.
+
+## Bilmeniz gerekenler
+- Bir satırdan, faturalanandan daha önce geri gelenler düşüldükten sonra kalandan fazlası iade edilemez. Ekran her satır için **Faturalanan**, **Geri gelen** ve **Daha gelebilecek** miktarları gösterir.
+- İade, bir satırın geri gelen kısmını faturalandığı gibi, KDV ve varsa sadakat indirimi dahil, geri verir; KDV dahil 120.00 fiyatlı bir ürün iade edilirse 120.00 geri verir.
+- Bir müşterinin aynı numaralı iade faturası ikinci kez kaydedilemez.
+- İade ileri bir tarihe yazılamaz.
+- İade değiştirilmez ve silinmez. Yanlışsa sahip ya da yönetici gerekçesini yazarak **İadeyi iptal et** ile iptal eder.
+- İade müşterinin borcunu aşarsa fark, **Tahsilat takibi** ekranında **Müşterilere borcumuz** bölümünde ayrıca görünür.

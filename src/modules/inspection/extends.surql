@@ -1,0 +1,5 @@
+-- What this module adds to another module's tables.
+--
+-- Empty on purpose. An inspection does not grow a service job, a quality
+-- checklist or a laboratory sample. The impartiality record of a type A body
+-- is enterprise, and it is not in this tree.

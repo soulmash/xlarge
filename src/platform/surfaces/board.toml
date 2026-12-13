@@ -1,0 +1,24 @@
+# One dashboard: its cards, drawn from the lists the person may read
+# (spec 178). Opened from a row, so it is not in the palette.
+
+surface = "shell.board"
+title = "dashboards.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "dashboards.show"
+key = "board"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "dashboards.title.one"
+
+[[components]]
+id = "cards"
+type = "Table"
+parent = "root"
+rows = "/board/cards"
+cards = "/board/cards"
+board = "/board"

@@ -1,0 +1,87 @@
+# One loyalty card: what it holds, a top-up, a reward spent from its points,
+# and everything that has happened to it.
+
+surface = "loyalty.card"
+title = "loyalty.title.card"
+profile = "full"
+about = "id"
+
+[query]
+action = "loyalty.card"
+key = "card"
+
+[[reads]]
+action = "loyalty.history"
+key = "history"
+about = "id"
+page_size = 20
+
+[[components]]
+id = "root"
+type = "Card"
+title = "loyalty.title.card"
+heading = "/card/code"
+subtitle = "/card/partnerName"
+
+[[components]]
+id = "detail"
+type = "Detail"
+parent = "root"
+record = "/card"
+rows = [
+  { field = "program_name", label = "loyalty.field.program" },
+  { field = "kind", label = "loyalty.field.card_kind", enum_prefix = "loyalty.card_kind." },
+  { field = "points", label = "loyalty.field.points" },
+  { field = "balance_kurus", label = "loyalty.field.balance", format = "kurus" },
+  { field = "active", label = "loyalty.field.active", format = "flag" },
+]
+
+[[components]]
+id = "redeem"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "star"
+title = "loyalty.action.redeem_reward"
+submit = "loyalty.redeem_reward"
+submit_label = "loyalty.action.redeem_reward"
+version = "/card/version"
+after = "screen:loyalty.card"
+
+[[components]]
+id = "reward"
+type = "Field"
+parent = "redeem"
+field = "reward"
+label = "loyalty.field.reward"
+input = "record"
+from = "loyalty.rewards"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "root"
+title = "loyalty.title.history"
+rows = "/history"
+
+[[components.columns]]
+field = "kind"
+label = "loyalty.field.history_kind"
+enum_prefix = "loyalty.history_kind."
+
+[[components.columns]]
+field = "points"
+label = "loyalty.field.points"
+
+[[components.columns]]
+field = "amount_kurus"
+label = "loyalty.field.amount"
+format = "kurus"
+
+[[components.columns]]
+field = "at"
+label = "loyalty.field.at"
+format = "datetime"

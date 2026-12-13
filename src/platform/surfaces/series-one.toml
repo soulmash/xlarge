@@ -1,0 +1,110 @@
+# One number series (spec 133): its prefix and padding changed at the version
+# read, its count raised and never lowered. A series whose shape is the law's
+# keeps its prefix and padding, and only its count is raised.
+surface = "series.one"
+title = "series.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "series.one"
+key = "series"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "series.title.one"
+heading = "/series/nextNumber"
+
+[[components]]
+id = "change"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "series.action.change"
+submit = "series.update"
+submit_label = "series.action.change"
+version = "/series/version"
+unless = "/series/fixed"
+after = "screen:series.one"
+
+[[components]]
+id = "change_prefix"
+type = "Field"
+parent = "change"
+field = "prefix"
+label = "series.field.prefix"
+input = "text"
+default = "/series/prefix"
+example = "series.example.prefix"
+
+[[components]]
+id = "change_padding"
+type = "Field"
+parent = "change"
+field = "padding"
+label = "series.field.padding"
+input = "number"
+default = "/series/padding"
+example = "series.example.padding"
+checks = ["required"]
+
+[[components]]
+id = "change_next"
+type = "Field"
+parent = "change"
+field = "nextCount"
+label = "series.field.next_count"
+input = "number"
+default = "/series/nextCount"
+example = "series.example.next_count"
+checks = ["required"]
+
+[[components]]
+id = "raise"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "series.action.raise"
+submit = "series.update"
+submit_label = "series.action.raise"
+version = "/series/version"
+when = "/series/fixed"
+after = "screen:series.one"
+
+[[components]]
+id = "raise_next"
+type = "Field"
+parent = "raise"
+field = "nextCount"
+label = "series.field.next_count"
+input = "number"
+default = "/series/nextCount"
+example = "series.example.next_count"
+checks = ["required"]
+
+[[components]]
+id = "fixed"
+type = "Text"
+parent = "root"
+code = "series.text.fixed"
+when = "/series/fixed"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/series"
+rows = [
+  { field = "name", label = "series.field.name", enum_prefix = "" },
+  { field = "moduleName", label = "series.field.module", enum_prefix = "" },
+  { field = "nextNumber", label = "series.field.next_number" },
+  { field = "nextCount", label = "series.field.next_count", format = "number" },
+  { field = "prefix", label = "series.field.prefix" },
+  { field = "padding", label = "series.field.padding", format = "number" },
+  { field = "reset", label = "series.field.reset", enum_prefix = "series.reset." },
+  { field = "showPeriod", label = "series.field.show_period", format = "flag" },
+  { field = "fixed", label = "series.field.fixed", format = "flag" },
+]

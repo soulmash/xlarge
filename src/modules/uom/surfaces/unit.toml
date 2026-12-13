@@ -1,0 +1,77 @@
+# One unit of measure (spec 009), opened from the list: what it is called and
+# the symbol a result prints beside a value, each corrected by clicking it;
+# what it measures and its factor to the base unit are what every stored
+# quantity was converted by, and are only read.
+
+surface = "uom.unit"
+title = "uom.title.unit"
+profile = "full"
+about = "id"
+
+[query]
+action = "uom.get"
+key = "unit"
+
+[[reads]]
+action = "audit.history"
+key = "history"
+about = "id"
+with = { kind = "uom" }
+page_size = 20
+
+[[components]]
+id = "root"
+type = "Card"
+title = "uom.title.unit"
+heading = "/unit/code"
+subtitle = "/unit/name"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/unit"
+update = "uom.update"
+rows = [
+  { field = "code", label = "uom.field.code" },
+  { field = "name", label = "uom.field.name", edit = { input = "text", checks = ["required"], example = "uom.example.name" } },
+  { field = "symbol", label = "uom.field.symbol", edit = { input = "text", example = "°C" } },
+  { field = "category", label = "uom.field.category", enum_prefix = "uom.category." },
+  { field = "factor", label = "uom.field.factor", format = "decimal" },
+]
+
+# Its history: who did what to it and when, and which of its fields changed
+# (spec 008).
+[[components]]
+id = "history_card"
+type = "Card"
+parent = "root"
+title = "audit.title.history"
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "history_card"
+rows = "/history"
+
+[[components.columns]]
+field = "at"
+label = "audit.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "actor"
+label = "audit.field.actor"
+enum_prefix = ""
+
+[[components.columns]]
+field = "what"
+label = "audit.field.what"
+enum_prefix = ""
+
+[[components.columns]]
+field = "changed"
+label = "audit.field.changed"
+format = "list"
+enum_prefix = ""
+grow = true

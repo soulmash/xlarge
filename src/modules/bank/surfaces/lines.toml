@@ -1,0 +1,256 @@
+# Statement lines (spec 028): what the bank says happened, the open ones
+# unless asked. A line is added here, or a statement is loaded through the
+# same form as a spreadsheet; open incoming lines are matched to the invoices
+# they pay, one by one on their own screen or in bulk above a score.
+
+surface = "bank.lines"
+title = "bank.title.lines"
+profile = "full"
+
+[query]
+action = "bank.lines"
+key = "lines"
+page_size = 50
+
+[[reads]]
+action = "bank.summary"
+key = "summary"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "bank.title.lines"
+
+[[components]]
+id = "open"
+type = "Metric"
+parent = "root"
+value = "/summary/open"
+label = "bank.metric.open"
+format = "number"
+icon = "inbox"
+accent = "blue"
+
+[[components]]
+id = "matched"
+type = "Metric"
+parent = "root"
+value = "/summary/matched"
+label = "bank.metric.matched"
+format = "number"
+icon = "check-circle"
+accent = "teal"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "bank.action.add_line"
+submit = "bank.add_line"
+submit_label = "bank.action.add_line"
+# Offered for a file: a statement the bank gives loads through this form,
+# each row through its action (src/platform/src/import.rs); the same file
+# twice is refused by its digest, and nothing loads where uploads are off.
+import = true
+after = "screen:bank.lines"
+
+[[components]]
+id = "account"
+type = "Field"
+parent = "add"
+field = "account"
+label = "bank.field.account"
+input = "record"
+from = "bank.accounts"
+show = "name"
+# The IBAN, not the id: a statement file names its account the way the bank
+# does, and a row by hand is saved the same way.
+value = "iban"
+checks = ["required"]
+
+[[components]]
+id = "bank_id"
+type = "Field"
+parent = "add"
+field = "bankId"
+label = "bank.field.bank_id"
+input = "text"
+example = "bank.example.bank_id"
+
+[[components]]
+id = "day"
+type = "Field"
+parent = "add"
+field = "day"
+label = "bank.field.day"
+input = "date"
+example = "bank.example.day"
+checks = ["required"]
+
+[[components]]
+id = "amount"
+type = "Field"
+parent = "add"
+field = "amount"
+label = "bank.field.amount"
+input = "decimal"
+example = "1200"
+checks = ["required"]
+
+[[components]]
+id = "direction"
+type = "Field"
+parent = "add"
+field = "direction"
+label = "bank.field.direction"
+input = "choice"
+options = ["in", "out"]
+option_prefix = "bank.direction."
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "add"
+field = "description"
+label = "bank.field.description"
+input = "text"
+example = "bank.example.description"
+
+[[components]]
+id = "counterparty"
+type = "Field"
+parent = "add"
+field = "counterparty"
+label = "bank.field.counterparty"
+input = "text"
+example = "bank.example.counterparty"
+
+[[components]]
+id = "balance"
+type = "Field"
+parent = "add"
+field = "balance"
+label = "bank.field.balance"
+input = "decimal"
+example = "15400"
+
+[[components]]
+id = "load"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "upload"
+title = "bank.action.import_statement"
+submit = "bank.import_statement"
+submit_label = "bank.action.import_statement"
+after = "screen:bank.lines"
+
+[[components]]
+id = "load_account"
+type = "Field"
+parent = "load"
+field = "account"
+label = "bank.field.account"
+input = "record"
+from = "bank.accounts"
+show = "name"
+value = "iban"
+checks = ["required"]
+
+[[components]]
+id = "format"
+type = "Field"
+parent = "load"
+field = "format"
+label = "bank.field.format"
+input = "choice"
+options = ["csv", "camt.053", "mt940"]
+option_prefix = "bank.format."
+checks = ["required"]
+
+[[components]]
+id = "text"
+type = "Field"
+parent = "load"
+field = "text"
+label = "bank.field.statement"
+input = "note"
+checks = ["required"]
+
+[[components]]
+id = "bulk"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "bank.action.match_all"
+submit = "bank.match_all"
+submit_label = "bank.action.match_all"
+after = "screen:bank.lines"
+
+[[components]]
+id = "min_score"
+type = "Field"
+parent = "bulk"
+field = "minScore"
+label = "bank.field.min_score"
+input = "number"
+example = "90"
+checks = ["required"]
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "bank.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "bank.field.state"
+input = "choice"
+options = ["open", "matched", "ignored", "all"]
+option_prefix = "bank.line_state."
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/lines"
+search = true
+row_action = "screen:bank.line"
+
+[[components.columns]]
+field = "day"
+label = "bank.field.day"
+format = "date"
+
+[[components.columns]]
+field = "accountName"
+label = "bank.field.account"
+
+[[components.columns]]
+field = "direction"
+label = "bank.field.direction"
+enum_prefix = "bank.direction."
+
+[[components.columns]]
+field = "amount"
+label = "bank.field.amount"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "counterparty"
+label = "bank.field.counterparty"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "bank.field.state"
+enum_prefix = "bank.line_state."

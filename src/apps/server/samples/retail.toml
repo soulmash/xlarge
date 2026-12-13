@@ -1,0 +1,26 @@
+# A demo sandbox's sample data for a shop: products with their barcodes, a supplier and a customer (spec 132): each step one of the
+# product's own actions, called as the visitor, the words in Turkish, English and
+# German. A step of a module the workspace has not got is left out.
+
+# turkish-on-purpose: sample data a visitor reads in Turkish, beside its English and its German.
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Mavi Toptan", en = "Blue Wholesale", de = "Blau Großhandel" }, kind = "supplier" }
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Ayşe Kaya", en = "Ayse Kaya", de = "Ayşe Kaya" }, kind = "customer" }
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Ahmet Yılmaz", en = "Ahmet Yılmaz", de = "Ahmet Yılmaz" }, kind = "customer" }
+[[step]]
+action = "products.create"
+context = { sku = "TSHIRT-M", name = { tr = "Tişört, M beden", en = "T-shirt, size M", de = "T-Shirt, Größe M" }, unit = "PCS", barcode = "8690123456789" }
+[[step]]
+action = "products.create"
+context = { sku = "TSHIRT-L", name = { tr = "Tişört, L beden", en = "T-shirt, size L", de = "T-Shirt, Größe L" }, unit = "PCS", barcode = "8690123456796" }
+[[step]]
+action = "products.create"
+context = { sku = "CANTA", name = { tr = "Bez çanta", en = "Tote bag", de = "Stofftasche" }, unit = "PCS", barcode = "8690123456802" }
+[[step]]
+action = "products.create"
+context = { sku = "SAPKA", name = { tr = "Şapka", en = "Cap", de = "Kappe" }, unit = "PCS", barcode = "8690123456819" }

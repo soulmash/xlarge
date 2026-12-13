@@ -1,0 +1,94 @@
+# The dealers (spec 086): a partner made a dealer here, a row opens it.
+
+surface = "dealers.dealers"
+title = "dealers.title.dealers"
+profile = "full"
+
+[query]
+action = "dealers.dealers"
+key = "dealers"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "dealers.title.dealers"
+
+[[components]]
+id = "mark"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "dealers.action.mark"
+submit = "dealers.mark"
+submit_label = "dealers.action.mark"
+after = "screen:dealers.dealers"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "mark"
+field = "partner"
+label = "dealers.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "tier"
+type = "Field"
+parent = "mark"
+field = "tier"
+label = "dealers.field.tier"
+input = "choice"
+options = ["standard", "silver", "gold", "platinum"]
+option_prefix = "dealers.tier."
+default = "standard"
+
+[[components]]
+id = "territory"
+type = "Field"
+parent = "mark"
+field = "territory"
+label = "dealers.field.territory"
+input = "text"
+example = "dealers.example.territory"
+
+[[components]]
+id = "limit"
+type = "Field"
+parent = "mark"
+field = "creditLimit"
+label = "dealers.field.credit_limit"
+input = "decimal"
+example = "50000"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/dealers"
+search = true
+row_action = "screen:dealers.dealer"
+
+[[components.columns]]
+field = "name"
+label = "dealers.field.name"
+grow = true
+
+[[components.columns]]
+field = "tier"
+label = "dealers.field.tier"
+enum_prefix = "dealers.tier."
+
+[[components.columns]]
+field = "territory"
+label = "dealers.field.territory"
+
+[[components.columns]]
+field = "credit_limit"
+label = "dealers.field.credit_limit"
+format = "decimal"

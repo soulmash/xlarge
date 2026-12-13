@@ -1,0 +1,114 @@
+# A warehouse's routes (spec 178): the hops a receipt and a delivery take,
+# and how one product is supplied when the shelf is not the answer.
+
+surface = "stock.routes"
+title = "stock.title.routes"
+profile = "full"
+
+[query]
+action = "stock.routes"
+key = "rules"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.routes"
+
+[[components]]
+id = "flow"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "stock.action.set_flow"
+submit = "stock.set_warehouse_flow"
+submit_label = "stock.action.set_flow"
+after = "screen:stock.routes"
+
+[[components]]
+id = "warehouse"
+type = "Field"
+parent = "flow"
+field = "code"
+label = "stock.field.warehouse"
+input = "text"
+default = "ANA"
+example = "ANA"
+checks = ["required"]
+
+[[components]]
+id = "receipt_steps"
+type = "Field"
+parent = "flow"
+field = "receiptSteps"
+label = "stock.field.receipt_steps"
+input = "number"
+default = "1"
+example = "1"
+
+[[components]]
+id = "delivery_steps"
+type = "Field"
+parent = "flow"
+field = "deliverySteps"
+label = "stock.field.delivery_steps"
+input = "number"
+default = "1"
+example = "1"
+
+[[components]]
+id = "supply"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "package"
+title = "stock.action.set_supply"
+submit = "stock.set_supply"
+submit_label = "stock.action.set_supply"
+after = "screen:stock.routes"
+
+[[components]]
+id = "sku"
+type = "Field"
+parent = "supply"
+field = "sku"
+label = "stock.field.sku"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "how"
+type = "Field"
+parent = "supply"
+field = "supply"
+label = "stock.field.supply"
+input = "choice"
+options = ["stock", "purchase", "manufacture"]
+option_prefix = "stock.supply."
+default = "purchase"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rules"
+
+[[components.columns]]
+field = "route"
+label = "stock.field.route"
+
+[[components.columns]]
+field = "operation"
+label = "stock.field.operation"
+grow = true
+
+[[components.columns]]
+field = "source"
+label = "stock.field.source"
+
+[[components.columns]]
+field = "destination"
+label = "stock.field.destination"

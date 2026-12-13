@@ -1,0 +1,361 @@
+# One bill (spec 092): its card corrected in place; its components and its
+# operations side by side, each added and taken off; an order made by it.
+
+surface = "manufacturing.bill"
+title = "manufacturing.title.bill"
+profile = "full"
+about = "id"
+
+[query]
+action = "manufacturing.bill"
+key = "bill"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.bill"
+heading = "/bill/name"
+subtitle = "/bill/productName"
+
+[[components]]
+id = "make"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "manufacturing.action.make"
+submit = "manufacturing.make"
+submit_label = "manufacturing.action.make"
+
+[[components]]
+id = "make_qty"
+type = "Field"
+parent = "make"
+field = "qty"
+label = "manufacturing.field.qty"
+input = "decimal"
+example = "20"
+checks = ["required"]
+
+[[components]]
+id = "make_day"
+type = "Field"
+parent = "make"
+field = "plannedOn"
+label = "manufacturing.field.planned_on"
+input = "date"
+example = "2026-10-20"
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/bill"
+update = "manufacturing.update_bill"
+rows = [
+  { field = "name", label = "manufacturing.field.name", edit = { input = "text", checks = ["required"] } },
+  { field = "sku", label = "manufacturing.field.product" },
+  { field = "yields", label = "manufacturing.field.yields", format = "decimal", edit = { input = "decimal", example = "10" } },
+  { field = "active", label = "manufacturing.field.active", format = "flag", edit = { input = "flag" } },
+]
+
+[[components]]
+id = "add_part"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "package"
+title = "manufacturing.action.add_part"
+submit = "manufacturing.add_part"
+submit_label = "manufacturing.action.add_part"
+version = "/bill/version"
+after = "screen:manufacturing.bill"
+
+[[components]]
+id = "part_product"
+type = "Field"
+parent = "add_part"
+field = "product"
+label = "manufacturing.field.component"
+input = "text"
+example = "manufacturing.example.component"
+checks = ["required"]
+
+[[components]]
+id = "part_qty"
+type = "Field"
+parent = "add_part"
+field = "qty"
+label = "manufacturing.field.qty_a_run"
+input = "decimal"
+example = "2"
+checks = ["required"]
+
+[[components]]
+id = "part_scrap"
+type = "Field"
+parent = "add_part"
+field = "scrapPct"
+label = "manufacturing.field.scrap_pct"
+input = "decimal"
+example = "10"
+
+[[components]]
+id = "add_step"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "manufacturing.action.add_step"
+submit = "manufacturing.add_step"
+submit_label = "manufacturing.action.add_step"
+version = "/bill/version"
+after = "screen:manufacturing.bill"
+
+[[components]]
+id = "step_name"
+type = "Field"
+parent = "add_step"
+field = "name"
+label = "manufacturing.field.step"
+input = "text"
+example = "manufacturing.example.step"
+checks = ["required"]
+
+[[components]]
+id = "step_centre"
+type = "Field"
+parent = "add_step"
+field = "centre"
+label = "manufacturing.field.centre"
+input = "record"
+from = "manufacturing.centres"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "step_minutes"
+type = "Field"
+parent = "add_step"
+field = "minutes"
+label = "manufacturing.field.minutes_a_run"
+input = "decimal"
+example = "30"
+checks = ["required"]
+
+[[components]]
+id = "step_instruction"
+type = "Field"
+parent = "add_step"
+field = "instruction"
+label = "manufacturing.field.instruction_file"
+input = "file"
+accept = "application/pdf,image/*"
+retention = "ordinary"
+
+[[components]]
+id = "remove_part"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "trash"
+title = "manufacturing.action.remove_part"
+submit = "manufacturing.remove_part"
+submit_label = "manufacturing.action.remove_part"
+version = "/bill/version"
+after = "screen:manufacturing.bill"
+
+[[components]]
+id = "part_position"
+type = "Field"
+parent = "remove_part"
+field = "position"
+label = "manufacturing.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "remove_step"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "trash"
+title = "manufacturing.action.remove_step"
+submit = "manufacturing.remove_step"
+submit_label = "manufacturing.action.remove_step"
+version = "/bill/version"
+after = "screen:manufacturing.bill"
+
+[[components]]
+id = "step_position"
+type = "Field"
+parent = "remove_step"
+field = "position"
+label = "manufacturing.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "sides"
+type = "Columns"
+parent = "root"
+widths = [1, 1]
+
+[[components]]
+id = "parts_card"
+type = "Card"
+parent = "sides"
+title = "manufacturing.title.parts"
+
+[[components]]
+id = "parts"
+type = "Table"
+parent = "parts_card"
+rows = "/bill/items"
+
+[[components.columns]]
+field = "position"
+label = "manufacturing.field.position"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.component"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "manufacturing.field.qty_a_run"
+format = "decimal"
+
+[[components.columns]]
+field = "scrapPct"
+label = "manufacturing.field.scrap_pct"
+format = "decimal"
+
+[[components]]
+id = "steps_card"
+type = "Card"
+parent = "sides"
+title = "manufacturing.title.steps"
+
+[[components]]
+id = "steps"
+type = "Table"
+parent = "steps_card"
+rows = "/bill/numberedSteps"
+
+[[components.columns]]
+field = "position"
+label = "manufacturing.field.position"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.step"
+grow = true
+
+[[components.columns]]
+field = "centre"
+label = "manufacturing.field.centre"
+
+[[components.columns]]
+field = "minutes"
+label = "manufacturing.field.minutes_a_run"
+format = "decimal"
+
+[[components]]
+id = "byproducts_card"
+type = "Card"
+parent = "root"
+title = "manufacturing.title.byproducts"
+
+[[components]]
+id = "add_byproduct"
+type = "Form"
+parent = "byproducts_card"
+dialog = true
+icon = "package"
+title = "manufacturing.action.add_byproduct"
+submit = "manufacturing.add_byproduct"
+submit_label = "manufacturing.action.add_byproduct"
+version = "/bill/version"
+after = "screen:manufacturing.bill"
+
+[[components]]
+id = "byproduct_product"
+type = "Field"
+parent = "add_byproduct"
+field = "product"
+label = "manufacturing.field.byproduct"
+input = "text"
+example = "manufacturing.example.component"
+checks = ["required"]
+
+[[components]]
+id = "byproduct_qty"
+type = "Field"
+parent = "add_byproduct"
+field = "qty"
+label = "manufacturing.field.byproduct_qty"
+input = "decimal"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "byproduct_share"
+type = "Field"
+parent = "add_byproduct"
+field = "share"
+label = "manufacturing.field.cost_share"
+input = "decimal"
+example = "25"
+checks = ["required"]
+
+[[components]]
+id = "remove_byproduct"
+type = "Form"
+parent = "byproducts_card"
+dialog = true
+icon = "trash"
+title = "manufacturing.action.remove_byproduct"
+submit = "manufacturing.remove_byproduct"
+submit_label = "manufacturing.action.remove_byproduct"
+version = "/bill/version"
+after = "screen:manufacturing.bill"
+
+[[components]]
+id = "byproduct_position"
+type = "Field"
+parent = "remove_byproduct"
+field = "position"
+label = "manufacturing.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "byproducts"
+type = "Table"
+parent = "byproducts_card"
+rows = "/bill/numberedByproducts"
+
+[[components.columns]]
+field = "position"
+label = "manufacturing.field.position"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.byproduct"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "manufacturing.field.byproduct_qty"
+format = "decimal"
+
+[[components.columns]]
+field = "share"
+label = "manufacturing.field.cost_share"
+format = "decimal"

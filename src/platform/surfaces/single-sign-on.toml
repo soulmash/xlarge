@@ -1,0 +1,126 @@
+# Single sign-on (spec 074): the owner's. The provider's address, the client
+# id and secret it gave, the name on the button and the e-mail domains it may
+# sign in; the return address to give the provider; and what its published
+# configuration said, read once when it was connected. The secret is never
+# shown again, only that one is kept. Changed by filling the form again: an
+# empty secret keeps the one kept, for the same provider and client.
+
+surface = "identity.single-sign-on"
+title = "identity.title.single_sign_on"
+profile = "full"
+
+[query]
+action = "identity.single_sign_on"
+key = "shown"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "identity.title.single_sign_on"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "identity.text.single_sign_on"
+
+[[components]]
+id = "not_offered"
+type = "Text"
+parent = "root"
+code = "identity.text.single_sign_on_not_offered"
+unless = "/shown/canKeepASecret"
+
+[[components]]
+id = "disconnect"
+type = "Button"
+parent = "root"
+label = "identity.action.disconnect_single_sign_on"
+action = "identity.disconnect_single_sign_on"
+after = "screen:identity.single-sign-on"
+icon = "trash"
+when = "/shown/provider"
+
+[[components]]
+id = "where"
+type = "Detail"
+parent = "root"
+record = "/shown"
+rows = [
+  { field = "returnAddress", label = "identity.field.sso_return_address" },
+  { field = "secretSet", label = "identity.field.sso_secret_set", format = "flag" },
+]
+
+[[components]]
+id = "provider"
+type = "Detail"
+parent = "root"
+record = "/shown/provider"
+when = "/shown/provider"
+rows = [
+  { field = "name", label = "identity.field.sso_name" },
+  { field = "issuer", label = "identity.field.sso_issuer" },
+  { field = "clientId", label = "identity.field.sso_client_id" },
+  { field = "domains", label = "identity.field.sso_domains" },
+  { field = "authorizationEndpoint", label = "identity.field.sso_authorization_endpoint" },
+  { field = "tokenEndpoint", label = "identity.field.sso_token_endpoint" },
+  { field = "jwksUri", label = "identity.field.sso_jwks_uri" },
+  { field = "connectedAt", label = "identity.field.sso_connected_at", format = "datetime" },
+]
+
+[[components]]
+id = "connect"
+type = "Form"
+parent = "root"
+submit = "identity.connect_single_sign_on"
+submit_label = "identity.action.connect_single_sign_on"
+version = "/shown/provider/version"
+after = "screen:identity.single-sign-on"
+when = "/shown/canKeepASecret"
+
+[[components]]
+id = "issuer"
+type = "Field"
+parent = "connect"
+field = "issuer"
+label = "identity.field.sso_issuer"
+input = "text"
+example = "identity.example.sso_issuer"
+checks = ["required"]
+
+[[components]]
+id = "client_id"
+type = "Field"
+parent = "connect"
+field = "clientId"
+label = "identity.field.sso_client_id"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "client_secret"
+type = "Field"
+parent = "connect"
+field = "clientSecret"
+label = "identity.field.sso_client_secret"
+input = "password"
+example = "identity.example.sso_client_secret"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "connect"
+field = "name"
+label = "identity.field.sso_name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "domains"
+type = "Field"
+parent = "connect"
+field = "domains"
+label = "identity.field.sso_domains"
+input = "text"
+example = "identity.example.sso_domains"
+checks = ["required"]

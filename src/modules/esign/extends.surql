@@ -1,0 +1,3 @@
+-- What this module adds to another module's tables.
+--
+-- Empty. A signature names a document; it is not written onto it (spec 098).

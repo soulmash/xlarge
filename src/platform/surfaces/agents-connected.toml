@@ -1,0 +1,42 @@
+# One program a person let act for them (spec 036): which, sent back where,
+# under which set of their rights, since when, and ending it. Ending stops it
+# at its next call.
+
+surface = "agents.connected"
+title = "agents.title.connected"
+profile = "full"
+about = "id"
+
+[query]
+action = "agents.connected"
+key = "connector"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "agents.title.connected"
+heading = "/connector/name"
+
+[[components]]
+id = "end"
+type = "Button"
+parent = "root"
+label = "agents.action.disconnect"
+action = "agents.disconnect"
+unless = "/connector/disconnectedAt"
+after = "screen:agents.connectors"
+icon = "ban"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/connector"
+rows = [
+  { field = "name", label = "agents.field.client" },
+  { field = "redirectHost", label = "agents.field.redirect_host" },
+  { field = "rights", label = "agents.field.lent_rights", enum_prefix = "agents.rights." },
+  { field = "connectedAt", label = "agents.field.connected_at", format = "datetime" },
+  { field = "usedAt", label = "agents.field.used_at", format = "datetime" },
+  { field = "disconnectedAt", label = "agents.field.disconnected_at", format = "datetime" },
+]

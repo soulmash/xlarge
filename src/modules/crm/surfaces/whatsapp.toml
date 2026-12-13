@@ -1,0 +1,131 @@
+# WhatsApp on the lead and the deal (spec 175), the owner's switch and the
+# sealed secrets. Cost and opt-in text belong to the last task. The tokens
+# and the App Secret are never shown again, only that one is kept.
+
+surface = "crm.whatsapp"
+title = "crm.title.whatsapp"
+profile = "full"
+
+[query]
+action = "crm.whatsapp"
+key = "shown"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.whatsapp"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "crm.text.whatsapp"
+
+[[components]]
+id = "cost"
+type = "Text"
+parent = "root"
+code = "crm.text.whatsapp_cost"
+
+[[components]]
+id = "rates"
+type = "Detail"
+parent = "root"
+record = "/shown"
+rows = [
+  { field = "ratesUrl", label = "crm.field.whatsapp_rates", format = "link" },
+]
+
+[[components]]
+id = "opt_in"
+type = "Text"
+parent = "root"
+code = "crm.text.whatsapp_opt_in"
+
+[[components]]
+id = "not_offered"
+type = "Text"
+parent = "root"
+code = "crm.text.whatsapp_no_key"
+unless = "/shown/canKeepASecret"
+
+[[components]]
+id = "where"
+type = "Detail"
+parent = "root"
+record = "/shown"
+when = "/shown/canKeepASecret"
+rows = [
+  { field = "open", label = "crm.field.open", format = "flag" },
+  { field = "publicUrl", label = "crm.field.public_url" },
+  { field = "phoneNumberId", label = "crm.field.phone_number_id" },
+  { field = "tokenSet", label = "crm.field.token_set", format = "flag" },
+  { field = "appSecretSet", label = "crm.field.app_secret_set", format = "flag" },
+  { field = "verifyTokenSet", label = "crm.field.verify_token_set", format = "flag" },
+]
+
+[[components]]
+id = "set"
+type = "Form"
+parent = "root"
+submit = "crm.set_whatsapp"
+submit_label = "crm.action.set_whatsapp"
+version = "/shown/version"
+after = "screen:crm.whatsapp"
+when = "/shown/canKeepASecret"
+
+[[components]]
+id = "open"
+type = "Field"
+parent = "set"
+field = "open"
+label = "crm.field.open"
+input = "flag"
+default = "/shown/open"
+
+[[components]]
+id = "public_url"
+type = "Field"
+parent = "set"
+field = "publicUrl"
+label = "crm.field.public_url"
+input = "text"
+example = "crm.example.public_url"
+default = "/shown/publicUrl"
+
+[[components]]
+id = "phone_number_id"
+type = "Field"
+parent = "set"
+field = "phoneNumberId"
+label = "crm.field.phone_number_id"
+input = "text"
+example = "crm.example.phone_number_id"
+default = "/shown/phoneNumberId"
+
+[[components]]
+id = "access_token"
+type = "Field"
+parent = "set"
+field = "accessToken"
+label = "crm.field.access_token"
+input = "password"
+example = "crm.example.keep_secret"
+
+[[components]]
+id = "app_secret"
+type = "Field"
+parent = "set"
+field = "appSecret"
+label = "crm.field.app_secret"
+input = "password"
+example = "crm.example.keep_secret"
+
+[[components]]
+id = "verify_token"
+type = "Field"
+parent = "set"
+field = "verifyToken"
+label = "crm.field.verify_token"
+input = "password"
+example = "crm.example.keep_secret"

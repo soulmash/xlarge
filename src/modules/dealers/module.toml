@@ -1,0 +1,98 @@
+key = "dealers"
+name = "Dealers"
+group = "commercial"
+edition = "community"
+schema_version = 3
+# A card is a partner's; the catalog opens products at a VAT rate in the
+# workspace's currency; an order through the door becomes a sales order.
+depends_on = ["partners", "products", "tax", "currency", "sales"]
+# Modules reached only where the workspace has them (spec 081); see
+# docs/module-contract.md, rule 10. What a dealer owes on its open invoices.
+uses = ["invoice"]
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+  "dealers.dealers", "dealers.dealer", "dealers.partner_card", "dealers.directory",
+  "dealers.reseller", "dealers.orders",
+  "dealers.mark", "dealers.update", "dealers.archive", "dealers.restore",
+  "dealers.catalog", "dealers.price", "dealers.open_product", "dealers.update_price", "dealers.close_product",
+  "dealers.reopen_product", "dealers.tiers", "dealers.set_tier", "dealers.brand",
+  "dealers.set_brand", "dealers.invite", "dealers.revoke", "dealers.claim",
+  "dealers.place_order", "dealers.order_made", "dealers.order_failed",
+  "dealers.assign", "dealers.lead", "dealers.lead_offers", "dealers.lead_answer",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["dealers.dealers", "dealers.dealer", "dealers.catalog", "dealers.price", "dealers.partner_card"]
+slots = ["dealers.partner_card"]  # its card on a partner's screen
+seeds = []
+i18n = ["en", "tr", "de"]
+# Reading is everybody's who reads; cards, the catalog and invitations are the
+# operators' and above; the tiers' discounts are the owner's and a manager's.
+permissions = ["dealers.read", "dealers.write", "dealers.admin", "dealers.portal"]
+
+[[extends.nav]]
+surface = "dealers.dealers"
+label = "dealers.nav.dealers"
+group = "commercial"
+icon = "network"
+order = 25
+
+[[extends.nav]]
+surface = "dealers.catalog"
+label = "dealers.nav.catalog"
+group = "commercial"
+icon = "package"
+order = 26
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+# The visitor's place on a website lead (spec 030, spec 178). Erased when
+# asked. The reseller ids in `declined` are not a person's place.
+[[personal]]
+table = "dealer_lead"
+fields = ["country", "city", "province"]
+kept_from = "created_at"
+
+[invariants]
+# The previous system's table names this module is the home of.
+legacy_tables = ["dealers", "dealer_links", "dealer_catalog"]
+# Rule numbers enforced here today, each with a test that tries to break it.
+held = [
+  # The card: who made it, its partner fixed and this workspace's, one per
+  # partner, its tier one of four and standard by default, archived and back.
+  182, 183, 185, 189, 190, 191, 192,
+  # The catalog: a closed row is out of the catalog and of new orders, a line
+  # outside the catalog is refused, the price is the server's.
+  355, 363, 369,
+  # The link: an archived dealer's key names nobody, a key names its own link
+  # and dealer, the brand is the workspace's, a revoked key nothing, an active
+  # link no new invitation, a code once, a pending link no key.
+  855, 856, 857, 862, 863, 864, 865,
+]
+quantities = [
+  "dealer.version", "dealer_tier.version", "dealer_price.version", "dealer_brand.version",
+  "dealer_link.version", "dealer_turn.turns",
+  # What a dealer may owe, what a tier takes off, what a product costs a
+  # dealer before its tier, and what an order came to with its lines.
+  "dealer.credit_limit", "dealer_tier.discount", "dealer_price.price", "dealer_order.amount",
+  "dealer_order.ordered.*.qty", "dealer_order.ordered.*.price", "dealer_order.ordered.*.rate",
+  # The offer's version, moved by one on each change.
+  "dealer_lead.version",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+20 = "The platform's reversal holds here too: the takeout is a backup of the workspace's own database, so its dealer links travel with it, and what they keep of a key or a code is its SHA-256, never the secret, so a copy of the table opens nothing."
+40 = "about rows of a legacy-guarded table returned without a tenant context. Here a workspace is a database, so there is no shared table to guard and no context to forget: the seam is measured by tenant_boundary.rs on every run."
+187 = "about one organisation's dealers seen from another through shared tables. Here a workspace is a database, so there is no other workspace's row to see; the seam is measured by tenant_boundary.rs."
+361 = "about one organisation's catalog seen by another's dealer. Here a workspace is a database and a key is looked up in the workspace its address names, so there is no other catalog to see; the seam is measured by tenant_boundary.rs."

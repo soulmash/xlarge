@@ -1,0 +1,280 @@
+# One job (spec 110): its card, changed in place; begun, asked to be closed
+# with what was done, approved by another or sent back with a reason,
+# cancelled; given to one more person or taken off one; and the quality
+# records that name it.
+
+surface = "work_orders.order"
+title = "work_orders.title.order"
+profile = "full"
+about = "id"
+
+[query]
+action = "work_orders.get"
+key = "job"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "work_orders.title.order"
+heading = "/job/code"
+subtitle = "/job/title"
+state = "/job/standing"
+enum_prefix = "work_orders.state."
+tones = { overdue = "danger", open = "info", in_progress = "warning", waiting = "warning", closed = "success", cancelled = "neutral" }
+
+[[components]]
+id = "start"
+type = "Button"
+parent = "root"
+label = "work_orders.action.start"
+action = "work_orders.start"
+variant = "primary"
+version = "/job/version"
+when = "/job/open"
+after = "screen:work_orders.order"
+icon = "check"
+
+[[components]]
+id = "approve"
+type = "Button"
+parent = "root"
+label = "work_orders.action.approve"
+action = "work_orders.approve"
+variant = "primary"
+version = "/job/version"
+when = "/job/waiting"
+after = "screen:work_orders.order"
+icon = "check-circle"
+
+[[components]]
+id = "ask"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "work_orders.action.ask_close"
+submit = "work_orders.ask_close"
+submit_label = "work_orders.action.ask_close"
+version = "/job/version"
+when = "/job/inProgress"
+after = "screen:work_orders.order"
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "ask"
+field = "askedNote"
+label = "work_orders.field.asked_note"
+input = "note"
+draft = true
+checks = ["required"]
+
+[[components]]
+id = "back"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "history"
+title = "work_orders.action.send_back"
+submit = "work_orders.send_back"
+submit_label = "work_orders.action.send_back"
+version = "/job/version"
+when = "/job/waiting"
+after = "screen:work_orders.order"
+
+[[components]]
+id = "back_reason"
+type = "Field"
+parent = "back"
+field = "reason"
+label = "work_orders.field.reason"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "give"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "users"
+title = "work_orders.action.give"
+submit = "work_orders.give"
+submit_label = "work_orders.action.give"
+version = "/job/version"
+when = "/job/live"
+after = "screen:work_orders.order"
+
+[[components]]
+id = "give_person"
+type = "Field"
+parent = "give"
+field = "person"
+label = "work_orders.field.person"
+input = "record"
+from = "work_orders.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "take_off"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-x"
+title = "work_orders.action.take_off"
+submit = "work_orders.take_off"
+submit_label = "work_orders.action.take_off"
+version = "/job/version"
+when = "/job/live"
+after = "screen:work_orders.order"
+
+[[components]]
+id = "off_person"
+type = "Field"
+parent = "take_off"
+field = "person"
+label = "work_orders.field.person"
+input = "record"
+from = "work_orders.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "cancel"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "ban"
+title = "work_orders.action.cancel"
+submit = "work_orders.cancel"
+submit_label = "work_orders.action.cancel"
+version = "/job/version"
+when = "/job/live"
+after = "screen:work_orders.order"
+
+[[components]]
+id = "cancel_reason"
+type = "Field"
+parent = "cancel"
+field = "reason"
+label = "work_orders.field.reason"
+input = "text"
+checks = ["required"]
+
+# A nonconformity this job answers, where the workspace has quality: written
+# there, on quality's own record, and listed below.
+[[components]]
+id = "link_nonconformity"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "shield-check"
+title = "work_orders.action.link_nonconformity"
+submit = "work_orders.link"
+submit_label = "work_orders.action.link_nonconformity"
+when = "/job/live"
+after = "screen:work_orders.order"
+
+[[components]]
+id = "nonconformity_picked"
+type = "Field"
+parent = "link_nonconformity"
+field = "nonconformity"
+label = "work_orders.named.nonconformity"
+input = "record"
+from = "quality.nonconformities"
+show = "number"
+value = "id"
+checks = ["required"]
+
+# A incident this job answers, where the workspace has quality: written
+# there, on quality's own record, and listed below.
+[[components]]
+id = "link_incident"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "alarm-clock"
+title = "work_orders.action.link_incident"
+submit = "work_orders.link"
+submit_label = "work_orders.action.link_incident"
+when = "/job/live"
+after = "screen:work_orders.order"
+
+[[components]]
+id = "incident_picked"
+type = "Field"
+parent = "link_incident"
+field = "incident"
+label = "work_orders.named.incident"
+input = "record"
+from = "quality.incidents"
+show = "number"
+value = "id"
+checks = ["required"]
+
+# A complaint this job answers, where the workspace has quality: written
+# there, on quality's own record, and listed below.
+[[components]]
+id = "link_complaint"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "message-circle"
+title = "work_orders.action.link_complaint"
+submit = "work_orders.link"
+submit_label = "work_orders.action.link_complaint"
+when = "/job/live"
+after = "screen:work_orders.order"
+
+[[components]]
+id = "complaint_picked"
+type = "Field"
+parent = "link_complaint"
+field = "complaint"
+label = "work_orders.named.complaint"
+input = "record"
+from = "quality.complaints"
+show = "number"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/job"
+update = "work_orders.update"
+rows = [
+  { field = "title", label = "work_orders.field.title", edit = { input = "text" } },
+  { field = "kind", label = "work_orders.field.kind", enum_prefix = "work_orders.kind.", edit = { input = "choice", options = ["general", "test", "calibration", "inspection"], option_prefix = "work_orders.kind." } },
+  { field = "priority", label = "work_orders.field.priority", enum_prefix = "work_orders.priority.", edit = { input = "choice", options = ["low", "normal", "high", "urgent"], option_prefix = "work_orders.priority." } },
+  { field = "due_on", label = "work_orders.field.due_on", format = "date", edit = { input = "date", field = "dueOn", example = "work_orders.example.due_on" } },
+  { field = "who", label = "work_orders.field.people" },
+  { field = "instrument_code", label = "work_orders.field.instrument" },
+  { field = "description", label = "work_orders.field.description", edit = { input = "note" } },
+  { field = "asked_note", label = "work_orders.field.asked_note" },
+  { field = "reason", label = "work_orders.field.reason" },
+]
+
+[[components]]
+id = "named"
+type = "Table"
+parent = "root"
+rows = "/job/items"
+
+[[components.columns]]
+field = "code"
+label = "work_orders.field.code"
+
+[[components.columns]]
+field = "title"
+label = "work_orders.field.named"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "work_orders.field.named_kind"
+enum_prefix = "work_orders.named."

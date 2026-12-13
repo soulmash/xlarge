@@ -1,0 +1,37 @@
+# A batch's or serial's repairs on its screen (spec 094).
+
+surface = "repair.of_lot"
+title = "repair.title.of_lot"
+fills = "stock.lot#repairs"
+
+[[reads]]
+action = "repair.of_lot"
+key = "repairs"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "repair.title.of_lot"
+when = "/repairs/any"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/repairs/items"
+row_action = "screen:repair.order"
+
+[[components.columns]]
+field = "code"
+label = "repair.field.code"
+
+[[components.columns]]
+field = "description"
+label = "repair.field.description"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "repair.field.state"
+enum_prefix = "repair.state."

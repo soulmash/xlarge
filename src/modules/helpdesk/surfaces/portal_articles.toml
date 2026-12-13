@@ -1,0 +1,46 @@
+# The knowledge base in the portal (spec 121), where the owner shows it: the
+# published articles, searched.
+
+surface = "helpdesk.portal_articles"
+title = "helpdesk.title.articles"
+profile = "full"
+
+[query]
+action = "helpdesk.portal_articles"
+key = "articles"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "helpdesk.title.articles"
+
+[[components]]
+id = "search"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "helpdesk.action.search"
+
+[[components]]
+id = "query"
+type = "Field"
+parent = "search"
+field = "query"
+label = "helpdesk.field.words"
+input = "text"
+example = "helpdesk.example.words"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/articles"
+
+[[components.columns]]
+field = "title"
+label = "helpdesk.field.title"
+
+[[components.columns]]
+field = "body"
+label = "helpdesk.field.article_body"
+grow = true

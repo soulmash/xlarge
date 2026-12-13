@@ -1,0 +1,197 @@
+# Price rules (spec 178, A27). The first rule in this order that matches is
+# the price on a quote, an order and the till.
+
+surface = "sales.price_rules"
+title = "sales.title.price_rules"
+profile = "full"
+
+[query]
+action = "sales.price_rules"
+key = "rules"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "sales.title.price_rules"
+
+[[components]]
+id = "notice"
+type = "Text"
+parent = "root"
+code = "sales.price_rules_hint"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "sales.action.add_price_rule"
+submit = "sales.set_price_rule"
+submit_label = "sales.action.add_price_rule"
+
+[[components]]
+id = "sequence"
+type = "Field"
+parent = "create"
+field = "sequence"
+label = "sales.field.sequence"
+input = "number"
+default = 10
+checks = ["required"]
+example = "10"
+
+[[components]]
+id = "basis"
+type = "Field"
+parent = "create"
+field = "basis"
+label = "sales.field.basis"
+input = "choice"
+options = ["fixed", "list", "cost"]
+option_prefix = "sales.basis."
+default = "fixed"
+checks = ["required"]
+
+[[components]]
+id = "amount"
+type = "Field"
+parent = "create"
+field = "amount"
+label = "sales.field.amount"
+input = "decimal"
+checks = ["required"]
+example = "90"
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "create"
+field = "product"
+label = "sales.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "id"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "create"
+field = "partner"
+label = "sales.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "partner_tag"
+type = "Field"
+parent = "create"
+field = "partner_tag"
+label = "sales.field.partner_tag"
+input = "record"
+from = "partners.tags"
+show = "name"
+value = "id"
+
+[[components]]
+id = "min_qty"
+type = "Field"
+parent = "create"
+field = "min_qty"
+label = "sales.field.min_qty"
+input = "decimal"
+default = "1"
+example = "1"
+
+[[components]]
+id = "valid_from"
+type = "Field"
+parent = "create"
+field = "valid_from"
+label = "sales.field.valid_from"
+input = "date"
+example = "2099-01-01"
+
+[[components]]
+id = "valid_to"
+type = "Field"
+parent = "create"
+field = "valid_to"
+label = "sales.field.valid_to"
+input = "date"
+example = "2099-01-01"
+
+[[components]]
+id = "min_margin"
+type = "Field"
+parent = "create"
+field = "min_margin_kurus"
+label = "sales.field.min_margin"
+input = "number"
+example = "0"
+
+[[components]]
+id = "archived"
+type = "Field"
+parent = "create"
+field = "archived"
+label = "sales.field.archived"
+input = "flag"
+default = false
+
+[[components]]
+id = "rules"
+type = "Table"
+parent = "root"
+rows = "/rules"
+
+[[components.columns]]
+field = "sequence"
+label = "sales.field.sequence"
+
+[[components.columns]]
+field = "basis"
+label = "sales.field.basis"
+enum_prefix = "sales.basis."
+
+[[components.columns]]
+field = "amount"
+label = "sales.field.amount"
+
+[[components.columns]]
+field = "product_sku"
+label = "sales.field.product"
+
+[[components.columns]]
+field = "partner_name"
+label = "sales.field.partner"
+
+[[components.columns]]
+field = "partner_tag_name"
+label = "sales.field.partner_tag"
+
+[[components.columns]]
+field = "min_qty"
+label = "sales.field.min_qty"
+
+[[components.columns]]
+field = "valid_from"
+label = "sales.field.valid_from"
+format = "date"
+
+[[components.columns]]
+field = "valid_to"
+label = "sales.field.valid_to"
+format = "date"
+
+[[components.columns]]
+field = "min_margin_kurus"
+label = "sales.field.min_margin"
+
+[[components.columns]]
+field = "archived"
+label = "sales.field.archived"
+format = "flag"

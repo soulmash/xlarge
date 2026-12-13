@@ -1,0 +1,309 @@
+//! A draft becomes a supplier invoice only when a person confirms it onto an
+//! order (spec 184). With no order, `purchase_invoice` stays empty.
+
+use rust_decimal::Decimal;
+use xlarge_module_edocument::actions;
+use xlarge_module_purchase::model::{At, NewLine, NewOrder, Order, Receiving};
+use xlarge_module_purchase::orders;
+use xlarge_platform::approval::{self, Outcome};
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::tenant;
+
+struct World {
+    handle: Handle,
+    buyer: Ctx,
+    manager: Ctx,
+    supplier: String,
+}
+
+fn d(text: &str) -> Decimal {
+    Decimal::from_str_exact(text).expect("a number")
+}
+
+fn file(number: &str, uuid: &str, day: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+<cbc:CustomizationID>TR1.2</cbc:CustomizationID>
+<cbc:ProfileID>TEMELFATURA</cbc:ProfileID>
+<cbc:ID>{number}</cbc:ID>
+<cbc:UUID>{uuid}</cbc:UUID>
+<cbc:IssueDate>{day}</cbc:IssueDate>
+<cbc:InvoiceTypeCode>SATIS</cbc:InvoiceTypeCode>
+<cac:AccountingSupplierParty><cac:Party>
+<cac:PartyName><cbc:Name>Reagent Co</cbc:Name></cac:PartyName>
+</cac:Party></cac:AccountingSupplierParty>
+<cac:TaxTotal><cbc:TaxAmount currencyID="TRY">200.00</cbc:TaxAmount></cac:TaxTotal>
+<cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="TRY">1000.00</cbc:TaxExclusiveAmount></cac:LegalMonetaryTotal>
+<cac:InvoiceLine>
+<cbc:ID>1</cbc:ID>
+<cbc:InvoicedQuantity unitCode="KGM">10</cbc:InvoicedQuantity>
+<cbc:LineExtensionAmount currencyID="TRY">1000.00</cbc:LineExtensionAmount>
+<cac:Item><cbc:Name>Sulphuric acid</cbc:Name></cac:Item>
+</cac:InvoiceLine>
+</Invoice>"#
+    )
+}
+
+async fn ready() -> Result<World> {
+    let db = Db::in_memory().await?;
+    tenant::create(
+        &db,
+        tenant::NewTenant {
+            key: "acme".into(),
+            name: "Acme".into(),
+            timezone: None,
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await?;
+    for module in ["stock", "purchase"] {
+        xlarge_platform::entitlement::grant(&db, "acme", module, None, None).await?;
+    }
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    identity::migrate(&handle).await?;
+    xlarge_module_partners::migrate(&handle).await?;
+    xlarge_module_uom::migrate(&handle).await?;
+    xlarge_module_uom::actions::seed(&handle).await?;
+    xlarge_module_tax::migrate(&handle).await?;
+    xlarge_module_tax::actions::seed(&handle).await?;
+    xlarge_module_currency::migrate(&handle).await?;
+    xlarge_module_currency::actions::seed(&handle).await?;
+    xlarge_module_products::migrate(&handle).await?;
+    xlarge_module_sales::migrate(&handle).await?;
+    xlarge_module_sales::extend(&handle).await?;
+    xlarge_module_stock::migrate(&handle).await?;
+    xlarge_module_stock::extend(&handle).await?;
+    xlarge_module_stock::actions::seed_locations(&handle).await?;
+    xlarge_module_purchase::migrate(&handle).await?;
+    xlarge_module_purchase::seed(&handle).await?;
+    xlarge_module_invoice::migrate(&handle).await?;
+    xlarge_module_edocument::migrate(&handle).await?;
+    for (email, role) in [
+        ("buyer@example.com", Role::Operator),
+        ("manager@example.com", Role::Manager),
+    ] {
+        identity::create_user(
+            &handle,
+            NewUser {
+                email: email.into(),
+                name: email.into(),
+                role,
+                password: Some("a long enough password".into()),
+            },
+        )
+        .await?;
+    }
+    let supplier = xlarge_module_partners::actions::create(
+        &handle,
+        serde_json::from_value(serde_json::json!({ "name": "Reagent Co", "kind": "supplier" }))
+            .expect("a supplier"),
+    )
+    .await?
+    .id;
+    xlarge_module_products::actions::create(
+        &handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "ACID".into(),
+            name: "Sulphuric acid".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "KG".into(),
+            kind: None,
+        },
+    )
+    .await?;
+    let buyer = acting_as(&db, &handle, "buyer@example.com").await?;
+    let manager = acting_as(&db, &handle, "manager@example.com").await?;
+    Ok(World {
+        handle,
+        buyer,
+        manager,
+        supplier,
+    })
+}
+
+async fn acting_as(db: &Db, handle: &Handle, email: &str) -> Result<Ctx> {
+    let grant = identity::sign_in(handle, email, "a long enough password").await?;
+    Ctx::open(db, &Store::in_memory(), "acme", &grant.token).await
+}
+
+async fn step_of(handle: &Handle, order: &str) -> Result<String> {
+    let steps: Vec<String> = handle
+        .conn()
+        .query(
+            "LET $request = (SELECT VALUE request FROM type::record('purchase_order', $id))[0];
+             SELECT VALUE record::id(id) FROM approval_step
+                 WHERE request = type::record('approval_request', $request) AND decision = NONE
+                 ORDER BY position LIMIT 1;",
+        )
+        .bind(("id", order.to_string()))
+        .await
+        .map_err(AppError::from)?
+        .take(1)
+        .map_err(AppError::from)?;
+    steps
+        .into_iter()
+        .next()
+        .ok_or_else(|| AppError::internal("no step waiting"))
+}
+
+async fn decide(world: &World, order: &str) -> Result<Outcome> {
+    let step = step_of(&world.handle, order).await?;
+    approval::decide(
+        &world.manager,
+        &xlarge_module_purchase::approvals::definitions(),
+        &step,
+        "approved",
+    )
+    .await
+}
+
+async fn an_order(world: &World) -> Result<Order> {
+    let order = orders::create(
+        &world.buyer,
+        NewOrder {
+            partner: world.supplier.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    orders::add_line(
+        &world.buyer,
+        NewLine {
+            id: order.row.id.clone(),
+            product: "ACID".into(),
+            variant: None,
+            qty: d("10"),
+            unit: Some("KG".into()),
+            unit_price: d("100"),
+            discount: None,
+            expected_on: None,
+            vat_code: "KDV20A".into(),
+            description: None,
+        },
+    )
+    .await?;
+    let order = orders::get(&world.handle, &order.row.id).await?;
+    orders::submit(
+        &world.buyer,
+        At {
+            id: order.row.id.clone(),
+            version: order.row.version,
+        },
+    )
+    .await?;
+    decide(world, &order.row.id).await?;
+    let order = orders::get(&world.handle, &order.row.id).await?;
+    orders::receive(
+        &world.buyer,
+        Receiving {
+            id: order.lines[0].id.clone(),
+            qty: d("10"),
+            place: "STOCK".into(),
+            lot: None,
+            produced_on: None,
+            expires_on: None,
+        },
+    )
+    .await?;
+    orders::get(&world.handle, &order.row.id).await
+}
+
+async fn invoices(handle: &Handle) -> Result<Vec<String>> {
+    let mut response = handle
+        .conn()
+        .query("SELECT VALUE record::id(id) FROM purchase_invoice")
+        .await
+        .map_err(AppError::from)?;
+    response.take(0).map_err(AppError::from)
+}
+
+#[tokio::test]
+async fn a_draft_is_not_a_supplier_invoice_until_an_order_is_named() -> Result<()> {
+    let world = ready().await?;
+    let day = world.buyer.today().to_string();
+    let draft = actions::receive(
+        &world.handle,
+        &file("EDO2026000000001", "uuid-order", &day),
+        world.buyer.today().date,
+    )
+    .await?;
+    assert_eq!((draft.net_kurus, draft.vat_kurus), (100_000, 20_000));
+
+    let err = actions::confirm(&world.buyer, &draft.id, draft.version, None)
+        .await
+        .expect_err("no order");
+    assert_eq!(err.code, "edocument.name_the_order");
+    assert!(
+        invoices(&world.handle).await?.is_empty(),
+        "naming no order inserts no supplier invoice"
+    );
+    let still = actions::get(&world.handle, &draft.id).await?;
+    assert!(!still.confirmed);
+
+    let order = an_order(&world).await?;
+    let confirmed =
+        actions::confirm(&world.buyer, &draft.id, still.version, Some(&order.row.id)).await?;
+    assert!(confirmed.confirmed);
+    assert!(confirmed.purchase_invoice.is_some());
+    assert_eq!(confirmed.order_id.as_deref(), Some(order.row.id.as_str()));
+    assert_eq!(invoices(&world.handle).await?.len(), 1);
+
+    let err = actions::confirm(
+        &world.buyer,
+        &draft.id,
+        confirmed.version,
+        Some(&order.row.id),
+    )
+    .await
+    .expect_err("twice");
+    assert_eq!(err.code, "edocument.already_confirmed");
+    assert_eq!(invoices(&world.handle).await?.len(), 1);
+    Ok(())
+}
+
+/// The supplier invoice can commit and the draft update can miss its version.
+/// The invoice is then already entered, and a retry must still record it on
+/// the draft. A second invoice is not created.
+#[tokio::test]
+async fn a_lost_draft_update_still_records_the_supplier_invoice() -> Result<()> {
+    let world = ready().await?;
+    let day = world.buyer.today().to_string();
+    let draft = actions::receive(
+        &world.handle,
+        &file("EDO2026000000002", "uuid-retry", &day),
+        world.buyer.today().date,
+    )
+    .await?;
+    let order = an_order(&world).await?;
+    let confirmed =
+        actions::confirm(&world.buyer, &draft.id, draft.version, Some(&order.row.id)).await?;
+    let invoice = confirmed.purchase_invoice.clone().expect("the invoice");
+    world
+        .handle
+        .conn()
+        .query(
+            "UPDATE type::record('edocument_draft', $id) SET
+                 confirmed = false, purchase_invoice = NONE, version = version + 1",
+        )
+        .bind(("id", draft.id.clone()))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    let open = actions::get(&world.handle, &draft.id).await?;
+    assert!(!open.confirmed);
+    let again =
+        actions::confirm(&world.buyer, &draft.id, open.version, Some(&order.row.id)).await?;
+    assert!(again.confirmed);
+    assert_eq!(again.purchase_invoice.as_deref(), Some(invoice.as_str()));
+    assert_eq!(invoices(&world.handle).await?.len(), 1);
+    Ok(())
+}

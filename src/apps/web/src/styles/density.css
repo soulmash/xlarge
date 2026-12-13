@@ -1,0 +1,45 @@
+/* Comfortable and compact (spec 213, 1A and 1C). The class is set on <html> by
+   src/density.ts, and before the page is drawn by public/theme.js.
+
+   The sizes live once, in src/index.css: --xl-row, --xl-control and the
+   table's text. This file only applies them to the components that draw a row
+   or a control. A phone is always comfortable: every rule starts at 640 px, so
+   nothing a finger presses gets smaller. Unlayered, so it wins over the
+   component layer it adjusts. */
+
+@media (min-width: 640px) {
+  .compact .xl-button {
+    min-height: var(--xl-control);
+    height: var(--xl-control);
+    padding-block: 0;
+  }
+
+  .compact .xl-icon-button {
+    width: var(--xl-control);
+    height: var(--xl-control);
+  }
+
+  .compact input.xl-input:not([type="checkbox"], [type="radio"]),
+  .compact select.xl-input {
+    min-height: var(--xl-control);
+    height: var(--xl-control);
+    padding-block: 0;
+    font-size: 0.8125rem;
+  }
+
+  /* A list's row: one line of 13 px text in 32 px. A row with a second line
+     under its first value grows to hold it. */
+  .compact main table tbody tr {
+    height: var(--xl-row);
+  }
+  .compact main table tbody td {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+    font-size: var(--xl-table-text);
+    line-height: var(--xl-table-leading);
+  }
+  .compact main table thead th {
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
+}

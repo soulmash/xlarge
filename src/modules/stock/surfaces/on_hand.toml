@@ -1,0 +1,138 @@
+# What is on hand (spec 016): per product, how much the internal shelves hold,
+# how much is held for orders, how much is free, and its reorder point, a low
+# one marked; and below, per batch and place, with the batch's last day.
+
+surface = "stock.on_hand"
+title = "stock.title.on_hand"
+profile = "full"
+
+[query]
+action = "stock.on_hand"
+key = "batches"
+page_size = 100
+
+[[reads]]
+action = "stock.levels"
+key = "levels"
+
+[[reads]]
+action = "stock.expiring"
+key = "expiring"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.on_hand"
+
+[[components]]
+id = "levels"
+type = "Table"
+parent = "root"
+rows = "/levels"
+
+[[components.columns]]
+field = "sku"
+label = "stock.field.sku"
+
+[[components.columns]]
+field = "name"
+label = "stock.field.name"
+grow = true
+
+[[components.columns]]
+field = "on_hand"
+label = "stock.field.on_hand"
+format = "decimal"
+
+[[components.columns]]
+field = "held"
+label = "stock.field.reserved"
+format = "decimal"
+
+[[components.columns]]
+field = "free"
+label = "stock.field.free"
+format = "decimal"
+
+[[components.columns]]
+field = "in_transit"
+label = "stock.field.in_transit"
+format = "decimal"
+
+[[components.columns]]
+field = "reorder_point"
+label = "stock.field.reorder_point"
+format = "decimal"
+
+[[components.columns]]
+field = "state"
+label = "stock.field.level"
+enum_prefix = "stock.level."
+tones = { low = "danger", enough = "success", none = "neutral" }
+
+[[components]]
+id = "expiring_card"
+type = "Card"
+parent = "root"
+title = "stock.title.expiring"
+
+[[components]]
+id = "expiring"
+type = "Table"
+parent = "expiring_card"
+rows = "/expiring"
+row_action = "screen:stock.lot"
+
+[[components.columns]]
+field = "code"
+label = "stock.field.lot"
+
+[[components.columns]]
+field = "product_name"
+label = "stock.field.product"
+grow = true
+
+[[components.columns]]
+field = "expires_on"
+label = "stock.field.expires_on"
+format = "date"
+
+[[components.columns]]
+field = "on_hand"
+label = "stock.field.on_hand"
+format = "decimal"
+
+[[components]]
+id = "batches_card"
+type = "Card"
+parent = "root"
+title = "stock.title.by_batch"
+
+[[components]]
+id = "batches"
+type = "Table"
+parent = "batches_card"
+rows = "/batches"
+
+[[components.columns]]
+field = "sku"
+label = "stock.field.sku"
+
+[[components.columns]]
+field = "lotCode"
+label = "stock.field.lot"
+
+[[components.columns]]
+field = "place"
+label = "stock.field.place"
+grow = true
+
+[[components.columns]]
+field = "expiresOn"
+label = "stock.field.expires_on"
+format = "date"
+
+[[components.columns]]
+field = "qty"
+label = "stock.field.qty"
+format = "decimal"

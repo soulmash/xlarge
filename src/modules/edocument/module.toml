@@ -1,0 +1,104 @@
+key = "edocument"
+name = "edocument"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+# `laboratory` gives it only to a workspace whose kind names it.
+group = "commercial"
+edition = "community"
+schema_version = 4
+depends_on = ["purchase"]
+# The despatch file reads a delivery through stock and the seller's letters
+# through invoice, only where the workspace has them (spec 178).
+uses = ["invoice", "stock", "partners"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []
+actions = [
+    "edocument.receive",
+    "edocument.list",
+    "edocument.get",
+    "edocument.confirm",
+    "edocument.check",
+    "edocument.archive",
+    "edocument.restore",
+    "edocument.send",
+    "edocument.download_despatch",
+    "edocument.peppol", "edocument.peppol_send", "edocument.peppol_receive",
+    "edocument.peppol_respond", "edocument.peppol_responses",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = ["edocument.drafts", "edocument.despatch", "edocument.despatch_file", "edocument.peppol"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+permissions = ["edocument.read", "edocument.write"]
+
+[[extends.nav]]
+surface = "edocument.drafts"
+label = "edocument.nav.drafts"
+# One of the shell's groups (src/apps/server/src/shell.rs).
+group = "commercial"
+icon = "file-text"
+order = 40
+
+# The UBL-TR 1.2 despatch advice for a delivery (spec 178).
+[[extends.nav]]
+surface = "edocument.despatch"
+label = "edocument.nav.despatch"
+group = "commercial"
+icon = "file-text"
+order = 41
+
+# The Peppol network (spec 192, group G).
+[[extends.nav]]
+surface = "edocument.peppol"
+label = "edocument.nav.peppol"
+group = "commercial"
+icon = "upload"
+order = 42
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10).
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = []
+held = []
+# Every number this module stores, as table.column. `version` is the counter
+# the database moves on every write. Money is whole kurus. A line's quantity
+# is the decimal the file named.
+quantities = [
+    "edocument_draft.version",
+    "edocument_draft.net_kurus",
+    "edocument_draft.vat_kurus",
+    "edocument_draft_line.position",
+    "edocument_draft_line.qty",
+    "edocument_draft_line.net_kurus",
+    "edocument_draft_line.vat_kurus",
+    # The counters every write moves on a Peppol document and its message.
+    "account_peppol.version",
+    "account_peppol_response.version",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): every write is a fiscal
+# document in law, and sending one leaves the workspace. An agent under a
+# lending is refused each with `agent.needs_the_person`, a script is never
+# granted one, and the boot test fails if a write of this module is left out.
+[gates]
+legal = [
+  "edocument.receive",
+  "edocument.confirm",
+  "edocument.archive",
+  "edocument.restore",
+  "edocument.peppol_receive",
+  "edocument.download_despatch",
+]
+outgoing = ["edocument.send", "edocument.peppol_send", "edocument.peppol_respond"]

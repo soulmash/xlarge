@@ -1,0 +1,91 @@
+surface = "accounting.accrual_preview"
+title = "accounting.title.accrual_preview"
+profile = "full"
+about = "id"
+
+[query]
+action = "accounting.accrual_preview"
+key = "preview"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.accrual_preview"
+heading = "/preview/cutoff"
+subtitle = "/preview/reversalDay"
+
+[[components]]
+id = "explanation"
+type = "Text"
+parent = "root"
+code = "accounting.text.accrual_preview"
+
+[[components]]
+id = "summary"
+type = "Detail"
+parent = "root"
+record = "/preview"
+rows = [
+  { field = "cutoff", label = "accounting.field.cutoff", format = "date" },
+  { field = "reversalDay", label = "accounting.field.reversal_day", format = "date" },
+  { field = "currency", label = "accounting.field.currency" },
+  { field = "baseCurrency", label = "accounting.field.base_currency" },
+  { field = "totalMinor", label = "accounting.field.accrual_amount", format = "kurus" },
+]
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+title = "accounting.title.accrual_lines"
+rows = "/preview/lines"
+
+[[components.columns]]
+field = "order"
+label = "accounting.field.order"
+
+[[components.columns]]
+field = "position"
+label = "accounting.field.position"
+
+[[components.columns]]
+field = "description"
+label = "accounting.field.description"
+grow = true
+
+[[components.columns]]
+field = "quantity"
+label = "accounting.field.quantity"
+format = "decimal"
+
+[[components.columns]]
+field = "unitPriceMinor"
+label = "accounting.field.net_unit_price"
+format = "kurus"
+
+[[components.columns]]
+field = "amountMinor"
+label = "accounting.field.accrual_amount"
+format = "kurus"
+
+[[components]]
+id = "post"
+type = "Form"
+parent = "root"
+title = "accounting.action.post_accrual"
+submit = "accounting.post_accrual"
+submit_label = "accounting.action.post_accrual"
+confirm = true
+once = true
+
+[[components]]
+id = "journal"
+type = "Field"
+parent = "post"
+field = "journal"
+label = "accounting.field.journal"
+input = "choice"
+options = ["general", "purchase"]
+option_prefix = "accounting.journal."
+default = "/preview/journal"
+checks = ["required"]

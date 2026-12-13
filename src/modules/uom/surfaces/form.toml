@@ -1,0 +1,70 @@
+# A new unit of measure (spec 010).
+#
+# Everything a unit is made with, its symbol included: how a result and a
+# report write it. Its code, what it measures and its factor are what quantities
+# are written against, so they are chosen here, once; the name and the symbol
+# can change later (`uom.update`).
+
+surface = "uom.form"
+title = "uom.title.new"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "uom.create"
+submit_label = "action.save"
+after = "screen:uom.list"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "root"
+field = "code"
+label = "uom.field.code"
+input = "text"
+# The same in every language, so written as it is.
+example = "MMOL/L"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "root"
+field = "name"
+label = "uom.field.name"
+input = "text"
+example = "uom.example.name"
+checks = ["required"]
+
+[[components]]
+id = "symbol"
+type = "Field"
+parent = "root"
+field = "symbol"
+label = "uom.field.symbol"
+input = "text"
+# Left empty, the code is what is printed.
+example = "°C"
+
+[[components]]
+id = "category"
+type = "Field"
+parent = "root"
+field = "category"
+label = "uom.field.category"
+input = "choice"
+options = ["count", "mass", "volume", "length", "area", "time", "temperature", "acidity", "turbidity", "concentration", "conductivity", "ratio"]
+option_prefix = "uom.category."
+checks = ["required"]
+
+[[components]]
+id = "factor"
+type = "Field"
+parent = "root"
+field = "factor"
+label = "uom.field.factor"
+input = "decimal"
+default = "1"
+example = "0.001"
+checks = ["required"]

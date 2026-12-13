@@ -1,0 +1,98 @@
+# A quote's and an invoice's own opening and closing words, the workspace's,
+# for each language a page is printed in (spec 133).
+surface = "branding.words"
+title = "branding.title.words"
+profile = "full"
+
+[query]
+action = "branding.words"
+key = "words"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "branding.title.words"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "branding.text.words"
+
+[[components]]
+id = "write"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "branding.action.write_words"
+submit = "branding.write_words"
+submit_label = "branding.action.write_words"
+after = "screen:branding.words"
+
+[[components]]
+id = "write_kind"
+type = "Field"
+parent = "write"
+field = "kind"
+label = "branding.field.document"
+input = "choice"
+options = ["quote", "invoice"]
+option_prefix = "branding.document."
+default = "quote"
+
+[[components]]
+id = "write_language"
+type = "Field"
+parent = "write"
+field = "language"
+label = "branding.field.language"
+input = "choice"
+options = ["tr", "en", "de"]
+option_prefix = "reports.language."
+default = "tr"
+
+[[components]]
+id = "write_opening"
+type = "Field"
+parent = "write"
+field = "opening"
+label = "branding.field.opening"
+input = "note"
+example = "branding.example.opening"
+
+[[components]]
+id = "write_closing"
+type = "Field"
+parent = "write"
+field = "closing"
+label = "branding.field.closing"
+input = "note"
+example = "branding.example.closing"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/words"
+row_action = "screen:branding.words_of"
+
+[[components.columns]]
+field = "kind"
+label = "branding.field.document"
+enum_prefix = "branding.document."
+
+[[components.columns]]
+field = "language"
+label = "branding.field.language"
+enum_prefix = "reports.language."
+
+[[components.columns]]
+field = "opening"
+label = "branding.field.opening"
+grow = true
+
+[[components.columns]]
+field = "closing"
+label = "branding.field.closing"
+grow = true

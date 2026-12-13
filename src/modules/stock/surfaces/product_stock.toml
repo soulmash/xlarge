@@ -1,0 +1,37 @@
+# Stock's card on a product's screen (spec 016): on hand, held, free, the
+# reorder point, and the product's chemical identity — CAS number, GHS hazard
+# statements, storage and default shelf life — each set by clicking it.
+
+surface = "stock.product_stock"
+title = "stock.title.product_stock"
+fills = "products.product#stock"
+
+[[reads]]
+action = "stock.product_stock"
+key = "item"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "item"
+type = "Detail"
+parent = "root"
+record = "/item"
+update = "stock.set_product_stock"
+rows = [
+  { field = "on_hand", label = "stock.field.on_hand", format = "decimal" },
+  { field = "held", label = "stock.field.reserved", format = "decimal" },
+  { field = "free", label = "stock.field.free", format = "decimal" },
+  { field = "reorder_point", label = "stock.field.reorder_point", format = "decimal", edit = { input = "decimal", field = "reorderPoint", example = "5" } },
+  { field = "cas", label = "stock.field.cas", edit = { input = "text", example = "7664-93-9" } },
+  { field = "hazards_text", label = "stock.field.hazards", edit = { input = "text", field = "hazards", example = "H290, H314" } },
+  { field = "storage", label = "stock.field.storage", edit = { input = "note", example = "stock.example.storage" } },
+  { field = "shelf_life_days", label = "stock.field.shelf_life_days", format = "number", edit = { input = "number", field = "shelfLifeDays", example = "365" } },
+  { field = "use_days", label = "stock.field.use_days", format = "number", edit = { input = "number", field = "useDays", example = "10" } },
+  { field = "removal_days", label = "stock.field.removal_days", format = "number", edit = { input = "number", field = "removalDays", example = "5" } },
+  { field = "alert_days", label = "stock.field.alert_days", format = "number", edit = { input = "number", field = "alertDays", example = "30" } },
+]

@@ -1,0 +1,58 @@
+# A sale started at a till (spec 088), for a customer where one is named. Its
+# lines go on its own screen, which opens next.
+
+surface = "pos.sale_form"
+title = "pos.title.new_sale"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "pos.open_sale"
+submit_label = "pos.action.open_sale"
+
+[[components]]
+id = "okc"
+type = "Text"
+parent = "root"
+code = "pos.text.okc"
+
+[[components]]
+id = "till"
+type = "Field"
+parent = "root"
+field = "till"
+label = "pos.field.till"
+input = "record"
+from = "pos.tills"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "root"
+field = "partner"
+label = "pos.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+
+# The till's offline queue (spec 178). Hidden; the client draws it.
+[[components]]
+id = "offline_queue"
+type = "Button"
+parent = "root"
+label = "pos.offline.waiting"
+action = "pos.flush_offline"
+icon = "inbox"
+when = "/offline/held"
+away = "pos.offline.away"
+queue = "pos.action.queue_sale"
+till = "pos.field.till"
+product = "pos.field.product"
+qty = "pos.field.qty"
+cash = "pos.field.cash"
+add = "pos.action.add_line"

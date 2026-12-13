@@ -1,0 +1,100 @@
+# One delivery note (spec 015): what left the shelves for a sales order's
+# customer, on a day, batch by batch. Written once and never changed; printed
+# as a PDF in the reader's language.
+
+surface = "stock.delivery"
+title = "stock.title.delivery"
+profile = "full"
+about = "id"
+
+[query]
+action = "stock.delivery"
+key = "delivery"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.delivery"
+heading = "/delivery/code"
+subtitle = "/delivery/partnerName"
+
+[[components]]
+id = "download"
+type = "Button"
+parent = "root"
+label = "stock.action.download"
+action = "export:stock.delivery_sheet?shape=pdf"
+icon = "download"
+
+[[components]]
+id = "file"
+type = "Button"
+parent = "root"
+label = "stock.action.download_file"
+action = "export:stock.delivery_file?shape=xml"
+icon = "file-text"
+
+[[components]]
+id = "despatch"
+type = "Text"
+parent = "root"
+code = "stock.despatch_not_written"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/delivery"
+rows = [
+  { field = "partner_name", label = "stock.field.customer" },
+  { field = "shipped_on", label = "stock.field.shipped_on", format = "date" },
+  { field = "order_code", label = "stock.field.order_code" },
+  { field = "carrier", label = "stock.field.carrier" },
+  { field = "tracking", label = "stock.field.tracking" },
+  { field = "weight_kg", label = "stock.field.weight_kg", format = "decimal" },
+  { field = "parcels", label = "stock.field.parcels" },
+]
+
+[[components]]
+id = "order"
+type = "Table"
+parent = "root"
+rows = "/delivery/orderRef"
+row_action = "screen:sales.order"
+
+[[components.columns]]
+field = "code"
+label = "stock.field.order_code"
+grow = true
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/delivery/lines"
+
+[[components.columns]]
+field = "position"
+label = "stock.field.position"
+
+[[components.columns]]
+field = "description"
+label = "stock.field.description"
+grow = true
+
+[[components.columns]]
+field = "lot"
+label = "stock.field.lot"
+
+[[components.columns]]
+field = "place"
+label = "stock.field.place"
+
+[[components.columns]]
+field = "qty"
+label = "stock.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unit"
+label = "stock.field.unit"

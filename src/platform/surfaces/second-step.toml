@@ -1,0 +1,45 @@
+# The second step (spec 031): the six-digit code from the person's
+# authenticator app, after their password or e-mailed code, for a product that
+# turns it on. Drawn for a sign-in that waits for it and for nobody else; five
+# wrong codes end that sign-in, and the person starts again from the first
+# step.
+
+surface = "auth.second-step"
+title = "auth.title.second_step"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "auth.title.second_step"
+
+[[components]]
+id = "what"
+type = "Text"
+parent = "root"
+code = "auth.text.second_step"
+
+[[components]]
+id = "enter"
+type = "Form"
+parent = "root"
+submit = "auth.second_step"
+submit_label = "auth.action.second_step"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "enter"
+field = "code"
+label = "auth.field.second_step_code"
+input = "text"
+autofill = "one-time-code"
+example = "123456"
+checks = ["required"]
+
+[[components]]
+id = "again"
+type = "Button"
+parent = "root"
+label = "auth.action.start_again"
+action = "screen:auth.sign-in"

@@ -1,0 +1,69 @@
+# Instruments under calibration control, newest first, each with what the gate
+# says of it today — worked out when the list is asked for, never stored.
+
+surface = "calibration.list"
+title = "calibration.title.list"
+profile = "full"
+
+[query]
+action = "calibration.list"
+key = "calibrations"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "calibration.title.list"
+
+[[components]]
+id = "enrol"
+type = "Button"
+parent = "root"
+label = "calibration.action.enrol"
+action = "screen:calibration.enrol_form"
+
+[[components]]
+id = "record"
+type = "Button"
+parent = "root"
+label = "calibration.action.record"
+action = "screen:calibration.record_form"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/calibrations"
+search = true
+
+[[components.columns]]
+field = "equipment"
+label = "calibration.field.equipment"
+width = "10rem"
+
+[[components.columns]]
+field = "equipmentName"
+label = "calibration.field.equipment_name"
+width = "16rem"
+grow = true
+
+[[components.columns]]
+field = "status"
+label = "calibration.field.status"
+enum_prefix = "calibration.status."
+tones = { in_date = "success", overdue = "danger", missing = "warning", failed = "danger", not_yet_valid = "warning", retired = "neutral", archived = "neutral", no_such_equipment = "danger", parent_not_usable = "danger" }
+
+[[components.columns]]
+field = "calibratedOn"
+label = "calibration.field.calibrated_on"
+format = "date"
+
+[[components.columns]]
+field = "dueOn"
+label = "calibration.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "intervalDays"
+label = "calibration.field.interval_days"
+format = "number"

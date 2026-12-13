@@ -1,0 +1,134 @@
+# The appointments (spec 125): of a day, or from today on, soonest first, by
+# state; one booked here on a type's grid, one opened.
+surface = "appointment.list"
+title = "appointment.title.list"
+profile = "full"
+
+[query]
+action = "appointment.list"
+key = "appointments"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "appointment.title.list"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "appointment.action.create"
+submit = "appointment.create"
+submit_label = "appointment.action.create"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "create"
+field = "kind"
+label = "appointment.field.type"
+input = "record"
+from = "appointment.types"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "create"
+field = "partner"
+label = "appointment.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "starts_at"
+type = "Field"
+parent = "create"
+field = "startsAt"
+label = "appointment.field.starts_at"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "taker"
+type = "Field"
+parent = "create"
+field = "taker"
+label = "appointment.field.taker"
+input = "record"
+from = "appointment.people"
+show = "email"
+value = "email"
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "create"
+field = "note"
+label = "appointment.field.note"
+input = "note"
+example = "appointment.example.note"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "appointment.action.show"
+
+[[components]]
+id = "day"
+type = "Field"
+parent = "filter"
+field = "day"
+label = "appointment.field.day"
+input = "date"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "appointment.field.state"
+input = "choice"
+options = ["all", "booked", "done", "cancelled", "no_show"]
+option_prefix = "appointment.state."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/appointments"
+search = true
+row_action = "screen:appointment.appointment"
+
+[[components.columns]]
+field = "when"
+label = "appointment.field.when"
+
+[[components.columns]]
+field = "typeName"
+label = "appointment.field.type"
+
+[[components.columns]]
+field = "partnerName"
+label = "appointment.field.partner"
+grow = true
+
+[[components.columns]]
+field = "takerEmail"
+label = "appointment.field.taker"
+
+[[components.columns]]
+field = "state"
+label = "appointment.field.state"
+enum_prefix = "appointment.state."
+tones = { booked = "info", done = "success", cancelled = "neutral", no_show = "warning" }

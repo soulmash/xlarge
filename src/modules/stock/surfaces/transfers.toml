@@ -1,0 +1,84 @@
+# Transfers between shelves (spec 017), newest first, and a new one started
+# as a draft: its lines go on its own screen, which opens next.
+
+surface = "stock.transfers"
+title = "stock.title.transfers"
+profile = "full"
+
+[query]
+action = "stock.transfers"
+key = "transfers"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.transfers"
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "stock.action.new_transfer"
+submit = "stock.new_transfer"
+submit_label = "stock.action.new_transfer"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "new"
+field = "from"
+label = "stock.field.from"
+input = "record"
+from = "stock.shelves"
+show = "path"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "new"
+field = "to"
+label = "stock.field.to"
+input = "record"
+from = "stock.shelves"
+show = "path"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "new"
+field = "note"
+label = "stock.field.note"
+input = "text"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/transfers"
+search = true
+row_action = "screen:stock.transfer_document"
+
+[[components.columns]]
+field = "code"
+label = "stock.field.transfer_code"
+grow = true
+
+[[components.columns]]
+field = "from_code"
+label = "stock.field.from"
+
+[[components.columns]]
+field = "to_code"
+label = "stock.field.to"
+
+[[components.columns]]
+field = "state"
+label = "stock.field.state"
+enum_prefix = "stock.transfer_state."

@@ -1,0 +1,87 @@
+# One line of a quote (spec 013), opened from the quote: corrected by clicking
+# its values, or taken off, while the quote is a draft; only read once it is
+# sent. The quote it belongs to leads back.
+
+surface = "sales.quote_line"
+title = "sales.title.line"
+profile = "full"
+about = "id"
+
+[query]
+action = "sales.line"
+key = "line"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "sales.title.line"
+heading = "/line/description"
+subtitle = "/line/quoteLabel"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "sales.action.remove_line"
+action = "sales.remove_line"
+when = "/line/draft"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/line"
+update = "sales.update_line"
+when = "/line/draft"
+rows = [
+  { field = "item", label = "sales.field.item" },
+  { field = "variant", label = "sales.field.variant" },
+  { field = "description", label = "sales.field.description", edit = { input = "text", checks = ["required"], example = "sales.example.description" } },
+  { field = "qty", label = "sales.field.qty", format = "decimal", edit = { input = "decimal", checks = ["required"], example = "2" } },
+  { field = "unit", label = "sales.field.unit", edit = { input = "text", example = "sales.example.unit" } },
+  { field = "unit_price", label = "sales.field.unit_price", format = "decimal", edit = { input = "decimal", checks = ["required"], example = "1500" } },
+  { field = "discount", label = "sales.field.discount", format = "decimal", edit = { input = "decimal", example = "10" } },
+  { field = "vat_code", label = "sales.field.vat", edit = { input = "record", from = "tax.for_sale", show = "code", value = "code", checks = ["required"] } },
+  { field = "net", label = "sales.field.net", format = "decimal" },
+  { field = "gross", label = "sales.field.gross", format = "decimal" },
+  { field = "margin_text", label = "sales.field.margin", enum_prefix = "" },
+]
+
+[[components]]
+id = "as_sent"
+type = "Detail"
+parent = "root"
+record = "/line"
+unless = "/line/draft"
+rows = [
+  { field = "item", label = "sales.field.item" },
+  { field = "variant", label = "sales.field.variant" },
+  { field = "description", label = "sales.field.description" },
+  { field = "qty", label = "sales.field.qty", format = "decimal" },
+  { field = "unit", label = "sales.field.unit" },
+  { field = "unit_price", label = "sales.field.unit_price", format = "decimal" },
+  { field = "discount", label = "sales.field.discount", format = "decimal" },
+  { field = "vat_code", label = "sales.field.vat" },
+  { field = "net", label = "sales.field.net", format = "decimal" },
+  { field = "gross", label = "sales.field.gross", format = "decimal" },
+  { field = "margin_text", label = "sales.field.margin", enum_prefix = "" },
+]
+
+[[components]]
+id = "quote_card"
+type = "Card"
+parent = "root"
+title = "sales.title.quote"
+
+[[components]]
+id = "quote"
+type = "Table"
+parent = "quote_card"
+rows = "/line/quoteRef"
+row_action = "screen:sales.quote"
+
+[[components.columns]]
+field = "label"
+label = "sales.field.code"
+grow = true

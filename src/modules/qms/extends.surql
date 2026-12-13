@@ -1,0 +1,5 @@
+-- What this module adds to another module's tables.
+--
+-- Empty. The bridge is a hook, a slot and quality's published door (ADR 0027,
+-- spec 100). Quality already keeps `capa_opened` as the place and writes it
+-- itself when this module asks; no field is defined on quality's tables.

@@ -1,0 +1,165 @@
+# A published course (spec 168): the lessons in order, the questions without
+# the correct choice, and the caller's own score. Starting and handing in
+# are the person's own. The list can be empty, so the walk opens it with
+# nothing published.
+
+surface = "trainings.course"
+title = "trainings.title.course"
+profile = "full"
+
+[query]
+action = "trainings.course"
+key = "courses"
+
+[[reads]]
+action = "trainings.open_lessons"
+key = "lessons"
+
+[[reads]]
+action = "trainings.open_questions"
+key = "questions"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "trainings.title.course"
+
+[[components]]
+id = "start"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "list-checks"
+title = "trainings.action.attempt_start"
+submit = "trainings.attempt_start"
+submit_label = "trainings.action.attempt_start"
+after = "screen:trainings.course"
+
+[[components]]
+id = "start_course"
+type = "Field"
+parent = "start"
+field = "course"
+label = "trainings.field.course"
+input = "record"
+from = "trainings.course"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "finish"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "trainings.action.attempt_finish"
+submit = "trainings.attempt_finish"
+submit_label = "trainings.action.attempt_finish"
+after = "screen:trainings.course"
+
+[[components]]
+id = "finish_course"
+type = "Field"
+parent = "finish"
+field = "course"
+label = "trainings.field.course"
+input = "record"
+from = "trainings.course"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "finish_answers"
+type = "Field"
+parent = "finish"
+field = "answers"
+label = "trainings.field.answers"
+input = "note"
+example = "trainings.example.answers"
+checks = ["required"]
+
+[[components]]
+id = "courses"
+type = "Table"
+parent = "root"
+rows = "/courses"
+search = true
+
+[[components.columns]]
+field = "code"
+label = "trainings.field.code"
+
+[[components.columns]]
+field = "title"
+label = "trainings.field.title"
+grow = true
+
+[[components.columns]]
+field = "passMark"
+label = "trainings.field.pass_mark"
+format = "number"
+
+[[components.columns]]
+field = "score"
+label = "trainings.field.score"
+format = "number"
+
+[[components.columns]]
+field = "passed"
+label = "trainings.field.passed"
+format = "flag"
+
+[[components]]
+id = "lessons"
+type = "Table"
+parent = "root"
+rows = "/lessons"
+
+[[components.columns]]
+field = "code"
+label = "trainings.field.code"
+
+[[components.columns]]
+field = "position"
+label = "trainings.field.position"
+format = "number"
+
+[[components.columns]]
+field = "title"
+label = "trainings.field.title"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "trainings.field.kind"
+enum_prefix = "trainings.lesson_kind."
+
+[[components.columns]]
+field = "body"
+label = "trainings.field.body"
+
+[[components]]
+id = "questions"
+type = "Table"
+parent = "root"
+rows = "/questions"
+
+[[components.columns]]
+field = "code"
+label = "trainings.field.code"
+
+[[components.columns]]
+field = "position"
+label = "trainings.field.position"
+format = "number"
+
+[[components.columns]]
+field = "prompt"
+label = "trainings.field.prompt"
+grow = true
+
+[[components.columns]]
+field = "line"
+label = "trainings.field.choices"

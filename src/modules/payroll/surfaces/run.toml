@@ -1,0 +1,145 @@
+# One month's run (spec 130): worked out on the accepted rates, reviewed,
+# closed once, or cancelled; each person's line, and the totals.
+surface = "payroll.run"
+title = "payroll.title.run"
+profile = "full"
+about = "id"
+
+[query]
+action = "payroll.run"
+key = "run"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "payroll.title.run"
+heading = "/run/month"
+state = "/run/state"
+enum_prefix = "payroll.state."
+tones = { draft = "info", reviewed = "warning", closed = "success", cancelled = "neutral" }
+
+[[components]]
+id = "warning"
+type = "Text"
+parent = "root"
+code = "payroll.text.check_with_accountant"
+
+[[components]]
+id = "work_out"
+type = "Button"
+parent = "root"
+label = "payroll.action.work_out"
+action = "payroll.work_out"
+version = "/run/version"
+when = "/run/mayWorkOut"
+after = "screen:payroll.run"
+icon = "list-checks"
+
+[[components]]
+id = "review"
+type = "Button"
+parent = "root"
+label = "payroll.action.review"
+action = "payroll.review"
+version = "/run/version"
+when = "/run/mayReview"
+after = "screen:payroll.run"
+icon = "check"
+
+[[components]]
+id = "reopen"
+type = "Button"
+parent = "root"
+label = "payroll.action.reopen"
+action = "payroll.reopen"
+version = "/run/version"
+when = "/run/mayReopen"
+after = "screen:payroll.run"
+icon = "history"
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "payroll.action.close"
+action = "payroll.close"
+version = "/run/version"
+when = "/run/mayClose"
+confirm = true
+after = "screen:payroll.run"
+icon = "lock"
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "payroll.action.cancel"
+action = "payroll.cancel"
+version = "/run/version"
+when = "/run/mayCancel"
+confirm = true
+after = "screen:payroll.run"
+icon = "x"
+
+[[components]]
+id = "people"
+type = "Metric"
+parent = "root"
+label = "payroll.field.people"
+value = "/run/people"
+
+[[components]]
+id = "total_pay"
+type = "Metric"
+parent = "root"
+label = "payroll.field.total_pay"
+value = "/run/totalPay"
+format = "money"
+
+[[components]]
+id = "net"
+type = "Metric"
+parent = "root"
+label = "payroll.field.net"
+value = "/run/net"
+format = "money"
+
+[[components]]
+id = "employer_cost"
+type = "Metric"
+parent = "root"
+label = "payroll.field.employer_cost"
+value = "/run/employerCost"
+format = "money"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/run/items"
+row_action = "screen:payroll.payslip"
+
+[[components.columns]]
+field = "employeeName"
+label = "payroll.field.employee"
+grow = true
+
+[[components.columns]]
+field = "totalPay"
+label = "payroll.field.total_pay"
+format = "money"
+
+[[components.columns]]
+field = "incomeTax"
+label = "payroll.field.income_tax"
+format = "money"
+
+[[components.columns]]
+field = "net"
+label = "payroll.field.net"
+format = "money"
+
+[[components.columns]]
+field = "employerCost"
+label = "payroll.field.employer_cost"
+format = "money"

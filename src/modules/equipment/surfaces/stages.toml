@@ -1,0 +1,120 @@
+# The workspace's maintenance stages (spec 178): its own names and order,
+# each standing for one of the four states; added, renamed and moved here.
+
+surface = "equipment.stages"
+title = "equipment.title.stages"
+profile = "full"
+
+[query]
+action = "equipment.stages"
+key = "stages"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "equipment.title.stages"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "equipment.action.add_stage"
+submit = "equipment.add_stage"
+submit_label = "equipment.action.add_stage"
+after = "screen:equipment.stages"
+
+[[components]]
+id = "add_name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "equipment.field.stage_name"
+input = "text"
+example = "equipment.example.stage"
+checks = ["required"]
+
+[[components]]
+id = "add_kind"
+type = "Field"
+parent = "add"
+field = "kind"
+label = "equipment.field.stage_kind"
+input = "choice"
+options = ["new", "in_progress", "done", "cancelled"]
+option_prefix = "equipment.state."
+default = "in_progress"
+
+[[components]]
+id = "change"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "equipment.action.update_stage"
+submit = "equipment.update_stage"
+submit_label = "equipment.action.update_stage"
+after = "screen:equipment.stages"
+
+[[components]]
+id = "change_stage"
+type = "Field"
+parent = "change"
+field = "id"
+label = "equipment.field.stage"
+input = "record"
+from = "equipment.stages"
+show = "label"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "change_name"
+type = "Field"
+parent = "change"
+field = "name"
+label = "equipment.field.stage_name"
+input = "text"
+example = "equipment.example.stage"
+
+[[components]]
+id = "change_kind"
+type = "Field"
+parent = "change"
+field = "kind"
+label = "equipment.field.stage_kind"
+input = "choice"
+options = ["new", "in_progress", "done", "cancelled"]
+option_prefix = "equipment.state."
+
+[[components]]
+id = "change_position"
+type = "Field"
+parent = "change"
+field = "position"
+label = "equipment.field.position_in_order"
+input = "number"
+example = "25"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/stages"
+
+[[components.columns]]
+field = "label"
+label = "equipment.field.stage"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "equipment.field.stage_kind"
+enum_prefix = "equipment.state."
+
+[[components.columns]]
+field = "position"
+label = "equipment.field.position_in_order"
+format = "number"

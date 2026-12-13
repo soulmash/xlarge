@@ -1,0 +1,64 @@
+# Stock pictures (spec 192, group D): search a library through the content
+# port, then click a picture to copy it into this workspace's files. Nothing
+# here hot-links: a row's picture is downloaded and registered as a document.
+#
+# A workspace with no key sees that it has none, and no call is made.
+
+surface = "documents.stock"
+title = "documents.title.stock"
+profile = "full"
+
+[query]
+action = "documents.stock_images"
+key = "stock"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.stock"
+
+[[components]]
+id = "missing"
+type = "Text"
+parent = "root"
+code = "documents.stock_no_key"
+when = "/stock/missingKey"
+
+[[components]]
+id = "hint"
+type = "Text"
+parent = "root"
+code = "documents.text.stock_hint"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/stock/pictures"
+search = true
+row_opens = "documents.save_stock_image"
+
+[[components.columns]]
+field = "description"
+label = "documents.field.stock_description"
+grow = true
+
+[[components.columns]]
+field = "author"
+label = "documents.field.stock_author"
+
+[[components.columns]]
+field = "licence"
+label = "documents.field.stock_licence"
+
+[[components.columns]]
+field = "width"
+label = "documents.field.stock_width"
+format = "number"
+short = true
+
+[[components.columns]]
+field = "height"
+label = "documents.field.stock_height"
+format = "number"
+short = true

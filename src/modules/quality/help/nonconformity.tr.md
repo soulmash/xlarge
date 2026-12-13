@@ -1,0 +1,24 @@
++++
+id = "quality.nonconformity"
+module = "quality"
+lang = "tr"
+title = "Uygunsuzluk ve olay kaydetmek"
+screens = ["quality.nonconformities", "quality.nonconformity", "quality.incidents", "quality.incident"]
+asks = ["Bir aksilik oldu, nereye bildiririm?", "Küçük bir olayı uygunsuzluğa nasıl çeviririm?", "Spek dışı sonuç çıkınca uygunsuzluk açılıyor mu?"]
++++
+Ters giden bir şey olay ya da uygunsuzluk olarak kaydedilir, incelenir ve ne yapıldığı yazılarak kapatılır. Bunu fark eden kişi açar, kalite sorumlusu yürütür.
+
+## Nasıl yapılır
+1. Menüde **Kalite** altında **Olaylar**'ı açın, **Olay bildir**'e basın; **Başlık**, **Açıklama**, **Önem** ve **Tarih**'i yazıp kaydedin.
+2. Olay küçükse olayın ekranında **Olayı kapat**'a basın ve **Yapılan ya da neden** kutusunu doldurun. Büyükse **Uygunsuzluğa yükselt**'e basın.
+3. Doğrudan uygunsuzluk açmak için **Uygunsuzluklar**'da **Yeni uygunsuzluk**'a basın.
+4. Uygunsuzluğun ekranında **Sorumlu**'yu seçin ve **İncelemeye başla**'ya basın.
+5. İş bitince **Kapat ya da iptal et**'e basın, **Sonuç** ve **Yapılan ya da neden**'i yazıp onaylayın.
+
+## Bilmeniz gerekenler
+- Kalan bir kontrol ve şartname dışı bir laboratuvar sonucu kendiliğinden uygunsuzluk açar; **Kaynak** sütunu nereden geldiğini gösterir.
+- Bir olay bir kez yükseltilir; açılan uygunsuzluk olayın açıklamasını ve önemini taşır.
+- Uygunsuzluk ancak incelemedeyken kapatılır. İptal etmeyi yalnız Sahip ya da Yönetici yapar.
+- Başlık, açıklama, önem ve sorumlu uygunsuzluk açıkken değeri tıklanarak düzeltilir.
+- Kayıtlar yıl içinde sıra numarası alır ve silinmez.
+- Listeler önce açık olanları gösterir; diğerleri için **Durum** seçip **Göster**'e basın.

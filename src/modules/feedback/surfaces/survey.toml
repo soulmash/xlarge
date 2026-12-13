@@ -1,0 +1,371 @@
+# One survey (spec 129): answered once, without a name, while it is open;
+# its results counted without names for a manager once five have answered.
+# A survey's questions are its own, so the answer's form has a box of each
+# kind for each of its first twelve, and shows the one its question needs:
+# one to pick from (a scale's one to five, a choice's options) or one to
+# write in. Twelve of the same two boxes.
+surface = "feedback.survey"
+title = "feedback.title.survey"
+profile = "full"
+about = "id"
+
+[query]
+action = "feedback.survey"
+key = "survey"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "feedback.title.survey"
+heading = "/survey/title"
+state = "/survey/standing"
+enum_prefix = "feedback.standing."
+tones = { coming = "info", open = "success", closed = "neutral" }
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "feedback.action.close_survey"
+action = "feedback.close_survey"
+version = "/survey/version"
+when = "/survey/mayClose"
+confirm = true
+after = "screen:feedback.survey"
+icon = "x"
+
+[[components]]
+id = "answered"
+type = "Text"
+parent = "root"
+code = "feedback.text.answered"
+when = "/survey/answered"
+
+[[components]]
+id = "answer"
+type = "Form"
+parent = "root"
+title = "feedback.title.answer"
+submit = "feedback.answer_unnamed"
+submit_label = "feedback.action.answer"
+when = "/survey/mayAnswer"
+after = "screen:feedback.survey"
+
+[[components]]
+id = "answer_says"
+type = "Text"
+parent = "answer"
+code = "feedback.text.unnamed_answer"
+
+[[components]]
+id = "q1_pick"
+type = "Field"
+parent = "answer"
+field = "q1"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/0/text" }
+input = "choice"
+options_at = "/survey/slots/0/options"
+when = "/survey/slots/0/picks"
+
+[[components]]
+id = "q1_write"
+type = "Field"
+parent = "answer"
+field = "q1"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/0/text" }
+input = "note"
+when = "/survey/slots/0/writes"
+
+[[components]]
+id = "q2_pick"
+type = "Field"
+parent = "answer"
+field = "q2"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/1/text" }
+input = "choice"
+options_at = "/survey/slots/1/options"
+when = "/survey/slots/1/picks"
+
+[[components]]
+id = "q2_write"
+type = "Field"
+parent = "answer"
+field = "q2"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/1/text" }
+input = "note"
+when = "/survey/slots/1/writes"
+
+[[components]]
+id = "q3_pick"
+type = "Field"
+parent = "answer"
+field = "q3"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/2/text" }
+input = "choice"
+options_at = "/survey/slots/2/options"
+when = "/survey/slots/2/picks"
+
+[[components]]
+id = "q3_write"
+type = "Field"
+parent = "answer"
+field = "q3"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/2/text" }
+input = "note"
+when = "/survey/slots/2/writes"
+
+[[components]]
+id = "q4_pick"
+type = "Field"
+parent = "answer"
+field = "q4"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/3/text" }
+input = "choice"
+options_at = "/survey/slots/3/options"
+when = "/survey/slots/3/picks"
+
+[[components]]
+id = "q4_write"
+type = "Field"
+parent = "answer"
+field = "q4"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/3/text" }
+input = "note"
+when = "/survey/slots/3/writes"
+
+[[components]]
+id = "q5_pick"
+type = "Field"
+parent = "answer"
+field = "q5"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/4/text" }
+input = "choice"
+options_at = "/survey/slots/4/options"
+when = "/survey/slots/4/picks"
+
+[[components]]
+id = "q5_write"
+type = "Field"
+parent = "answer"
+field = "q5"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/4/text" }
+input = "note"
+when = "/survey/slots/4/writes"
+
+[[components]]
+id = "q6_pick"
+type = "Field"
+parent = "answer"
+field = "q6"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/5/text" }
+input = "choice"
+options_at = "/survey/slots/5/options"
+when = "/survey/slots/5/picks"
+
+[[components]]
+id = "q6_write"
+type = "Field"
+parent = "answer"
+field = "q6"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/5/text" }
+input = "note"
+when = "/survey/slots/5/writes"
+
+[[components]]
+id = "q7_pick"
+type = "Field"
+parent = "answer"
+field = "q7"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/6/text" }
+input = "choice"
+options_at = "/survey/slots/6/options"
+when = "/survey/slots/6/picks"
+
+[[components]]
+id = "q7_write"
+type = "Field"
+parent = "answer"
+field = "q7"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/6/text" }
+input = "note"
+when = "/survey/slots/6/writes"
+
+[[components]]
+id = "q8_pick"
+type = "Field"
+parent = "answer"
+field = "q8"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/7/text" }
+input = "choice"
+options_at = "/survey/slots/7/options"
+when = "/survey/slots/7/picks"
+
+[[components]]
+id = "q8_write"
+type = "Field"
+parent = "answer"
+field = "q8"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/7/text" }
+input = "note"
+when = "/survey/slots/7/writes"
+
+[[components]]
+id = "q9_pick"
+type = "Field"
+parent = "answer"
+field = "q9"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/8/text" }
+input = "choice"
+options_at = "/survey/slots/8/options"
+when = "/survey/slots/8/picks"
+
+[[components]]
+id = "q9_write"
+type = "Field"
+parent = "answer"
+field = "q9"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/8/text" }
+input = "note"
+when = "/survey/slots/8/writes"
+
+[[components]]
+id = "q10_pick"
+type = "Field"
+parent = "answer"
+field = "q10"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/9/text" }
+input = "choice"
+options_at = "/survey/slots/9/options"
+when = "/survey/slots/9/picks"
+
+[[components]]
+id = "q10_write"
+type = "Field"
+parent = "answer"
+field = "q10"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/9/text" }
+input = "note"
+when = "/survey/slots/9/writes"
+
+[[components]]
+id = "q11_pick"
+type = "Field"
+parent = "answer"
+field = "q11"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/10/text" }
+input = "choice"
+options_at = "/survey/slots/10/options"
+when = "/survey/slots/10/picks"
+
+[[components]]
+id = "q11_write"
+type = "Field"
+parent = "answer"
+field = "q11"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/10/text" }
+input = "note"
+when = "/survey/slots/10/writes"
+
+[[components]]
+id = "q12_pick"
+type = "Field"
+parent = "answer"
+field = "q12"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/11/text" }
+input = "choice"
+options_at = "/survey/slots/11/options"
+when = "/survey/slots/11/picks"
+
+[[components]]
+id = "q12_write"
+type = "Field"
+parent = "answer"
+field = "q12"
+label = "feedback.field.question"
+label_params = { text = "/survey/slots/11/text" }
+input = "note"
+when = "/survey/slots/11/writes"
+
+[[components]]
+id = "too_few"
+type = "Text"
+parent = "root"
+code = "feedback.text.too_few"
+unless = "/survey/resultsShown"
+
+[[components]]
+id = "results"
+type = "Table"
+parent = "root"
+rows = "/survey/items"
+when = "/survey/resultsShown"
+
+[[components.columns]]
+field = "text"
+label = "feedback.field.question_text"
+grow = true
+
+[[components.columns]]
+field = "answered"
+label = "feedback.field.answers"
+format = "number"
+
+[[components.columns]]
+field = "mean"
+label = "feedback.field.mean"
+format = "number"
+
+[[components.columns]]
+field = "spread"
+label = "feedback.field.spread"
+
+[[components]]
+id = "texts"
+type = "Table"
+parent = "root"
+rows = "/survey/texts"
+when = "/survey/resultsShown"
+
+[[components.columns]]
+field = "question"
+label = "feedback.field.question_text"
+
+[[components.columns]]
+field = "text"
+label = "feedback.field.text_answer"
+grow = true
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/survey"
+rows = [
+  { field = "opensOn", label = "feedback.field.opens_on", format = "date" },
+  { field = "closesOn", label = "feedback.field.closes_on", format = "date" },
+  { field = "answers", label = "feedback.field.answers", format = "number" },
+  { field = "createdByEmail", label = "feedback.field.created_by" },
+]

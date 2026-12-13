@@ -1,0 +1,167 @@
+key = "payroll"
+name = "Payroll"
+group = "organisation"
+edition = "community"
+schema_version = 6
+stage = "beta"
+# A pay card is a person's, read through what employees publishes.
+depends_on = ["employees"]
+# The working days meal and travel are paid for, where the workspace has them.
+uses = ["attendance"]
+
+[extends]
+schema = []
+actions = [
+  "payroll.rates", "payroll.rate", "payroll.add_rate", "payroll.delete_rate", "payroll.accept",
+  "payroll.load_file", "payroll.settings", "payroll.set_settings",
+  "payroll.cards", "payroll.card", "payroll.add_card",
+  "payroll.runs", "payroll.run", "payroll.create_run", "payroll.work_out", "payroll.change_line",
+  "payroll.review", "payroll.reopen", "payroll.close", "payroll.cancel",
+  "payroll.payslips", "payroll.payslip",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = [
+  "payroll.runs", "payroll.run", "payroll.payslip", "payroll.payslips", "payroll.cards",
+  "payroll.card", "payroll.rates", "payroll.rate", "payroll.settings",
+]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# own: one's own payslips. admin: the rates, pay cards and runs; the owner
+# alone accepts rates and says whether the treasury's discount is taken,
+# asked in the code. Closing a run tells the books through the outbox (spec
+# 079).
+permissions = ["payroll.own", "payroll.admin"]
+
+[[extends.nav]]
+surface = "payroll.runs"
+label = "payroll.nav.runs"
+group = "organisation"
+icon = "file-text"
+order = 60
+
+[[extends.nav]]
+surface = "payroll.payslips"
+label = "payroll.nav.payslips"
+group = "account"
+icon = "file-text"
+order = 40
+
+[[extends.nav]]
+surface = "payroll.rates"
+label = "payroll.nav.rates"
+group = "system"
+icon = "scale"
+order = 60
+
+# A pay card and a payslip are their person's, and a legal record: kept 10
+# years (law 5510 art. 86/2; the Tax Procedure Law asks 5, the Commercial
+# Code 10), so erasing the person leaves them as they are until then
+# (spec 130, decision 6; decided 2026-10-14).
+# Its amounts are what the law keeps; once its person is erased they are
+# nobody's.
+[[personal]]
+table = "payroll_card"
+fields = ["note"]
+of = "employee"
+kept_from = "from_on"
+legal_years = 10
+
+[[personal]]
+table = "payroll_line"
+fields = ["employee_name"]
+of = "employee"
+kept_from = "paid_on"
+legal_years = 10
+
+# What an outside agent (a connector) is shown as a mark at the owner's
+# masked level (spec 211 §6, Question 6): the pay, taxes and costs of every
+# read that carries them, a pay card's disability and note with them. The
+# in-app assistant and a person's own session see them as before. The rates
+# and the settings are nobody's pay. A read left out fails
+# `connector_walks::pay`.
+[agent.masked_outside]
+"payroll.cards" = ["gross", "meal_daily", "travel_daily", "disability", "note"]
+"payroll.card" = ["gross", "meal_daily", "travel_daily", "disability", "note"]
+"payroll.runs" = [
+  "total_pay", "net", "income_tax", "stamp_tax", "social_security", "employer_cost",
+]
+"payroll.run" = [
+  "extra", "overtime_pay", "gross", "meal_cash", "travel_cash", "total_pay",
+  "sgk_base", "employee_sgk", "employee_unemployment", "employer_sgk",
+  "employer_unemployment", "treasury_discount", "tax_exempt_allowances",
+  "disability_deduction", "tax_base", "cumulative_before", "income_tax_worked",
+  "min_wage_tax_exemption", "income_tax", "stamp_tax_worked", "stamp_tax_exemption",
+  "stamp_tax", "net", "employer_cost", "social_security",
+]
+"payroll.payslips" = [
+  "extra", "overtime_pay", "gross", "meal_cash", "travel_cash", "total_pay",
+  "sgk_base", "employee_sgk", "employee_unemployment", "employer_sgk",
+  "employer_unemployment", "treasury_discount", "tax_exempt_allowances",
+  "disability_deduction", "tax_base", "cumulative_before", "income_tax_worked",
+  "min_wage_tax_exemption", "income_tax", "stamp_tax_worked", "stamp_tax_exemption",
+  "stamp_tax", "net", "employer_cost",
+]
+"payroll.payslip" = [
+  "extra", "overtime_pay", "gross", "meal_cash", "travel_cash", "total_pay",
+  "sgk_base", "employee_sgk", "employee_unemployment", "employer_sgk",
+  "employer_unemployment", "treasury_discount", "tax_exempt_allowances",
+  "disability_deduction", "tax_base", "cumulative_before", "income_tax_worked",
+  "min_wage_tax_exemption", "income_tax", "stamp_tax_worked", "stamp_tax_exemption",
+  "stamp_tax", "net", "employer_cost",
+]
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's payroll (spec 130). Its `salary_records` are the pay
+# cards and its `payroll_items` a payslip's figures; no rule of the list names
+# either table, so neither is claimed here.
+legacy_tables = ["payroll_settings", "income_tax_brackets", "payroll_runs", "payslips"]
+held = []
+quantities = [
+  "payroll_parameter.value", "payroll_key.writes", "payroll_year.writes",
+  "payroll_settings.version",
+  "payroll_card.gross", "payroll_card.meal_daily", "payroll_card.travel_daily",
+  "payroll_card.disability", "payroll_run.version",
+  "payroll_line.days", "payroll_line.meal_days", "payroll_line.extra",
+  "payroll_line.overtime_hours", "payroll_line.overtime_pay",
+  "payroll_line.gross", "payroll_line.meal_cash", "payroll_line.travel_cash",
+  "payroll_line.total_pay", "payroll_line.sgk_base", "payroll_line.employee_sgk",
+  "payroll_line.employee_unemployment", "payroll_line.employer_sgk",
+  "payroll_line.employer_unemployment", "payroll_line.treasury_discount",
+  "payroll_line.tax_exempt_allowances", "payroll_line.disability_deduction",
+  "payroll_line.tax_base", "payroll_line.cumulative_before", "payroll_line.income_tax_worked",
+  "payroll_line.min_wage_tax_exemption", "payroll_line.income_tax",
+  "payroll_line.stamp_tax_worked", "payroll_line.stamp_tax_exemption", "payroll_line.stamp_tax",
+  "payroll_line.net", "payroll_line.employer_cost",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+48 = "a request that names no workspace opens no database (ADR 0008): there is no session with no tenant that could see a tenant's rows, nor one bound to another that could see this one's"
+
+# What only a person may run here (spec 211 §3): every write is somebody's
+# pay. An agent under a lending is refused each with `agent.needs_the_person`,
+# a script is never granted one, and the boot test fails if a write of this
+# module is left out.
+[gates]
+money = [
+  "payroll.add_rate",
+  "payroll.delete_rate",
+  "payroll.accept",
+  "payroll.load_file",
+  "payroll.set_settings",
+  "payroll.add_card",
+  "payroll.create_run",
+  "payroll.work_out",
+  "payroll.change_line",
+  "payroll.review",
+  "payroll.reopen",
+  "payroll.close",
+  "payroll.cancel",
+]

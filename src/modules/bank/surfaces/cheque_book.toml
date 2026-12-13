@@ -1,0 +1,69 @@
+# A bank account's prenumbered cheque book: batch printing, voiding and every
+# physical leaf, including the void leaves that must never be reused.
+
+surface = "bank.cheque_book"
+title = "bank.title.cheque_book"
+profile = "full"
+about = "id"
+
+[query]
+action = "bank.account"
+key = "account"
+
+[[reads]]
+action = "bank.cheque_leaves"
+key = "leaves"
+language = true
+
+[[components]]
+id = "root"
+type = "Card"
+title = "bank.title.cheque_book"
+heading = "/account/name"
+subtitle = "/account/bank"
+
+[[components]]
+id = "print"
+type = "Form"
+parent = "root"
+dialog = true
+title = "bank.action.print_prenumbered"
+submit = "bank.print_prenumbered"
+submit_label = "bank.action.print_prenumbered"
+after = "screen:bank.cheque_book"
+
+[[components]]
+id = "first_number"
+type = "Field"
+parent = "print"
+field = "firstNumber"
+label = "bank.field.first_cheque_number"
+input = "number"
+default = "/account/nextChequeNumber"
+checks = ["required"]
+
+[[components]]
+id = "void"
+type = "Form"
+parent = "root"
+dialog = true
+title = "bank.action.void_cheque_leaf"
+submit = "bank.void_cheque_leaf"
+submit_label = "bank.action.void_cheque_leaf"
+after = "screen:bank.cheque_book"
+
+[[components]]
+id = "void_number"
+type = "Field"
+parent = "void"
+field = "number"
+label = "bank.field.number"
+input = "number"
+checks = ["required"]
+
+[[components]]
+id = "leaves"
+type = "ChequeLeaf"
+parent = "root"
+rows = "/leaves"
+state_prefix = "bank.cheque_leaf_state."

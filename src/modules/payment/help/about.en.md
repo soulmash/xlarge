@@ -1,0 +1,24 @@
++++
+id = "payment.about"
+module = "payment"
+lang = "en"
+title = "Taking a payment"
+screens = ["payment.settings"]
+asks = ["how do I turn on a payment provider", "where is the iyzico key stored"]
++++
+A workspace takes a payment on a quote, an invoice, a shop cart or a public course with its own provider. The card is never typed here.
+
+## How to do it
+1. Open **Payment** under **Commercial**.
+2. Turn **Demo** on only while the workspace is on a trial, with **Save Demo**.
+3. Turn **Bank transfer** on with **Save bank transfer**. Pick a **Currency** and an **IBAN** of one of your company's bank accounts. Each company names its own IBAN, one per currency.
+4. For **iyzico**, type the **API key** and the **Secret**, then **Save iyzico**. Leave both empty later to keep the pair already stored.
+
+## Good to know
+- The key and the secret are sealed. The screen, a takeout and the log do not show them. **Secret kept** says only that one is there.
+- A live workspace cannot turn Demo on.
+- **Live** sends iyzico to its live host. Off uses the sandbox.
+- A transfer shows the IBAN of the company the quote or invoice belongs to, never another company's. You can name an IBAN only for a company you belong to.
+- The first IBAN a company names for a currency is used at once. Changing it to another account waits in **Approvals** until someone else says yes, a manager unless your workspace has set another tier.
+- A transfer keeps the IBAN it was prepared with. A new IBAN shows only on transfers prepared after the change is approved.
+- **Fee profile** is the posting profile that will carry the provider's fee. Until that profile names an account, the fee is kept and not posted.

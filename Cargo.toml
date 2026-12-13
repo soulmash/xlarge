@@ -1,0 +1,346 @@
+[workspace]
+resolver = "3"
+members = [
+    "src/platform",
+    "src/catalog",
+    # The door: the routes the web client depends on, behind `Product`.
+    "src/door",
+    # Search by meaning: the embedding model, kept out of the platform so
+    # that no module builds it (spec 036, task 9).
+    "src/meaning",
+    # Own scripts: the Rhai engine, kept out of the platform so that no module
+    # builds it (spec 135, ADR 0042).
+    "src/scripts",
+    # The company's standards watch (spec 161). Neither server depends on
+    # it, so neither build fetches the public pages.
+    "src/standards",
+    # The compatibility manifest of a composed build (spec 207): exact core,
+    # tier and vertical tags and commits. Neither server depends on it.
+    "src/release",
+    # Every module, by pattern. A new folder is a workspace member the moment it
+    # exists: `just check` and `just test` cannot skip it, and nobody has to
+    # remember to add a line here.
+    "src/modules/*",
+    # Which modules a kind of business needs, and what it starts with.
+    "src/verticals/*",
+    "src/apps/server",
+    # Harbor (spec 147, ADR 0043): the core every face calls, and the
+    # `xlarge` binary that draws it as a terminal UI or answers a script.
+    "src/harbor",
+    "src/apps/harbor",
+    # The local qualified-signature helper (spec 159): PKCS#11 to the card,
+    # localhost to the browser. Not the server; the key stays on the card.
+    "src/apps/signer",
+    # The signer list and the four certificate checks (spec 159). Neither
+    # community server depends on this: the community build has no qualified
+    # signature.
+    "src/qualified",
+    # The screen where a person signs a report (spec 159). A separate binary
+    # installs it. The community server does not depend on this crate.
+    "src/apps/sign",
+    # The module contract's fixture. A workspace member so that it compiles and
+    # its tests run; nothing depends on it, so it is in neither build.
+    "docs/examples/module-hello",
+]
+# The template is a source for `just module new`, not a crate: its placeholders
+# do not compile until they are replaced. The mounted product is a fixture
+# outside this workspace (spec 166): it pins two modules from this checkout
+# and is not a member, so `cargo test --workspace` does not build it. The
+# outside vertical is a workspace of its own for the same reason (spec 207
+# step 2.3): the template a vertical repository follows.
+exclude = ["src/modules/_template", "fixtures/mounted-product", "fixtures/outside-vertical"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+# A name and no address: this file is public once the repository is, and an
+# address in it is one more place for it to be read from (AGENTS.md §7).
+authors = ["Yerly Tech"]
+publish = false
+# The community edition's licence (ADR 0029, amended 2026-12-07). The enterprise
+# edition is not in this repository and has its own.
+license = "FSL-1.1-ALv2"
+repository = "https://github.com/yerly-tech/xlarge"
+
+# The lints the workspace holds. A crate takes them with `[lints] workspace = true`,
+# the same way trader takes `[workspace.lints.rust]`. A package cannot both
+# inherit and add its own (cargo 1.99): one table, here.
+[workspace.lints.rust]
+# `just check-linux` sets this on xlarge-platform. Named so the check is not
+# an unexpected cfg.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(xlarge_check_linux_gnu)"] }
+
+[workspace.lints.clippy]
+# Every unsafe block says why it is sound. One nightly attribute already
+# shipped inside a cfg macOS does not compile; an uncommented unsafe block
+# is the same kind of hole.
+undocumented_unsafe_blocks = "deny"
+# `unwrap` outside tests. Tests may still unwrap: clippy.toml sets
+# `allow-unwrap-in-tests`. A call that cannot fail says so with `expect`.
+unwrap_used = "deny"
+# `must_use_candidate` is not set. It flags functions a caller may ignore.
+# An error type carries `#[must_use]` on the type. A function whose result
+# must not be ignored is marked where that function is written.
+
+[workspace.dependencies]
+# Sign-in codes and invitations by e-mail, over the operator's own SMTP
+# server: the Rust client, so the product stays one binary. rustls with the
+# aws-lc provider the tree already carries, and Mozilla's roots compiled in,
+# so a slim container needs no certificate bundle (measured on lettre 0.11.22).
+lettre = { version = "0.11.26", default-features = false, features = ["smtp-transport", "builder", "hostname", "tokio1-rustls", "aws-lc-rs", "webpki-roots"] }
+xlarge-platform = { path = "src/platform" }
+xlarge-catalog = { path = "src/catalog" }
+xlarge-door = { path = "src/door" }
+xlarge-meaning = { path = "src/meaning" }
+xlarge-scripts = { path = "src/scripts" }
+xlarge-harbor = { path = "src/harbor" }
+# Harbor's terminal UI (spec 147, ADR 0043). Ratatui 0.30 split into a
+# workspace of crates; the main crate re-exports what a screen needs, and the
+# crossterm feature brings the backend in the version named below. Both pinned
+# exactly: the wizard and the status screen are the first screens of this kind
+# in the repository, so a breaking minor is read before it is taken.
+ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm"] }
+crossterm = { version = "=0.29.0" }
+# The release manifest's signature (spec 147, ADR 0043). Small, synchronous,
+# zero dependencies, and it reads the key this binary carries: no network, no
+# key ring, nothing to phone home (ADR 0016). MIT.
+minisign-verify = { version = "=0.3.0" }
+# Live CPU and memory on macOS and Windows (spec 182). Linux keeps `/proc`.
+# The same pin and the `system` feature SurrealDB already builds, so the
+# workspace stays on one copy. The calls were read from sysinfo 0.37.2's
+# source on this machine: `RefreshKind::nothing`, `with_cpu_usage`,
+# `with_ram`, `new_with_specifics`, `global_cpu_usage`, `total_memory`,
+# `available_memory`, and `MINIMUM_CPU_UPDATE_INTERVAL`.
+sysinfo = { version = "=0.37.2", default-features = false, features = ["system"] }
+# The hash Minisign signs over in its pre-hashed mode, for Harbor's tests, which
+# sign a release manifest with a key that exists only in the test (task 5). The
+# tree already carries it (SurrealDB); naming it adds no code to any binary.
+blake2 = "0.10"
+# Own scripts (spec 135, ADR 0042): the workspace's own Rhai programs, run
+# inside the server with a hard sandbox. Pinned exactly. MIT OR Apache-2.0.
+# default-features off: Engine::new_raw plus the packages we name, never the
+# standard package (files, time, random, eval). sync so a run can move to a
+# blocking thread. `no_closure` so a closure cannot capture a value: Rhai's own
+# size check ignores a function pointer, and each copy of a capture copied the
+# array again (measured on rhai 1.27.0). `curry` is disabled on the engine as
+# well; that feature does not remove the keyword.
+rhai = { version = "=1.27.0", default-features = false, features = ["std", "sync", "no_closure"] }
+# Rich text (spec 178, spec 179). Pinned exactly. A field is cleaned with this
+# before it is stored and again before it is drawn. MIT OR Apache-2.0.
+# 4.2.5 closes RUSTSEC-2026-0533 (mutation XSS through embedded SVG and
+# MathML); 4.2.6 adds missing URL sanitization for <source srcset> and the
+# cite attributes, resolves URL schemes inside nested CSS functions, and fixes
+# quadratic parsing on foster-parented table children. The patch is a drop-in
+# and surrealdb-runtime's own ammonia unifies on it.
+ammonia = { version = "=4.2.6" }
+# Modules are NOT aliased here. A workspace dependency exists to unify a
+# version across crates, and a module inside this repository has no version to
+# unify and exactly one crate that depends on it — the server. The alias was one
+# more place to edit when a module opened, and
+# `docs/module-contract.md` promises two: a line in the server's manifest and a
+# line in its module list. This is the line that is not needed.
+
+anyhow = "1"
+# Property tests over thousands of generated inputs (2026-11-28). A dev
+# dependency only: no crate's [dependencies] names it, so it is not in a
+# server build. 1.12.0 is the current stable on crates.io and older than the
+# two-week window this repository asks of a new dependency.
+proptest = "1.12.0"
+# Checks what this product puts on the wire against A2UI's own published JSON
+# schema, in a test. Without it the claim "we speak A2UI" is a sentence in a
+# document; with it, it is something that fails when it stops being true.
+jsonschema = { version = "0.60", default-features = false }
+# Passwords are hashed with argon2id, the algorithm the previous system used and
+# the one OWASP names first. The crate brings its own salt generator (OsRng).
+argon2 = "0.6"
+# Random bytes for tokens and codes. It arrives with argon2 either way; naming
+# it here is what lets this crate ask for bytes without going through a hasher.
+getrandom = "0.4"
+async-trait = "0.1"
+axum = { version = "0.8", features = ["macros"] }
+# Public pages are HTML written in Rust (spec 179). Pinned exactly: the first
+# template crate this product draws with, so a breaking minor is read before
+# it is taken. MIT OR Apache-2.0.
+maud = { version = "=0.27.0" }
+chrono = { version = "0.4", features = ["serde"] }
+# Timezone data, because a tenant's day begins where the tenant is and the
+# rules for that are a database somebody else maintains, not a table of offsets
+# we would get wrong twice a year.
+chrono-tz = "0.10"
+# Numbers, dates and amounts as a reader's language writes them, on the server
+# (spec 210, Design 5): mail, PDFs, CSV and agent text. ICU4X with its data
+# compiled in, so the binary needs no data file. icu_locale, icu_provider and
+# the rest of the 2.4 line are already in the lock (through typst's
+# hayagriva), so this is one ICU, not a second. Patch and minor only; read 2.4.0's changelog
+# before a 2.5. The currency display is icu_experimental, the only ICU4X crate
+# that carries CLDR's currency patterns and symbols: a 0.x crate that may
+# break in any release, so it is pinned exactly and only cldr.rs names it
+# (measured on icu_decimal 2.4.0, icu_datetime 2.4.0, icu_experimental 0.7.0).
+icu_locale = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
+icu_provider = { version = "2.4.0", default-features = false }
+icu_decimal = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
+icu_datetime = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
+icu_experimental = { version = "=0.7.0", default-features = false, features = ["compiled_data"] }
+# A takeout is one file, and one file has to be able to hold bytes as well as
+# rows. Base64 is how they travel inside it.
+base64 = "0.23"
+futures = "0.3"
+# The local device bridge of spec 192, group H: JSON over a localhost
+# WebSocket. Already in the lock through the database driver; its 0.28 line is
+# the one the lock carries, so declaring it takes no new download.
+tokio-tungstenite = "0.28.0"
+# Files: one interface over a local folder and over anything S3-compatible, so
+# a self-hoster needs no bucket and a hosted tenant needs no disk. Writing our
+# own signing and multipart handling would be a second project.
+object_store = { version = "0.14", features = ["aws", "azure"] }
+# The calls this server makes on a person's word (spec 023): already built for
+# the database client and the bucket, with rustls, so no new crate; pinned to
+# the address the egress guard checked.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "blocking"] }
+# The agent's model, behind a trait of our own (spec 033, ADR 0015): rig talks
+# to an OpenAI-compatible endpoint and to Anthropic's API. Pinned exactly: four
+# breaking minors in four months. No default features: the provider calls go
+# through this server's own client (`agents::wire`), never rig's reqwest
+# client, so the egress rule holds for them too (measured on rig 0.47.2).
+rig-core = { version = "=0.47.2", default-features = false }
+# The request and body types rig's client trait speaks; already in the tree
+# under axum and reqwest.
+http = "1.6.0"
+bytes = "1.12.2"
+# Search by meaning (spec 036, task 9; ADR 0034): a small embedding model run
+# inside the server. candle-core 0.11.1 asks for tokenizers 0.23, the copy this
+# crate pins, so the tree has one of it. Both use onig 6.5.1, so the C library
+# is also one copy. Pinned exactly, as rig is, and measured on these versions.
+# 0.11.1 is the 0.11 patch that reads archives with zip 9: it closes the four
+# zip 8 advisories (RUSTSEC-2026-0367/0368/0369/0429 and the GHSAs) without a
+# line of our code changing, since candle only reads the model files it is
+# given.
+candle-core = "=0.11.1"
+candle-nn = "=0.11.1"
+tokenizers = { version = "=0.23.2", default-features = false, features = ["onig"] }
+clap = { version = "4.6.10", features = ["derive", "env"] }
+# Windows-1254, what Turkish Excel writes: already in the lock through the database, so naming it adds no download.
+encoding_rs = "0.8.44"
+csv = "1.4"
+rust_decimal = { version = "1", features = ["serde-str"] }
+# Spreadsheets people open in Excel, written without an Excel anywhere.
+rust_xlsxwriter = "0.101"
+# Typesetting for PDFs (ADR 0008). `typst-as-lib` carries the file and font
+# plumbing that using typst as a library would otherwise need. The fonts are
+# our own explicit set, `xlarge_platform::fonts` (typst's defaults, copied from
+# typst-assets with their licences), so a server with no fonts installed still
+# prints. typst-as-lib's `typst-kit-embed-fonts` stays off: it compiled in
+# typst-assets' whole set, NewCM10-Regular (GPL-3.0 with font exceptions)
+# among them, which no page needs.
+typst = "0.15"
+typst-as-lib = "0.17"
+# Only so a test can hold that typst-assets is built without its `fonts`
+# feature (xlarge_platform::fonts). Already in the build through typst.
+typst-assets = "0.15"
+typst-pdf = "0.15"
+# Since typst 0.15 the laid-out document type lives in its own crate rather than
+# in `typst::layout`, so the one type this product names is declared here.
+typst-layout = "0.15"
+# The QR code on a sample's label. SVG only, which Typst draws as it is: the
+# default features would bring an image codec the product has no use for.
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+# The second step's sealed secrets and its codes (spec 031): AES-256-GCM, and
+# HMAC-SHA-1 as RFC 6238 asks. Not a new crate: the bucket's client and the
+# mail's TLS already build it, so naming it here adds no code to the binary.
+aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
+serde = { version = "1", features = ["derive"] }
+# rig forced these two on the whole build through 0.45; 0.46 stopped, so the
+# behaviour the API document and parsed floats were measured with is named here
+# rather than borrowed from a dependency (the indexmap it needs is already in
+# the tree).
+serde_json = { version = "1.0.157", features = ["preserve_order", "float_roundtrip"] }
+# Which field a call got wrong, when the wrong thing is a type: serde names the
+# field for a missing one and not for "6,5" where a number goes, so a refusal
+# was shown against no box (the phase-3 audit). Already in the build through
+# axum; this names it.
+serde_path_to_error = "0.1"
+# Session tokens are stored as a SHA-256 digest, never as themselves: a stolen
+# copy of the database must not be a set of working keys.
+sha2 = "0.11.3"
+hex = "0.4"
+# PKCS#11 to the signer's card (spec 159). The workspace had no PKCS#11 crate;
+# cryptoki is the Rust binding, not a vendor signing library. 0.12.1 is the
+# current release: CInitializeArgs::OsThreads moved to
+# CInitializeArgs::new(CInitializeFlags::OS_LOCKING_OK), and RUSTSEC-2026-0286
+# is fixed there.
+cryptoki = "0.12.1"
+# Fixture certificates and the four checks (spec 159). x509-parser reads the
+# chain, the dates, the qualified-certificate statement and the national id;
+# verify-aws uses the aws-lc-rs copy the tree already carries. rcgen mints the
+# fixtures in tests, also on aws-lc-rs, never a vendor CA.
+x509-parser = { version = "0.18.1", default-features = false, features = ["verify-aws"] }
+rcgen = { version = "0.14.12", default-features = false, features = ["crypto", "aws_lc_rs"] }
+# The bench reads the operating system's peak resident size (spec 148, 5b):
+# getrusage on macOS and Linux, which is where a limit is enforced. Already
+# in the build through the database client and the mail's TLS; this names it.
+libc = "0.2"
+# Which way up a photo is, read from its EXIF before every other field of it
+# is removed (xlarge_platform::pictures). Already in the build through typst,
+# which reads the same field; this names it.
+kamadak-exif = "=0.6.2"
+# A single sign-on provider's ID token checked against its published keys
+# (spec 074): RS256 or ES256, the algorithm taken from the key. Pinned at
+# 11.1.0 with the pem and aws-lc-rs features; surrealdb-core keeps its own
+# 10.4.0, so this is a second copy. The openidconnect crate would bring a
+# second HTTP stack, and discovery, the token exchange and the keys are
+# three plain HTTPS calls through the egress check.
+jsonwebtoken = { version = "=11.1.0", default-features = false, features = ["use_pem", "aws_lc_rs"] }
+# SurrealDB 3.3 pinned on purpose: 3.0 -> 3.2 carried breaking changes and an
+# upgrade is a deliberate act, never a side effect. kv-mem is what lets every
+# test open its own database in memory. 3.3.5 is the floor (spec 137, moved
+# from 3.3.4 on 2026-10-29): a product that pins this workspace moves to it
+# with its pin, and cannot keep an older 3.3 against a platform tested here.
+# protocol-http is not a second way to talk to the database: it is the only
+# protocol the driver can take a backup over, and a tenant export is a promise.
+surrealdb = { version = "3.3.5", features = ["kv-mem", "protocol-ws", "protocol-http", "rustls"] }
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+toml = "1.2.3"
+tower = "0.5"
+tower-http = { version = "0.7", features = ["trace", "cors", "fs"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+ulid = { version = "3", features = ["serde"] }
+
+# A development build keeps the line numbers a panic prints and drops the rest
+# of the debug map, which only a debugger reads and nobody here attaches one.
+# Measured on 2026-09-23 (rust 1.98.1, Apple M5 Pro), every test program built
+# from nothing into an empty target/: 9.8 GB with debug = 1 — which the
+# machine's own ~/.cargo/config.toml sets for every project, so that was the
+# baseline and not full debug info — and 8.6 GB with this, about a tenth. From
+# cargo's default, full debug info, the saving is larger; it was not measured.
+# What had filled 322 GB was not one build's size but three months of builds in
+# one shared folder that nothing ever cleaned.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+strip = true
+lto = "thin"
+
+# A password hash is meant to be slow on purpose, and compiled without
+# optimisation it is slow again by an accident: tens of times over, because the
+# inner loop is hand-written to be optimised. Every test that signs somebody in
+# pays that twice, and on a machine slower than the one this was written on it
+# is the difference between a test and a timeout. The algorithm and its cost
+# are the same either way; only the code that runs it is compiled properly.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+
+# gemm-f16 (candle's f16 kernels, under xlarge-meaning) calls half-precision
+# helpers written as inline assembly with no target feature of their own. At
+# opt-level 0 they are not inlined into the kernels that enable fp16, and on
+# aarch64 Linux, whose baseline lacks fp16, the assembler refuses them:
+# "instruction requires: fullfp16", and the build stops (spec 209, the drill's
+# second run). At opt-level 1 they are inlined and it builds. The Mac's
+# baseline has fp16, so it never showed there; release builds were never hit.
+[profile.dev.package.gemm-f16]
+opt-level = 1

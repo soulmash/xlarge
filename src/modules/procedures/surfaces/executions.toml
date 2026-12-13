@@ -1,0 +1,41 @@
+# Executions (spec 107), newest first.
+surface = "procedures.executions"
+title = "procedures.title.executions"
+profile = "full"
+
+[query]
+action = "procedures.executions"
+key = "executions"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "procedures.title.executions"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/executions"
+search = true
+row_action = "screen:procedures.execution"
+
+[[components.columns]]
+field = "code"
+label = "procedures.field.code"
+
+[[components.columns]]
+field = "procedureCode"
+label = "procedures.field.procedure"
+grow = true
+
+[[components.columns]]
+field = "procedureVersion"
+label = "procedures.field.version"
+format = "number"
+
+[[components.columns]]
+field = "state"
+label = "procedures.field.state"
+enum_prefix = "procedures.state."

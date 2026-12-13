@@ -1,0 +1,68 @@
+# The workplaces a card may name (spec 178): an office, a branch or a home.
+
+surface = "employees.workplaces"
+title = "employees.title.workplaces"
+profile = "full"
+
+[query]
+action = "employees.workplaces"
+key = "workplaces"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "employees.title.workplaces"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "employees.action.add_workplace"
+submit = "employees.add_workplace"
+submit_label = "employees.action.add_workplace"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "create"
+field = "name"
+label = "employees.field.name"
+input = "text"
+checks = ["required"]
+example = "HQ"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "create"
+field = "kind"
+label = "employees.field.kind"
+input = "choice"
+options = ["office", "branch", "home"]
+option_prefix = "employees.place."
+default = "office"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/workplaces"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "employees.field.name"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "employees.field.kind"
+enum_prefix = "employees.place."
+
+[[components.columns]]
+field = "archived"
+label = "employees.field.archived"
+format = "flag"

@@ -1,0 +1,43 @@
+# Whether everybody here signs in with a code from an app (spec 035): the
+# owner's. Offered on a server that keeps apps, and only to an owner whose own
+# app is set up. While it is required, a session the step did not open is
+# refused at its next request, and a person with no app sets one up at their
+# next sign-in.
+
+surface = "identity.second-step"
+title = "identity.title.second_step"
+profile = "full"
+
+[query]
+action = "identity.second_step_requirement"
+key = "shown"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "identity.title.second_step"
+
+[[components]]
+id = "what"
+type = "Text"
+parent = "root"
+code = "identity.text.second_step"
+
+[[components]]
+id = "setting"
+type = "Detail"
+parent = "root"
+record = "/shown/requirement"
+update = "identity.require_second_step"
+when = "/shown/offered"
+rows = [
+  { field = "required", label = "identity.field.second_step_required", format = "flag", edit = { input = "flag" } },
+  { field = "at", label = "identity.field.second_step_required_at", format = "datetime" },
+]
+
+[[components]]
+id = "not_offered"
+type = "Text"
+parent = "root"
+code = "identity.text.second_step_not_offered"
+unless = "/shown/offered"

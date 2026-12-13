@@ -1,0 +1,106 @@
+# One procedure (spec 107). A draft takes steps and can be activated.
+# An active one is revised or started. It is not edited in place.
+surface = "procedures.procedure"
+title = "procedures.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "procedures.procedure"
+key = "procedure"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "procedures.title.one"
+heading = "/procedure/name"
+subtitle = "/procedure/code"
+
+[[components]]
+id = "activate"
+type = "Button"
+parent = "root"
+label = "procedures.action.activate"
+variant = "primary"
+action = "procedures.activate"
+when = "/procedure/draft"
+after = "screen:procedures.procedure"
+
+[[components]]
+id = "revise"
+type = "Button"
+parent = "root"
+label = "procedures.action.revise"
+action = "procedures.revise"
+when = "/procedure/active"
+
+[[components]]
+id = "start"
+type = "Button"
+parent = "root"
+label = "procedures.action.start"
+variant = "primary"
+action = "procedures.start"
+when = "/procedure/active"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "procedures.action.add_step"
+submit = "procedures.add_step"
+submit_label = "procedures.action.add_step"
+when = "/procedure/draft"
+after = "screen:procedures.procedure"
+
+[[components]]
+id = "instruction"
+type = "Field"
+parent = "add"
+field = "instruction"
+label = "procedures.field.instruction"
+input = "text"
+example = "procedures.example.instruction"
+checks = ["required"]
+
+[[components]]
+id = "check"
+type = "Field"
+parent = "add"
+field = "check"
+label = "procedures.field.check"
+input = "text"
+example = "procedures.example.check"
+checks = ["required"]
+
+[[components]]
+id = "facts"
+type = "Detail"
+parent = "root"
+record = "/procedure"
+rows = [
+  { field = "version", label = "procedures.field.version", format = "number" },
+  { field = "state", label = "procedures.field.state", enum_prefix = "procedures.state." },
+]
+
+[[components]]
+id = "steps"
+type = "Table"
+parent = "root"
+rows = "/procedure/steps"
+
+[[components.columns]]
+field = "number"
+label = "procedures.field.number"
+format = "number"
+
+[[components.columns]]
+field = "instruction"
+label = "procedures.field.instruction"
+grow = true
+
+[[components.columns]]
+field = "checkLabel"
+label = "procedures.field.check"

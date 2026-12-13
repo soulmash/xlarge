@@ -1,0 +1,135 @@
+# The emergency plans (spec 126): those in use, the overdue among them, or
+# all; one written here, one opened.
+surface = "emergency.plans"
+title = "emergency.title.plans"
+profile = "full"
+
+[query]
+action = "emergency.plans"
+key = "plans"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "emergency.title.plans"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "emergency.action.create"
+submit = "emergency.create"
+submit_label = "emergency.action.create"
+
+[[components]]
+id = "hazard"
+type = "Field"
+parent = "create"
+field = "hazard"
+label = "emergency.field.hazard"
+input = "choice"
+options = ["fire", "earthquake", "flood", "chemical_spill", "gas_leak", "power_cut", "other"]
+option_prefix = "emergency.hazard."
+default = "fire"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "emergency.field.title"
+input = "text"
+example = "emergency.example.title"
+checks = ["required"]
+
+[[components]]
+id = "steps"
+type = "Field"
+parent = "create"
+field = "steps"
+label = "emergency.field.steps"
+input = "note"
+example = "emergency.example.steps"
+
+[[components]]
+id = "assembly_point"
+type = "Field"
+parent = "create"
+field = "assemblyPoint"
+label = "emergency.field.assembly_point"
+input = "text"
+example = "emergency.example.assembly_point"
+
+[[components]]
+id = "leader"
+type = "Field"
+parent = "create"
+field = "leader"
+label = "emergency.field.leader"
+input = "record"
+from = "emergency.people"
+show = "email"
+value = "email"
+
+[[components]]
+id = "interval"
+type = "Field"
+parent = "create"
+field = "intervalMonths"
+label = "emergency.field.interval_months"
+input = "number"
+example = "12"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "emergency.action.show"
+
+[[components]]
+id = "standing"
+type = "Field"
+parent = "filter"
+field = "standing"
+label = "emergency.field.standing"
+input = "choice"
+options = ["active", "overdue", "all"]
+option_prefix = "emergency.show."
+default = "active"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/plans"
+search = true
+row_action = "screen:emergency.plan"
+
+[[components.columns]]
+field = "title"
+label = "emergency.field.title"
+grow = true
+
+[[components.columns]]
+field = "hazard"
+label = "emergency.field.hazard"
+enum_prefix = "emergency.hazard."
+
+[[components.columns]]
+field = "lastDrillOn"
+label = "emergency.field.last_drill_on"
+format = "date"
+
+[[components.columns]]
+field = "dueOn"
+label = "emergency.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "standing"
+label = "emergency.field.standing"
+enum_prefix = "emergency.standing."
+tones = { ok = "success", due = "warning", overdue = "danger", put_away = "neutral" }

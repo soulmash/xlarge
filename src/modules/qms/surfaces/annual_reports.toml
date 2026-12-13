@@ -1,0 +1,65 @@
+# The annual quality reports (spec 102). Newest year first. Each is frozen.
+surface = "qms.annual_reports"
+title = "qms.title.annual_reports"
+profile = "full"
+
+[query]
+action = "qms.annual_reports"
+key = "reports"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.annual_reports"
+
+[[components]]
+id = "make"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.make_report"
+submit = "qms.make_annual_report"
+submit_label = "qms.action.make_report"
+
+[[components]]
+id = "year"
+type = "Field"
+parent = "make"
+field = "year"
+label = "qms.field.year"
+input = "number"
+example = "2026"
+checks = ["required"]
+
+[[components]]
+id = "password"
+type = "Field"
+parent = "make"
+field = "password"
+label = "qms.field.password"
+input = "password"
+
+[[components]]
+id = "app_code"
+type = "Field"
+parent = "make"
+field = "appCode"
+label = "qms.field.app_code"
+input = "text"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/reports"
+row_action = "screen:qms.annual_report"
+
+[[components.columns]]
+field = "year"
+label = "qms.field.year"
+grow = true
+
+[[components.columns]]
+field = "madeBy"
+label = "qms.field.made_by"

@@ -1,0 +1,117 @@
+# One execution (spec 107). The operator records each check and completes.
+# Somebody else reviews and approves. A check, once recorded, is kept.
+surface = "procedures.execution"
+title = "procedures.title.execution"
+profile = "full"
+about = "id"
+
+[query]
+action = "procedures.execution"
+key = "execution"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "procedures.title.execution"
+heading = "/execution/code"
+subtitle = "/execution/procedureCode"
+
+[[components]]
+id = "eyes"
+type = "Text"
+parent = "root"
+code = "procedures.text.four_eyes"
+
+[[components]]
+id = "record"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "procedures.action.record"
+submit = "procedures.record"
+submit_label = "procedures.action.record"
+when = "/execution/open"
+after = "screen:procedures.execution"
+
+[[components]]
+id = "number"
+type = "Field"
+parent = "record"
+field = "number"
+label = "procedures.field.number"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "text"
+type = "Field"
+parent = "record"
+field = "text"
+label = "procedures.field.text"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "complete"
+type = "Button"
+parent = "root"
+label = "procedures.action.complete"
+variant = "primary"
+action = "procedures.complete"
+when = "/execution/open"
+after = "screen:procedures.execution"
+
+[[components]]
+id = "review"
+type = "Button"
+parent = "root"
+label = "procedures.action.review"
+action = "procedures.review"
+when = "/execution/completed"
+after = "screen:procedures.execution"
+
+[[components]]
+id = "approve"
+type = "Button"
+parent = "root"
+label = "procedures.action.approve"
+variant = "primary"
+action = "procedures.approve"
+when = "/execution/reviewed"
+after = "screen:procedures.execution"
+
+[[components]]
+id = "facts"
+type = "Detail"
+parent = "root"
+record = "/execution"
+rows = [
+  { field = "procedureVersion", label = "procedures.field.version", format = "number" },
+  { field = "state", label = "procedures.field.state", enum_prefix = "procedures.state." },
+]
+
+[[components]]
+id = "steps"
+type = "Table"
+parent = "root"
+rows = "/execution/steps"
+
+[[components.columns]]
+field = "number"
+label = "procedures.field.number"
+format = "number"
+
+[[components.columns]]
+field = "instruction"
+label = "procedures.field.instruction"
+grow = true
+
+[[components.columns]]
+field = "checkLabel"
+label = "procedures.field.check"
+
+[[components.columns]]
+field = "text"
+label = "procedures.field.text"

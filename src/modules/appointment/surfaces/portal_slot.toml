@@ -1,0 +1,38 @@
+# One open slot in the portal (spec 125), booked by the customer for
+# themselves.
+surface = "appointment.portal_slot"
+title = "appointment.title.portal_slot"
+profile = "full"
+about = "id"
+
+[query]
+action = "appointment.portal_slot"
+key = "slot"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "appointment.title.portal_slot"
+heading = "/slot/typeName"
+subtitle = "/slot/time"
+
+[[components]]
+id = "book"
+type = "Button"
+parent = "root"
+label = "appointment.action.portal_book"
+action = "appointment.portal_book"
+when = "/slot/open"
+icon = "check"
+variant = "primary"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/slot"
+rows = [
+  { field = "day", label = "appointment.field.day", format = "date" },
+  { field = "time", label = "appointment.field.time" },
+  { field = "free", label = "appointment.field.free", format = "number" },
+]

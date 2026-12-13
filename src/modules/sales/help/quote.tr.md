@@ -1,0 +1,28 @@
++++
+id = "sales.quote"
+module = "sales"
+lang = "tr"
+title = "Teklif hazırlamak ve göndermek"
+screens = ["sales.quotes", "sales.quote_form", "sales.quote", "sales.quote_line"]
+asks = ["Müşteriye fiyat teklifi nasıl hazırlarım?", "Teklifi PDF yapıp müşteriye göndermek", "Gönderilmiş teklifte fiyatı değiştirmek istiyorum"]
++++
+Teklif, bir müşteriye ne sunduğunuzu satır satır ve tek bir para biriminde söyler. Taslak olarak hazırlanır, müşteriye ulaştığında gönderildi olarak işaretlenir ve müşterinin cevabı üzerine kaydedilir.
+
+## Nasıl yapılır
+1. Menüde **Ticari** altında **Teklifler**'i açın ve **Yeni teklif**'e tıklayın.
+2. **Müşteri** seçin; isterseniz **Para birimi**, **Geçerlilik** ve **Not** girin. Para birimi boş kalırsa çalışma alanının kendi para birimi kullanılır. **Kaydet**'e tıklayın; TKF-2026-0001 gibi numaralı bir taslak açılır.
+3. **Test paneli ekle**, **Ürün ekle** ya da serbest metin için **Satır ekle** ile satırları ekleyin; miktarı, **Birim fiyat**, **İskonto (%)** ve **KDV** alanlarını doldurun.
+4. Bir satırı düzeltmek için üzerine tıklayın; o ekranda **Satırı kaldır** ile silebilirsiniz.
+5. **PDF indir** ile teklifi indirip müşteriye iletin, sonra **Gönderildi olarak işaretle**'ye tıklayın.
+6. Müşteri cevap verdiğinde **Müşteri kabul etti** ya da **Müşteri reddetti**'ye tıklayıp **Evet, devam et** deyin.
+
+## Bilmeniz gerekenler
+- Ürünün ya da test panelinin liste fiyatı varsa ve teklif çalışma alanının kendi para birimindeyse, boş bıraktığınız birim fiyat ve KDV oradan gelir.
+- Teklif en az bir satırla ve geçerlilik günü geçmeden gönderilir. Gönderildikten sonra müşterisi, para birimi, satırları ve notu değişmez.
+- İsteğe bağlı bir satır teklifte görünür ve siz ya da müşteri ekleyene kadar toplama girmez. Sipariş yalnızca toplama giren satırları kopyalar.
+- Bir teklif şablonu taslağın satırlarını doldurur. Notu ve geçerlilik gün sayısı, teklifte henüz boşsa yazılır.
+- Taslağa yüklenen ek PDF sayfaları, belirlediğiniz sırayla basılı teklifin sonuna eklenir. Gönderilmiş teklif, o anki sayfalarını korur.
+- Gönderilmiş ya da reddedilmiş bir teklifi değiştirmek için **Revize et**'e tıklayın: yeni bir taslak açılır, eskisi **Revize edildi** olur. Kabul edilmiş teklif revize edilmez.
+- Teklif kabul edildiğinde sahip ve yöneticilere haber verilir; **Siparişe çevir** onu bir kez satış siparişine çevirir.
+- Bir satış ekibi, lideri ve üyeleriyle birlikte teklife yazılabilir. Teklif ekranı ekibin adını gösterir.
+- Bir satırın marjı, net tutarından maliyeti düşülmüş halidir, tam kuruş olarak. Maliyet yoksa ya da teklif başka bir para birimindeyse marj Bilinmiyor'dur, asla 0 değil. Sıfır, satırın maliyetine satıldığı anlamına gelir.

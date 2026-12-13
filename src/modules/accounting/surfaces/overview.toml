@@ -1,0 +1,84 @@
+# The ledger on the management overview (spec 079): the period's revenue and
+# gross margin, what customers owe at its end, each against the period
+# before; and the workspace's own figures for the month the period ends in,
+# against their targets.
+
+surface = "accounting.overview_card"
+title = "accounting.title.overview"
+fills = "shell.overview#figures"
+order = 40
+
+[[reads]]
+action = "accounting.overview"
+key = "accounting_overview"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.overview"
+
+[[components]]
+id = "revenue"
+type = "Metric"
+parent = "root"
+label = "accounting.metric.revenue"
+value = "/accounting_overview/revenue"
+change = "/accounting_overview/revenueChange"
+better = "up"
+format = "money"
+hint = "overview.in_period"
+icon = "layers"
+accent = "teal"
+
+[[components]]
+id = "margin"
+type = "Metric"
+parent = "root"
+label = "accounting.metric.gross_margin"
+value = "/accounting_overview/margin"
+change = "/accounting_overview/marginChange"
+better = "up"
+format = "money"
+hint = "overview.in_period"
+icon = "scale"
+accent = "blue"
+
+[[components]]
+id = "owed"
+type = "Metric"
+parent = "root"
+label = "accounting.metric.owed"
+value = "/accounting_overview/owed"
+change = "/accounting_overview/owedChange"
+better = "down"
+format = "money"
+hint = "overview.at_end"
+icon = "users"
+accent = "rose"
+
+[[components]]
+id = "kpis"
+type = "Table"
+parent = "root"
+rows = "/accounting_overview/kpis"
+when = "/accounting_overview/hasKpis"
+
+[[components.columns]]
+field = "name"
+label = "accounting.field.kpi"
+grow = true
+
+[[components.columns]]
+field = "target"
+label = "accounting.field.target"
+format = "decimal"
+
+[[components.columns]]
+field = "value"
+label = "accounting.field.reached"
+format = "decimal"
+
+[[components.columns]]
+field = "reached"
+label = "accounting.field.met"
+format = "flag"

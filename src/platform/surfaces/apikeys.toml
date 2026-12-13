@@ -1,0 +1,109 @@
+# API keys (spec 023): the owner's. A key acts as one person, with the role
+# they hold at each use; its secret is shown once, under the form, and this
+# product keeps only its digest, so it cannot be shown again.
+
+surface = "apikeys.keys"
+title = "apikeys.title.keys"
+profile = "full"
+
+[query]
+action = "apikeys.keys"
+key = "keys"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "apikeys.title.keys"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+submit = "apikeys.add"
+submit_label = "apikeys.action.add"
+# The key, shown under the form once — to be put where it is used.
+answer = "secret"
+after = "screen:apikeys.keys"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "apikeys.field.name"
+input = "text"
+example = "apikeys.example.name"
+checks = ["required"]
+
+[[components]]
+id = "person"
+type = "Field"
+parent = "add"
+field = "person"
+label = "apikeys.field.person"
+input = "record"
+from = "identity.list"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "expires"
+type = "Field"
+parent = "add"
+field = "expiresOn"
+label = "apikeys.field.expires_on"
+input = "date"
+example = "apikeys.example.expires_on"
+
+[[components]]
+id = "revoke"
+type = "Form"
+parent = "root"
+submit = "apikeys.revoke"
+submit_label = "apikeys.action.revoke"
+after = "screen:apikeys.keys"
+
+[[components]]
+id = "revoked"
+type = "Field"
+parent = "revoke"
+field = "id"
+label = "apikeys.field.name"
+input = "record"
+from = "apikeys.keys"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/keys"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "apikeys.field.name"
+grow = true
+
+[[components.columns]]
+field = "person"
+label = "apikeys.field.person"
+
+[[components.columns]]
+field = "expiresOn"
+label = "apikeys.field.expires_on"
+format = "date"
+
+[[components.columns]]
+field = "lastUsedAt"
+label = "apikeys.field.last_used_at"
+format = "datetime"
+
+[[components.columns]]
+field = "live"
+label = "apikeys.field.live"
+format = "flag"

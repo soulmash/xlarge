@@ -1,0 +1,214 @@
+key = "qms"
+name = "Quality management"
+group = "quality"
+edition = "community"
+schema_version = 8
+# CAPA hangs off the community quality records through a hook, a slot and
+# quality's published door (ADR 0027, amended by spec 207 amendment 1). This
+# module does not edit those records' definition. The annual report is signed
+# with esign (spec 098).
+depends_on = ["quality", "esign"]
+# A year's trainings, where the workspace has them (spec 120).
+uses = ["trainings"]
+
+[extends]
+schema = []
+actions = [
+  "qms.capas",
+  "qms.capa",
+  "qms.open",
+  "qms.start",
+  "qms.close",
+  "qms.add_action",
+  "qms.finish_action",
+  "qms.add_cause",
+  "qms.record_effectiveness",
+  "qms.for_source",
+  "qms.open_from_nonconformity",
+  "qms.open_from_incident",
+  "qms.open_from_complaint",
+  "qms.audits",
+  "qms.audit",
+  "qms.finding",
+  "qms.questions",
+  "qms.plan_audit",
+  "qms.start_audit",
+  "qms.close_audit",
+  "qms.add_question",
+  "qms.change_question",
+  "qms.answer",
+  "qms.add_finding",
+  "qms.resolve_finding",
+  "qms.verify_finding",
+  "qms.close_finding",
+  "qms.reviews",
+  "qms.review",
+  "qms.draft_review",
+  "qms.write_decisions",
+  "qms.add_review_action",
+  "qms.finalise_review",
+  "qms.risks",
+  "qms.risk",
+  "qms.add_risk",
+  "qms.rescore",
+  "qms.review_risk",
+  "qms.close_risk",
+  "qms.set_bands",
+  "qms.set_escalation",
+  "qms.objectives",
+  "qms.objective",
+  "qms.add_objective",
+  "qms.record_result",
+  "qms.surveys",
+  "qms.survey",
+  "qms.add_survey",
+  "qms.answer_survey",
+  "qms.satisfaction",
+  "qms.rate_report",
+  "qms.annual_reports",
+  "qms.annual_report",
+  "qms.make_annual_report",
+]
+hooks = ["qms.follows_a_failing_check"]
+# A vertical's result out of specification opens a nonconformity through
+# quality; following it with a CAPA is that vertical's glue, which calls
+# `bridges::follow_result` (spec 207 step 3.C). The core listens for nothing.
+events = []
+approvals = []
+surfaces = [
+  "qms.capas",
+  "qms.capa",
+  "qms.on_nonconformity",
+  "qms.on_incident",
+  "qms.on_complaint",
+  "qms.audits",
+  "qms.audit",
+  "qms.finding",
+  "qms.bank",
+  "qms.reviews",
+  "qms.review",
+  "qms.risks",
+  "qms.risk",
+  "qms.objectives",
+  "qms.objective",
+  "qms.surveys",
+  "qms.survey",
+  "qms.satisfaction",
+  "qms.annual_reports",
+  "qms.annual_report",
+]
+# The offer of a CAPA on quality's nonconformity, incident and complaint
+# screens (ADR 0027).
+slots = ["qms.on_nonconformity", "qms.on_incident", "qms.on_complaint"]
+# The ISO 9001 question bank, sown once; the overdue, escalation and risk
+# review alert rules, ensured on every boot.
+seeds = ["qms.question_bank", "qms.alert_rules"]
+i18n = ["en", "tr", "de"]
+# read: the CAPA and its parts. write: open, act, close.
+# admin: the owner's alert days (spec 100, decision 4).
+permissions = ["qms.read", "qms.write", "qms.admin", "qms.portal"]
+
+[[extends.nav]]
+surface = "qms.capas"
+label = "qms.nav.capa"
+group = "quality"
+icon = "clipboard-list"
+order = 20
+
+[[extends.nav]]
+surface = "qms.audits"
+label = "qms.nav.audits"
+group = "quality"
+icon = "list-checks"
+order = 21
+
+[[extends.nav]]
+surface = "qms.bank"
+label = "qms.nav.bank"
+group = "quality"
+icon = "book-open"
+order = 22
+
+[[extends.nav]]
+surface = "qms.reviews"
+label = "qms.nav.reviews"
+group = "quality"
+icon = "calendar-clock"
+order = 23
+
+[[extends.nav]]
+surface = "qms.risks"
+label = "qms.nav.risks"
+group = "quality"
+icon = "shield-check"
+order = 24
+
+[[extends.nav]]
+surface = "qms.objectives"
+label = "qms.nav.objectives"
+group = "quality"
+icon = "gauge"
+order = 25
+
+[[extends.nav]]
+surface = "qms.surveys"
+label = "qms.nav.surveys"
+group = "quality"
+icon = "message-circle"
+order = 26
+
+[[extends.nav]]
+surface = "qms.satisfaction"
+label = "qms.nav.satisfaction"
+group = "quality"
+icon = "star"
+order = 27
+
+[[extends.nav]]
+surface = "qms.annual_reports"
+label = "qms.nav.annual"
+group = "quality"
+icon = "file-text"
+order = 28
+
+[publishes]
+fields = []
+
+[invariants]
+# The life here is the spec's (open, in progress, closed), not the legacy
+# verifying step.
+legacy_tables = []
+held = []
+# Versions, counts a review copied, a bank position, a year, scores from 1
+# to 5 and the owner's days and bands: counters and marks, never amounts.
+quantities = [
+  "capa.version",
+  "capa_action.version",
+  "internal_audit.version",
+  "audit_finding.version",
+  "management_review.version",
+  "risk.version",
+  "quality_objective.version",
+  "satisfaction_survey.version",
+  "annual_report.year",
+  "audit_question.position",
+  "management_review.audits_open",
+  "management_review.audits_closed",
+  "management_review.findings_open",
+  "management_review.findings_closed",
+  "management_review.capas_open",
+  "management_review.capas_closed",
+  "management_review.complaints_open",
+  "management_review.complaints_closed",
+  "portal_rating.score",
+  "satisfaction_answer.score",
+  "risk.likelihood",
+  "risk.impact",
+  "qms_setting.escalate_after_days",
+  "qms_setting.medium_from",
+  "qms_setting.high_from",
+]
+
+[invariants.later]
+
+[invariants.refuted]

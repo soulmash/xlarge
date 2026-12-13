@@ -1,0 +1,53 @@
+# What this person could decide right now: the current step of every request
+# they are senior enough for and did not ask for themselves.
+
+surface = "approvals.waiting"
+title = "approvals.title.waiting"
+profile = "full"
+
+[query]
+action = "approvals.inbox"
+key = "inbox"
+# A page, and a "show more" when there is one. Without this the screen asks
+# with `{}` and takes whatever the action gives it, which for an inbox that
+# grows with every stocktake is the whole of it.
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "approvals.title.waiting"
+
+[[components]]
+id = "decide"
+type = "Button"
+parent = "root"
+label = "approvals.action.decide"
+action = "screen:approvals.decide_form"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/inbox"
+search = true
+
+[[components.columns]]
+field = "subject"
+label = "approvals.field.subject"
+enum_prefix = "approvals.subject."
+
+[[components.columns]]
+field = "requestedBy"
+label = "approvals.field.requested_by"
+grow = true
+
+[[components.columns]]
+field = "needsRole"
+label = "approvals.field.needs_role"
+enum_prefix = "identity.role."
+
+[[components.columns]]
+field = "requestedAt"
+label = "approvals.field.requested_at"
+format = "datetime"

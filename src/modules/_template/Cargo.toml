@@ -1,0 +1,34 @@
+[package]
+name = "xlarge-module-__KEY__"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[dependencies]
+# A number a module stores is a decimal, never a float
+# (docs/module-contract.md rule 13). Declared even before the first one, so
+# that reaching for a float is a decision rather than the path of least
+# resistance.
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# A module writes SurrealQL; pretending otherwise would be a fiction. The
+# platform owns the connection, the module owns its own statements.
+surrealdb = { workspace = true }
+xlarge-platform = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+xlarge-catalog = { workspace = true }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it.rs"

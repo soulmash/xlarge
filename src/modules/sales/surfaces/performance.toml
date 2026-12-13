@@ -1,0 +1,128 @@
+# A salesperson's month (spec 018): their confirmed orders, the net in the
+# workspace's currency, their target, how much of it is reached, and the
+# commission. The month is this one unless the form above says another. A
+# target is set from here.
+
+surface = "sales.performance"
+title = "sales.title.performance"
+profile = "full"
+
+[query]
+action = "sales.performance"
+key = "performance"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "sales.title.performance"
+
+[[components]]
+id = "set_target"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "sales.action.set_target"
+submit = "sales.set_target"
+submit_label = "sales.action.set_target"
+after = "screen:sales.performance"
+
+[[components]]
+id = "person"
+type = "Field"
+parent = "set_target"
+field = "person"
+label = "sales.field.salesperson"
+input = "record"
+from = "sales.salespeople"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "target_month"
+type = "Field"
+parent = "set_target"
+field = "month"
+label = "sales.field.month"
+input = "text"
+example = "2026-10"
+checks = ["required"]
+
+[[components]]
+id = "amount"
+type = "Field"
+parent = "set_target"
+field = "amount"
+label = "sales.field.target"
+input = "decimal"
+example = "100000"
+checks = ["required"]
+
+[[components]]
+id = "rate"
+type = "Field"
+parent = "set_target"
+field = "commissionRate"
+label = "sales.field.commission_rate"
+input = "decimal"
+example = "5"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "sales.action.show_month"
+
+[[components]]
+id = "month"
+type = "Field"
+parent = "filter"
+field = "month"
+label = "sales.field.month"
+input = "text"
+example = "2026-10"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/performance"
+
+[[components.columns]]
+field = "name"
+label = "sales.field.salesperson"
+grow = true
+
+[[components.columns]]
+field = "orders"
+label = "sales.field.orders"
+
+[[components.columns]]
+field = "revenue"
+label = "sales.field.revenue"
+format = "decimal"
+
+[[components.columns]]
+field = "target"
+label = "sales.field.target"
+format = "decimal"
+
+[[components.columns]]
+field = "reached"
+label = "sales.field.reached"
+format = "decimal"
+
+[[components.columns]]
+field = "commission"
+label = "sales.field.commission"
+format = "decimal"
+
+# What was invoiced this month: `invoice`'s own, hung here (ADR 0025, spec 026).
+[[components]]
+id = "invoiced_card"
+type = "Card"
+parent = "root"
+title = "sales.title.invoiced"
+slot = "invoiced"

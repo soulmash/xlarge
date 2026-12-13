@@ -1,0 +1,60 @@
+# The tables themselves, by floor, each with the token its QR carries.
+
+surface = "pos.tables"
+title = "pos.title.tables"
+profile = "full"
+
+[query]
+action = "pos.tables"
+key = "tables"
+page_size = 100
+
+[[components]]
+id = "root"
+type = "Card"
+title = "pos.title.tables"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/tables"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "pos.field.table"
+grow = true
+
+[[components.columns]]
+field = "floor_name"
+label = "pos.field.floor"
+
+[[components.columns]]
+field = "till_name"
+label = "pos.field.till"
+
+[[components.columns]]
+field = "seats"
+label = "pos.field.seats"
+
+[[components.columns]]
+field = "qr_token"
+label = "pos.field.qr_token"
+
+# The till's offline queue (spec 178). Hidden; the client draws it.
+[[components]]
+id = "offline_queue"
+type = "Button"
+parent = "root"
+label = "pos.offline.waiting"
+action = "pos.flush_offline"
+icon = "inbox"
+when = "/offline/held"
+away = "pos.offline.away"
+queue = "pos.action.queue_sale"
+till = "pos.field.till"
+product = "pos.field.product"
+qty = "pos.field.qty"
+cash = "pos.field.cash"
+add = "pos.action.add_line"

@@ -1,0 +1,45 @@
+# Agents outside, such as Claude at claude.ai (spec 036): the owner's. Closed
+# until the owner opens it; what an agent is shown is masked until the owner
+# says whole. The address is the one to give the agent, where this server can
+# say it. Who has let a program act for them is on the connectors screen.
+
+surface = "agents.connector"
+title = "agents.title.connector"
+profile = "full"
+
+[query]
+action = "agents.connector"
+key = "shown"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "agents.title.connector"
+
+[[components]]
+id = "what"
+type = "Text"
+parent = "root"
+code = "agents.connector.text"
+
+[[components]]
+id = "setting"
+type = "Detail"
+parent = "root"
+record = "/shown/setting"
+update = "agents.set_connector"
+rows = [
+  { field = "open", label = "agents.field.connector_open", format = "flag", edit = { input = "flag" } },
+  { field = "level", label = "agents.field.connector_level", enum_prefix = "agents.connector_level.", edit = { input = "choice", options = ["masked", "full"], option_prefix = "agents.connector_level." } },
+  { field = "at", label = "agents.field.connector_at", format = "datetime" },
+]
+
+[[components]]
+id = "where"
+type = "Detail"
+parent = "root"
+record = "/shown"
+rows = [
+  { field = "address", label = "agents.field.connector_address" },
+  { field = "offered", label = "agents.field.connector_offered", format = "flag" },
+]

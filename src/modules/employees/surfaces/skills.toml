@@ -1,0 +1,254 @@
+# Skills (spec 178): the workspace's skill types, its skills with a level,
+# what each position needs, and the gap between the two.
+
+surface = "employees.skills"
+title = "employees.title.skills"
+profile = "full"
+
+[query]
+action = "employees.skills"
+key = "skills"
+page_size = 100
+
+[[reads]]
+action = "employees.skill_types"
+key = "types"
+page_size = 100
+
+[[reads]]
+action = "employees.position_skills"
+key = "needs"
+page_size = 100
+
+[[reads]]
+action = "employees.skill_gap"
+key = "gap"
+page_size = 100
+
+[[components]]
+id = "root"
+type = "Card"
+title = "employees.title.skills"
+
+[[components]]
+id = "add_type"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "employees.action.add_skill_type"
+submit = "employees.add_skill_type"
+submit_label = "employees.action.add_skill_type"
+
+[[components]]
+id = "type_code"
+type = "Field"
+parent = "add_type"
+field = "code"
+label = "employees.field.code"
+input = "text"
+example = "employees.example.new_skill_type_code"
+checks = ["required"]
+
+[[components]]
+id = "type_name"
+type = "Field"
+parent = "add_type"
+field = "name"
+label = "employees.field.name"
+input = "text"
+example = "employees.example.skill_type_name"
+checks = ["required"]
+
+[[components]]
+id = "type_note"
+type = "Field"
+parent = "add_type"
+field = "note"
+label = "employees.field.note"
+input = "note"
+
+[[components]]
+id = "add_skill"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "employees.action.add_skill"
+submit = "employees.add_skill"
+submit_label = "employees.action.add_skill"
+
+[[components]]
+id = "skill_code"
+type = "Field"
+parent = "add_skill"
+field = "code"
+label = "employees.field.code"
+input = "text"
+example = "employees.example.new_skill_code"
+checks = ["required"]
+
+[[components]]
+id = "skill_name"
+type = "Field"
+parent = "add_skill"
+field = "name"
+label = "employees.field.name"
+input = "text"
+example = "employees.example.skill_name"
+checks = ["required"]
+
+[[components]]
+id = "skill_type"
+type = "Field"
+parent = "add_skill"
+field = "typeCode"
+label = "employees.field.skill_type"
+input = "text"
+example = "employees.example.skill_type_code"
+checks = ["required"]
+
+[[components]]
+id = "skill_level"
+type = "Field"
+parent = "add_skill"
+field = "level"
+label = "employees.field.level"
+input = "number"
+example = "3"
+
+[[components]]
+id = "skill_note"
+type = "Field"
+parent = "add_skill"
+field = "note"
+label = "employees.field.note"
+input = "note"
+
+[[components]]
+id = "sides"
+type = "Columns"
+parent = "root"
+widths = [7, 5]
+
+[[components]]
+id = "catalogue"
+type = "Card"
+parent = "sides"
+title = "employees.title.skill_catalogue"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "catalogue"
+rows = "/skills"
+search = true
+
+[[components.columns]]
+field = "code"
+label = "employees.field.code"
+width = "10rem"
+
+[[components.columns]]
+field = "name"
+label = "employees.field.name"
+grow = true
+
+[[components.columns]]
+field = "typeName"
+label = "employees.field.skill_type"
+
+[[components.columns]]
+field = "level"
+label = "employees.field.level"
+format = "number"
+
+[[components]]
+id = "types_box"
+type = "Card"
+parent = "sides"
+title = "employees.title.skill_types"
+
+[[components]]
+id = "types"
+type = "Table"
+parent = "types_box"
+rows = "/types"
+
+[[components.columns]]
+field = "code"
+label = "employees.field.code"
+
+[[components.columns]]
+field = "name"
+label = "employees.field.name"
+grow = true
+
+[[components]]
+id = "needs_box"
+type = "Card"
+parent = "root"
+title = "employees.title.position_needs"
+
+[[components]]
+id = "needs"
+type = "Table"
+parent = "needs_box"
+rows = "/needs"
+
+[[components.columns]]
+field = "positionCode"
+label = "employees.field.position"
+width = "12rem"
+
+[[components.columns]]
+field = "skillName"
+label = "employees.field.skill"
+grow = true
+
+[[components.columns]]
+field = "requiredLevel"
+label = "employees.field.required_level"
+format = "number"
+
+[[components]]
+id = "gap_box"
+type = "Card"
+parent = "root"
+title = "employees.title.skill_gap"
+
+[[components]]
+id = "gap"
+type = "Table"
+parent = "gap_box"
+rows = "/gap"
+
+[[components.columns]]
+field = "positionName"
+label = "employees.field.position"
+width = "12rem"
+
+[[components.columns]]
+field = "skillName"
+label = "employees.field.skill"
+grow = true
+
+[[components.columns]]
+field = "requiredLevel"
+label = "employees.field.required_level"
+format = "number"
+
+[[components.columns]]
+field = "people"
+label = "employees.field.people"
+format = "number"
+
+[[components.columns]]
+field = "covered"
+label = "employees.field.covered"
+format = "number"
+
+[[components.columns]]
+field = "gaps"
+label = "employees.field.gaps"
+format = "number"

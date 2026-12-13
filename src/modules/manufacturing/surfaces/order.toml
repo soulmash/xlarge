@@ -1,0 +1,355 @@
+# One manufacturing order (spec 092): its copy of the bill, confirmed,
+# started, completed with the batches picked and the scrap counted, or
+# cancelled.
+
+surface = "manufacturing.order"
+title = "manufacturing.title.order"
+profile = "full"
+about = "id"
+
+[query]
+action = "manufacturing.order"
+key = "order"
+
+[[reads]]
+action = "manufacturing.availability"
+key = "availability"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.order"
+heading = "/order/code"
+subtitle = "/order/productName"
+state = "/order/state"
+enum_prefix = "manufacturing.state."
+tones = { draft = "info", confirmed = "info", in_progress = "warning", completing = "warning", done = "success", cancelled = "neutral" }
+
+[[components]]
+id = "confirm"
+type = "Button"
+parent = "root"
+label = "manufacturing.action.confirm"
+action = "manufacturing.confirm"
+variant = "primary"
+version = "/order/version"
+when = "/order/draft"
+after = "screen:manufacturing.order"
+icon = "check"
+
+[[components]]
+id = "start"
+type = "Button"
+parent = "root"
+label = "manufacturing.action.start"
+action = "manufacturing.start"
+variant = "primary"
+version = "/order/version"
+when = "/order/confirmed"
+after = "screen:manufacturing.order"
+icon = "check"
+
+[[components]]
+id = "complete"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check-circle"
+title = "manufacturing.action.complete"
+submit = "manufacturing.complete"
+submit_label = "manufacturing.action.complete"
+version = "/order/version"
+when = "/order/inProgress"
+after = "screen:manufacturing.order"
+
+[[components]]
+id = "picks"
+type = "Field"
+parent = "complete"
+field = "picks"
+label = "manufacturing.field.picks"
+input = "text"
+example = "manufacturing.example.picks"
+
+[[components]]
+id = "scrap"
+type = "Field"
+parent = "complete"
+field = "scrap"
+label = "manufacturing.field.scrap"
+input = "decimal"
+example = "0"
+
+[[components]]
+id = "team"
+type = "Field"
+parent = "complete"
+field = "team"
+label = "manufacturing.field.team"
+input = "text"
+example = "manufacturing.example.team"
+
+[[components]]
+id = "start_step"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "manufacturing.action.start_step"
+submit = "manufacturing.start_step"
+submit_label = "manufacturing.action.start_step"
+version = "/order/version"
+when = "/order/open"
+after = "screen:manufacturing.order"
+
+[[components]]
+id = "start_step_position"
+type = "Field"
+parent = "start_step"
+field = "position"
+label = "manufacturing.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "done_step"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "manufacturing.action.done_step"
+submit = "manufacturing.done_step"
+submit_label = "manufacturing.action.done_step"
+version = "/order/version"
+when = "/order/open"
+after = "screen:manufacturing.order"
+
+[[components]]
+id = "done_step_position"
+type = "Field"
+parent = "done_step"
+field = "position"
+label = "manufacturing.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "done_step_minutes"
+type = "Field"
+parent = "done_step"
+field = "minutes"
+label = "manufacturing.field.minutes_taken"
+input = "decimal"
+example = "40"
+checks = ["required"]
+
+[[components]]
+id = "skip_step"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "chevron-right"
+title = "manufacturing.action.skip_step"
+submit = "manufacturing.skip_step"
+submit_label = "manufacturing.action.skip_step"
+version = "/order/version"
+when = "/order/open"
+after = "screen:manufacturing.order"
+
+[[components]]
+id = "skip_step_position"
+type = "Field"
+parent = "skip_step"
+field = "position"
+label = "manufacturing.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "split"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "scissors"
+title = "manufacturing.action.split"
+submit = "manufacturing.split"
+submit_label = "manufacturing.action.split"
+version = "/order/version"
+when = "/order/draft"
+after = "screen:manufacturing.order"
+
+[[components]]
+id = "split_qty"
+type = "Field"
+parent = "split"
+field = "qty"
+label = "manufacturing.field.keep_qty"
+input = "decimal"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "merge"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "layers"
+title = "manufacturing.action.merge"
+submit = "manufacturing.merge"
+submit_label = "manufacturing.action.merge"
+version = "/order/version"
+when = "/order/draft"
+after = "screen:manufacturing.order"
+
+[[components]]
+id = "merge_other"
+type = "Field"
+parent = "merge"
+field = "other"
+label = "manufacturing.field.other_order"
+input = "text"
+example = "manufacturing.example.order"
+checks = ["required"]
+
+[[components]]
+id = "unbuild"
+type = "Button"
+parent = "root"
+label = "manufacturing.action.unbuild"
+action = "manufacturing.unbuild"
+version = "/order/version"
+when = "/order/done"
+after = "screen:manufacturing.order"
+icon = "history"
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "manufacturing.action.cancel"
+action = "manufacturing.cancel"
+version = "/order/version"
+when = "/order/open"
+after = "screen:manufacturing.order"
+icon = "ban"
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/order"
+rows = [
+  { field = "bill_name", label = "manufacturing.field.bill" },
+  { field = "qty", label = "manufacturing.field.qty", format = "decimal" },
+  { field = "planned_on", label = "manufacturing.field.planned_on", format = "date" },
+  { field = "shelf", label = "manufacturing.field.shelf" },
+  { field = "operations_cost", label = "manufacturing.field.operations_cost", format = "decimal" },
+  { field = "scrap", label = "manufacturing.field.scrap", format = "decimal" },
+  { field = "produced", label = "manufacturing.field.produced", format = "decimal" },
+  { field = "lot", label = "manufacturing.field.lot" },
+  { field = "materials", label = "manufacturing.field.materials", format = "decimal" },
+  { field = "operator", label = "manufacturing.field.operator" },
+  { field = "team", label = "manufacturing.field.team" },
+  { field = "done_at", label = "manufacturing.field.done_at", format = "datetime" },
+  { field = "note", label = "manufacturing.field.note" },
+]
+
+[[components]]
+id = "sides"
+type = "Columns"
+parent = "root"
+widths = [1, 1]
+
+[[components]]
+id = "parts_card"
+type = "Card"
+parent = "sides"
+title = "manufacturing.title.parts"
+
+[[components]]
+id = "parts"
+type = "Table"
+parent = "parts_card"
+rows = "/order/items"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.component"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "manufacturing.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "batches"
+label = "manufacturing.field.batches"
+
+[[components]]
+id = "availability"
+type = "Table"
+parent = "parts_card"
+rows = "/availability/items"
+
+[[components.columns]]
+field = "sku"
+label = "manufacturing.field.sku"
+
+[[components.columns]]
+field = "required"
+label = "manufacturing.field.required"
+format = "decimal"
+
+[[components.columns]]
+field = "on_hand"
+label = "manufacturing.field.on_hand"
+format = "decimal"
+
+[[components.columns]]
+field = "short"
+label = "manufacturing.field.short"
+
+[[components]]
+id = "steps_card"
+type = "Card"
+parent = "sides"
+title = "manufacturing.title.steps"
+
+[[components]]
+id = "steps"
+type = "Table"
+parent = "steps_card"
+rows = "/order/steps"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.step"
+grow = true
+
+[[components.columns]]
+field = "centre_name"
+label = "manufacturing.field.centre"
+
+[[components.columns]]
+field = "position"
+label = "manufacturing.field.position"
+
+[[components.columns]]
+field = "minutes"
+label = "manufacturing.field.minutes"
+format = "decimal"
+
+[[components.columns]]
+field = "state"
+label = "manufacturing.field.state"
+enum_prefix = "manufacturing.step_state."
+
+[[components.columns]]
+field = "taken"
+label = "manufacturing.field.minutes_taken"
+format = "decimal"

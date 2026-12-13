@@ -1,0 +1,51 @@
+# The pipelines (spec 174). Sales is the default. Another is the owner's.
+
+surface = "crm.pipelines"
+title = "crm.title.pipelines"
+profile = "full"
+
+[query]
+action = "crm.pipelines"
+key = "pipelines"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.pipelines"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "crm.action.add_pipeline"
+submit = "crm.add_pipeline"
+submit_label = "crm.action.add_pipeline"
+after = "screen:crm.pipelines"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "crm.field.pipeline"
+input = "text"
+example = "crm.example.pipeline"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/pipelines"
+
+[[components.columns]]
+field = "position"
+label = "crm.field.position"
+
+[[components.columns]]
+field = "name"
+label = "crm.field.pipeline"
+enum_prefix = ""
+grow = true

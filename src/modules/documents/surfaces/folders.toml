@@ -1,0 +1,73 @@
+# Folders (spec 021): the tree documents are filed in, by name with each
+# one's parent; a new one at the root or under another. The documents in no
+# folder are a screen of their own.
+
+surface = "documents.folders"
+title = "documents.title.folders"
+profile = "full"
+
+[query]
+action = "documents.folders"
+key = "folders"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.folders"
+
+[[components]]
+id = "unfiled"
+type = "Button"
+parent = "root"
+label = "documents.action.unfiled"
+action = "screen:documents.unfiled"
+icon = "inbox"
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "documents.action.add_folder"
+submit = "documents.add_folder"
+submit_label = "documents.action.add_folder"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "new"
+field = "name"
+label = "documents.field.folder_name"
+input = "text"
+example = "documents.example.folder_name"
+checks = ["required"]
+
+[[components]]
+id = "parent"
+type = "Field"
+parent = "new"
+field = "parent"
+label = "documents.field.parent"
+input = "record"
+from = "documents.folders"
+show = "name"
+value = "id"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/folders"
+search = true
+row_action = "screen:documents.folder"
+
+[[components.columns]]
+field = "name"
+label = "documents.field.folder_name"
+grow = true
+
+[[components.columns]]
+field = "parent_name"
+label = "documents.field.parent"

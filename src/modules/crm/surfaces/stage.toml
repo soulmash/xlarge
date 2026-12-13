@@ -1,0 +1,94 @@
+# One stage of the pipeline (spec 091): renamed where it is read, archived and
+# brought back; removed when no lead was ever in it.
+
+surface = "crm.stage"
+title = "crm.title.stage"
+profile = "full"
+about = "id"
+
+[query]
+action = "crm.stage"
+key = "stage"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.stage"
+
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "crm.action.archive_stage"
+action = "crm.archive_stage"
+version = "/stage/version"
+unless = "/stage/archived"
+after = "screen:crm.stages"
+icon = "package-minus"
+
+[[components]]
+id = "restore"
+type = "Button"
+parent = "root"
+label = "crm.action.restore_stage"
+action = "crm.restore_stage"
+version = "/stage/version"
+when = "/stage/archived"
+after = "screen:crm.stage"
+icon = "history"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "crm.action.remove_stage"
+action = "crm.remove_stage"
+version = "/stage/version"
+after = "screen:crm.stages"
+icon = "trash"
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/stage"
+update = "crm.rename_stage"
+rows = [
+  { field = "name", label = "crm.field.stage", enum_prefix = "", edit = { input = "text", checks = ["required"] } },
+  { field = "pipelineName", label = "crm.field.pipeline", enum_prefix = "" },
+  { field = "position", label = "crm.field.position" },
+  { field = "days", label = "crm.field.days" },
+  { field = "robot", label = "crm.field.robot", enum_prefix = "crm.robot." },
+  { field = "archived", label = "crm.field.archived", format = "flag" },
+]
+
+[[components]]
+id = "robot"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "crm.action.set_stage_robot"
+submit = "crm.set_stage_robot"
+submit_label = "crm.action.set_stage_robot"
+version = "/stage/version"
+after = "screen:crm.stage"
+
+[[components]]
+id = "days"
+type = "Field"
+parent = "robot"
+field = "days"
+label = "crm.field.days"
+input = "number"
+example = "0"
+
+[[components]]
+id = "robot_action"
+type = "Field"
+parent = "robot"
+field = "robot"
+label = "crm.field.robot"
+input = "choice"
+options = ["none", "remind", "todo", "quote"]
+option_prefix = "crm.robot."

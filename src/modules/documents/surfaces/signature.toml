@@ -1,0 +1,57 @@
+# One signature request (spec 021): who is asked to sign which document, and
+# whether they signed or declined — marked here, each only from pending. The
+# enterprise e-signature (P5) signs on top of it.
+
+surface = "documents.signature"
+title = "documents.title.signature"
+profile = "full"
+about = "id"
+
+[query]
+action = "documents.signature"
+key = "signature"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.signature"
+heading = "/signature/signerName"
+subtitle = "/signature/number"
+
+[[components]]
+id = "sign"
+type = "Button"
+parent = "root"
+label = "documents.action.sign"
+variant = "primary"
+action = "documents.sign"
+version = "/signature/version"
+when = "/signature/pending"
+after = "screen:documents.signature"
+icon = "check"
+
+[[components]]
+id = "decline"
+type = "Button"
+parent = "root"
+label = "documents.action.decline"
+action = "documents.decline"
+version = "/signature/version"
+when = "/signature/pending"
+after = "screen:documents.signature"
+icon = "x"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/signature"
+rows = [
+  { field = "number", label = "documents.field.number" },
+  { field = "title", label = "documents.field.title" },
+  { field = "signer_name", label = "documents.field.signer_name" },
+  { field = "signer_email", label = "documents.field.signer_email" },
+  { field = "state", label = "documents.field.signature_state", enum_prefix = "documents.signature_state." },
+  { field = "requested_at", label = "documents.field.requested_at", format = "datetime" },
+  { field = "decided_at", label = "documents.field.decided_at", format = "datetime" },
+]

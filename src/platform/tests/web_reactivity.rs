@@ -1,0 +1,68 @@
+//! The web client's reactive reads that must update, run under Node.
+
+use std::process::Command;
+
+fn run_web(script: &str) {
+    let web = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../apps/web");
+    let run = Command::new("node")
+        .args(["--conditions=browser", "--experimental-strip-types", script])
+        .current_dir(&web)
+        .output()
+        .expect("node runs the web test");
+    assert!(
+        run.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    );
+}
+
+#[test]
+fn a_label_that_arrives_after_the_words_replaces_the_raw_code() {
+    run_web("tests/labeled-words.mjs");
+}
+
+#[test]
+fn a_second_press_while_a_write_is_in_flight_does_not_start_a_second_write() {
+    run_web("tests/flight.mjs");
+}
+
+#[test]
+fn a_company_switch_that_throws_puts_the_select_back() {
+    run_web("tests/company-choice.mjs");
+}
+
+#[test]
+fn the_bell_asks_for_a_new_ticket_when_the_stream_dies() {
+    run_web("tests/bell.mjs");
+}
+
+#[test]
+fn two_sales_queued_at_once_both_stay() {
+    run_web("tests/pos-enqueue.mjs");
+}
+
+#[test]
+fn a_write_whose_body_is_not_json_is_shell_failed() {
+    run_web("tests/answer-body.mjs");
+}
+
+#[test]
+fn a_fetch_that_never_returns_is_aborted_after_the_named_wait() {
+    run_web("tests/request-wait.mjs");
+}
+
+#[test]
+fn a_charts_money_caption_stays_the_kurus_string() {
+    run_web("tests/chart-money.mjs");
+}
+
+#[test]
+fn a_list_with_a_parent_nests_what_it_already_holds_and_a_collapse_hides_the_children() {
+    run_web("tests/hierarchy.mjs");
+}
+
+#[test]
+fn a_write_keeps_one_key_until_the_server_has_answered_it() {
+    run_web("tests/write-key.mjs");
+}

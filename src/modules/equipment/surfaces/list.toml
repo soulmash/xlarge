@@ -1,0 +1,61 @@
+# The register of instruments and assets: the one place an instrument is
+# described. Calibration, maintenance and — from phase 3 — the laboratory all
+# name an instrument from here.
+
+surface = "equipment.list"
+title = "equipment.title.list"
+profile = "full"
+
+[query]
+action = "equipment.list"
+key = "equipment"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "equipment.title.list"
+
+[[components]]
+id = "add"
+type = "Button"
+parent = "root"
+label = "equipment.action.create"
+action = "screen:equipment.form"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/equipment"
+search = true
+# A row opens the instrument, where each value is corrected by clicking it
+# (spec 009).
+row_action = "screen:equipment.item"
+
+[[components.columns]]
+field = "code"
+label = "equipment.field.code"
+width = "10rem"
+
+[[components.columns]]
+field = "name"
+label = "equipment.field.name"
+grow = true
+
+[[components.columns]]
+field = "parent_code"
+label = "equipment.field.parent"
+
+[[components.columns]]
+field = "category"
+label = "equipment.field.category"
+
+[[components.columns]]
+field = "location"
+label = "equipment.field.location"
+
+[[components.columns]]
+field = "archived"
+label = "equipment.field.archived"
+format = "flag"

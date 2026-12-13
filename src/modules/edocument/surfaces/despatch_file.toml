@@ -1,0 +1,35 @@
+# The e-İrsaliye just written (spec 178). Opening it again writes the same
+# bytes. The download is that file, with nothing drawn around it.
+
+surface = "edocument.despatch_file"
+title = "edocument.title.despatch_file"
+profile = "full"
+about = "id"
+
+[query]
+action = "edocument.download_despatch"
+key = "file"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "edocument.title.despatch_file"
+heading = "/file/number"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/file"
+rows = [
+  { field = "number", label = "edocument.field.number" },
+  { field = "filename", label = "edocument.field.filename" },
+]
+
+[[components]]
+id = "download"
+type = "Button"
+parent = "root"
+label = "edocument.action.download"
+action = "export:edocument.despatch_file?shape=xml"
+icon = "download"

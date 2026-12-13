@@ -1,0 +1,42 @@
+# Documents' card on a partner's screen (spec 021): the contracts with it,
+# newest first; a row opens the contract.
+
+surface = "documents.partner_contracts"
+title = "documents.title.partner_contracts"
+fills = "partners.partner#work"
+
+[[reads]]
+action = "documents.partner_contracts"
+key = "contracts"
+about = "partner"
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/contracts"
+row_action = "screen:documents.contract"
+
+[[components.columns]]
+field = "number"
+label = "documents.field.number"
+
+[[components.columns]]
+field = "title"
+label = "documents.field.title"
+grow = true
+
+[[components.columns]]
+field = "ends_on"
+label = "documents.field.ends_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "documents.field.state"
+enum_prefix = "documents.contract_state."

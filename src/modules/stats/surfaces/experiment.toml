@@ -1,0 +1,63 @@
+# One experiment (spec 109). The effects are read, never stored.
+surface = "stats.experiment"
+title = "stats.title.experiment"
+profile = "full"
+about = "id"
+
+[query]
+action = "stats.experiment"
+key = "experiment"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stats.title.experiment"
+heading = "/experiment/name"
+subtitle = "/experiment/code"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "stats.text.experiment"
+
+[[components]]
+id = "facts"
+type = "Detail"
+parent = "root"
+record = "/experiment"
+rows = [
+  { field = "code", label = "stats.field.code" },
+  { field = "mean", label = "stats.field.mean" },
+]
+
+[[components]]
+id = "effects"
+type = "Table"
+parent = "root"
+rows = "/experiment/effects"
+
+[[components.columns]]
+field = "name"
+label = "stats.field.factors"
+grow = true
+
+[[components.columns]]
+field = "estimate"
+label = "stats.field.estimate"
+
+[[components]]
+id = "runs"
+type = "Table"
+parent = "root"
+rows = "/experiment/runs"
+
+[[components.columns]]
+field = "order"
+label = "stats.field.order"
+format = "number"
+
+[[components.columns]]
+field = "response"
+label = "stats.field.response"
+grow = true

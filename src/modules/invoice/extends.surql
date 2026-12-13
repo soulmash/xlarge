@@ -1,0 +1,28 @@
+-- What this module adds to another module's tables.
+--
+-- The one way to put a field, an index or a rule on a table this module does
+-- not own. Everything here is `OVERWRITE`, like `schema.surql`, and it is
+-- applied after every module's own schema — so the owner's
+-- `DEFINE TABLE OVERWRITE` has already run and cannot take these away.
+-- `src/platform/tests/extension_points.rs` is the measurement that says so.
+--
+-- Two rules, both checked:
+--   - every table named here is listed in `module.toml` under
+--     `[extends] schema`, so a reader sees the reach without reading this file;
+--   - none of them is a table this module owns. A module adding to its own
+--     table writes in `schema.surql`, where the version that re-applies it is
+--     the version of the thing it is part of.
+--
+-- Empty is the usual answer. A module that needs nothing from anybody else is
+-- the easiest kind to move.
+
+-- spec 178 A40: once a sales order has its invoice, a new line is refused
+-- and the VAT on its lines stays. Sales does not read invoice_of_order;
+-- the rule lives here, on the line sales owns. The row's id is the order's.
+DEFINE EVENT OVERWRITE invoice_line_stays_once_the_order_is_invoiced ON TABLE sales_order_line
+    WHEN record::exists(type::record('invoice_of_order', record::id(
+            IF $event = "DELETE" THEN $before.sales_order ELSE $after.sales_order END)))
+        AND ($event = 'CREATE'
+            OR ($event = 'UPDATE'
+                AND ($before.vat_code != $after.vat_code OR $before.vat_rate != $after.vat_rate)))
+    THEN { THROW '{"code":"invoice.order_already_invoiced","field":"state"}' };

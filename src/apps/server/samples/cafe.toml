@@ -1,0 +1,35 @@
+# A demo sandbox's sample data for a café: its menu, and who brings the coffee (spec 132): each step one of the
+# product's own actions, called as the visitor, the words in Turkish, English and
+# German. A step of a module the workspace has not got is left out.
+
+# turkish-on-purpose: sample data a visitor reads in Turkish, beside its English and its German.
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Kahve Dünyası Tedarik", en = "Coffee World Supply", de = "Kaffeewelt Lieferung" }, kind = "supplier" }
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Süt Çiftliği", en = "Dairy Farm", de = "Milchhof" }, kind = "supplier" }
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Kafe Ada", en = "Kafe Ada", de = "Café Ada" }, kind = "customer" }
+[[step]]
+action = "partners.create"
+context = { name = { tr = "Ahmet Yılmaz", en = "Ahmet Yılmaz", de = "Ahmet Yılmaz" }, kind = "customer" }
+[[step]]
+action = "products.create"
+context = { sku = "TURK-KAHVE", name = { tr = "Türk kahvesi", en = "Turkish coffee", de = "Türkischer Kaffee" }, unit = "PCS" }
+[[step]]
+action = "products.create"
+context = { sku = "CAY", name = { tr = "Çay", en = "Tea", de = "Tee" }, unit = "PCS" }
+[[step]]
+action = "products.create"
+context = { sku = "LATTE", name = { tr = "Latte", en = "Latte", de = "Latte" }, unit = "PCS" }
+[[step]]
+action = "products.create"
+context = { sku = "SIMIT", name = { tr = "Simit", en = "Simit", de = "Simit" }, unit = "PCS" }
+[[step]]
+action = "products.create"
+context = { sku = "CHEESECAKE", name = { tr = "Cheesecake", en = "Cheesecake", de = "Käsekuchen" }, unit = "PCS" }
+[[step]]
+action = "products.create"
+context = { sku = "SU", name = { tr = "Su", en = "Water", de = "Wasser" }, unit = "PCS" }

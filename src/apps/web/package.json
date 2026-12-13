@@ -1,0 +1,28 @@
+{
+  "name": "xlarge-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "playwright test"
+  },
+  "//": "The dependency whitelist from phase 0. Nothing is added here without a reason written in the pull request: every package is a thing that can block the move to SolidJS 2.0 general availability.",
+  "dependencies": {
+    "@solidjs/router": "2.0.0",
+    "@solidjs/web": "2.0.5",
+    "barcode-detector": "3.2.3",
+    "solid-js": "2.0.5",
+    "zxing-wasm": "3.1.6"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.64.1",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "8.3.8"
+  }
+}

@@ -1,0 +1,58 @@
+surface = "accounting.accrual_start"
+title = "accounting.title.accrued_orders"
+profile = "full"
+
+[query]
+action = "accounting.accrual_start"
+key = "wizard"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.accrued_orders"
+
+[[components]]
+id = "explanation"
+type = "Text"
+parent = "root"
+code = "accounting.text.accrued_orders"
+
+[[components]]
+id = "begin"
+type = "Form"
+parent = "root"
+title = "accounting.action.choose_accrual_period"
+submit = "accounting.accrual_orders"
+submit_label = "accounting.action.choose_accrual_period"
+
+[[components]]
+id = "direction"
+type = "Field"
+parent = "begin"
+field = "direction"
+label = "accounting.field.accrual_direction"
+input = "choice"
+options = ["sale", "purchase"]
+option_prefix = "accounting.accrual_direction."
+default = "/wizard/direction"
+checks = ["required"]
+
+[[components]]
+id = "cutoff"
+type = "Field"
+parent = "begin"
+field = "cutoff"
+label = "accounting.field.cutoff"
+input = "date"
+default = "/wizard/cutoff"
+example = "2030-01-31"
+checks = ["required"]
+
+[[components]]
+id = "dates"
+type = "Detail"
+parent = "root"
+record = "/wizard"
+rows = [
+  { field = "reversalDay", label = "accounting.field.reversal_day", format = "date" },
+]

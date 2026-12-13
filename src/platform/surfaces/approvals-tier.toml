@@ -1,0 +1,46 @@
+# One approval tier (spec 009), opened from the list. The amount, the steps and
+# whether one person may hold two of them are corrected by clicking them, at
+# the version this screen read; the subject and the transition are what the
+# tier is. Removing it is for good, so the same amount can be defined again
+# (docs/invariants.md 156).
+
+surface = "approvals.tier"
+title = "approvals.title.tier"
+profile = "full"
+about = "id"
+
+[query]
+action = "approvals.policy"
+key = "tier"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "approvals.title.tier"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "approvals.action.remove_tier"
+action = "approvals.remove_policy"
+version = "/tier/version"
+after = "screen:approvals.tiers"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/tier"
+update = "approvals.update_policy"
+rows = [
+  { field = "subject", label = "approvals.field.subject", enum_prefix = "approvals.subject." },
+  { field = "transition", label = "approvals.field.transition" },
+  { field = "from_amount", label = "approvals.field.from_amount", format = "money", edit = { input = "money" } },
+  { field = "first_step", label = "approvals.field.first_step", enum_prefix = "approvals.step.", edit = { input = "choice", options = ["owner", "manager", "operator", "accountant"], option_prefix = "approvals.step." } },
+  { field = "first_step_from", label = "approvals.field.first_step_from", edit = { input = "record", from = "rules.tables", show = "name", value = "key" } },
+  { field = "second_step", label = "approvals.field.second_step", enum_prefix = "approvals.step.", edit = { input = "choice", options = ["none", "owner", "manager", "operator", "accountant"], option_prefix = "approvals.step." } },
+  { field = "third_step", label = "approvals.field.third_step", enum_prefix = "approvals.step.", edit = { input = "choice", options = ["none", "owner", "manager", "operator", "accountant"], option_prefix = "approvals.step." } },
+  { field = "one_person_may_repeat", label = "approvals.field.one_person_may_repeat", format = "flag", edit = { input = "flag" } },
+]

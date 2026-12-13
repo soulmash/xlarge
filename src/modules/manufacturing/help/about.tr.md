@@ -1,0 +1,29 @@
++++
+id = "manufacturing.about"
+module = "manufacturing"
+lang = "tr"
+title = "Ürün ağaçları ve üretim emirleri"
+screens = ["manufacturing.bills", "manufacturing.bill", "manufacturing.orders", "manufacturing.order", "manufacturing.centres", "manufacturing.procedures", "manufacturing.procedure", "manufacturing.batches", "manufacturing.batch"]
+asks = ["Bir ürünün nelerden yapıldığını nasıl tanımlarım?", "Bileşenlerden nasıl mal üretirim?", "Bir üretim emri neye mal olur?", "Emri neden tamamlayamıyorum?"]
++++
+Ürün ağacı bir ürünün nelerden ve nasıl yapıldığını söyler: belli sayıda veren bir parti için bileşenlerini ve her biri bir iş merkezinde belli dakika süren operasyonlarını. Üretim emri, ürünü ağacına göre belli sayıda üretir.
+
+## Kurmak
+1. Menüde **Ana iş süreçleri** altında **İş merkezleri**'ni açın ve her birini saatlik maliyetiyle ekleyin.
+2. **Ürün ağaçları**'nı açın, **Yeni ürün ağacı**'na tıklayın; ürünün kodunu, bir ad ve **Bir parti verir** miktarını yazın.
+3. Ağacın ekranında **Bileşen ekle** ile kodunu ve **Bir parti kullanır** miktarını, **Operasyon ekle** ile bir iş merkezini ve dakikasını yazın.
+
+## Üretmek
+1. Ağaçta **Üretim emri aç**'a miktarla tıklayın. Emir taslaktır.
+2. **Onayla**, ağacı miktara göre ölçekleyerek emre kopyalar. Ağacı sonra değiştirmek onaylı emri değiştirmez.
+3. **Başla**, sonra **Tamamla**. Partiyle tutulan bir bileşen için hangi partiden geldiğini KOD=PARTİ diye yazın; raftaki partiler son kullanma tarihi en yakın önce gösterilir. Varsa **Fire**'yi yazın.
+
+## Bilmekte yarar var
+- Tamamlamak bileşenleri emrin stok yerinden düşer, üretilen malı oraya koyar; ürün partiyle tutuluyorsa kendi partisinde, maliyetiyle: bileşenlerin ortalaması artı operasyonların dakikaları kendi merkezlerinin maliyetiyle.
+- Muhasebeye operasyonların eklediği bildirilir. Rafta olmayan bir bileşen tamamlamayı reddettirir ve hiçbir şey hareket etmez.
+- Bitmiş bir emir **sökülebilir**. Üretilen mal raftan çıkar, bileşenler kullanıldıkları partilerle rafa döner. Operasyonların muhasebe kaydı aynı tutarla bir kez tersine yazılır. Bileşen hareketleri tutar taşımaz. Yan ürünler yerinde kalır.
+- Bir taslak, miktarları toplanınca aynı kalan iki taslağa **bölünebilir**. Aynı ürün ağacının aynı raftaki iki taslağı **birleşir** ve diğeri iptal olur. Onaylı emir reddedilir, çünkü kopyası dondurulmuştur. Emir her bileşeni rafın elindekine karşı gösterir.
+- Ürünün ekranı, onu üreten ve onu kullanan ürün ağaçlarını gösterir.
+
+## Parti kaydı
+Parti prosedürü numaralı adımlardan oluşur. Yayınlayınca yeni adım almaz. **Parti kayıtları**'nda bir üretim emrinin koduna karşı kayıt açılır: adımlar kopyalanır, prosedürün kodu ve sürümü kayıtta kalır. Her zorunlu adımın sayısı yazılır. Adımı kaydeden kişiden başkası doğrular; doğrulanan adım olduğu gibi kalır. Kayıt, her zorunlu adımın sayısı yazılınca biter ve silinmez.

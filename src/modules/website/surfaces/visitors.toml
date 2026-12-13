@@ -1,0 +1,30 @@
+# Visitors and the pages they opened (spec 197). The token is not on this screen.
+
+surface = "website.visitors"
+title = "website.title.visitors"
+profile = "full"
+
+[query]
+action = "website.visitors"
+key = "visitors"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "website.title.visitors"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/visitors"
+search = true
+
+[[components.columns]]
+field = "country"
+label = "website.field.country"
+
+[[components.columns]]
+field = "pages"
+label = "website.field.pages"
+grow = true

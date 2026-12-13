@@ -1,0 +1,99 @@
+# The service jobs (spec 090): by when they are planned, each with its
+# customer, its technician and its state; a manager or the owner plans one.
+
+surface = "service.jobs"
+title = "service.title.jobs"
+profile = "full"
+
+[query]
+action = "service.jobs"
+key = "jobs"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "service.title.jobs"
+
+[[components]]
+id = "plan"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "service.action.plan"
+submit = "service.plan"
+submit_label = "service.action.plan"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "plan"
+field = "partner"
+label = "service.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "planned_at"
+type = "Field"
+parent = "plan"
+field = "plannedAt"
+label = "service.field.planned_at"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "technician"
+type = "Field"
+parent = "plan"
+field = "technician"
+label = "service.field.technician"
+input = "record"
+from = "service.people"
+show = "email"
+value = "email"
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "plan"
+field = "description"
+label = "service.field.description"
+input = "note"
+example = "service.example.description"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/jobs"
+search = true
+row_action = "screen:service.job"
+
+[[components.columns]]
+field = "code"
+label = "service.field.code"
+
+[[components.columns]]
+field = "partner_name"
+label = "service.field.partner"
+grow = true
+
+[[components.columns]]
+field = "planned_at"
+label = "service.field.planned_at"
+format = "datetime"
+
+[[components.columns]]
+field = "technician"
+label = "service.field.technician"
+
+[[components.columns]]
+field = "state"
+label = "service.field.state"
+enum_prefix = "service.state."

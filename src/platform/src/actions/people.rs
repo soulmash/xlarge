@@ -1,0 +1,765 @@
+use serde::Deserialize;
+
+use crate::context::Ctx;
+use crate::error::{AppError, Result};
+use crate::identity::{self, NewUser, Role};
+use crate::page::Page;
+use crate::registry::{ActionDef, ActionKind};
+use crate::second_step;
+
+use super::grants::{delegate, give, note_delegation, person_for_the_screen, recall, take};
+use super::shared::{ById, PERSON, asked_first, guard_authority, guard_password, out, read};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Invite {
+    email: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    role: Option<Role>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SetRole {
+    email: String,
+    role: Role,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NewCompany {
+    id: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Who {
+    email: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Password {
+    email: String,
+    password: String,
+}
+
+/// The owner's requirement, as their screen changes it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Requiring {
+    required: Option<bool>,
+    version: i64,
+}
+
+/// Spec 037: the modules one person may open.
+#[derive(Deserialize)]
+struct Narrowing {
+    email: String,
+    /// None opens every module again.
+    #[serde(default)]
+    modules: Option<Vec<String>>,
+}
+
+/// The changes to people a workspace may put behind a second person's yes
+/// (spec 037): a role changed, an account closed (somebody who leaves), a
+/// person's modules narrowed or widened. The owner opts in by giving one a
+/// tier on the approvals screen; with none, each happens at once, as before.
+pub const ROLE_CHANGE: &str = "identity.role_change";
+pub const ACCOUNT_CLOSED: &str = "identity.account_closed";
+pub const MODULE_ACCESS: &str = "identity.module_access";
+
+/// The work each runs in the approving transaction, the same writes the
+/// actions make: a role or an account changed ends every session the person
+/// holds, an owner who is closed or stops being one ends every delegation that
+/// named them (spec 149), and the database's own rules
+/// (the last owner, a leader never narrowed) refuse it there as they do here.
+/// What cannot join the transaction, the chain's lapses and the closed
+/// account's mail grant, `approvals.decide` writes once it commits.
+pub fn sensitive_effects() -> Vec<crate::approval::EffectDef> {
+    vec![
+        crate::approval::EffectDef {
+            action: "identity.set_role",
+            subject: ROLE_CHANGE,
+            summary: "Change a person's role and end the sessions they hold",
+            body: "
+                LET $who = type::record('app_user', $about);
+                UPDATE $who SET role = $input.role,
+                    modules = IF $input.role IN ['owner', 'manager'] THEN NONE ELSE modules END,
+                    delegation = IF $input.role = 'manager' THEN delegation ELSE NONE END,
+                    version += 1;
+                UPDATE session SET revoked_at = time::now()
+                    WHERE user = $who AND revoked_at IS NONE;
+                IF $input.role != 'owner' {
+                    UPDATE app_user SET delegation = NONE, version += 1
+                        WHERE delegation.owner = $about;
+                };
+            ",
+        },
+        crate::approval::EffectDef {
+            action: "identity.disable",
+            subject: ACCOUNT_CLOSED,
+            summary: "Close a person's account and end the sessions they hold",
+            body: "
+                LET $who = type::record('app_user', $about);
+                UPDATE $who SET state = 'disabled', version += 1;
+                UPDATE session SET revoked_at = time::now()
+                    WHERE user = $who AND revoked_at IS NONE;
+                UPDATE app_user SET delegation = NONE, version += 1
+                    WHERE delegation.owner = $about;
+            ",
+        },
+        crate::approval::EffectDef {
+            action: "identity.set_modules",
+            subject: MODULE_ACCESS,
+            summary: "Let a person open only the chosen modules, or every module again",
+            body: "
+                UPDATE type::record('app_user', $about)
+                    SET modules = $input.modules ?? NONE, version += 1;
+            ",
+        },
+    ]
+}
+
+/// What the owner's screen shows: the requirement, and whether this server
+/// keeps apps at all.
+async fn requirement_shown(ctx: &Ctx) -> Result<serde_json::Value> {
+    out(&serde_json::json!({
+        "requirement": second_step::requirement(ctx.handle()).await?,
+        "offered": second_step::key().is_some(),
+    }))
+}
+
+/// One module opened to one person or closed to them, named as the
+/// explainer's rows are: `<person>#<module>` (spec 037). Every module the
+/// workspace has is no narrowing at all, and is kept as none.
+async fn one_module(ctx: &Ctx, id: &str, open: bool) -> Result<serde_json::Value> {
+    let (person, module) = id.split_once('#').ok_or_else(|| {
+        AppError::new("identity.no_such_module")
+            .with("module", id)
+            .on_field("id")
+    })?;
+    let email = identity::get_by_id(ctx.handle(), person).await?.email;
+    let before = narrowable(ctx, &email).await?;
+    ctx.remember(&before);
+    let module = of_the_workspace(ctx, vec![module.to_string()])?.remove(0);
+    let mut reached: Vec<String> = before
+        .modules
+        .clone()
+        .unwrap_or_else(|| ctx.workspace_modules());
+    reached.retain(|key| *key != module);
+    if open {
+        reached.push(module);
+    }
+    reached.sort();
+    if reached.is_empty() {
+        return Err(AppError::new("identity.narrowed_to_nothing").on_field("modules"));
+    }
+    let modules = (reached != ctx.workspace_modules()).then_some(reached);
+    let asked = serde_json::json!({ "email": email, "modules": modules });
+    if let Some(waiting) =
+        asked_first(ctx, MODULE_ACCESS, &before, "identity.set_modules", asked).await?
+    {
+        return Ok(waiting);
+    }
+    let user = identity::set_modules(ctx.handle(), &email, modules).await?;
+    serde_json::to_value(&user).map_err(|_| AppError::internal("action.bad_output"))
+}
+
+/// The person to narrow, when the caller may: an owner or a manager, and only
+/// somebody below them — a leader is never narrowed (decided 2026-10-08).
+async fn narrowable(ctx: &Ctx, email: &str) -> Result<identity::User> {
+    if !matches!(ctx.role(), Role::Owner | Role::Manager) {
+        return Err(AppError::forbidden("identity.only_leaders_narrow"));
+    }
+    let person = identity::get_user(ctx.handle(), email).await?;
+    if matches!(person.role()?, Role::Owner | Role::Manager) {
+        return Err(AppError::new("identity.leaders_are_not_narrowed").on_field("modules"));
+    }
+    Ok(person)
+}
+
+/// The modules named, each one this workspace has; a platform screen is no
+/// module and is never closed.
+fn of_the_workspace(ctx: &Ctx, modules: Vec<String>) -> Result<Vec<String>> {
+    let mut kept = Vec::new();
+    for module in modules {
+        let module = module.trim().to_string();
+        if crate::entitlement::is_platform(&module) || !ctx.workspace_has(&module) {
+            return Err(AppError::new("identity.no_such_module")
+                .with("module", &module)
+                .on_field("modules"));
+        }
+        kept.push(module);
+    }
+    kept.sort();
+    kept.dedup();
+    if kept.is_empty() {
+        return Err(AppError::new("identity.narrowed_to_nothing").on_field("modules"));
+    }
+    Ok(kept)
+}
+
+/// Write the chain entry for each delegation an owner's lost authority ends.
+/// The identity layer has already cleared the field; this says who ended it.
+pub(super) async fn note_delegations_ended(
+    ctx: &Ctx,
+    ending: Vec<(String, identity::Delegation)>,
+) -> Result<()> {
+    for (manager, dropped) in ending {
+        identity::note_delegation_lapsed(
+            ctx.handle(),
+            ctx.principal(),
+            ctx.tenant().as_str(),
+            &manager,
+            &dropped,
+            None,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// Invitations a workspace may mail in an hour. A person inviting their
+/// colleagues sends a handful; more than this is somebody using the
+/// operator's mail server to write to strangers.
+const INVITATIONS_AN_HOUR: i64 = 20;
+
+/// Whether an invitation may go out by mail: never from a sandbox — anybody
+/// at the demo's front door is an owner there — and not past the hourly
+/// allowance. The person is invited either way; only the mail is held back.
+pub async fn may_mail_an_invitation(ctx: &Ctx) -> Result<bool> {
+    if crate::tenant::is_sandbox(ctx).await? {
+        tracing::info!("an invitation in a sandbox was not mailed");
+        return Ok(false);
+    }
+    let mut response = ctx
+        .handle()
+        .conn()
+        .query(
+            "SELECT VALUE count() FROM audit
+             WHERE action = 'identity.invite' AND at > time::now() - 1h GROUP ALL",
+        )
+        .await
+        .map_err(AppError::from)?;
+    let sent: Vec<i64> = response.take(0).map_err(AppError::from)?;
+    let sent = sent.first().copied().unwrap_or(0);
+    if sent >= INVITATIONS_AN_HOUR {
+        tracing::warn!(
+            sent,
+            "invitations over the hourly allowance were not mailed"
+        );
+        return Ok(false);
+    }
+    Ok(true)
+}
+
+pub(super) fn seats_and_invitations() -> Vec<ActionDef> {
+    vec![
+        ActionDef {
+            name: "identity.seats",
+            permission: "identity.read",
+            kind: ActionKind::Read,
+            confirm: false,
+            script_safe: false,
+            summary: "How many people may sign in, and how many the plan allows",
+            personal: &[],
+            handler: |ctx, _input| Box::pin(async move { out(&crate::plan::seats(&ctx).await?) }),
+        },
+        ActionDef {
+            name: "identity.list",
+            permission: "identity.read",
+            kind: ActionKind::Read,
+            confirm: false,
+            script_safe: false,
+            summary: "Everyone who may sign in to this workspace",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let page: Page = read(input)?;
+                    let listed = identity::list_users_page(ctx.handle(), &page).await?;
+                    let mut value = serde_json::to_value(&listed)
+                        .map_err(|_| AppError::internal("action.bad_output"))?;
+                    if let Some(rows) = value.get_mut("rows").and_then(|rows| rows.as_array_mut()) {
+                        for row in rows {
+                            note_delegation(row, ctx.timezone(), ctx.now());
+                        }
+                    }
+                    Ok(value)
+                })
+            },
+        },
+        ActionDef {
+            name: "identity.invite",
+            permission: "identity.write",
+            kind: ActionKind::Write,
+            confirm: false,
+            script_safe: false,
+            summary: "Invite someone to this workspace",
+            personal: PERSON,
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let args: Invite = read(input)?;
+                    let role = args.role.unwrap_or(Role::Staff);
+                    // Inviting somebody as an owner is making an owner. Without
+                    // this a manager could invite an address they read and
+                    // sign in with the code as the owner they had just made.
+                    if role == Role::Owner && ctx.role() != Role::Owner {
+                        return Err(AppError::forbidden("action.not_allowed")
+                            .with("because", "only an owner may make somebody an owner"));
+                    }
+                    // An address already here is returned as it is, so it takes
+                    // no seat. A new person does, and a full plan refuses them.
+                    if crate::plan::adds_a_seat(crate::plan::state_of(&ctx, &args.email).await?) {
+                        crate::plan::ensure_seat(&ctx).await?;
+                    }
+                    let user = identity::create_user(
+                        ctx.handle(),
+                        NewUser {
+                            name: args.name.unwrap_or_else(|| args.email.clone()),
+                            email: args.email,
+                            role,
+                            // An invitation carries no password. The person
+                            // proves the address by using the code, and picks
+                            // their own password afterwards or never.
+                            password: None,
+                        },
+                    )
+                    .await?;
+                    // Told by e-mail, when this server sends mail: where to go
+                    // and how to get in. No code in it — a code lasts minutes,
+                    // and an invitation is read tomorrow.
+                    let through = crate::mail_server::through(ctx.handle()).await?;
+                    if let Some(through) = through
+                        && may_mail_an_invitation(&ctx).await?
+                    {
+                        let address = crate::mail::address_of(ctx.tenant());
+                        let workspace = ctx.tenant().as_str().to_string();
+                        let mut params = vec![("workspace", workspace.as_str())];
+                        if let Some(address) = address.as_deref() {
+                            params.push(("address", address));
+                        }
+                        let body_code = if address.is_some() {
+                            "mail.invite.body"
+                        } else {
+                            "mail.invite.body_no_address"
+                        };
+                        crate::mail_server::send_later(
+                            through,
+                            user.email.clone(),
+                            crate::i18n::in_every_language("mail.invite.subject", &params)
+                                .replace("\n\n---\n\n", " / "),
+                            crate::i18n::in_every_language(body_code, &params),
+                        );
+                    }
+                    out(&user)
+                })
+            },
+        },
+        ActionDef {
+            name: "identity.add_company",
+            permission: "identity.write",
+            kind: ActionKind::Write,
+            confirm: false,
+            script_safe: false,
+            summary: "Add a company to this workspace",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let args: NewCompany = read(input)?;
+                    let session = ctx.principal().session.clone();
+                    let user = ctx.principal().user.clone();
+                    let seen = ctx.companies();
+                    let current = ctx.current_company();
+                    out(&identity::add_company(
+                        ctx.handle(),
+                        session.as_deref(),
+                        &user,
+                        &seen,
+                        current.as_deref(),
+                        &args.id,
+                        &args.name,
+                    )
+                    .await?)
+                })
+            },
+        },
+        ActionDef {
+            name: "identity.set_role",
+            permission: "identity.write",
+            kind: ActionKind::Write,
+            // Changing what someone may do ends every session they hold, so a
+            // person is asked first and an agent has to surface the question.
+            confirm: true,
+            script_safe: false,
+            summary: "Change what someone may do here",
+            personal: PERSON,
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let args: SetRole = read(input)?;
+                    let before = identity::get_user(ctx.handle(), &args.email).await?;
+                    guard_authority(&ctx, &before, Some(args.role))?;
+                    ctx.remember(&before);
+                    let asked = serde_json::json!({ "email": args.email, "role": args.role });
+                    if let Some(waiting) =
+                        asked_first(&ctx, ROLE_CHANGE, &before, "identity.set_role", asked).await?
+                    {
+                        return Ok(waiting);
+                    }
+                    let lapse = identity::delegation_to_lapse(&before, args.role);
+                    // An owner who stops being one ends the delegations that
+                    // named them as well as their own, if they held one.
+                    let ending = if before.role()? == Role::Owner && args.role != Role::Owner {
+                        identity::delegations_held_for(ctx.handle(), &before.id).await?
+                    } else {
+                        Vec::new()
+                    };
+                    let user = identity::set_role(ctx.handle(), &args.email, args.role).await?;
+                    if let Some(dropped) = lapse {
+                        identity::note_delegation_lapsed(
+                            ctx.handle(),
+                            ctx.principal(),
+                            ctx.tenant().as_str(),
+                            &before.id,
+                            &dropped,
+                            None,
+                        )
+                        .await?;
+                    }
+                    note_delegations_ended(&ctx, ending).await?;
+                    out(&user)
+                })
+            },
+        },
+    ]
+}
+
+pub(super) fn set_password() -> Vec<ActionDef> {
+    vec![ActionDef {
+        name: "identity.set_password",
+        permission: "identity.write",
+        kind: ActionKind::Write,
+        confirm: true,
+        script_safe: false,
+        summary: "Give somebody a password, ending every session they hold",
+        personal: PERSON,
+        handler: |ctx, input| {
+            Box::pin(async move {
+                let args: Password = read(input)?;
+                guard_password(ctx.handle(), &args.password).await?;
+                let target = identity::get_user(ctx.handle(), &args.email).await?;
+                // Setting somebody's password is signing in as them. A
+                // manager who could do it to an owner could become one.
+                guard_authority(&ctx, &target, None)?;
+                // A closed account is opened by a password, which is a
+                // seat the same as inviting them again.
+                if crate::plan::adds_a_seat(Some(target.state()?)) {
+                    crate::plan::ensure_seat(&ctx).await?;
+                }
+                let user =
+                    identity::set_password(ctx.handle(), &args.email, &args.password).await?;
+                out(&user)
+            })
+        },
+    }]
+}
+
+pub(super) fn person_and_second_step() -> Vec<ActionDef> {
+    vec![
+        ActionDef {
+            // One person, as an owner or a manager reads them: who they are
+            // and whether they sign in with an app (spec 035). What an owner
+            // may grant them is decided here for the screen (spec 149).
+            name: "identity.person",
+            permission: "identity.read",
+            kind: ActionKind::Read,
+            confirm: false,
+            script_safe: false,
+            summary: "One person who may sign in here, and whether they use a code from an app",
+            personal: PERSON,
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let args: ById = read(input)?;
+                    let person = identity::get_by_id(ctx.handle(), &args.id).await?;
+                    let second = second_step::has_app(ctx.handle(), &person.id).await?;
+                    out(&person_for_the_screen(&ctx, &person, second)?)
+                })
+            },
+        },
+        ActionDef {
+            // A lost phone (spec 035): the owner's alone, never their own.
+            name: "identity.second_step_reset",
+            permission: "identity.admin",
+            kind: ActionKind::Write,
+            // Their sessions end, and the person is mailed: asked first.
+            confirm: true,
+            script_safe: false,
+            summary: "Remove somebody's authenticator app, for a lost phone: their sessions end and they are told by mail",
+            personal: PERSON,
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let args: ById = read(input)?;
+                    // The same spare as disable and set_role (spec 149). This
+                    // handler does not otherwise ask `guard_authority`.
+                    let person = identity::get_by_id(ctx.handle(), &args.id).await?;
+                    guard_authority(&ctx, &person, None)?;
+                    let (person, had) =
+                        second_step::reset_for(ctx.handle(), &ctx.principal().user, &args.id)
+                            .await?;
+                    let through = if crate::tenant::is_sandbox(&ctx).await? {
+                        None
+                    } else {
+                        crate::mail_server::through(ctx.handle()).await?
+                    };
+                    match through {
+                        Some(through) => {
+                            let (subject, body) =
+                                second_step::reset_mail(ctx.tenant().as_str(), ctx.now());
+                            crate::mail_server::send_later(
+                                through,
+                                person.email.clone(),
+                                subject,
+                                body,
+                            );
+                        }
+                        None => {
+                            tracing::info!("a reset second step was not mailed: no mail here");
+                        }
+                    }
+                    out(&serde_json::json!({ "id": person.id, "hadOne": had }))
+                })
+            },
+        },
+        ActionDef {
+            name: "identity.second_step_requirement",
+            permission: "identity.admin",
+            kind: ActionKind::Read,
+            confirm: false,
+            script_safe: false,
+            summary: "Whether everybody here must sign in with a code from an app",
+            personal: &[],
+            handler: |ctx, _input| Box::pin(async move { requirement_shown(&ctx).await }),
+        },
+        ActionDef {
+            name: "identity.require_second_step",
+            permission: "identity.admin",
+            kind: ActionKind::Write,
+            confirm: false,
+            script_safe: false,
+            summary: "Require a code from an app of everybody here when they sign in, or stop requiring it",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let args: Requiring = read(input)?;
+                    let before = second_step::requirement(ctx.handle()).await?;
+                    ctx.remember(&before);
+                    second_step::require(
+                        ctx.handle(),
+                        &ctx.principal().user,
+                        ctx.actor(),
+                        args.required.unwrap_or(before.required),
+                        args.version,
+                        ctx.now(),
+                    )
+                    .await?;
+                    requirement_shown(&ctx).await
+                })
+            },
+        },
+    ]
+}
+
+pub(super) fn modules_and_accounts() -> Vec<ActionDef> {
+    vec![
+        ActionDef {
+            // Spec 037: the modules one person may open, or every one again
+            // with none. The leaders narrow the people below them.
+            name: "identity.set_modules",
+            permission: "identity.write",
+            kind: ActionKind::Write,
+            // A narrowing holds from the person's next call, in every session
+            // they have open: asked first.
+            confirm: true,
+            script_safe: false,
+            summary: "Let one person open only the chosen modules, or every module again",
+            personal: PERSON,
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let args: Narrowing = read(input)?;
+                    let before = narrowable(&ctx, &args.email).await?;
+                    ctx.remember(&before);
+                    let modules = match args.modules {
+                        Some(modules) => Some(of_the_workspace(&ctx, modules)?),
+                        None => None,
+                    };
+                    let asked = serde_json::json!({ "email": args.email, "modules": modules });
+                    if let Some(waiting) =
+                        asked_first(&ctx, MODULE_ACCESS, &before, "identity.set_modules", asked)
+                            .await?
+                    {
+                        return Ok(waiting);
+                    }
+                    let user = identity::set_modules(ctx.handle(), &args.email, modules).await?;
+                    out(&user)
+                })
+            },
+        },
+        ActionDef {
+            // The explainer's screen (spec 037): one module closed to one
+            // person, the list worked out from what they reach now.
+            name: "identity.close_module",
+            permission: "identity.write",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Close one module to one person",
+            personal: PERSON,
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let args: ById = read(input)?;
+                    one_module(&ctx, &args.id, false).await
+                })
+            },
+        },
+        ActionDef {
+            name: "identity.open_module",
+            permission: "identity.write",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Open one module to one person again",
+            personal: PERSON,
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let args: ById = read(input)?;
+                    one_module(&ctx, &args.id, true).await
+                })
+            },
+        },
+        ActionDef {
+            name: "identity.disable",
+            permission: "identity.write",
+            kind: ActionKind::Write,
+            // Somebody who leaves has to stop being able to come in, today and
+            // not at the end of their thirty-day session.
+            confirm: true,
+            script_safe: false,
+            summary: "Close somebody's account and end every session they hold",
+            personal: PERSON,
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let args: Who = read(input)?;
+                    let before = identity::get_user(ctx.handle(), &args.email).await?;
+                    guard_authority(&ctx, &before, None)?;
+                    ctx.remember(&before);
+                    let asked = serde_json::json!({ "email": args.email });
+                    if let Some(waiting) =
+                        asked_first(&ctx, ACCOUNT_CLOSED, &before, "identity.disable", asked)
+                            .await?
+                    {
+                        return Ok(waiting);
+                    }
+                    let ending = if before.role()? == Role::Owner {
+                        identity::delegations_held_for(ctx.handle(), &before.id).await?
+                    } else {
+                        Vec::new()
+                    };
+                    let user = identity::set_state(
+                        ctx.handle(),
+                        &args.email,
+                        identity::UserState::Disabled,
+                    )
+                    .await?;
+                    note_delegations_ended(&ctx, ending).await?;
+                    out(&user)
+                })
+            },
+        },
+        ActionDef {
+            name: "identity.enable",
+            permission: "identity.write",
+            kind: ActionKind::Write,
+            confirm: false,
+            script_safe: false,
+            summary: "Reopen a closed account",
+            personal: PERSON,
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let args: Who = read(input)?;
+                    let before = identity::get_user(ctx.handle(), &args.email).await?;
+                    guard_authority(&ctx, &before, None)?;
+                    ctx.remember(&before);
+                    if crate::plan::adds_a_seat(Some(before.state()?)) {
+                        crate::plan::ensure_seat(&ctx).await?;
+                    }
+                    let user =
+                        identity::set_state(ctx.handle(), &args.email, identity::UserState::Active)
+                            .await?;
+                    out(&user)
+                })
+            },
+        },
+        ActionDef {
+            name: "identity.revoke",
+            permission: "identity.write",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "End every session one person holds",
+            personal: PERSON,
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let args: Who = read(input)?;
+                    let user = identity::get_user(ctx.handle(), &args.email).await?;
+                    guard_authority(&ctx, &user, None)?;
+                    ctx.remember(&user);
+                    identity::revoke_all(ctx.handle(), &user.id).await?;
+                    out(&serde_json::json!({ "email": user.email, "revoked": true }))
+                })
+            },
+        },
+        ActionDef {
+            name: "identity.give",
+            permission: "identity.admin",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Add one permission to an account",
+            personal: PERSON,
+            handler: |ctx, input| Box::pin(give(ctx, input)),
+        },
+        ActionDef {
+            name: "identity.take",
+            permission: "identity.admin",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Take one permission off an account",
+            personal: PERSON,
+            handler: |ctx, input| Box::pin(take(ctx, input)),
+        },
+        ActionDef {
+            name: "identity.delegate",
+            permission: "identity.admin",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Give a manager a delegation, or replace the one they hold",
+            personal: PERSON,
+            handler: |ctx, input| Box::pin(delegate(ctx, input)),
+        },
+        ActionDef {
+            name: "identity.recall",
+            permission: "identity.admin",
+            kind: ActionKind::Write,
+            confirm: true,
+            script_safe: false,
+            summary: "Take a delegation back",
+            personal: PERSON,
+            handler: |ctx, input| Box::pin(recall(ctx, input)),
+        },
+    ]
+}

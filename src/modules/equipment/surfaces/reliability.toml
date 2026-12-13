@@ -1,0 +1,108 @@
+# What each instrument's maintenance cost, and how reliable it has been
+# (spec 034): over the last 30, 90 or 365 of the workspace's days, and the
+# cost over all time or between two days the work was done. Worked out when
+# asked; nothing here is kept.
+
+surface = "equipment.reliability"
+title = "equipment.title.reliability"
+profile = "full"
+
+[query]
+action = "equipment.reliability"
+key = "lines"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "equipment.title.reliability"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "equipment.action.filter"
+
+[[components]]
+id = "filter_row"
+type = "Columns"
+parent = "filter"
+widths = [4, 4, 4]
+
+[[components]]
+id = "days"
+type = "Field"
+parent = "filter_row"
+field = "days"
+label = "equipment.field.window"
+input = "choice"
+options = ["30", "90", "365"]
+option_prefix = "equipment.window."
+default = "90"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "filter_row"
+field = "from"
+label = "equipment.field.done_from"
+input = "date"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "filter_row"
+field = "to"
+label = "equipment.field.done_to"
+input = "date"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/lines"
+row_action = "screen:equipment.item"
+
+[[components.columns]]
+field = "code"
+label = "equipment.field.code"
+
+[[components.columns]]
+field = "name"
+label = "equipment.field.name"
+grow = true
+
+[[components.columns]]
+field = "requests"
+label = "equipment.field.requests"
+format = "number"
+
+[[components.columns]]
+field = "cost"
+label = "equipment.field.cost"
+format = "decimal"
+
+[[components.columns]]
+field = "costWithParts"
+label = "equipment.field.cost_with_parts"
+format = "decimal"
+
+[[components.columns]]
+field = "failures"
+label = "equipment.field.failures"
+format = "number"
+
+[[components.columns]]
+field = "mttrHours"
+label = "equipment.field.mttr"
+format = "decimal"
+
+[[components.columns]]
+field = "mtbfHours"
+label = "equipment.field.mtbf"
+format = "decimal"
+
+[[components.columns]]
+field = "availability"
+label = "equipment.field.availability"
+format = "decimal"

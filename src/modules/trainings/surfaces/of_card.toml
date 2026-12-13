@@ -1,0 +1,108 @@
+# A staff card's trainings, certificates and badges (spec 120), and the
+# courses and competence evidence spec 168 adds, hung on the card.
+
+surface = "trainings.of_card"
+title = "trainings.title.of_card"
+fills = "employees.card#trainings"
+
+[[reads]]
+action = "trainings.of_card"
+key = "card_trainings"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "trainings.title.of_card"
+
+[[components]]
+id = "records"
+type = "Table"
+parent = "root"
+rows = "/card_trainings/items"
+
+[[components.columns]]
+field = "title"
+label = "trainings.field.training"
+grow = true
+
+[[components.columns]]
+field = "expiresOn"
+label = "trainings.field.expires_on"
+format = "date"
+
+[[components.columns]]
+field = "standing"
+label = "trainings.field.standing"
+enum_prefix = "trainings.standing."
+tones = { expired = "danger", due = "warning", valid = "success", lasting = "neutral" }
+
+[[components]]
+id = "badges"
+type = "Table"
+parent = "root"
+rows = "/card_trainings/badges"
+
+[[components.columns]]
+field = "badgeName"
+label = "trainings.field.badge"
+grow = true
+
+[[components.columns]]
+field = "note"
+label = "trainings.field.note"
+
+[[components]]
+id = "courses"
+type = "Table"
+parent = "root"
+rows = "/card_trainings/courses"
+
+[[components.columns]]
+field = "code"
+label = "trainings.field.code"
+
+[[components.columns]]
+field = "title"
+label = "trainings.field.title"
+grow = true
+
+[[components.columns]]
+field = "dueOn"
+label = "trainings.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "passed"
+label = "trainings.field.passed"
+
+[[components.columns]]
+field = "late"
+label = "trainings.field.late"
+
+[[components]]
+id = "competence"
+type = "Table"
+parent = "root"
+rows = "/card_trainings/competence"
+
+[[components.columns]]
+field = "label"
+label = "trainings.field.competence"
+grow = true
+
+[[components.columns]]
+field = "iso"
+label = "trainings.field.iso"
+enum_prefix = "trainings.iso."
+
+[[components.columns]]
+field = "assessedOn"
+label = "trainings.field.assessed_on"
+format = "date"
+
+[[components.columns]]
+field = "standing"
+label = "trainings.field.standing"
+enum_prefix = "trainings.standing."
+tones = { expired = "danger", due = "warning", valid = "success", lasting = "neutral" }

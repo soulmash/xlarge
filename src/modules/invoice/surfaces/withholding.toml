@@ -1,0 +1,41 @@
+# Withholding codes (spec 163). The table ships empty. A code is copied from
+# a dated list, with the page and the day. Nothing here lets a person type one.
+
+surface = "invoice.withholding"
+title = "invoice.title.withholding"
+profile = "full"
+
+[query]
+action = "invoice.withholding_codes"
+key = "withholding"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.withholding"
+
+[[components]]
+id = "notice"
+type = "Text"
+parent = "root"
+code = "invoice.withholding_from_a_list"
+
+[[components]]
+id = "codes"
+type = "Table"
+parent = "root"
+rows = "/withholding"
+
+[[components.columns]]
+field = "code"
+label = "invoice.field.withholding_code"
+
+[[components.columns]]
+field = "name"
+label = "invoice.field.withholding_name"
+grow = true
+
+[[components.columns]]
+field = "fraction"
+label = "invoice.field.withholding_fraction"
+format = "decimal"

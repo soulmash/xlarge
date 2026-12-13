@@ -1,0 +1,36 @@
+# An earlier version's file, as a download (spec 021).
+
+surface = "documents.revision_file"
+title = "documents.title.revision"
+profile = "full"
+about = "id"
+
+[query]
+action = "documents.revision_file"
+key = "rows"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.revision"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rows"
+
+[[components.columns]]
+field = "revision"
+label = "documents.field.revision"
+format = "number"
+
+[[components.columns]]
+field = "title"
+label = "documents.field.title"
+grow = true
+
+[[components.columns]]
+field = "file_name"
+label = "documents.field.file"

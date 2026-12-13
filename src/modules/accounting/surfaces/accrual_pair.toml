@@ -1,0 +1,38 @@
+surface = "accounting.accrual_pair"
+title = "accounting.title.accrual_pair"
+profile = "full"
+about = "id"
+
+[query]
+action = "accounting.accrual_pair"
+key = "pair"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.accrual_pair"
+
+[[components]]
+id = "explanation"
+type = "Text"
+parent = "root"
+code = "accounting.text.accrual_pair"
+
+[[components]]
+id = "entries"
+type = "Table"
+parent = "root"
+title = "accounting.title.accrual_pair"
+rows = "/pair"
+row_action = "screen:accounting.entry"
+
+[[components.columns]]
+field = "kind"
+label = "accounting.field.entry_kind"
+enum_prefix = "accounting.accrual_entry."
+grow = true
+
+[[components.columns]]
+field = "day"
+label = "accounting.field.day"
+format = "date"

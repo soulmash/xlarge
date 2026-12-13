@@ -1,0 +1,35 @@
+# The website's inquiry form (spec 091), the owner's: switched on or off, the
+# sentence above its button, what it asks; and where it is served.
+
+surface = "crm.form"
+title = "crm.title.form"
+profile = "full"
+
+[query]
+action = "crm.form"
+key = "form"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.form"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "crm.text.form_address"
+
+[[components]]
+id = "settings"
+type = "Detail"
+parent = "root"
+record = "/form"
+update = "crm.set_form"
+rows = [
+  { field = "open", label = "crm.field.open", format = "flag", edit = { input = "flag" } },
+  { field = "sentence", label = "crm.field.sentence", edit = { input = "note", example = "crm.example.sentence" } },
+  { field = "ask_phone", label = "crm.field.ask_phone", format = "flag", edit = { input = "flag", field = "askPhone" } },
+  { field = "ask_company", label = "crm.field.ask_company", format = "flag", edit = { input = "flag", field = "askCompany" } },
+  { field = "ask_message", label = "crm.field.ask_message", format = "flag", edit = { input = "flag", field = "askMessage" } },
+]

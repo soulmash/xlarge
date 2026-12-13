@@ -1,0 +1,29 @@
+{
+  "files": [
+    "/opt/yerly-xl/secrets/db_password",
+    "/opt/yerly-xl/secrets/namespace_password",
+    "/opt/yerly-xl/secrets/admin_password",
+    "/opt/yerly-xl/secrets/namespace.surql",
+    "/opt/yerly-xl/secrets/database.env",
+    "/opt/yerly-xl/release.json",
+    "/opt/yerly-xl/compose.yml",
+    "/opt/yerly-xl/Caddyfile"
+  ],
+  "admin_password": "abababababababababababababababab",
+  "firewall": {
+    "outcome": "no_firewall",
+    "rules": [
+      {
+        "port": 80,
+        "protocol": "tcp",
+        "purpose": "http, for the certificate and the redirect to https"
+      },
+      {
+        "port": 443,
+        "protocol": "tcp",
+        "purpose": "https"
+      }
+    ]
+  },
+  "harbor": "2026.11.0"
+}

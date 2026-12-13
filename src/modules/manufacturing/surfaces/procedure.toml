@@ -1,0 +1,102 @@
+# One batch procedure (spec 144). Steps are added while it is a draft.
+# Releasing it freezes them.
+
+surface = "manufacturing.procedure"
+title = "manufacturing.title.procedure"
+profile = "full"
+about = "id"
+
+[query]
+action = "manufacturing.procedure"
+key = "procedure"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.procedure"
+heading = "/procedure/code"
+subtitle = "/procedure/name"
+state = "/procedure/state"
+enum_prefix = "manufacturing.procedure_state."
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "manufacturing.action.add_procedure_step"
+submit = "manufacturing.add_procedure_step"
+submit_label = "manufacturing.action.add_procedure_step"
+version = "/procedure/version"
+when = "/procedure/draft"
+after = "screen:manufacturing.procedure"
+
+[[components]]
+id = "instruction"
+type = "Field"
+parent = "add"
+field = "instruction"
+label = "manufacturing.field.instruction"
+input = "text"
+example = "manufacturing.example.instruction"
+checks = ["required"]
+
+[[components]]
+id = "required"
+type = "Field"
+parent = "add"
+field = "required"
+label = "manufacturing.field.required"
+input = "flag"
+
+[[components]]
+id = "min_value"
+type = "Field"
+parent = "add"
+field = "minValue"
+label = "manufacturing.field.min_value"
+input = "decimal"
+example = "6.5"
+
+[[components]]
+id = "max_value"
+type = "Field"
+parent = "add"
+field = "maxValue"
+label = "manufacturing.field.max_value"
+input = "decimal"
+example = "7.5"
+
+[[components]]
+id = "release"
+type = "Button"
+parent = "root"
+label = "manufacturing.action.release_procedure"
+action = "manufacturing.release_procedure"
+variant = "primary"
+version = "/procedure/version"
+when = "/procedure/draft"
+after = "screen:manufacturing.procedure"
+icon = "check"
+
+[[components]]
+id = "steps"
+type = "Table"
+parent = "root"
+rows = "/procedure/steps"
+
+[[components.columns]]
+field = "number"
+label = "manufacturing.field.number"
+format = "number"
+
+[[components.columns]]
+field = "instruction"
+label = "manufacturing.field.instruction"
+grow = true
+
+[[components.columns]]
+field = "required"
+label = "manufacturing.field.required"
+format = "flag"

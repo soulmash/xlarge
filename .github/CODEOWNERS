@@ -1,0 +1,23 @@
+# Who answers for what. The long form, with what owning one means, is
+# docs/module-owners.md; this is the same thing in the form GitHub reads, so a
+# pull request asks the right person without anybody remembering to.
+#
+# Until a contributor takes one, every module is the maintainer's.
+*                       @yerlytech
+
+# Named so that the day a contributor takes one, one line changes.
+/src/platform/          @yerlytech
+/src/catalog/           @yerlytech
+/src/modules/uom/       @yerlytech
+/src/modules/departments/ @yerlytech
+/src/modules/partners/  @yerlytech
+/src/modules/products/  @yerlytech
+/src/modules/employees/ @yerlytech
+/src/modules/stock/     @yerlytech
+/src/modules/equipment/ @yerlytech
+/src/modules/calibration/ @yerlytech
+/src/apps/web/          @yerlytech
+
+# The rules and the decisions behind them: the maintainer's, always.
+/AGENTS.md              @yerlytech
+/docs/adr/              @yerlytech

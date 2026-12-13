@@ -1,0 +1,55 @@
+[package]
+name = "xlarge-module-payment"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[dependencies]
+# A number a module stores is a decimal, never a float
+# (docs/module-contract.md rule 13). Declared even before the first one, so
+# that reaching for a float is a decision rather than the path of least
+# resistance.
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+# A module writes SurrealQL; pretending otherwise would be a fiction. The
+# platform owns the connection, the module owns its own statements.
+surrealdb = { workspace = true }
+tracing = { workspace = true }
+# Every hosted provider's signature crosses as hex or base64 (spec 192).
+base64 = { workspace = true }
+hex = { workspace = true }
+xlarge-platform = { workspace = true }
+# Havale/EFT shows an IBAN from a bank account (spec 185).
+xlarge-module-bank = { path = "../bank" }
+# A done payment records what the customer paid (spec 185).
+xlarge-module-invoice = { path = "../invoice" }
+xlarge-module-sales = { path = "../sales" }
+# The provider's fee is posted only when this workspace has the ledger.
+xlarge-module-accounting = { path = "../accounting" }
+# The credit wallet a purchase fills (spec 192, the `iap` row).
+xlarge-module-partners = { path = "../partners" }
+
+[dev-dependencies]
+tokio = { workspace = true }
+xlarge-module-currency = { path = "../currency" }
+xlarge-module-partners = { path = "../partners" }
+xlarge-module-products = { path = "../products" }
+xlarge-module-tax = { path = "../tax" }
+xlarge-module-uom = { path = "../uom" }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+xlarge-catalog = { workspace = true }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it.rs"

@@ -1,0 +1,28 @@
+[package]
+name = "xlarge-module-procedures"
+description = "Procedure templates and executions, approved by a second person (spec 107)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+surrealdb = { workspace = true }
+xlarge-platform = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+xlarge-catalog = { workspace = true }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

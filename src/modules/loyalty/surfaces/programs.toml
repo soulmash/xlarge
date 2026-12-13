@@ -1,0 +1,111 @@
+# The loyalty programs: what each one gives, and the button that starts another.
+
+surface = "loyalty.programs"
+title = "loyalty.title.programs"
+profile = "full"
+
+[query]
+action = "loyalty.programs"
+key = "programs"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "loyalty.title.programs"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "loyalty.action.add_program"
+submit = "loyalty.add_program"
+submit_label = "loyalty.action.add_program"
+after = "screen:loyalty.programs"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "add"
+field = "code"
+label = "loyalty.field.code"
+input = "text"
+example = "loyalty.example.code"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "loyalty.field.name"
+input = "text"
+example = "loyalty.example.name"
+checks = ["required"]
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "add"
+field = "kind"
+label = "loyalty.field.kind"
+input = "choice"
+options = ["points", "buy_x_get_y", "discount", "gift_card", "ewallet"]
+option_prefix = "loyalty.kind."
+checks = ["required"]
+
+[[components]]
+id = "points_per_kurus"
+type = "Field"
+parent = "add"
+field = "pointsPerKurus"
+label = "loyalty.field.points_per_kurus"
+input = "decimal"
+example = "0.01"
+
+[[components]]
+id = "percent"
+type = "Field"
+parent = "add"
+field = "percent"
+label = "loyalty.field.percent"
+input = "decimal"
+example = "10"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/programs"
+search = true
+
+[[components.columns]]
+field = "code"
+label = "loyalty.field.code"
+
+[[components.columns]]
+field = "name"
+label = "loyalty.field.name"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "loyalty.field.kind"
+enum_prefix = "loyalty.kind."
+
+[[components.columns]]
+field = "points_per_kurus"
+label = "loyalty.field.points_per_kurus"
+format = "decimal"
+
+[[components.columns]]
+field = "percent"
+label = "loyalty.field.percent"
+format = "decimal"
+
+[[components.columns]]
+field = "active"
+label = "loyalty.field.active"
+format = "flag"

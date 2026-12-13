@@ -1,0 +1,169 @@
+# The tills (spec 088): each sells from one of stock's shelves; a manager or
+# the owner adds one, renames it, closes it and opens it again.
+
+surface = "pos.tills"
+title = "pos.title.tills"
+profile = "full"
+
+[query]
+action = "pos.tills"
+key = "tills"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "pos.title.tills"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "pos.action.add_till"
+submit = "pos.add_till"
+submit_label = "pos.action.add_till"
+after = "screen:pos.tills"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "pos.field.till"
+input = "text"
+example = "pos.example.till"
+checks = ["required"]
+
+[[components]]
+id = "shelf"
+type = "Field"
+parent = "add"
+field = "shelf"
+label = "pos.field.shelf"
+input = "record"
+from = "stock.shelves"
+show = "path"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "discount_percent"
+type = "Field"
+parent = "add"
+field = "discountPercent"
+label = "pos.field.discount_percent"
+input = "decimal"
+example = "10"
+
+[[components]]
+id = "discount_product"
+type = "Field"
+parent = "add"
+field = "discountProduct"
+label = "pos.field.discount_product"
+input = "record"
+from = "products.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "sms_template"
+type = "Field"
+parent = "add"
+field = "smsTemplate"
+label = "pos.field.sms_template"
+input = "note"
+example = "pos.example.sms_template"
+
+[[components]]
+id = "change"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "pos.action.update_till"
+submit = "pos.update_till"
+submit_label = "pos.action.update_till"
+after = "screen:pos.tills"
+
+[[components]]
+id = "change_till"
+type = "Field"
+parent = "change"
+field = "id"
+label = "pos.field.till"
+input = "record"
+from = "pos.tills"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "change_percent"
+type = "Field"
+parent = "change"
+field = "discountPercent"
+label = "pos.field.discount_percent"
+input = "decimal"
+example = "10"
+
+[[components]]
+id = "change_product"
+type = "Field"
+parent = "change"
+field = "discountProduct"
+label = "pos.field.discount_product"
+input = "record"
+from = "products.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "change_sms"
+type = "Field"
+parent = "change"
+field = "smsTemplate"
+label = "pos.field.sms_template"
+input = "note"
+example = "pos.example.sms_template"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/tills"
+search = true
+row_action = "screen:pos.customer_display"
+
+[[components.columns]]
+field = "name"
+label = "pos.field.till"
+grow = true
+
+[[components.columns]]
+field = "shelf"
+label = "pos.field.shelf"
+
+[[components.columns]]
+field = "active"
+label = "pos.field.active"
+format = "flag"
+
+# The till's offline queue (spec 178). Hidden; the client draws it.
+[[components]]
+id = "offline_queue"
+type = "Button"
+parent = "root"
+label = "pos.offline.waiting"
+action = "pos.flush_offline"
+icon = "inbox"
+when = "/offline/held"
+away = "pos.offline.away"
+queue = "pos.action.queue_sale"
+till = "pos.field.till"
+product = "pos.field.product"
+qty = "pos.field.qty"
+cash = "pos.field.cash"
+add = "pos.action.add_line"

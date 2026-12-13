@@ -1,0 +1,58 @@
+# One document's words in one language (spec 133): changed at the version
+# read; emptied, they are taken away and the document prints as before.
+surface = "branding.words_of"
+title = "branding.title.words_of"
+profile = "full"
+about = "id"
+
+[query]
+action = "branding.words_of"
+key = "words"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "branding.title.words_of"
+heading = "/words/id"
+
+[[components]]
+id = "change"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "branding.action.change_words"
+submit = "branding.write_words"
+submit_label = "branding.action.change_words"
+version = "/words/version"
+after = "screen:branding.words_of"
+
+[[components]]
+id = "change_opening"
+type = "Field"
+parent = "change"
+field = "opening"
+label = "branding.field.opening"
+input = "note"
+default = "/words/opening"
+
+[[components]]
+id = "change_closing"
+type = "Field"
+parent = "change"
+field = "closing"
+label = "branding.field.closing"
+input = "note"
+default = "/words/closing"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/words"
+rows = [
+  { field = "kind", label = "branding.field.document", enum_prefix = "branding.document." },
+  { field = "language", label = "branding.field.language", enum_prefix = "reports.language." },
+  { field = "opening", label = "branding.field.opening" },
+  { field = "closing", label = "branding.field.closing" },
+]

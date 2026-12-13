@@ -1,0 +1,137 @@
+key = "bank"
+name = "Bank"
+group = "commercial"
+edition = "community"
+schema_version = 4
+# A match records a payment on an invoice; a bank account names a ledger
+# account; a cheque may name a partner. A statement file is rounded to the
+# account currency's places.
+depends_on = ["partners", "invoice", "accounting", "currency"]
+# An outgoing line settles a supplier invoice where the workspace has
+# purchase (spec 142). Bank does not require it.
+uses = ["purchase"]
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+  "bank.accounts", "bank.account", "bank.add_account", "bank.change_account", "bank.change_cheque_settings", "bank.lines", "bank.line", "bank.add_line", "bank.import_statement",
+  "bank.reconcile_rules", "bank.add_reconcile_rule", "bank.update_reconcile_rule", "bank.rule_proposals", "bank.confirm_rule",
+  "bank.summary",
+  "bank.suggestions", "bank.suggestion", "bank.confirm", "bank.confirm_suggestion", "bank.undo", "bank.ignore", "bank.reopen", "bank.match_all",
+  "bank.cheques", "bank.cheque", "bank.add_cheque", "bank.move_cheque", "bank.cheque_sheet", "bank.cheque_leaves", "bank.print_prenumbered", "bank.void_cheque_leaf", "bank.cheque_totals",
+  "bank.cheques_due",
+  "bank.pay_intercompany",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["bank.accounts", "bank.account", "bank.lines", "bank.line", "bank.suggestion", "bank.cheques", "bank.cheque_book", "bank.cheque", "bank.cheque_sheet", "bank.rules"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = []
+i18n = ["en", "tr", "de"]
+# Reading is everybody's who reads; matching and cheques are the accountant's
+# and above; accounts and bulk matching are the owner's and a manager's.
+permissions = ["bank.read", "bank.write", "bank.admin"]
+
+[[extends.nav]]
+surface = "bank.lines"
+label = "bank.nav.lines"
+group = "commercial"
+icon = "inbox"
+order = 70
+
+[[extends.nav]]
+surface = "bank.accounts"
+label = "bank.nav.accounts"
+group = "commercial"
+icon = "building"
+order = 71
+
+[[extends.nav]]
+surface = "bank.cheques"
+label = "bank.nav.cheques"
+group = "commercial"
+icon = "stamp"
+order = 72
+
+[[extends.nav]]
+surface = "bank.rules"
+label = "bank.nav.rules"
+group = "commercial"
+icon = "list-checks"
+order = 73
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check bank` reads this and
+# refuses a rule that is neither held, deferred nor refused — a rule cannot be
+# lost by being left out of the list below.
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table names this module is the home of.
+legacy_tables = ["bank_statement_lines", "bank_accounts", "cheques"]
+# Rule numbers enforced here today, each with a test that tries to break it.
+held = [
+  # Statement lines: once, summarised, suggested, confirmed once, undone and
+  # set aside without a journal edit, matched in bulk above a score.
+  460, 462, 463, 465, 466, 467, 468, 472, 473, 474,
+  # Cheques: the first state by kind, moves from the state seen, totals.
+  461, 464, 469,
+]
+quantities = [
+  "bank_account.version", "bank_line.version", "cheque.version", "cheque_leaf.version",
+  # The account's prenumbered book and its whole-millimetre leaf layout.
+  "bank_account.next_cheque_number", "bank_account.cheque_date_top", "bank_account.cheque_date_left",
+  "bank_account.cheque_payee_top", "bank_account.cheque_payee_left",
+  "bank_account.cheque_amount_top", "bank_account.cheque_amount_left",
+  "bank_account.cheque_words_top", "bank_account.cheque_words_left",
+  "bank_account.cheque_memo_top", "bank_account.cheque_memo_left",
+  # What the bank said: the amount and its running balance after the line.
+  "bank_line.amount", "bank_line.balance",
+  # What the cheque is for.
+  "cheque.amount",
+  # A reconciliation rule's amount, and the versions of the rule and of a
+  # confirmation (spec 178). The confirmation posts nothing.
+  "bank_reconcile_rule.amount", "bank_reconcile_rule.version", "bank_reconciliation.version",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+470 = "about one organisation's statement lines, accounts and suggestions seen from another through shared tables. Here a workspace is a database, so there is no other workspace's row to see; the seam is measured by tenant_boundary.rs."
+471 = "about one organisation's cheques seen from another. Here a workspace is a database, as for 470."
+
+# What only a person may run here (spec 211 §3): every write moves money or
+# says where it went. An agent under a lending is refused each with
+# `agent.needs_the_person`, a script is never granted one, and the boot test
+# fails if a write of this module is left out.
+[gates]
+money = [
+  "bank.add_account",
+  "bank.change_account",
+  "bank.change_cheque_settings",
+  "bank.add_line",
+  "bank.import_statement",
+  "bank.add_reconcile_rule",
+  "bank.update_reconcile_rule",
+  "bank.confirm_rule",
+  "bank.confirm_suggestion",
+  "bank.confirm",
+  "bank.undo",
+  "bank.ignore",
+  "bank.reopen",
+  "bank.match_all",
+  "bank.add_cheque",
+  "bank.move_cheque",
+  "bank.print_prenumbered",
+  "bank.void_cheque_leaf",
+  "bank.cheques_due",
+  "bank.pay_intercompany",
+]

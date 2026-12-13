@@ -1,0 +1,22 @@
+[package]
+name = "xlarge-scripts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+
+[dependencies]
+hex = { workspace = true }
+rhai = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+surrealdb = { workspace = true }
+sha2 = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+xlarge-platform = { workspace = true }
+
+[lints]
+workspace = true

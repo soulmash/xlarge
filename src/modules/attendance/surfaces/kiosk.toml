@@ -1,0 +1,130 @@
+# The shared device (spec 178): a badge barcode or a person and their PIN,
+# in or out, and where they are; today's arrivals and departures.
+
+surface = "attendance.kiosk"
+title = "attendance.title.kiosk"
+profile = "full"
+
+[query]
+action = "attendance.kiosk_day"
+key = "kiosk"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "attendance.title.kiosk"
+
+[[components]]
+id = "stamp"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "id-card"
+title = "attendance.action.kiosk"
+submit = "attendance.kiosk"
+submit_label = "attendance.action.kiosk"
+after = "screen:attendance.kiosk"
+
+[[components]]
+id = "badge"
+type = "Field"
+parent = "stamp"
+field = "badge"
+label = "attendance.field.badge"
+input = "text"
+example = "attendance.example.badge"
+scan = true
+
+[[components]]
+id = "person"
+type = "Field"
+parent = "stamp"
+field = "person"
+label = "attendance.field.person"
+input = "record"
+from = "attendance.people"
+show = "email"
+value = "email"
+example = "attendance.example.person"
+
+[[components]]
+id = "pin"
+type = "Field"
+parent = "stamp"
+field = "pin"
+label = "attendance.field.pin"
+input = "password"
+
+[[components]]
+id = "location"
+type = "Field"
+parent = "stamp"
+field = "location"
+label = "attendance.field.location"
+input = "text"
+example = "attendance.example.location"
+
+[[components]]
+id = "register"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "id-card"
+title = "attendance.action.set_badge"
+submit = "attendance.set_badge"
+submit_label = "attendance.action.set_badge"
+after = "screen:attendance.kiosk"
+
+[[components]]
+id = "register_person"
+type = "Field"
+parent = "register"
+field = "person"
+label = "attendance.field.person"
+input = "record"
+from = "attendance.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "register_badge"
+type = "Field"
+parent = "register"
+field = "badge"
+label = "attendance.field.badge"
+input = "text"
+example = "attendance.example.badge"
+
+[[components]]
+id = "register_pin"
+type = "Field"
+parent = "register"
+field = "pin"
+label = "attendance.field.pin"
+input = "password"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/kiosk"
+
+[[components.columns]]
+field = "name"
+label = "attendance.field.person"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "attendance.field.kind"
+enum_prefix = "attendance.line."
+
+[[components.columns]]
+field = "at"
+label = "attendance.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "location"
+label = "attendance.field.location"

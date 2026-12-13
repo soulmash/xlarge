@@ -1,0 +1,55 @@
+# Whether prices include tax, and whether the tax is rounded per line or per
+# document (spec 178). Today's choice is excluded, per line.
+
+surface = "invoice.tax_policy"
+title = "invoice.title.tax_policy"
+profile = "full"
+
+[query]
+action = "invoice.tax_policy"
+key = "policy"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.tax_policy"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/policy"
+rows = [
+  { field = "priceIncluded", label = "invoice.field.price_included", format = "flag" },
+  { field = "rounding", label = "invoice.field.rounding", enum_prefix = "invoice.rounding." },
+]
+
+[[components]]
+id = "change"
+type = "Form"
+parent = "root"
+icon = "settings"
+title = "invoice.action.set_tax_policy"
+submit = "invoice.set_tax_policy"
+submit_label = "action.save"
+after = "screen:invoice.tax_policy"
+
+[[components]]
+id = "included"
+type = "Field"
+parent = "change"
+field = "priceIncluded"
+label = "invoice.field.price_included"
+input = "flag"
+
+[[components]]
+id = "rounding"
+type = "Field"
+parent = "change"
+field = "rounding"
+label = "invoice.field.rounding"
+input = "choice"
+options = ["line", "total"]
+option_prefix = "invoice.rounding."
+default = "line"
+checks = ["required"]

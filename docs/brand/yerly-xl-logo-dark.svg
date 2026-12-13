@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- yerly: traced from the mark (2026-09-30). The letter is vector; the ground is the
+       mark's own colours, a small picture stretched smooth; the cells are traced; the grain and the relief are filters. -->
+  <defs><linearGradient id="dground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#343437"/><stop offset=".55" stop-color="#242426"/><stop offset="1" stop-color="#151517"/></linearGradient><linearGradient id="ybrand" gradientUnits="userSpaceOnUse" x1="10100" y1="0" x2="39500" y2="0"><stop offset="0" stop-color="#8B4A1C"/><stop offset=".2" stop-color="#A8651F"/><stop offset=".42" stop-color="#C28A2A"/><stop offset=".55" stop-color="#B8A332"/><stop offset=".7" stop-color="#6FA838"/><stop offset="1" stop-color="#3FA53C"/></linearGradient>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="214.4"/></clipPath>
+    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="rgb(242, 237, 220)"/>
+      <stop offset="1" stop-color="rgb(234, 227, 200)"/>
+    </linearGradient>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="table" tableValues="0 0.14"/></feComponentTransfer>
+    </filter>
+    <filter id="relief" filterUnits="userSpaceOnUse" x="0" y="0" width="4700" height="4700">
+      <feDropShadow in="SourceGraphic" dx="2" dy="16" stdDeviation="10" flood-color="#0d0803" flood-opacity="0.6" result="drop"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="2.5" result="soft"/>
+      <feOffset in="soft" dx="0" dy="6" result="down"/>
+      <feComposite in="SourceAlpha" in2="down" operator="out" result="topEdge"/>
+      <feFlood flood-color="#fffdf5" flood-opacity="0.35"/>
+      <feComposite in2="topEdge" operator="in" result="highlight"/>
+      <feOffset in="soft" dx="0" dy="-7" result="up"/>
+      <feComposite in="SourceAlpha" in2="up" operator="out" result="bottomEdge"/>
+      <feFlood flood-color="#4a3a20" flood-opacity="0.55"/>
+      <feComposite in2="bottomEdge" operator="in" result="shade"/>
+      <feMerge><feMergeNode in="drop"/><feMergeNode in="SourceGraphic"/><feMergeNode in="highlight"/><feMergeNode in="shade"/></feMerge>
+    </filter>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#dground)"/>
+    <rect width="1024" height="1024" filter="url(#grain)"/>
+    <g transform="scale(0.435745)">
+      <g transform="translate(0.000000,2350.000000) scale(0.100000,-0.100000)" fill="#0b0704" fill-opacity="0.3"><path d="M22710 20436 c0 -33 53 -193 84 -255 15 -28 26 -66 26 -86 0 -20 9
+-53 20 -75 11 -22 20 -45 20 -52 0 -8 16 -52 35 -98 21 -52 35 -101 35 -127 0
+-29 11 -63 32 -104 29 -54 33 -75 39 -168 4 -58 13 -131 22 -161 8 -30 18 -95
+21 -145 4 -49 11 -119 17 -155 9 -65 28 -245 33 -310 4 -65 18 -121 30 -117
+33 11 -10 621 -59 842 -7 32 -19 89 -34 158 -87 389 -321 1012 -321 853z"/></g>
+      <g transform="translate(0.000000,2350.000000) scale(0.100000,-0.100000)" fill="#f4ead0" fill-opacity="0.27"><path d=""/></g>
+    </g>
+  </g>
+  <defs><g id="legoY" fill="none" stroke-width="158" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="320,332 512,578 704,332"/><line x1="512" y1="578" x2="512" y2="770"/></g><linearGradient id="xlface" gradientUnits="userSpaceOnUse" x1="241" y1="0" x2="783" y2="0"><stop offset="0" stop-color="#8B4A1C"/><stop offset=".2" stop-color="#A8651F"/><stop offset=".42" stop-color="#C28A2A"/><stop offset=".55" stop-color="#B8A332"/><stop offset=".7" stop-color="#6FA838"/><stop offset="1" stop-color="#3FA53C"/></linearGradient><linearGradient id="xlcream" gradientUnits="userSpaceOnUse" x1="0" y1="253" x2="0" y2="850"><stop offset="0" stop-color="rgb(242, 237, 220)"/><stop offset="1" stop-color="rgb(234, 227, 200)"/></linearGradient><radialGradient id="xlstud" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#FFFDF5"/><stop offset="1" stop-color="#E6DCC0"/></radialGradient><radialGradient id="shine" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs><use href="#legoY" stroke="#08080A" transform="translate(0 35)"/><g transform="scale(0.217872)" filter="url(#relief)"><g transform="scale(4.589851)"><use href="#legoY" stroke="url(#xlface)"/><g fill="url(#xlface)" stroke="#00000066" stroke-width="4"><circle cx="372" cy="392" r="35"/><circle cx="652" cy="392" r="35"/><circle cx="446" cy="488" r="35"/><circle cx="578" cy="488" r="35"/><circle cx="512" cy="588" r="35"/><circle cx="512" cy="688" r="35"/><circle cx="512" cy="760" r="35"/></g><g fill="url(#shine)"><circle cx="372" cy="392" r="33"/><circle cx="652" cy="392" r="33"/><circle cx="446" cy="488" r="33"/><circle cx="578" cy="488" r="33"/><circle cx="512" cy="588" r="33"/><circle cx="512" cy="688" r="33"/><circle cx="512" cy="760" r="33"/></g></g></g></svg>

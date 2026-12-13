@@ -1,0 +1,76 @@
+[package]
+name = "xlarge-release"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+# Every test binary is named below, as it is in every crate here.
+autotests = false
+license.workspace = true
+description = "The compatibility manifest of a composed build (spec 207): exact core, cloud and vertical tags and commits; and the public scan of spec 209. Neither server builds this."
+
+[dependencies]
+serde = { workspace = true }
+toml = { workspace = true }
+sha2 = { workspace = true }
+minisign-verify = { workspace = true }
+# The ML-DSA-87 release key is read, its id made, and the signer's key sealed,
+# by harbor's own code (spec 234): one reader of the format, in the workspace.
+xlarge-harbor = { workspace = true }
+# release-keygen and release-sign make and use the ML-DSA-87 key (spec 234).
+# Already in the tree: harbor builds the same crate.
+aws-lc-rs = { workspace = true }
+
+[lints]
+workspace = true
+
+# The format check every repository of the build copies (spec 207 step 3.0).
+[[test]]
+name = "compat_manifest"
+path = "tests/compat_manifest.rs"
+
+# The public scan's patterns and its allow list (spec 209 task 1).
+[[test]]
+name = "public_scan"
+path = "tests/public_scan.rs"
+
+# scripts/fresh-history.sh on throwaway repositories (spec 209 task 7).
+[[test]]
+name = "fresh_history"
+path = "tests/fresh_history.rs"
+
+# This repository's own tree, held to the export's rules on every test run.
+[[test]]
+name = "exported_tree"
+path = "tests/exported_tree.rs"
+
+# `just public-scan` (spec 209).
+[[bin]]
+name = "public-scan"
+path = "src/bin/public-scan.rs"
+
+# The release key check.
+[[test]]
+name = "release_key_check"
+path = "tests/release_key_check.rs"
+
+# just release-key-check.
+[[bin]]
+name = "release-key-check"
+path = "src/bin/release-key-check.rs"
+
+# The ML-DSA-87 release key and its signatures (spec 234).
+[[test]]
+name = "release_sign"
+path = "tests/release_sign.rs"
+
+# just release-keygen (spec 234).
+[[bin]]
+name = "release-keygen"
+path = "src/bin/release-keygen.rs"
+
+# just release-sign (spec 234), the ML-DSA-87 step.
+[[bin]]
+name = "release-sign"
+path = "src/bin/release-sign.rs"

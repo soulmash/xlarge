@@ -1,0 +1,31 @@
+# The workspace's choices about its cards (spec 118): four eyes before
+# somebody leaves, which the owner alone turns on or off.
+
+surface = "employees.settings"
+title = "employees.title.settings"
+profile = "full"
+
+[query]
+action = "employees.settings"
+key = "settings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "employees.title.settings"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "employees.text.leaving_needs_two"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/settings"
+update = "employees.set_settings"
+rows = [
+  { field = "leavingNeedsTwo", label = "employees.field.leaving_needs_two", format = "flag", edit = { input = "flag" } },
+]

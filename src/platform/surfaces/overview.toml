@@ -1,0 +1,66 @@
+# The management overview (spec 038): the owner's and the managers'. What is
+# waiting now and what happened in a period, each period figure against the
+# period of the same length before. The figures are the modules' own: each
+# hangs a card in the slot below (ADR 0025), so a workspace without a module
+# shows nothing of it.
+
+surface = "shell.overview"
+title = "shell.title.overview"
+profile = "full"
+period = "this_month"
+
+[query]
+action = "shell.overview"
+key = "overview"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "shell.title.overview"
+
+# Which period: one the product names, or two days.
+[[components]]
+id = "when"
+type = "Form"
+parent = "root"
+submit = "screen:shell.overview"
+submit_label = "period.action.show"
+row = true
+
+[[components]]
+id = "period"
+type = "Field"
+parent = "when"
+field = "period"
+label = "period.field.period"
+input = "choice"
+options = ["today", "this_week", "this_month", "last_month", "this_quarter", "this_year", "last_7_days", "last_30_days", "between"]
+option_prefix = "period.preset."
+default = "/_period/preset"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "when"
+field = "from"
+label = "period.field.from"
+input = "date"
+default = "/_period/from"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "when"
+field = "to"
+label = "period.field.to"
+input = "date"
+default = "/_period/to"
+
+# Each module's card: what waits now, then what happened in the period with
+# its change against the period before.
+[[components]]
+id = "figures"
+type = "Card"
+parent = "root"
+plain = true
+slot = "figures"

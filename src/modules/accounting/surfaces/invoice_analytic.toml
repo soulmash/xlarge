@@ -1,0 +1,41 @@
+# The analytic share of one invoice (spec 178), hung on the invoice.
+# One account takes the whole line unless a percent is sent another way.
+
+surface = "accounting.invoice_analytic"
+title = "accounting.title.distribute"
+fills = "invoice.invoice#analytic"
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "share"
+type = "Form"
+parent = "root"
+submit = "accounting.set_distribution"
+submit_label = "accounting.action.distribute"
+after = "screen:invoice.invoice"
+
+[[components]]
+id = "account"
+type = "Field"
+parent = "share"
+field = "account"
+label = "accounting.field.analytic_account"
+input = "record"
+from = "accounting.analytic_accounts"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "base"
+type = "Field"
+parent = "share"
+field = "baseKurus"
+label = "accounting.field.base_kurus"
+input = "number"
+example = "10000"
+checks = ["required"]

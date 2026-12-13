@@ -1,0 +1,29 @@
++++
+id = "manufacturing.about"
+module = "manufacturing"
+lang = "de"
+title = "Stücklisten und Fertigungsaufträge"
+screens = ["manufacturing.bills", "manufacturing.bill", "manufacturing.orders", "manufacturing.order", "manufacturing.centres", "manufacturing.procedures", "manufacturing.procedure", "manufacturing.batches", "manufacturing.batch"]
+asks = ["wie lege ich fest, woraus ein Produkt besteht", "wie fertige ich Ware aus Komponenten", "was kostet ein Fertigungsauftrag", "warum kann ich einen Auftrag nicht abschließen"]
++++
+Eine Stückliste sagt, woraus ein Produkt besteht und wie: seine Komponenten für einen Lauf, der so viele ergibt, und seine Arbeitsgänge, jeder an einem Arbeitsplatz für so viele Minuten. Ein Fertigungsauftrag fertigt so viele des Produkts nach seiner Stückliste.
+
+## Einrichten
+1. Öffnen Sie im Menü unter **Tagesgeschäft** die **Arbeitsplätze** und legen Sie jeden mit seinen Kosten je Stunde an.
+2. Öffnen Sie **Stücklisten**, klicken Sie auf **Neue Stückliste** und geben Sie den Code des Produkts, einen Namen und wie viel **Ein Lauf ergibt** an.
+3. Auf der Seite der Stückliste **Komponente hinzufügen** mit Code und wie viel **Ein Lauf braucht**, und **Arbeitsgang hinzufügen** an einem Arbeitsplatz für so viele Minuten.
+
+## Fertigen
+1. Klicken Sie auf der Stückliste auf **Auftrag anlegen** mit der Menge. Der Auftrag ist ein Entwurf.
+2. **Bestätigen** kopiert die Stückliste in den Auftrag, auf die Menge umgerechnet. Eine spätere Änderung der Stückliste ändert keinen bestätigten Auftrag.
+3. **Beginnen**, dann **Abschließen**. Für eine Komponente, die in Chargen geführt wird, schreiben Sie die Charge als CODE=CHARGE; die Chargen im Regal werden gezeigt, die zuerst ablaufende zuerst. Geben Sie den **Ausschuss** an, falls es einen gibt.
+
+## Gut zu wissen
+- Abschließen nimmt die Komponenten vom Lagerort des Auftrags und legt die gefertigte Ware dorthin, in eigener Charge, wenn das Produkt in Chargen geführt wird, zu ihren Kosten: die Komponenten zu ihrem Durchschnitt plus die Minuten der Arbeitsgänge zu den Kosten ihrer Arbeitsplätze.
+- Die Buchhaltung erfährt, was die Arbeitsgänge hinzugefügt haben. Eine Komponente, die das Regal nicht hat, verhindert den Abschluss, und nichts bewegt sich.
+- Ein fertiger Auftrag kann **zerlegt** werden. Die Ware verlässt das Lager und die Komponenten kehren in den Chargen zurück, aus denen sie kamen. Die Buchung der Arbeitsgänge wird einmal um denselben Betrag zurückgebucht. Die Komponentenbewegungen tragen keinen Wert. Nebenprodukte bleiben, wo sie sind.
+- Ein Entwurf lässt sich in zwei Entwürfe **teilen**, deren Mengen sich addieren, oder zwei Entwürfe derselben Stückliste am selben Lagerort lassen sich **zusammenlegen** und der andere wird storniert. Ein bestätigter Auftrag wird abgelehnt, weil seine Kopie festliegt. Der Auftrag zeigt jede Komponente gegen den Bestand am Lagerort.
+- Die Seite des Produkts zeigt die Stücklisten, die es fertigen, und die, die es verwenden.
+
+## Der Chargenbericht
+Eine Chargenanweisung ist eine nummerierte Liste von Schritten. Nach der Freigabe nimmt sie keinen weiteren Schritt an. Unter **Chargenberichte** wird ein Bericht gegen den Code eines Fertigungsauftrags geöffnet: die Schritte werden kopiert, und Code und Fassung der Anweisung bleiben auf dem Bericht. Jeder erforderliche Schritt bekommt eine Zahl. Jemand anderes prüft einen Schritt, und ein geprüfter Schritt bleibt. Der Bericht endet erst, wenn jeder erforderliche Schritt eine Zahl hat, und er wird nicht gelöscht.

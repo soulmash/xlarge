@@ -1,0 +1,16 @@
+[package]
+name = "xlarge-standards"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+description = "The company's standards watch (spec 161). Neither server builds this."
+
+[dependencies]
+serde = { workspace = true }
+toml = { workspace = true }
+
+[lints]
+workspace = true

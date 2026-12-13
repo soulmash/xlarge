@@ -1,0 +1,96 @@
+# One leave request (spec 112): approved or refused once by a manager,
+# withdrawn by its person before it starts.
+
+surface = "attendance.request"
+title = "attendance.title.request"
+profile = "full"
+about = "id"
+
+[query]
+action = "attendance.request"
+key = "request"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "attendance.title.request"
+heading = "/request/email"
+subtitle = "/request/fromDay"
+state = "/request/state"
+enum_prefix = "attendance.state."
+tones = { asked = "info", approved = "success", refused = "danger", withdrawn = "neutral" }
+
+[[components]]
+id = "approve"
+type = "Button"
+parent = "root"
+label = "attendance.action.approve"
+action = "attendance.approve"
+variant = "primary"
+version = "/request/version"
+when = "/request/awaiting"
+after = "screen:attendance.request"
+icon = "check"
+
+[[components]]
+id = "withdraw"
+type = "Button"
+parent = "root"
+label = "attendance.action.withdraw"
+action = "attendance.withdraw"
+version = "/request/version"
+when = "/request/withdrawable"
+after = "screen:attendance.request"
+icon = "ban"
+
+[[components]]
+id = "refuse"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "ban"
+title = "attendance.action.refuse"
+submit = "attendance.refuse"
+submit_label = "attendance.action.refuse"
+version = "/request/version"
+when = "/request/awaiting"
+after = "screen:attendance.request"
+
+[[components]]
+id = "reason"
+type = "Field"
+parent = "refuse"
+field = "reason"
+label = "attendance.field.reason"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "delegate_ends"
+type = "Text"
+parent = "root"
+code = "attendance.text.delegation_ends_with_it"
+when = "/request/delegate"
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/request"
+rows = [
+  { field = "kind", label = "attendance.field.leave_kind", enum_prefix = "attendance.kind." },
+  { field = "from_day", label = "attendance.field.from", format = "date" },
+  { field = "to_day", label = "attendance.field.to", format = "date" },
+  { field = "days", label = "attendance.field.days", format = "decimal" },
+  { field = "unit", label = "attendance.field.unit", enum_prefix = "attendance.unit." },
+  { field = "hours", label = "attendance.field.hours", format = "decimal" },
+  { field = "from_time", label = "attendance.field.from_time" },
+  { field = "to_time", label = "attendance.field.to_time" },
+  { field = "delegate", label = "attendance.field.delegate" },
+  { field = "first_by", label = "attendance.field.first_by" },
+  { field = "first_at", label = "attendance.field.first_at", format = "datetime" },
+  { field = "note", label = "attendance.field.note" },
+  { field = "reason", label = "attendance.field.reason" },
+  { field = "decided_by", label = "attendance.field.decided_by" },
+  { field = "decided_at", label = "attendance.field.decided_at", format = "datetime" },
+]

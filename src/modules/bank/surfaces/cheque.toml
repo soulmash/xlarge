@@ -1,0 +1,65 @@
+# One cheque (spec 028): moved along its ways — received: to the bank,
+# endorsed on or given back; at the bank: cleared or bounced; issued:
+# cleared or bounced — from the state it was seen in.
+
+surface = "bank.cheque"
+title = "bank.title.cheque"
+profile = "full"
+about = "id"
+
+[query]
+action = "bank.cheque"
+key = "cheque"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "bank.title.cheque"
+heading = "/cheque/number"
+subtitle = "/cheque/partnerName"
+
+[[components]]
+id = "leaf"
+type = "Button"
+parent = "root"
+label = "bank.action.download_leaf"
+action = "export:bank.cheque_sheet?shape=pdf"
+icon = "download"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/cheque"
+rows = [
+  { field = "kind", label = "bank.field.kind", enum_prefix = "bank.cheque_kind." },
+  { field = "bank", label = "bank.field.bank" },
+  { field = "amount", label = "bank.field.amount", format = "money", currency_field = "currency" },
+  { field = "currency", label = "bank.field.currency" },
+  { field = "due_on", label = "bank.field.due_on", format = "date" },
+  { field = "state", label = "bank.field.state", enum_prefix = "bank.cheque_state." },
+  { field = "note", label = "bank.field.note" },
+]
+
+[[components]]
+id = "move"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "move"
+title = "bank.action.move_cheque"
+submit = "bank.move_cheque"
+submit_label = "bank.action.move_cheque"
+version = "/cheque/version"
+after = "screen:bank.cheque"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "move"
+field = "to"
+label = "bank.field.to"
+input = "choice"
+options = ["deposited", "endorsed", "returned", "cleared", "bounced"]
+option_prefix = "bank.cheque_state."
+checks = ["required"]

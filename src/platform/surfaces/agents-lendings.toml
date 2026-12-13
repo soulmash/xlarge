@@ -1,0 +1,86 @@
+# What a person has lent the assistant (spec 033, ADR 0013): each set of their
+# own rights, until when and at what rate, and taking one back in one act. An
+# owner sees everybody's, and may take any back.
+
+surface = "agents.lendings"
+title = "agents.title.lendings"
+profile = "full"
+
+[query]
+action = "agents.lendings"
+key = "lendings"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "agents.title.lendings"
+
+[[components]]
+id = "lend"
+type = "Form"
+parent = "root"
+submit = "agents.lend"
+submit_label = "agents.action.lend"
+after = "screen:agents.lendings"
+
+[[components]]
+id = "rights"
+type = "Field"
+parent = "lend"
+field = "rights"
+label = "agents.field.rights"
+input = "record"
+from = "agents.rights"
+show = "name"
+value = "name"
+option_prefix = "agents.rights."
+checks = ["required"]
+
+[[components]]
+id = "back"
+type = "Form"
+parent = "root"
+submit = "agents.take_back"
+submit_label = "agents.action.take_back"
+after = "screen:agents.lendings"
+
+[[components]]
+id = "lending"
+type = "Field"
+parent = "back"
+field = "id"
+label = "agents.field.lending"
+input = "record"
+from = "agents.lent"
+show = "rights"
+value = "id"
+option_prefix = "agents.rights."
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/lendings"
+
+[[components.columns]]
+field = "rights"
+label = "agents.field.rights"
+enum_prefix = "agents.rights."
+grow = true
+
+[[components.columns]]
+field = "until"
+label = "agents.field.until"
+format = "datetime"
+
+[[components.columns]]
+field = "rate"
+label = "agents.field.rate"
+format = "number"
+
+[[components.columns]]
+field = "takenBackAt"
+label = "agents.field.taken_back_at"
+format = "datetime"

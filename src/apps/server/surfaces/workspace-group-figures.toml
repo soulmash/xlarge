@@ -1,0 +1,128 @@
+# A group's figures for a period (spec 083), read by the owner of every
+# member from the group's head: each member's revenue, gross margin, what its
+# customers owe and what its stock is worth at the period's end, in the
+# head's currency at the rate the head holds for the period's last day, and
+# their total. Nothing the members sold each other is taken out yet, and the
+# screen says so.
+
+surface = "workspace.group_figures"
+title = "workspace.title.group_figures"
+profile = "full"
+period = "this_month"
+
+[query]
+action = "workspace.group_figures"
+key = "figures"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workspace.title.group_figures"
+
+[[components]]
+id = "when"
+type = "Form"
+parent = "root"
+submit = "screen:workspace.group_figures"
+submit_label = "period.action.show"
+row = true
+
+[[components]]
+id = "period"
+type = "Field"
+parent = "when"
+field = "period"
+label = "period.field.period"
+input = "choice"
+options = ["this_month", "last_month", "this_quarter", "this_year", "last_30_days", "between"]
+option_prefix = "period.preset."
+default = "/_period/preset"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "when"
+field = "from"
+label = "period.field.from"
+input = "date"
+default = "/_period/from"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "when"
+field = "to"
+label = "period.field.to"
+input = "date"
+default = "/_period/to"
+
+[[components]]
+id = "note"
+type = "Text"
+parent = "root"
+code = "workspace.text.group_figures"
+
+[[components]]
+id = "unrated"
+type = "Text"
+parent = "root"
+code = "workspace.text.group_unrated"
+when = "/figures/hasUnrated"
+
+[[components]]
+id = "members"
+type = "Table"
+parent = "root"
+rows = "/figures/members"
+
+[[components.columns]]
+field = "name"
+label = "workspace.field.workspace"
+grow = true
+
+[[components.columns]]
+field = "currency"
+label = "workspace.field.currency"
+
+[[components.columns]]
+field = "rate"
+label = "workspace.field.rate"
+format = "decimal"
+
+[[components.columns]]
+field = "revenue"
+label = "workspace.field.revenue"
+format = "money"
+
+[[components.columns]]
+field = "margin"
+label = "workspace.field.margin"
+format = "money"
+
+[[components.columns]]
+field = "owed"
+label = "workspace.field.owed"
+format = "money"
+
+[[components.columns]]
+field = "stock"
+label = "workspace.field.stock"
+format = "money"
+
+[[components]]
+id = "total_card"
+type = "Card"
+parent = "root"
+title = "workspace.title.group_total"
+
+[[components]]
+id = "total"
+type = "Detail"
+parent = "total_card"
+record = "/figures/total"
+rows = [
+  { field = "revenue", label = "workspace.field.revenue", format = "money" },
+  { field = "margin", label = "workspace.field.margin", format = "money" },
+  { field = "owed", label = "workspace.field.owed", format = "money" },
+  { field = "stock", label = "workspace.field.stock", format = "money" },
+]

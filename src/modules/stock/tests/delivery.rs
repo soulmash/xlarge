@@ -1,0 +1,1610 @@
+//! A sales order reserved for, picked and shipped (spec 015), with a test for
+//! each thing that must not happen: a promise beyond the shelves, an expired
+//! batch on the pick list, a line shipped twice, an order cancelled after its
+//! goods have left.
+
+use rust_decimal::Decimal;
+use surrealdb::types::SurrealValue;
+use xlarge_module_sales::model::{At, NewLine};
+use xlarge_module_sales::orders::{self, NewOrder, Order};
+use xlarge_module_stock::delivery;
+use xlarge_module_stock::despatch;
+use xlarge_module_stock::model::{Moving, NewLocation, NewLot};
+use xlarge_platform::clock::Clock;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::error::Result;
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::ids;
+use xlarge_platform::tenant;
+
+struct World {
+    _db: Db,
+    ctx: Ctx,
+    handle: Handle,
+    customer: String,
+    keeper: String,
+}
+
+fn d(text: &str) -> Decimal {
+    Decimal::from_str_exact(text).expect("a number")
+}
+
+/// A laboratory on 2 October 2026 with acid on its shelves in three batches —
+/// one expired — a sampling visit it sells as a service, and a customer.
+async fn ready() -> Result<World> {
+    let db = Db::in_memory()
+        .await?
+        .with_clock(Clock::fixed("2026-10-02T09:00:00Z").expect("an instant"));
+    tenant::create(
+        &db,
+        tenant::NewTenant {
+            key: "acme".into(),
+            name: "Acme".into(),
+            timezone: None,
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await?;
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    identity::migrate(&handle).await?;
+    xlarge_module_partners::migrate(&handle).await?;
+    xlarge_module_uom::migrate(&handle).await?;
+    xlarge_module_uom::actions::seed(&handle).await?;
+    xlarge_module_tax::migrate(&handle).await?;
+    xlarge_module_tax::actions::seed(&handle).await?;
+    xlarge_module_currency::migrate(&handle).await?;
+    xlarge_module_currency::actions::seed(&handle).await?;
+    xlarge_module_products::migrate(&handle).await?;
+    xlarge_module_sales::migrate(&handle).await?;
+    xlarge_module_sales::extend(&handle).await?;
+    xlarge_module_stock::migrate(&handle).await?;
+    xlarge_module_stock::extend(&handle).await?;
+    xlarge_module_stock::actions::seed(&handle).await?;
+
+    let keeper = identity::create_user(
+        &handle,
+        NewUser {
+            email: "keeper@example.com".into(),
+            name: "Keeper".into(),
+            role: Role::Manager,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    // Granted, as a real workspace's are: the rules a module ships run only
+    // where it is.
+    for module in ["sales", "stock"] {
+        xlarge_platform::entitlement::grant(&db, "acme", module, None, None).await?;
+    }
+    let grant = identity::sign_in(&handle, "keeper@example.com", "a long enough password").await?;
+    let ctx = Ctx::open(&db, &Store::in_memory(), "acme", &grant.token).await?;
+
+    let customer = xlarge_module_partners::actions::create(
+        &handle,
+        serde_json::from_value(serde_json::json!({ "name": "Deniz Su", "kind": "customer" }))
+            .expect("a partner"),
+    )
+    .await?
+    .id;
+    for (sku, name, kind) in [
+        ("ACID", "Sulphuric acid", "stocked"),
+        ("VISIT", "Sampling visit", "service"),
+    ] {
+        xlarge_module_products::actions::create(
+            &handle,
+            xlarge_module_products::model::NewRecord {
+                sku: sku.into(),
+                name: name.into(),
+                barcode: None,
+                customs_code: None,
+                unit: "KG".into(),
+                kind: Some(kind.into()),
+            },
+        )
+        .await?;
+    }
+    for (code, expires, qty) in [
+        ("A", "2026-12-31", "5"),
+        ("B", "2026-11-01", "3"),
+        ("C", "2026-09-01", "10"),
+    ] {
+        xlarge_module_stock::actions::find_or_create_lot(
+            &handle,
+            NewLot {
+                sku: "ACID".into(),
+                code: code.into(),
+                produced_on: None,
+                expires_on: Some(expires.into()),
+            },
+        )
+        .await?;
+        xlarge_module_stock::actions::move_stock(
+            &handle,
+            &keeper.id,
+            "receipt",
+            Moving {
+                sku: "ACID".into(),
+                lot: Some(code.into()),
+                from: "SUPPLIER".into(),
+                to: "STOCK".into(),
+                qty: d(qty),
+                unit: None,
+                value: None,
+                reference: None,
+            },
+            "2026-08-01",
+        )
+        .await?;
+    }
+    Ok(World {
+        _db: db,
+        ctx,
+        handle,
+        customer,
+        keeper: keeper.id,
+    })
+}
+
+/// A confirmed order for six of acid and a visit.
+async fn an_order(world: &World, acid: &str) -> Result<Order> {
+    let order = orders::create(
+        &world.ctx,
+        NewOrder {
+            partner: world.customer.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    for (sku, qty) in [("ACID", acid), ("VISIT", "1")] {
+        orders::add_line(
+            &world.ctx,
+            NewLine {
+                id: order.row.id.clone(),
+                version: None,
+                panel: None,
+                product: Some(sku.into()),
+                variant: None,
+                description: None,
+                qty: d(qty),
+                unit: None,
+                unit_price: Some(d("10")),
+                discount: None,
+                vat_code: Some("KDV20".into()),
+            },
+        )
+        .await?;
+    }
+    let order = orders::get(&world.handle, &order.row.id).await?;
+    orders::confirm(
+        &world.ctx,
+        At {
+            id: order.row.id.clone(),
+            version: order.row.version,
+        },
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_confirmed_order_holds_what_is_free_and_never_more_than_the_shelves() -> Result<()> {
+    let world = ready().await?;
+    let order = an_order(&world, "6").await?;
+    let view = delivery::reserve_order(&world.handle, &order.row.id).await?;
+    let acid = &view.lines[0];
+    assert_eq!(acid.reserved, d("6"));
+    assert_eq!(acid.to_ship, d("6"));
+    // A service is neither held nor shipped.
+    assert_eq!(view.lines[1].kind.as_deref(), Some("service"));
+    assert_eq!(view.lines[1].to_ship, Decimal::ZERO);
+    assert_eq!(view.lines[1].reserved, Decimal::ZERO);
+
+    // Running it again holds nothing more.
+    let again = delivery::reserve_order(&world.handle, &order.row.id).await?;
+    assert_eq!(again.lines[0].reserved, d("6"));
+
+    // A second order wants twenty: it gets what is left of the eighteen.
+    let second = an_order(&world, "20").await?;
+    let held = delivery::reserve_order(&world.handle, &second.row.id).await?;
+    assert_eq!(held.lines[0].reserved, d("12"));
+    assert!(held.reservable, "eight still wait");
+
+    // And a hold beyond the shelves is refused by the database itself.
+    let product = order.lines[0].row.product.clone().expect("a product");
+    let id = xlarge_module_products::published::by_sku(&world.handle, &product)
+        .await?
+        .expect("acid")
+        .id;
+    let err = delivery::hold(
+        &world.handle,
+        &second.row.id,
+        &held.lines[0].line,
+        &id,
+        d("1"),
+    )
+    .await
+    .expect_err("nothing is free");
+    assert_eq!(err.code, "stock.over_reserved");
+
+    // Cancelling gives it back.
+    delivery::release_order(&world.handle, &second.row.id).await?;
+    let back = delivery::view(&world.handle, &second.row.id, "2026-10-02").await?;
+    assert_eq!(back.lines[0].reserved, Decimal::ZERO);
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_pick_list_takes_the_soonest_to_expire_and_never_an_expired_batch() -> Result<()> {
+    let world = ready().await?;
+    let order = an_order(&world, "6").await?;
+    let view = delivery::view(&world.handle, &order.row.id, "2026-10-02").await?;
+    let picked: Vec<(Option<String>, Decimal)> = view
+        .picks
+        .iter()
+        .map(|pick| (pick.lot.clone(), pick.qty))
+        .collect();
+    assert_eq!(
+        picked,
+        vec![(Some("B".into()), d("3")), (Some("A".into()), d("3"))],
+        "B expires first; C has expired"
+    );
+    assert!(view.shippable);
+    Ok(())
+}
+
+#[tokio::test]
+async fn fefo_reserves_the_lot_that_expires_first_and_fifo_the_one_opened_first() -> Result<()> {
+    let world = ready().await?;
+    let order = an_order(&world, "6").await?;
+    xlarge_module_stock::removal::set_on_location(&world.handle, "STOCK", Some("fefo".into()))
+        .await?;
+    let view = delivery::view(&world.handle, &order.row.id, "2026-10-02").await?;
+    let lots: Vec<Option<String>> = view.picks.iter().map(|pick| pick.lot.clone()).collect();
+    assert_eq!(lots, vec![Some("B".into()), Some("A".into())]);
+
+    xlarge_module_stock::removal::set_on_location(&world.handle, "STOCK", Some("fifo".into()))
+        .await?;
+    let view = delivery::view(&world.handle, &order.row.id, "2026-10-02").await?;
+    let lots: Vec<Option<String>> = view.picks.iter().map(|pick| pick.lot.clone()).collect();
+    assert_eq!(
+        lots,
+        vec![Some("A".into()), Some("B".into())],
+        "A was opened before B, and it expires later"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_category_strategy_beats_the_shelf_and_closest_follows_the_path() -> Result<()> {
+    let world = ready().await?;
+    let order = an_order(&world, "6").await?;
+    let acid = xlarge_module_products::published::by_sku(&world.handle, "ACID")
+        .await?
+        .expect("acid")
+        .id;
+    let product = xlarge_module_products::actions::get(&world.handle, &acid).await?;
+    let category = xlarge_module_products::categories::add(
+        &world.handle,
+        xlarge_module_products::model::NewCategory {
+            name: "Chemicals".into(),
+            income_account: None,
+            expense_account: None,
+            tax: None,
+        },
+    )
+    .await?;
+    xlarge_module_products::actions::update(
+        &world.handle,
+        &product.id,
+        xlarge_module_products::model::Change {
+            version: product.version,
+            category: Some(Some(category.id.clone())),
+            ..Default::default()
+        },
+    )
+    .await?;
+    xlarge_module_stock::removal::set_on_location(&world.handle, "STOCK", Some("fifo".into()))
+        .await?;
+    xlarge_module_stock::removal::set_on_category(&world.handle, &category.id, Some("fefo".into()))
+        .await?;
+    let view = delivery::view(&world.handle, &order.row.id, "2026-10-02").await?;
+    assert_eq!(view.picks[0].lot.as_deref(), Some("B"));
+
+    xlarge_module_stock::removal::set_on_category(&world.handle, &category.id, None).await?;
+    xlarge_module_stock::actions::add_location(
+        &world.handle,
+        NewLocation {
+            code: "FAR".into(),
+            name: "Far".into(),
+            kind: "internal".into(),
+            issues_to_work: false,
+            parent: Some("STOCK".into()),
+        },
+    )
+    .await?;
+    xlarge_module_stock::actions::move_stock(
+        &world.handle,
+        &world.keeper,
+        "transfer",
+        Moving {
+            sku: "ACID".into(),
+            lot: Some("B".into()),
+            from: "STOCK".into(),
+            to: "FAR".into(),
+            qty: d("3"),
+            unit: None,
+            value: None,
+            reference: None,
+        },
+        "2026-10-02",
+    )
+    .await?;
+    xlarge_module_stock::removal::set_on_location(&world.handle, "STOCK", Some("closest".into()))
+        .await?;
+    xlarge_module_stock::removal::set_on_location(&world.handle, "FAR", Some("closest".into()))
+        .await?;
+    let view = delivery::view(&world.handle, &order.row.id, "2026-10-02").await?;
+    assert_eq!(
+        view.picks[0].lot.as_deref(),
+        Some("A"),
+        "STOCK is nearer than STOCK / FAR, and A expires later"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn shipping_writes_one_note_moves_the_batches_and_ships_nothing_twice() -> Result<()> {
+    let world = ready().await?;
+    let order = an_order(&world, "6").await?;
+    delivery::reserve_order(&world.handle, &order.row.id).await?;
+
+    let note = delivery::ship_order(&world.ctx, &order.row.id).await?;
+    assert_eq!(note.code, "IRS-2026-0001");
+    assert_eq!(note.shipped_on, "2026-10-02");
+    assert_eq!(note.order_code, order.row.code);
+    assert_eq!(note.lines.len(), 2);
+    assert_eq!(note.lines[0].lot.as_deref(), Some("B"));
+
+    let view = delivery::view(&world.handle, &order.row.id, "2026-10-02").await?;
+    assert_eq!(view.lines[0].shipped, d("6"));
+    assert_eq!(view.lines[0].to_ship, Decimal::ZERO);
+    assert_eq!(
+        view.lines[0].reserved,
+        Decimal::ZERO,
+        "what left is no longer held"
+    );
+    assert!(!view.shippable);
+    assert_eq!(view.deliveries.len(), 1);
+
+    // Nothing more for that line, by hand or by the list.
+    let err = delivery::ship_line(
+        &world.ctx,
+        delivery::ShipLine {
+            line: view.lines[0].line.clone(),
+            lot: Some("A".into()),
+            from: "STOCK".into(),
+            qty: d("1"),
+        },
+    )
+    .await
+    .expect_err("it has all it ordered");
+    assert_eq!(err.code, "stock.ships_more_than_ordered");
+    let err = delivery::ship_order(&world.ctx, &order.row.id)
+        .await
+        .expect_err("nothing left");
+    assert_eq!(err.code, "stock.nothing_to_ship");
+
+    // The goods have left: the order stays.
+    let err = delivery::refuse_if_shipped(&world.handle, &order.row.id)
+        .await
+        .expect_err("shipped");
+    assert_eq!(err.code, "stock.order_has_shipped");
+
+    // The note prints with what identifies it.
+    let sheet = delivery::sheet(&world.handle, &note.id).await?;
+    let heading = sheet["printed"]["heading"].to_string();
+    assert!(
+        heading.contains("IRS-2026-0001") && heading.contains("Deniz Su"),
+        "{heading}"
+    );
+    assert_eq!(sheet["rows"].as_array().map(Vec::len), Some(2));
+    let _ = &world.keeper;
+    Ok(())
+}
+
+/// Two people ship the same order at the same moment: one note is written, the
+/// line ships what it ordered and no more, and the second is refused.
+#[tokio::test]
+async fn an_order_shipped_twice_at_once_ships_once() -> Result<()> {
+    let world = ready().await?;
+    let order = an_order(&world, "1").await?;
+    delivery::reserve_order(&world.handle, &order.row.id).await?;
+    let (one, two) = tokio::join!(
+        delivery::ship_order(&world.ctx, &order.row.id),
+        delivery::ship_order(&world.ctx, &order.row.id)
+    );
+    let refused: Vec<String> = [one, two]
+        .into_iter()
+        .filter_map(Result::err)
+        .map(|err| err.code.to_string())
+        .collect();
+    // Refused by the note's own transaction, or, when the first note was
+    // written before the second read the order, by that read.
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert!(
+        ["stock.ships_more_than_ordered", "stock.nothing_to_ship"].contains(&refused[0].as_str()),
+        "{refused:?}"
+    );
+    let view = delivery::view(&world.handle, &order.row.id, "2026-10-02").await?;
+    assert_eq!(view.lines[0].shipped, d("1"));
+    assert_eq!(view.deliveries.len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_product_kept_without_batches_ships_too() -> Result<()> {
+    let world = ready().await?;
+    xlarge_module_products::actions::create(
+        &world.handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "KIT".into(),
+            name: "Calibration kit".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "KG".into(),
+            kind: None,
+        },
+    )
+    .await?;
+    xlarge_module_stock::actions::move_stock(
+        &world.handle,
+        &world.keeper,
+        "receipt",
+        Moving {
+            sku: "KIT".into(),
+            lot: None,
+            from: "SUPPLIER".into(),
+            to: "STOCK".into(),
+            qty: d("5"),
+            unit: None,
+            value: None,
+            reference: None,
+        },
+        "2026-10-01",
+    )
+    .await?;
+    let order = orders::create(
+        &world.ctx,
+        NewOrder {
+            partner: world.customer.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    orders::add_line(
+        &world.ctx,
+        NewLine {
+            id: order.row.id.clone(),
+            version: None,
+            panel: None,
+            product: Some("KIT".into()),
+            variant: None,
+            description: None,
+            qty: d("2"),
+            unit: None,
+            unit_price: Some(d("10")),
+            discount: None,
+            vat_code: Some("KDV20".into()),
+        },
+    )
+    .await?;
+    let order = orders::get(&world.handle, &order.row.id).await?;
+    let order = orders::confirm(
+        &world.ctx,
+        At {
+            id: order.row.id.clone(),
+            version: order.row.version,
+        },
+    )
+    .await?;
+    let note = delivery::ship_order(&world.ctx, &order.row.id).await?;
+    assert_eq!(note.lines.len(), 1);
+    assert_eq!(note.lines[0].lot, None);
+    assert_eq!(note.lines[0].qty, d("2"));
+    Ok(())
+}
+
+#[tokio::test]
+// spec 016
+async fn a_product_s_level_counts_what_is_held_and_says_when_it_is_low() -> Result<()> {
+    use xlarge_module_stock::levels;
+    let world = ready().await?;
+    let order = an_order(&world, "6").await?;
+    delivery::reserve_order(&world.handle, &order.row.id).await?;
+
+    let all = levels::levels(&world.handle, None).await?;
+    let acid = all.iter().find(|level| level.sku == "ACID").expect("acid");
+    // Eighteen on the shelves, the expired batch included: it is still there.
+    assert_eq!(acid.on_hand, d("18"));
+    assert_eq!(acid.held, d("6"));
+    assert_eq!(acid.free, d("12"));
+    assert_eq!(acid.state, "none");
+    assert!(
+        all.iter().all(|level| level.sku != "VISIT"),
+        "a service has no level"
+    );
+
+    let set = levels::set_item(
+        &world.handle,
+        serde_json::from_value(serde_json::json!({ "id": acid.id, "reorderPoint": "20" }))
+            .expect("a setting"),
+    )
+    .await?;
+    assert_eq!(set.reorder_point, Some(d("20")));
+    assert!(set.low);
+    assert_eq!(set.state, "low");
+
+    // And the managers are told, once a fall however often the job runs
+    // (spec 117); risen above and fallen again, told again.
+    assert_eq!(levels::tell_low(&world.handle, "2026-10-01").await?, 1);
+    assert_eq!(levels::tell_low(&world.handle, "2026-10-02").await?, 1);
+    let told = || async {
+        let found: Vec<serde_json::Value> = world
+            .handle
+            .conn()
+            .query("SELECT params FROM notification WHERE code = 'stock.alert.below_reorder_point'")
+            .await?
+            .take(0)?;
+        Ok::<_, xlarge_platform::error::AppError>(found)
+    };
+    let once = told().await?;
+    assert_eq!(once.len(), 1, "{once:?}");
+    assert_eq!(once[0]["params"]["sku"], "ACID");
+    levels::set_item(
+        &world.handle,
+        serde_json::from_value(serde_json::json!({ "id": acid.id, "reorderPoint": "0" }))
+            .expect("a setting"),
+    )
+    .await?;
+    assert_eq!(levels::tell_low(&world.handle, "2026-10-03").await?, 0);
+    levels::set_item(
+        &world.handle,
+        serde_json::from_value(serde_json::json!({ "id": acid.id, "reorderPoint": "20" }))
+            .expect("a setting"),
+    )
+    .await?;
+    assert_eq!(levels::tell_low(&world.handle, "2026-10-04").await?, 1);
+    assert_eq!(told().await?.len(), 2);
+
+    let err = levels::set_item(
+        &world.handle,
+        serde_json::from_value(serde_json::json!({ "id": acid.id, "reorderPoint": "-1" }))
+            .expect("a setting"),
+    )
+    .await
+    .expect_err("below nought");
+    assert_eq!(err.code, "stock.reorder_point_negative");
+    Ok(())
+}
+
+#[tokio::test]
+// spec 016
+async fn a_batch_reads_whole_prints_its_code_and_warns_before_it_expires() -> Result<()> {
+    use xlarge_module_stock::{actions, batches};
+    let world = ready().await?;
+
+    // The scan answers with what the shelves hold.
+    let hits = actions::scan(&world.handle, "b").await?;
+    let b = hits.iter().find(|hit| hit.what == "lot").expect("batch B");
+    assert_eq!(b.on_hand, d("3"));
+    let acid = actions::scan(&world.handle, "ACID").await?;
+    assert_eq!(
+        acid.iter()
+            .find(|hit| hit.what == "product")
+            .expect("acid")
+            .on_hand,
+        d("18")
+    );
+
+    let batch = batches::batch(&world.handle, &b.id, "2026-10-02").await?;
+    assert_eq!(batch.code, "B");
+    assert_eq!(batch.sku, "ACID");
+    assert_eq!(batch.status, "usable");
+    assert_eq!(batch.on_hand, d("3"));
+    assert_eq!(batch.places.len(), 1);
+    assert_eq!(batch.places[0].place, "STOCK");
+    assert_eq!(
+        batch.moves.len(),
+        2,
+        "out of the supplier and onto the shelf"
+    );
+
+    let c = actions::scan(&world.handle, "C").await?;
+    let expired = batches::batch(&world.handle, &c[0].id, "2026-10-02").await?;
+    assert_eq!(expired.status, "expired");
+
+    let label = batches::label(&world.handle, &b.id, "2026-10-02").await?;
+    assert_eq!(
+        label["rows"][0]["code"], "B",
+        "the first column is the QR code"
+    );
+
+    // Within thirty days: B (1 November), not A (31 December), never C (gone by).
+    let soon = batches::expiring(&world.handle, "2026-10-02").await?;
+    let codes: Vec<&str> = soon.iter().map(|row| row.code.as_str()).collect();
+    assert_eq!(codes, vec!["B"]);
+    assert_eq!(soon[0].on_hand, d("3"));
+
+    // And the managers are told, as of an expired one.
+    actions::declare_rules(&world.handle).await?;
+    xlarge_platform::notify::evaluate(&world.ctx).await?;
+    let told: Vec<serde_json::Value> = world
+        .handle
+        .conn()
+        .query("SELECT VALUE params.code FROM notification WHERE code = 'stock.alert.lot_expiring'")
+        .await?
+        .take(0)?;
+    assert_eq!(told, vec![serde_json::json!("B")]);
+    Ok(())
+}
+
+#[tokio::test]
+// spec 016. The rule is sown with the places. Lot C expired on 1 September and
+// is still on the shelf. A expires in December and B in November, so neither
+// rings, and a second pass does not say C again.
+async fn an_expired_lot_still_on_a_shelf_rings_once() -> Result<()> {
+    let world = ready().await?;
+    let first = xlarge_platform::notify::evaluate(&world.ctx).await?;
+    assert_eq!(first.broken, 0);
+    let told = expired_codes(&world).await?;
+    assert_eq!(told, vec![serde_json::json!("C")]);
+    let second = xlarge_platform::notify::evaluate(&world.ctx).await?;
+    assert_eq!(second.raised, 0);
+    assert!(second.already_known >= 1);
+    assert_eq!(expired_codes(&world).await?, vec![serde_json::json!("C")]);
+    Ok(())
+}
+
+async fn expired_codes(world: &World) -> Result<Vec<serde_json::Value>> {
+    let told = world
+        .handle
+        .conn()
+        .query("SELECT VALUE params.code FROM notification WHERE code = 'stock.alert.lot_expired'")
+        .await?
+        .take(0)?;
+    Ok(told)
+}
+
+#[tokio::test]
+// spec 016
+async fn a_product_carries_its_chemical_identity_and_its_shelf_life_dates_a_batch() -> Result<()> {
+    use xlarge_module_stock::{actions, levels};
+    let world = ready().await?;
+    let acid = actions::scan(&world.handle, "ACID").await?;
+    let acid = acid
+        .iter()
+        .find(|hit| hit.what == "product")
+        .expect("acid")
+        .id
+        .clone();
+    let set = |body: serde_json::Value| {
+        let mut body = body;
+        body["id"] = serde_json::json!(acid);
+        serde_json::from_value::<levels::SettingItem>(body).expect("a setting")
+    };
+
+    // The check digit is checked.
+    assert_eq!(levels::a_cas("7664-93-9")?, "7664-93-9");
+    for wrong in ["7664-93-8", "7664939", "1-23-4", "76a4-93-9"] {
+        assert_eq!(
+            levels::a_cas(wrong).expect_err(wrong).code,
+            "stock.not_a_cas_number"
+        );
+    }
+    assert_eq!(
+        levels::hazards_named("h290, H314 euh066;H314")?,
+        vec!["H290", "H314", "EUH066"]
+    );
+    assert_eq!(
+        levels::hazards_named("H290, X12").expect_err("X12").code,
+        "stock.not_a_hazard_statement"
+    );
+
+    let item = levels::set_item(
+        &world.handle,
+        set(
+            serde_json::json!({ "cas": "7664-93-9", "hazards": "H290, H314",
+                                "storage": "Below 25 °C", "shelfLifeDays": 365 }),
+        ),
+    )
+    .await?;
+    assert_eq!(item.cas.as_deref(), Some("7664-93-9"));
+    assert_eq!(item.hazards, vec!["H290", "H314"]);
+    assert_eq!(item.hazards_text, "H290, H314");
+    assert_eq!(item.storage.as_deref(), Some("Below 25 °C"));
+    assert_eq!(item.shelf_life_days, Some(365));
+    let err = levels::set_item(
+        &world.handle,
+        set(serde_json::json!({ "shelfLifeDays": 0 })),
+    )
+    .await
+    .expect_err("no days");
+    assert_eq!(err.code, "stock.shelf_life_out_of_range");
+
+    // A batch with no last day takes its produced day plus the shelf life,
+    // or the day it arrived when it says neither.
+    let produced = actions::find_or_create_lot_on(
+        &world.handle,
+        NewLot {
+            sku: "ACID".into(),
+            code: "D".into(),
+            produced_on: Some("2026-01-01".into()),
+            expires_on: None,
+        },
+        Some("2026-10-02"),
+    )
+    .await?;
+    assert_eq!(produced.expires_on.as_deref(), Some("2027-01-01"));
+    let arrived = actions::find_or_create_lot_on(
+        &world.handle,
+        NewLot {
+            sku: "ACID".into(),
+            code: "E".into(),
+            produced_on: None,
+            expires_on: None,
+        },
+        Some("2026-10-02"),
+    )
+    .await?;
+    assert_eq!(arrived.expires_on.as_deref(), Some("2027-10-02"));
+    // One that says its own last day keeps it.
+    let said = actions::find_or_create_lot_on(
+        &world.handle,
+        NewLot {
+            sku: "ACID".into(),
+            code: "F".into(),
+            produced_on: None,
+            expires_on: Some("2026-12-01".into()),
+        },
+        Some("2026-10-02"),
+    )
+    .await?;
+    assert_eq!(said.expires_on.as_deref(), Some("2026-12-01"));
+    Ok(())
+}
+
+/// Use, removal and alert are days before the expiry day. The expiring list
+/// follows the alert: ninety days reaches December, nought reaches only today
+/// (spec 178). With no alert the thirty-day window still stands.
+#[tokio::test]
+async fn a_product_warns_use_and_removal_days_before_its_expiry() -> Result<()> {
+    use xlarge_module_stock::{actions, batches, levels};
+    let world = ready().await?;
+    let acid = actions::scan(&world.handle, "ACID").await?;
+    let acid = acid
+        .iter()
+        .find(|hit| hit.what == "product")
+        .expect("acid")
+        .id
+        .clone();
+    let item = levels::set_item(
+        &world.handle,
+        serde_json::from_value(serde_json::json!({
+            "id": acid, "useDays": 10, "removalDays": 5, "alertDays": 90
+        }))
+        .expect("a setting"),
+    )
+    .await?;
+    assert_eq!(item.use_days, Some(10));
+    assert_eq!(item.removal_days, Some(5));
+    assert_eq!(item.alert_days, Some(90));
+    let soon = batches::expiring(&world.handle, "2026-10-02").await?;
+    let codes: Vec<&str> = soon.iter().map(|row| row.code.as_str()).collect();
+    assert_eq!(
+        codes,
+        vec!["B", "A"],
+        "November and 31 December are inside ninety days"
+    );
+    assert_eq!(soon[0].alert_on, "2026-08-03");
+    let err = levels::set_item(
+        &world.handle,
+        serde_json::from_value(serde_json::json!({ "id": acid, "alertDays": -1 }))
+            .expect("a setting"),
+    )
+    .await
+    .expect_err("before the expiry day");
+    assert_eq!(err.code, "stock.expiry_days_out_of_range");
+    levels::set_item(
+        &world.handle,
+        serde_json::from_value(serde_json::json!({ "id": acid, "alertDays": 0 }))
+            .expect("a setting"),
+    )
+    .await?;
+    let today_only = batches::expiring(&world.handle, "2026-10-02").await?;
+    assert!(today_only.is_empty(), "nothing expires on 2 October");
+    Ok(())
+}
+
+/// The books' entries waiting in the outbox, oldest first.
+async fn entries_due(handle: &Handle) -> Result<Vec<xlarge_platform::books::Due>> {
+    xlarge_platform::event::pending(handle)
+        .await?
+        .into_iter()
+        .filter(|event| event.name == xlarge_platform::books::DUE)
+        .map(|event| xlarge_platform::books::read(&event.payload))
+        .collect()
+}
+
+#[tokio::test]
+// spec 079
+async fn what_goods_cost_as_they_go_to_a_customer_and_back_is_told_to_the_books() -> Result<()> {
+    let world = ready().await?;
+    xlarge_module_products::actions::create(
+        &world.handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "SALT".into(),
+            name: "Sodium chloride".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "KG".into(),
+            kind: Some("stocked".into()),
+        },
+    )
+    .await?;
+    let moving = |from: &str, to: &str, qty: &str, value: Option<&str>| Moving {
+        sku: "SALT".into(),
+        lot: None,
+        from: from.into(),
+        to: to.into(),
+        qty: d(qty),
+        unit: None,
+        value: value.map(d),
+        reference: None,
+    };
+    // Ten at 100 and ten at 140: twelve a kilogram on average.
+    for value in ["100", "140"] {
+        xlarge_module_stock::actions::move_stock(
+            &world.handle,
+            &world.keeper,
+            "receipt",
+            moving("SUPPLIER", "STOCK", "10", Some(value)),
+            "2026-10-01",
+        )
+        .await?;
+    }
+    assert!(
+        entries_due(&world.handle).await?.is_empty(),
+        "a receipt by hand names no supplier: purchase's receipt is the one the books hear"
+    );
+
+    let order = orders::create(
+        &world.ctx,
+        NewOrder {
+            partner: world.customer.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    orders::add_line(
+        &world.ctx,
+        NewLine {
+            id: order.row.id.clone(),
+            version: None,
+            panel: None,
+            product: Some("SALT".into()),
+            variant: None,
+            description: None,
+            qty: d("6"),
+            unit: None,
+            unit_price: Some(d("30")),
+            discount: None,
+            vat_code: Some("KDV20".into()),
+        },
+    )
+    .await?;
+    let order = orders::get(&world.handle, &order.row.id).await?;
+    let order = orders::confirm(
+        &world.ctx,
+        At {
+            id: order.row.id.clone(),
+            version: order.row.version,
+        },
+    )
+    .await?;
+    delivery::reserve_order(&world.handle, &order.row.id).await?;
+    let note = delivery::ship_order(&world.ctx, &order.row.id).await?;
+
+    let due = entries_due(&world.handle).await?;
+    assert_eq!(due.len(), 1, "one entry for the note: {due:?}");
+    assert_eq!(due[0].document, format!("delivery:{}", note.id));
+    assert_eq!(due[0].kind, "delivery.cost");
+    assert_eq!(due[0].reference, note.code);
+    assert_eq!(due[0].day, "2026-10-02");
+    assert_eq!(due[0].partner.as_deref(), Some(world.customer.as_str()));
+    assert_eq!(due[0].amount, d("72"), "six at the average of twelve");
+    let lines: Vec<(&str, Decimal, Decimal)> = due[0]
+        .lines
+        .iter()
+        .map(|line| (line.sku.as_str(), line.qty, line.cost))
+        .collect();
+    assert_eq!(lines, vec![("SALT", d("6"), d("72"))]);
+
+    // Two come back from the customer by hand, at the average; one goes out
+    // by hand; a move between our own places tells nothing.
+    xlarge_module_stock::actions::move_stock(
+        &world.handle,
+        &world.keeper,
+        "receipt",
+        Moving {
+            reference: Some("IRS-2026-0001".into()),
+            ..moving("CUSTOMER", "STOCK", "2", None)
+        },
+        "2026-10-02",
+    )
+    .await?;
+    xlarge_module_stock::actions::move_stock(
+        &world.handle,
+        &world.keeper,
+        "issue",
+        moving("STOCK", "CUSTOMER", "1", None),
+        "2026-10-02",
+    )
+    .await?;
+    xlarge_module_stock::actions::move_stock(
+        &world.handle,
+        &world.keeper,
+        "issue",
+        moving("STOCK", "PRODUCTION", "1", None),
+        "2026-10-02",
+    )
+    .await?;
+    let due = entries_due(&world.handle).await?;
+    let told: Vec<(&str, Decimal, &str)> = due
+        .iter()
+        .map(|due| (due.kind.as_str(), due.amount, due.reference.as_str()))
+        .collect();
+    assert_eq!(
+        told,
+        vec![
+            ("delivery.cost", d("72"), note.code.as_str()),
+            ("return.cost", d("24"), "IRS-2026-0001"),
+            ("delivery.cost", d("12"), "SALT"),
+        ]
+    );
+    assert!(
+        due[1].document.starts_with("stock_move:") && due[1].document != due[2].document,
+        "{due:?}"
+    );
+    Ok(())
+}
+
+fn file_xml(value: &serde_json::Value) -> &str {
+    value["printed"]["xml"].as_str().expect("the file")
+}
+
+fn marked<'a>(xml: &'a str, start: &str, end: &str) -> &'a str {
+    let from = xml
+        .find(start)
+        .unwrap_or_else(|| panic!("missing {start} in {xml}"))
+        + start.len();
+    let rest = &xml[from..];
+    let to = rest
+        .find(end)
+        .unwrap_or_else(|| panic!("missing {end} in {xml}"));
+    &rest[..to]
+}
+
+/// The fiscal identity is on, so the file can read what is stored there.
+async fn invoiced(world: &World) -> Result<Ctx> {
+    xlarge_module_invoice::migrate(&world.handle).await?;
+    xlarge_platform::entitlement::grant(&world._db, "acme", "invoice", None, None).await?;
+    let grant = identity::sign_in(
+        &world.handle,
+        "keeper@example.com",
+        "a long enough password",
+    )
+    .await?;
+    Ctx::open(&world._db, &Store::in_memory(), "acme", &grant.token).await
+}
+
+async fn a_note(world: &World) -> Result<delivery::Delivery> {
+    let order = an_order(world, "6").await?;
+    delivery::reserve_order(&world.handle, &order.row.id).await?;
+    delivery::ship_order(&world.ctx, &order.row.id).await
+}
+
+/// The file's UUID is the note's id and its number is the fiscal series.
+/// Writing it twice yields the same bytes. The note's IRS number and its
+/// PDF are unchanged, and a second note takes the next number.
+#[tokio::test]
+async fn writing_the_file_twice_gives_the_same_bytes() -> Result<()> {
+    let world = ready().await?;
+    let ctx = invoiced(&world).await?;
+    let note = a_note(&world).await?;
+    assert_eq!(note.code, "IRS-2026-0001");
+    let before = delivery::sheet(&world.handle, &note.id).await?;
+    let first = despatch::download(&ctx, &note.id).await?;
+    let second = despatch::download(&ctx, &note.id).await?;
+    let xml = file_xml(&first);
+    assert_eq!(xml, file_xml(&second));
+    assert_eq!(first["printed"]["filename"], "EIR2026000000001.xml");
+    assert!(xml.contains(&format!("<uuid>{}</uuid>", despatch::uuid_of(&note.id))));
+    assert!(xml.contains("<number>EIR2026000000001</number>"), "{xml}");
+    assert!(xml.contains("<code>IRS-2026-0001</code>"), "{xml}");
+    assert!(
+        xml.contains("<batch>B</batch>") && xml.contains("<batch>A</batch>"),
+        "{xml}"
+    );
+    let kept = delivery::delivery(&world.handle, &note.id).await?;
+    assert_eq!(kept.code, "IRS-2026-0001");
+    assert_eq!(delivery::sheet(&world.handle, &note.id).await?, before);
+
+    let order = an_order(&world, "2").await?;
+    delivery::reserve_order(&world.handle, &order.row.id).await?;
+    let other = delivery::ship_order(&world.ctx, &order.row.id).await?;
+    let other_file = despatch::download(&ctx, &other.id).await?;
+    let other_xml = file_xml(&other_file);
+    assert!(
+        other_xml.contains("<number>EIR2026000000002</number>"),
+        "{other_xml}"
+    );
+    assert_eq!(file_xml(&despatch::download(&ctx, &note.id).await?), xml);
+    Ok(())
+}
+
+/// The seller is the fiscal identity that is stored. The tenant's name and
+/// the customer's name are not put in its place, and an ampersand is kept.
+#[tokio::test]
+async fn a_download_substitutes_no_seller() -> Result<()> {
+    let world = ready().await?;
+    let ctx = invoiced(&world).await?;
+    let note = a_note(&world).await?;
+    let bare = file_xml(&despatch::download(&ctx, &note.id).await?).to_string();
+    let seller = marked(&bare, "<seller>", "</seller>");
+    assert_eq!(marked(seller, "<legal-name>", "</legal-name>"), "");
+    assert_eq!(marked(seller, "<tax-number>", "</tax-number>"), "");
+    assert!(
+        !seller.contains("Acme"),
+        "the tenant name is not a seller: {seller}"
+    );
+    assert!(
+        !seller.contains("Deniz Su"),
+        "the customer is not a seller: {seller}"
+    );
+    assert!(
+        bare.contains("<customer><name>Deniz Su</name></customer>"),
+        "{bare}"
+    );
+
+    xlarge_module_invoice::identity::set(
+        &ctx,
+        serde_json::from_value(serde_json::json!({
+            "legalName": "Measured & Lab",
+            "taxNumber": "1234567890",
+            "taxOffice": "Kadikoy",
+            "address": "Ataturk Cad. 1",
+            "city": "Istanbul",
+        }))
+        .expect("an identity"),
+    )
+    .await?;
+    let named = file_xml(&despatch::download(&ctx, &note.id).await?).to_string();
+    let seller = marked(&named, "<seller>", "</seller>");
+    assert!(
+        seller.contains("<legal-name>Measured &amp; Lab</legal-name>"),
+        "{seller}"
+    );
+    assert!(
+        seller.contains("<tax-number>1234567890</tax-number>"),
+        "{seller}"
+    );
+    assert!(
+        seller.contains("<tax-office>Kadikoy</tax-office>"),
+        "{seller}"
+    );
+    assert!(
+        seller.contains("<address>Ataturk Cad. 1</address>"),
+        "{seller}"
+    );
+    assert!(seller.contains("<city>Istanbul</city>"), "{seller}");
+    assert!(
+        !seller.contains("Acme") && !seller.contains("Deniz Su"),
+        "{seller}"
+    );
+    assert!(
+        named.contains("<number>EIR2026000000001</number>"),
+        "the number was taken once: {named}"
+    );
+    assert!(named.contains("<code>IRS-2026-0001</code>"), "{named}");
+    let heading = delivery::sheet(&world.handle, &note.id).await?["printed"]["heading"].to_string();
+    assert!(
+        heading.contains("IRS-2026-0001") && !heading.contains("EIR2026"),
+        "{heading}"
+    );
+    Ok(())
+}
+
+/// A note with no lines is refused, and the refusal takes no series number.
+#[tokio::test]
+async fn a_note_with_no_lines_is_refused() -> Result<()> {
+    let world = ready().await?;
+    let ctx = invoiced(&world).await?;
+    let order = an_order(&world, "1").await?;
+    let id = ids::new_id();
+    world
+        .handle
+        .conn()
+        .query(
+            "CREATE type::record('stock_delivery', $id) SET
+                 code = 'IRS-2026-0099',
+                 sales_order = type::record('sales_order', $order),
+                 partner_name = 'Deniz Su',
+                 shipped_on = '2026-10-02',
+                 by = type::record('app_user', $by)",
+        )
+        .bind(("id", id.clone()))
+        .bind(("order", order.row.id.clone()))
+        .bind(("by", world.keeper.clone()))
+        .await?
+        .check()?;
+    let err = despatch::download(&ctx, &id).await.expect_err("no lines");
+    assert_eq!(err.code, "stock.despatch_needs_lines");
+
+    let note = a_note(&world).await?;
+    let file = despatch::download(&ctx, &note.id).await?;
+    let xml = file_xml(&file);
+    assert!(
+        xml.contains("<number>EIR2026000000001</number>"),
+        "a refused note took no number: {xml}"
+    );
+    Ok(())
+}
+
+/// What a customer may be told: nothing shipped, then all of a small order,
+/// then part of one larger than the shelves (spec 178, B14).
+#[tokio::test]
+async fn a_customer_is_told_nothing_then_shipped_then_part_of_a_larger_order() -> Result<()> {
+    let world = ready().await?;
+    let missing = delivery::shipment_of(&world.handle, "no-such-order").await?;
+    assert_eq!(missing.status, "none");
+    assert!(missing.tracking.is_empty());
+
+    let small = an_order(&world, "2").await?;
+    let before = delivery::shipment_of(&world.handle, &small.row.id).await?;
+    assert_eq!(before.status, "none");
+    delivery::ship_order(&world.ctx, &small.row.id).await?;
+    let after = delivery::shipment_of(&world.handle, &small.row.id).await?;
+    assert_eq!(after.status, "shipped");
+
+    let large = an_order(&world, "20").await?;
+    delivery::ship_order(&world.ctx, &large.row.id).await?;
+    let part = delivery::shipment_of(&world.handle, &large.row.id).await?;
+    assert_eq!(part.status, "partial");
+    Ok(())
+}
+
+/// Confirming holds what a stocked product has free, and a product that is
+/// only its default variant — nothing received — does not make the after-hook
+/// fail (spec 187). The hook is what `sales.confirm_order` runs afterwards.
+async fn the_reserve_hook(world: &World, order: &str) -> Result<()> {
+    let hook = xlarge_module_stock::hooks::definitions()
+        .into_iter()
+        .find(|hook| hook.name == "stock.reserves_a_confirmed_order")
+        .expect("the hook");
+    (hook.handler)(world.ctx.clone(), serde_json::json!({ "id": order }), None).await
+}
+
+#[tokio::test]
+async fn confirming_reserves_stock_and_a_default_variant_with_none_on_the_shelf() -> Result<()> {
+    let world = ready().await?;
+    let stocked = an_order(&world, "2").await?;
+    the_reserve_hook(&world, &stocked.row.id).await?;
+    let held = delivery::view(&world.handle, &stocked.row.id, "2026-10-02").await?;
+    assert_eq!(held.lines[0].reserved, d("2"));
+
+    xlarge_module_products::actions::create(
+        &world.handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "PLAIN".into(),
+            name: "Plain bottle".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "KG".into(),
+            kind: Some("stocked".into()),
+        },
+    )
+    .await?;
+    let order = orders::create(
+        &world.ctx,
+        NewOrder {
+            partner: world.customer.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    orders::add_line(
+        &world.ctx,
+        NewLine {
+            id: order.row.id.clone(),
+            version: None,
+            panel: None,
+            product: Some("PLAIN".into()),
+            variant: None,
+            description: None,
+            qty: d("1"),
+            unit: None,
+            unit_price: Some(d("10")),
+            discount: None,
+            vat_code: Some("KDV20".into()),
+        },
+    )
+    .await?;
+    let order = orders::get(&world.handle, &order.row.id).await?;
+    let product = xlarge_module_products::published::by_sku(&world.handle, "PLAIN")
+        .await?
+        .expect("plain")
+        .id;
+    let defaults = xlarge_module_products::variants::live(&world.handle, &product, false).await?;
+    assert_eq!(defaults.len(), 1, "only the default variant");
+    assert!(defaults[0].is_default);
+    let confirmed = orders::confirm(
+        &world.ctx,
+        At {
+            id: order.row.id.clone(),
+            version: order.row.version,
+        },
+    )
+    .await?;
+    the_reserve_hook(&world, &confirmed.row.id).await?;
+    let bare = delivery::view(&world.handle, &confirmed.row.id, "2026-10-02").await?;
+    assert_eq!(bare.lines[0].reserved, Decimal::ZERO);
+    Ok(())
+}
+
+/// Somebody else's goods sit on the shelf and are not ours to promise
+/// (spec 178). The pick list offers only what we own: two of ours beside five
+/// of theirs is a list of two, and the order that asked for five is not filled
+/// from the consignment.
+#[tokio::test]
+async fn the_pick_list_leaves_consignment_on_the_shelf() -> Result<()> {
+    let world = ready().await?;
+    xlarge_module_products::actions::create(
+        &world.handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "ONLY".into(),
+            name: "Consigned drum".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "KG".into(),
+            kind: Some("stocked".into()),
+        },
+    )
+    .await?;
+    let product = xlarge_module_products::published::by_sku(&world.handle, "ONLY")
+        .await?
+        .expect("only")
+        .id;
+    let owner = xlarge_module_partners::actions::create(
+        &world.handle,
+        serde_json::from_value(serde_json::json!({
+            "code": "CON-1",
+            "name": "Consignor",
+            "kind": "supplier"
+        }))
+        .expect("a partner"),
+    )
+    .await?;
+    xlarge_module_stock::actions::move_stock(
+        &world.handle,
+        &world.keeper,
+        "receipt",
+        Moving {
+            sku: "ONLY".into(),
+            lot: None,
+            from: "SUPPLIER".into(),
+            to: "STOCK".into(),
+            qty: d("2"),
+            unit: None,
+            value: None,
+            reference: None,
+        },
+        "2026-10-02",
+    )
+    .await?;
+    for (place, qty) in [("SUPPLIER", "-5"), ("STOCK", "5")] {
+        world
+            .handle
+            .guarded(
+                "CREATE stock_move SET
+                     product = type::record('product', $product),
+                     location = (SELECT VALUE id FROM stock_location WHERE code = $place LIMIT 1)[0],
+                     qty = type::decimal($qty), reason = 'receipt',
+                     owner = type::record('partner', $owner),
+                     by = type::record('app_user', $by)",
+            )
+            .bind("product", &product)
+            .bind("place", place)
+            .bind("qty", qty)
+            .bind("owner", &owner.id)
+            .bind("by", &world.keeper)
+            .run()
+            .await?;
+    }
+    let held: Vec<serde_json::Value> = world
+        .handle
+        .conn()
+        .query(
+            "SELECT <string> qty AS qty,
+                    IF owner = NONE THEN 'ours' ELSE 'theirs' END AS whose
+             FROM stock_on_hand
+             WHERE product = type::record('product', $product)
+               AND location.kind = 'internal'",
+        )
+        .bind(("product", product))
+        .await?
+        .take(0)?;
+    let mut whose: Vec<(String, String)> = held
+        .iter()
+        .map(|row| {
+            (
+                row["whose"].as_str().unwrap_or("").to_string(),
+                row["qty"].as_str().unwrap_or("").to_string(),
+            )
+        })
+        .collect();
+    whose.sort();
+    assert_eq!(
+        whose,
+        vec![("ours".into(), "2".into()), ("theirs".into(), "5".into())],
+        "the shelf did not keep the two balances apart: {held:?}"
+    );
+
+    let order = orders::create(
+        &world.ctx,
+        NewOrder {
+            partner: world.customer.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    orders::add_line(
+        &world.ctx,
+        NewLine {
+            id: order.row.id.clone(),
+            version: None,
+            panel: None,
+            product: Some("ONLY".into()),
+            variant: None,
+            description: None,
+            qty: d("5"),
+            unit: None,
+            unit_price: Some(d("10")),
+            discount: None,
+            vat_code: Some("KDV20".into()),
+        },
+    )
+    .await?;
+    let order = orders::get(&world.handle, &order.row.id).await?;
+    let confirmed = orders::confirm(
+        &world.ctx,
+        At {
+            id: order.row.id,
+            version: order.row.version,
+        },
+    )
+    .await?;
+    let view = delivery::view(&world.handle, &confirmed.row.id, "2026-10-02").await?;
+    let offered: Decimal = view.picks.iter().map(|pick| pick.qty).sum();
+    assert_eq!(
+        offered,
+        d("2"),
+        "the pick list counted consignment as ours: {:?}",
+        view.picks
+            .iter()
+            .map(|pick| (pick.place.clone(), pick.qty))
+            .collect::<Vec<_>>()
+    );
+    Ok(())
+}
+
+async fn internal_of(
+    handle: &xlarge_platform::db::Handle,
+    sku: &str,
+    variant: Option<&str>,
+) -> Result<Decimal> {
+    let mut response = match variant {
+        Some(variant) => {
+            handle
+                .conn()
+                .query(
+                    "RETURN <decimal>((SELECT math::sum(qty) AS q FROM stock_on_hand
+                     WHERE product.sku = $sku AND location.kind = 'internal'
+                       AND variant = type::record('product_variant', $variant)
+                     GROUP ALL)[0].q ?? 0);",
+                )
+                .bind(("sku", sku.to_string()))
+                .bind(("variant", variant.to_string()))
+                .await?
+        }
+        None => {
+            handle
+                .conn()
+                .query(
+                    "RETURN <decimal>((SELECT math::sum(qty) AS q FROM stock_on_hand
+                     WHERE product.sku = $sku AND location.kind = 'internal' AND variant = NONE
+                     GROUP ALL)[0].q ?? 0);",
+                )
+                .bind(("sku", sku.to_string()))
+                .await?
+        }
+    };
+    let qty: Option<Decimal> = response.take(0)?;
+    Ok(qty.unwrap_or_default())
+}
+
+/// A shipment of a named size takes that size off the shelf (spec 187).
+/// Four of the default and two of the size: shipping the size leaves the
+/// default where it was.
+#[tokio::test]
+async fn shipping_a_named_size_takes_that_size() -> Result<()> {
+    let world = ready().await?;
+    xlarge_module_products::actions::create(
+        &world.handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "SIZE".into(),
+            name: "Sized drum".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "KG".into(),
+            kind: Some("stocked".into()),
+        },
+    )
+    .await?;
+    let product = xlarge_module_products::published::by_sku(&world.handle, "SIZE")
+        .await?
+        .expect("the drum")
+        .id;
+    let size = xlarge_module_products::variants::add_attribute(
+        &world.handle,
+        xlarge_module_products::model::NewAttribute {
+            name: "Size".into(),
+            values: vec!["M".into()],
+            sequence: None,
+        },
+    )
+    .await?;
+    let product_row = xlarge_module_products::actions::get(&world.handle, &product).await?;
+    xlarge_module_products::variants::set_on_product(
+        &world.handle,
+        xlarge_module_products::model::ProductAttributes {
+            id: product.clone(),
+            version: product_row.version,
+            attributes: vec![size.id.clone()],
+        },
+    )
+    .await?;
+    let medium = xlarge_module_products::variants::add_variant(
+        &world.handle,
+        xlarge_module_products::model::NewVariant {
+            product: product.clone(),
+            code: Some("SIZE-M".into()),
+            barcode: None,
+            values: vec![size.values[0].id.clone()],
+            price_extra: None,
+            cost: None,
+        },
+    )
+    .await?;
+    xlarge_module_stock::actions::move_stock(
+        &world.handle,
+        &world.keeper,
+        "receipt",
+        Moving {
+            sku: "SIZE".into(),
+            lot: None,
+            from: "SUPPLIER".into(),
+            to: "STOCK".into(),
+            qty: d("4"),
+            unit: None,
+            value: Some(d("8")),
+            reference: Some("R-DEFAULT".into()),
+        },
+        "2026-08-01",
+    )
+    .await?;
+    xlarge_module_stock::actions::receive_with_serials(
+        &world.handle,
+        &world.keeper,
+        Moving {
+            sku: "SIZE".into(),
+            lot: None,
+            from: "SUPPLIER".into(),
+            to: "STOCK".into(),
+            qty: d("2"),
+            unit: None,
+            value: Some(d("6")),
+            reference: Some("R-MEDIUM".into()),
+        },
+        None,
+        "2026-08-01",
+        Some(medium.id.clone()),
+    )
+    .await?;
+    assert_eq!(internal_of(&world.handle, "SIZE", None).await?, d("4"));
+    assert_eq!(
+        internal_of(&world.handle, "SIZE", Some(&medium.id)).await?,
+        d("2")
+    );
+
+    let order = orders::create(
+        &world.ctx,
+        NewOrder {
+            partner: world.customer.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    orders::add_line(
+        &world.ctx,
+        NewLine {
+            id: order.row.id.clone(),
+            version: None,
+            panel: None,
+            product: Some("SIZE".into()),
+            variant: Some(medium.id.clone()),
+            description: None,
+            qty: d("2"),
+            unit: None,
+            unit_price: Some(d("10")),
+            discount: None,
+            vat_code: Some("KDV20".into()),
+        },
+    )
+    .await?;
+    let order = orders::get(&world.handle, &order.row.id).await?;
+    let confirmed = orders::confirm(
+        &world.ctx,
+        At {
+            id: order.row.id,
+            version: order.row.version,
+        },
+    )
+    .await?;
+    delivery::ship_order(&world.ctx, &confirmed.row.id).await?;
+
+    #[derive(Debug, serde::Deserialize, SurrealValue)]
+    struct Issued {
+        variant: Option<String>,
+    }
+    let mut response = world
+        .handle
+        .conn()
+        .query(
+            "SELECT IF variant = NONE THEN NONE ELSE record::id(variant) END AS variant
+             FROM stock_move
+             WHERE reason = 'issue' AND qty < 0 AND product.sku = 'SIZE'",
+        )
+        .await?;
+    let issued: Vec<Issued> = response.take(0)?;
+    assert!(!issued.is_empty(), "the size never left");
+    assert!(
+        issued
+            .iter()
+            .all(|row| row.variant.as_deref() == Some(medium.id.as_str())),
+        "the shipment dropped the size: {issued:?}"
+    );
+    assert_eq!(internal_of(&world.handle, "SIZE", None).await?, d("4"));
+    assert_eq!(
+        internal_of(&world.handle, "SIZE", Some(&medium.id)).await?,
+        d("0")
+    );
+    Ok(())
+}

@@ -1,0 +1,63 @@
+# Find companies by country, sector, size and role (spec 192,
+# `crm_iap_mine`). The provider is asked once; each lead it found is written
+# unless a partner or an open lead already names the company, and costs
+# credits whether it is new or known.
+
+surface = "crm.mine"
+title = "crm.title.mine"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.mine"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "crm.text.mine_about"
+
+[[components]]
+id = "find"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "search"
+title = "crm.action.mine"
+submit = "crm.mine"
+submit_label = "crm.action.mine"
+after = "screen:crm.leads"
+
+[[components]]
+id = "country"
+type = "Field"
+parent = "find"
+field = "country"
+label = "crm.field.country"
+input = "text"
+example = "crm.example.country"
+
+[[components]]
+id = "sector"
+type = "Field"
+parent = "find"
+field = "sector"
+label = "crm.field.sector"
+input = "text"
+
+[[components]]
+id = "size"
+type = "Field"
+parent = "find"
+field = "size"
+label = "crm.field.size"
+input = "text"
+
+[[components]]
+id = "role"
+type = "Field"
+parent = "find"
+field = "role"
+label = "crm.field.role"
+input = "text"

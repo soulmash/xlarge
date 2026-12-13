@@ -1,0 +1,93 @@
+key = "service"
+name = "Field service"
+group = "commercial"
+edition = "community"
+schema_version = 2
+# A job is for a customer, its parts are products off one of stock's places,
+# at a VAT rate, in the workspace's currency.
+depends_on = ["partners", "products", "tax", "currency", "stock"]
+# A part's list price where the workspace has sales, and the invoice where it
+# has invoices (spec 081); docs/module-contract.md, rule 10.
+uses = ["sales", "invoice"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+  "service.jobs", "service.job", "service.plan", "service.update", "service.reschedule",
+  "service.start", "service.add_part", "service.add_labour", "service.remove_line",
+  "service.complete", "service.cancel", "service.invoice", "service.days", "service.today",
+  "service.people", "service.calendar"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["service.jobs", "service.job", "service.days", "service.today"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = []
+i18n = ["en", "tr", "de"]
+# Reading is everybody's who reads; a technician's own jobs (starting them,
+# their lines, completing them) the operators' and up; planning, giving,
+# rescheduling, cancelling and invoicing a manager's and the owner's.
+permissions = ["service.read", "service.write", "service.admin"]
+
+# What this module puts on the month (spec 111).
+[[calendar]]
+action = "service.calendar"
+label = "service.calendar.planned"
+
+[[extends.nav]]
+surface = "service.today"
+label = "service.nav.today"
+group = "daily_work"
+icon = "map-pin"
+order = 42
+
+[[extends.nav]]
+surface = "service.jobs"
+label = "service.nav.jobs"
+group = "commercial"
+icon = "settings"
+order = 29
+
+[[extends.nav]]
+surface = "service.days"
+label = "service.nav.days"
+group = "commercial"
+icon = "calendar"
+order = 30
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table names this module is the home of.
+legacy_tables = ["service_orders", "service_order_lines"]
+# Rule numbers enforced here today, each with a test that tries to break it.
+held = [
+  # A done job is frozen; a line only on a job of this workspace; one
+  # workspace never sees another's.
+  1072, 1090, 1111,
+  # Planned, in progress, done, or cancelled; completed only from in
+  # progress; a new one planned with no completion; its completion's time and
+  # note written.
+  1098, 1099, 1117, 1122,
+]
+quantities = [
+  "service_job.version", "service_job.complete_version", "service_job.parts_out",
+  "service_job.peek_line", "service_job.peek_qty",
+  # What a line used, at what price, at which VAT per cent.
+  "service_job.used.*.qty", "service_job.used.*.price", "service_job.used.*.rate",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What an automation rule may name here (spec 178). Anything else is closed.
+[[automation]]
+table = "service_job"
+company = "company"

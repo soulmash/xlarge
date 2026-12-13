@@ -1,0 +1,103 @@
+# One subcontract order (spec 117): its components, sent to the
+# subcontractor's place; the goods received back at the components' cost and
+# the fee; cancelled while a draft.
+
+surface = "subcontracting.order"
+title = "subcontracting.title.order"
+profile = "full"
+about = "id"
+
+[query]
+action = "subcontracting.get"
+key = "order"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "subcontracting.title.order"
+heading = "/order/code"
+subtitle = "/order/partnerName"
+state = "/order/state"
+enum_prefix = "subcontracting.state."
+tones = { draft = "info", sending = "warning", sent = "warning", receiving = "warning", received = "success", cancelled = "neutral" }
+
+[[components]]
+id = "send"
+type = "Button"
+parent = "root"
+label = "subcontracting.action.send"
+action = "subcontracting.send"
+variant = "primary"
+version = "/order/version"
+when = "/order/draft"
+after = "screen:subcontracting.order"
+icon = "upload"
+
+[[components]]
+id = "receive"
+type = "Button"
+parent = "root"
+label = "subcontracting.action.receive"
+action = "subcontracting.receive"
+variant = "primary"
+version = "/order/version"
+when = "/order/sent"
+after = "screen:subcontracting.order"
+icon = "download"
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "subcontracting.action.cancel"
+action = "subcontracting.cancel"
+version = "/order/version"
+when = "/order/draft"
+after = "screen:subcontracting.order"
+icon = "x"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/order"
+rows = [
+  { field = "sku", label = "subcontracting.field.sku" },
+  { field = "qty", label = "subcontracting.field.qty", format = "decimal" },
+  { field = "fee", label = "subcontracting.field.fee", format = "decimal" },
+  { field = "feeTotal", label = "subcontracting.field.fee_total", format = "decimal" },
+  { field = "place", label = "subcontracting.field.place" },
+  { field = "shelf", label = "subcontracting.field.shelf" },
+  { field = "sentOn", label = "subcontracting.field.sent_on", format = "date" },
+  { field = "receivedOn", label = "subcontracting.field.received_on", format = "date" },
+  { field = "materials", label = "subcontracting.field.materials", format = "decimal" },
+  { field = "worth", label = "subcontracting.field.worth", format = "decimal" },
+  { field = "purchaseOrder", label = "subcontracting.field.purchase_order" },
+  { field = "lot", label = "subcontracting.field.lot" },
+]
+
+[[components]]
+id = "parts_card"
+type = "Card"
+parent = "root"
+title = "subcontracting.title.components"
+
+[[components]]
+id = "parts"
+type = "Table"
+parent = "parts_card"
+rows = "/order/items"
+
+[[components.columns]]
+field = "sku"
+label = "subcontracting.field.sku"
+grow = true
+
+[[components.columns]]
+field = "lot"
+label = "subcontracting.field.lot"
+
+[[components.columns]]
+field = "qty"
+label = "subcontracting.field.qty"
+format = "decimal"

@@ -1,0 +1,26 @@
+# A compatibility manifest (spec 207): the exact build one hosted image runs.
+# Every part is an immutable release tag and the commit it resolved to.
+# `main`, `latest`, a branch or a missing commit is refused.
+# This fixture is the shape round 3's release gate writes; the commits are
+# placeholders of the right length, not real ones. The format is in
+# docs/editions.md.
+format = 1
+
+[core]
+repository = "yerly-tech/xlarge"
+tag = "v26.11.0"
+commit = "1111111111111111111111111111111111111111"
+
+[cloud]
+repository = "yerlytech/xlarge-enterprise"
+tag = "v26.11.1"
+commit = "2222222222222222222222222222222222222222"
+
+[[vertical]]
+name = "lims"
+repository = "yerlytech/xlarge-lims"
+tag = "v26.11.0"
+commit = "3333333333333333333333333333333333333333"
+
+[image]
+digest = "sha256:4444444444444444444444444444444444444444444444444444444444444444"

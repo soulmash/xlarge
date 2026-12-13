@@ -1,0 +1,237 @@
+# One work centre's floor (spec 116): its state now and its open run; a run
+# started for an order in progress and stopped with the good count and the
+# scrap by reason; the state written by hand; today's states and the last
+# runs.
+
+surface = "manufacturing.floor"
+title = "manufacturing.title.floor"
+profile = "full"
+about = "id"
+
+[query]
+action = "manufacturing.floor"
+key = "floor"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.floor"
+heading = "/floor/code"
+subtitle = "/floor/name"
+state = "/floor/state"
+enum_prefix = "manufacturing.machine."
+tones = { running = "success", idle = "neutral", down = "danger" }
+
+[[components]]
+id = "start"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "manufacturing.action.start_run"
+submit = "manufacturing.start_run"
+submit_label = "manufacturing.action.start_run"
+unless = "/floor/open"
+after = "screen:manufacturing.floor"
+
+[[components]]
+id = "start_order"
+type = "Field"
+parent = "start"
+field = "order"
+label = "manufacturing.field.order"
+input = "record"
+from = "manufacturing.running_orders"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "stop"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check-circle"
+title = "manufacturing.action.stop_run"
+submit = "manufacturing.stop_run"
+submit_label = "manufacturing.action.stop_run"
+when = "/floor/open"
+after = "screen:manufacturing.floor"
+
+[[components]]
+id = "stop_good"
+type = "Field"
+parent = "stop"
+field = "good"
+label = "manufacturing.field.good"
+input = "decimal"
+example = "95"
+checks = ["required"]
+
+[[components]]
+id = "stop_scrap"
+type = "Field"
+parent = "stop"
+field = "scrapQty"
+label = "manufacturing.field.scrap"
+input = "decimal"
+example = "5"
+
+[[components]]
+id = "stop_reason"
+type = "Field"
+parent = "stop"
+field = "scrapReason"
+label = "manufacturing.field.scrap_reason"
+input = "record"
+from = "manufacturing.scrap_reasons"
+show = "name"
+value = "id"
+option_prefix = ""
+
+[[components]]
+id = "state_form"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "gauge"
+title = "manufacturing.action.set_state"
+submit = "manufacturing.set_state"
+submit_label = "manufacturing.action.set_state"
+after = "screen:manufacturing.floor"
+
+[[components]]
+id = "state_value"
+type = "Field"
+parent = "state_form"
+field = "state"
+label = "manufacturing.field.state"
+input = "choice"
+options = ["down", "running", "idle"]
+option_prefix = "manufacturing.machine."
+default = "down"
+checks = ["required"]
+
+[[components]]
+id = "state_reason"
+type = "Field"
+parent = "state_form"
+field = "reason"
+label = "manufacturing.field.reason"
+input = "record"
+from = "manufacturing.downtime_reasons"
+show = "name"
+value = "id"
+option_prefix = ""
+
+[[components]]
+id = "now"
+type = "Detail"
+parent = "root"
+record = "/floor"
+rows = [
+  { field = "state", label = "manufacturing.field.state", enum_prefix = "manufacturing.machine." },
+  { field = "reason_now", label = "manufacturing.field.reason", enum_prefix = "" },
+]
+
+[[components]]
+id = "states_card"
+type = "Card"
+parent = "root"
+title = "manufacturing.title.states"
+
+[[components]]
+id = "states"
+type = "Table"
+parent = "states_card"
+rows = "/floor/states"
+
+[[components.columns]]
+field = "at"
+label = "manufacturing.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "state"
+label = "manufacturing.field.state"
+enum_prefix = "manufacturing.machine."
+
+[[components.columns]]
+field = "reason_name"
+label = "manufacturing.field.reason"
+enum_prefix = ""
+grow = true
+
+[[components]]
+id = "runs_card"
+type = "Card"
+parent = "root"
+title = "manufacturing.title.runs"
+
+[[components]]
+id = "runs"
+type = "Table"
+parent = "runs_card"
+rows = "/floor/items"
+
+[[components.columns]]
+field = "order_code"
+label = "manufacturing.field.order"
+
+[[components.columns]]
+field = "started_at"
+label = "manufacturing.field.started_at"
+format = "datetime"
+
+[[components.columns]]
+field = "stopped_at"
+label = "manufacturing.field.stopped_at"
+format = "datetime"
+
+[[components.columns]]
+field = "good"
+label = "manufacturing.field.good"
+format = "decimal"
+
+# The equipment kept here (767), where the workspace keeps equipment.
+[[components]]
+id = "equipment_card"
+type = "Card"
+parent = "root"
+title = "manufacturing.title.equipment"
+
+[[components]]
+id = "keep"
+type = "Form"
+parent = "equipment_card"
+dialog = true
+icon = "plus"
+title = "manufacturing.action.keep_equipment"
+submit = "manufacturing.keep_equipment"
+submit_label = "manufacturing.action.keep_equipment"
+after = "screen:manufacturing.floor"
+
+[[components]]
+id = "keep_code"
+type = "Field"
+parent = "keep"
+field = "equipment"
+label = "manufacturing.field.equipment"
+input = "text"
+example = "PR-1"
+checks = ["required"]
+
+[[components]]
+id = "equipment"
+type = "Table"
+parent = "equipment_card"
+rows = "/floor/equipment"
+
+[[components.columns]]
+field = "code"
+label = "manufacturing.field.code"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.name"
+grow = true

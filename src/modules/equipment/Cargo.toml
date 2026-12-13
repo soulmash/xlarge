@@ -1,0 +1,57 @@
+[package]
+name = "xlarge-module-equipment"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[dependencies]
+# A number a module stores is a decimal, never a float
+# (docs/module-contract.md rule 13). Declared even before the first one, so
+# that reaching for a float is a decision rather than the path of least
+# resistance.
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# A module writes SurrealQL; pretending otherwise would be a fiction. The
+# platform owns the connection, the module owns its own statements.
+surrealdb = { workspace = true }
+xlarge-platform = { workspace = true }
+# A calendar day is parsed, not pattern-matched, and a plan's next day is
+# counted in days. Already in the build through the platform.
+chrono = { workspace = true }
+# A reporter not told their fault was resolved is said in the log rather than
+# undoing the resolve (spec 034). Already in the build through the platform.
+tracing = { workspace = true }
+# A booker is named by their employee's card, read through what employees
+# publishes (spec 034; contract rule 10). It is already in `depends_on`.
+xlarge-module-employees = { path = "../employees" }
+# A part taken on a request leaves a shelf, and the product is named through
+# what those modules publish (spec 178). Reached only where the workspace has
+# stock (`uses` in module.toml).
+xlarge-module-products = { path = "../products" }
+xlarge-module-stock = { path = "../stock" }
+
+[dev-dependencies]
+# A dictionary is TOML, and a test that asks whether a refusal's parameter is a
+# word this module can answer with has to read one (`rules.rs`).
+toml = { workspace = true }
+xlarge-module-departments = { path = "../departments" }
+xlarge-module-partners = { path = "../partners" }
+xlarge-module-uom = { path = "../uom" }
+xlarge-module-tax = { path = "../tax" }
+xlarge-module-currency = { path = "../currency" }
+xlarge-module-sales = { path = "../sales" }
+tokio = { workspace = true }
+xlarge-catalog = { workspace = true }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

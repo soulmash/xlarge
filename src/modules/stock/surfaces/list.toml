@@ -1,0 +1,55 @@
+# The batches, as data. The server turns this into A2UI messages; no module
+# ships components. A component named here must exist in the catalog.
+
+surface = "stock.list"
+title = "stock.title.list"
+# `compact` is a presentation of this same definition, switched on later. The
+# profile is declared from the first screen so that nothing has to be rewritten
+# when it is.
+profile = "full"
+
+[query]
+action = "stock.list"
+# The rows land under the module's key, `/stock`, which the table below reads.
+# It read `/stock.list` — where a picker over this action would put its rows —
+# and was drawn empty from the day it was written; the catalog now refuses a
+# table bound where no rows land.
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.list"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/stock"
+search = true
+row_action = "screen:stock.lot"
+# No detail screen yet, so a row is not clickable. A `row_action` names a
+# screen or is left out; a data action here would be a click that fetches
+# something and draws nothing.
+
+[[components.columns]]
+field = "code"
+label = "stock.field.code"
+width = "12rem"
+
+[[components.columns]]
+field = "product"
+label = "stock.field.product"
+grow = true
+
+[[components.columns]]
+field = "producedOn"
+label = "stock.field.produced_on"
+format = "date"
+width = "9rem"
+
+[[components.columns]]
+field = "expiresOn"
+label = "stock.field.expires_on"
+format = "date"
+width = "9rem"

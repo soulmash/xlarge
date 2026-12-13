@@ -1,0 +1,67 @@
+# Fiscal positions (spec 178). The export one is sown. A partner names one
+# on the partner's card; a country names one by the country on the position.
+
+surface = "invoice.fiscal_positions"
+title = "invoice.title.fiscal_positions"
+profile = "full"
+
+[query]
+action = "invoice.fiscal_positions"
+key = "positions"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.fiscal_positions"
+
+[[components]]
+id = "notice"
+type = "Text"
+parent = "root"
+code = "invoice.fiscal_hint"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "invoice.action.add_position"
+submit = "invoice.save_fiscal_position"
+submit_label = "action.save"
+after = "screen:invoice.fiscal_position"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "invoice.field.fiscal_name"
+input = "text"
+example = "invoice.example.fiscal_name"
+checks = ["required"]
+
+[[components]]
+id = "positions"
+type = "Table"
+parent = "root"
+rows = "/positions"
+row_action = "screen:invoice.fiscal_position"
+
+[[components.columns]]
+field = "name"
+label = "invoice.field.fiscal_name"
+grow = true
+
+[[components.columns]]
+field = "country"
+label = "invoice.field.fiscal_country"
+
+[[components.columns]]
+field = "abroad"
+label = "invoice.field.fiscal_abroad"
+format = "flag"
+
+[[components.columns]]
+field = "exemptionCode"
+label = "invoice.field.exemption_code"

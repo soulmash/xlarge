@@ -1,0 +1,549 @@
+//! The shop, the wishlist and the product feed.
+
+use super::*;
+
+/// `/shop` and `/shop/<slug>` are HTML. A draft product is on neither.
+#[tokio::test]
+async fn the_shop_serves_a_published_product_and_hides_a_draft() {
+    let db = xlarge_platform::db::Db::in_memory()
+        .await
+        .expect("a database");
+    xlarge_platform::tenant::migrate(&db)
+        .await
+        .expect("the platform schema");
+    let tenant = xlarge_platform::db::TenantId::parse("acme").expect("acme");
+    let handle = db.tenant(&tenant).await.expect("the workspace");
+    xlarge_platform::identity::migrate(&handle)
+        .await
+        .expect("identity");
+    xlarge_module_uom::migrate(&handle).await.expect("units");
+    xlarge_module_uom::actions::seed(&handle)
+        .await
+        .expect("seeded units");
+    xlarge_module_products::migrate(&handle)
+        .await
+        .expect("products");
+    xlarge_module_website::migrate(&handle)
+        .await
+        .expect("the website schema");
+    xlarge_module_products::actions::create(
+        &handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "FLASK".into(),
+            name: "Glass flask".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "PCS".into(),
+            kind: Some("stocked".into()),
+        },
+    )
+    .await
+    .expect("a product");
+    xlarge_module_products::actions::create(
+        &handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "BEAKER".into(),
+            name: "Hidden beaker".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "PCS".into(),
+            kind: Some("stocked".into()),
+        },
+    )
+    .await
+    .expect("a second product");
+    let shown = xlarge_module_website::shop::create_listing(
+        &handle,
+        xlarge_module_website::model::NewListing {
+            sku: "FLASK".into(),
+            slug: "flask".into(),
+            description: Some("Holds 250 ml.".into()),
+            images: vec!["/flask.png".into()],
+            category: None,
+            seo_title: Some("Glass flask for the bench".into()),
+            seo_description: None,
+            canonical: None,
+            price_kurus: None,
+        },
+    )
+    .await
+    .expect("a listing");
+    xlarge_module_website::shop::update_listing(
+        &handle,
+        &shown.id,
+        xlarge_module_website::model::ListingChange {
+            version: shown.version,
+            published: Some(true),
+            ..xlarge_module_website::model::ListingChange::default()
+        },
+    )
+    .await
+    .expect("published");
+    xlarge_module_website::shop::create_listing(
+        &handle,
+        xlarge_module_website::model::NewListing {
+            sku: "BEAKER".into(),
+            slug: "beaker".into(),
+            description: None,
+            images: vec![],
+            category: None,
+            seo_title: None,
+            seo_description: None,
+            canonical: None,
+            price_kurus: None,
+        },
+    )
+    .await
+    .expect("a draft");
+    let method = xlarge_module_website::delivery::create(
+        &handle,
+        xlarge_module_website::model::NewDelivery {
+            name: "Courier".into(),
+            region: Some("Marmara".into()),
+            bands: vec![xlarge_module_website::model::DeliveryBand {
+                kind: "flat".into(),
+                from_value: 0,
+                fee_kurus: 1500,
+            }],
+        },
+    )
+    .await
+    .expect("a delivery method");
+    xlarge_module_website::delivery::update(
+        &handle,
+        &method.id,
+        xlarge_module_website::model::DeliveryChange {
+            version: method.version,
+            published: Some(true),
+            ..xlarge_module_website::model::DeliveryChange::default()
+        },
+    )
+    .await
+    .expect("the method published");
+    let app = app_router(api_for(
+        db,
+        Served::ByHost {
+            domain: "lab.test".into(),
+        },
+        Some("sites.test"),
+    ));
+
+    let (status, content_type, body) = send(&app, "GET", "acme.sites.test", "/shop", "en").await;
+    assert_eq!(status, 200);
+    site_page(&body, &content_type);
+    assert!(body.contains("Glass flask"), "{body}");
+    assert!(body.contains("href=\"/shop/flask\""), "{body}");
+    assert!(!body.contains("Hidden beaker"), "{body}");
+    assert!(!body.contains("list_price"), "{body}");
+    assert!(!body.contains("15.00 TRY"), "{body}");
+    assert!(!body.contains("Courier"), "{body}");
+
+    let (status, content_type, body) =
+        send(&app, "GET", "acme.sites.test", "/shop/flask", "de").await;
+    assert_eq!(status, 200);
+    site_page(&body, &content_type);
+    assert!(body.contains("lang=\"de\""), "{body}");
+    assert!(body.contains("Glass flask for the bench"), "{body}");
+    assert!(body.contains("Holds 250 ml."), "{body}");
+    assert!(body.contains("/flask.png"), "{body}");
+    assert!(!body.contains("Hidden beaker"), "{body}");
+    assert!(body.contains("Lieferung"), "{body}");
+    assert!(body.contains("Courier"), "{body}");
+    assert!(body.contains("Marmara"), "{body}");
+    assert!(body.contains("15.00 TRY"), "{body}");
+    assert!(!body.contains("list_price"), "{body}");
+    assert!(!body.contains("name=\"intent\""), "{body}");
+
+    let (status, content_type, body) =
+        send(&app, "GET", "acme.sites.test", "/shop/beaker", "en").await;
+    assert_eq!(status, 404);
+    site_page(&body, &content_type);
+
+    let (status, _, body) = send(&app, "GET", "acme.sites.test", "/sitemap.xml", "en").await;
+    assert_eq!(status, 200);
+    assert!(body.contains("<loc>/shop</loc>"), "{body}");
+    assert!(body.contains("<loc>/shop/flask</loc>"), "{body}");
+    assert!(!body.contains("beaker"), "{body}");
+}
+
+/// A size with no variant is the product page saying so, not a query
+/// the server refused to read (spec 187). One `a` is the link that size is.
+#[tokio::test]
+async fn a_size_with_no_variant_says_it_is_not_for_sale() {
+    let db = xlarge_platform::db::Db::in_memory()
+        .await
+        .expect("a database");
+    xlarge_platform::tenant::migrate(&db)
+        .await
+        .expect("the platform schema");
+    let tenant = xlarge_platform::db::TenantId::parse("acme").expect("acme");
+    let handle = db.tenant(&tenant).await.expect("the workspace");
+    xlarge_platform::identity::migrate(&handle)
+        .await
+        .expect("identity");
+    xlarge_module_uom::migrate(&handle).await.expect("units");
+    xlarge_module_uom::actions::seed(&handle)
+        .await
+        .expect("seeded units");
+    xlarge_module_products::migrate(&handle)
+        .await
+        .expect("products");
+    xlarge_module_website::migrate(&handle)
+        .await
+        .expect("the website schema");
+    let product = xlarge_module_products::actions::create(
+        &handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "FLASK".into(),
+            name: "Glass flask".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "PCS".into(),
+            kind: Some("stocked".into()),
+        },
+    )
+    .await
+    .expect("a product");
+    let size = xlarge_module_products::variants::add_attribute(
+        &handle,
+        xlarge_module_products::model::NewAttribute {
+            name: "Size".into(),
+            values: vec!["M".into()],
+            sequence: None,
+        },
+    )
+    .await
+    .expect("a size");
+    xlarge_module_products::variants::set_on_product(
+        &handle,
+        xlarge_module_products::model::ProductAttributes {
+            id: product.id.clone(),
+            version: product.version,
+            attributes: vec![size.id.clone()],
+        },
+    )
+    .await
+    .expect("the size on the flask");
+    xlarge_module_products::variants::add_variant(
+        &handle,
+        xlarge_module_products::model::NewVariant {
+            product: product.id.clone(),
+            code: Some("FLASK-M".into()),
+            barcode: None,
+            values: vec![size.values[0].id.clone()],
+            price_extra: Some(1500),
+            cost: None,
+        },
+    )
+    .await
+    .expect("medium");
+    let small = xlarge_module_products::variants::add_attribute_value(
+        &handle,
+        xlarge_module_products::model::NewAttributeValue {
+            attribute: size.values[0].attribute.clone(),
+            value: "S".into(),
+            sequence: None,
+        },
+    )
+    .await
+    .expect("small");
+    let shown = xlarge_module_website::shop::create_listing(
+        &handle,
+        xlarge_module_website::model::NewListing {
+            sku: "FLASK".into(),
+            slug: "flask".into(),
+            description: None,
+            images: vec![],
+            category: None,
+            seo_title: None,
+            seo_description: None,
+            canonical: None,
+            price_kurus: Some(2500),
+        },
+    )
+    .await
+    .expect("a listing");
+    xlarge_module_website::shop::update_listing(
+        &handle,
+        &shown.id,
+        xlarge_module_website::model::ListingChange {
+            version: shown.version,
+            published: Some(true),
+            ..xlarge_module_website::model::ListingChange::default()
+        },
+    )
+    .await
+    .expect("published");
+    let app = app_router(api_for(
+        db,
+        Served::ByHost {
+            domain: "lab.test".into(),
+        },
+        Some("sites.test"),
+    ));
+
+    let (status, _, body) = send(
+        &app,
+        "GET",
+        "acme.sites.test",
+        &format!("/shop/flask?a={}", small.id),
+        "en",
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("That combination is not for sale."), "{body}");
+    assert!(!body.contains("Failed to deserialize"), "{body}");
+    assert!(!body.contains("name=\"variant\""), "{body}");
+
+    let (status, _, body) = send(
+        &app,
+        "GET",
+        "acme.sites.test",
+        &format!("/shop/flask?a={}&a={}", size.values[0].id, small.id),
+        "en",
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    assert!(!body.contains("Failed to deserialize"), "{body}");
+}
+
+/// A portal customer keeps a published product. A stranger, a staff
+/// session and another customer do not see that list.
+#[tokio::test]
+async fn a_portal_customer_keeps_a_published_product_on_a_wishlist() {
+    let db = xlarge_platform::db::Db::in_memory()
+        .await
+        .expect("a database");
+    xlarge_platform::tenant::migrate(&db)
+        .await
+        .expect("the platform schema");
+    let tenant = xlarge_platform::db::TenantId::parse("acme").expect("acme");
+    let handle = db.tenant(&tenant).await.expect("the workspace");
+    xlarge_platform::identity::migrate(&handle)
+        .await
+        .expect("identity");
+    xlarge_module_uom::migrate(&handle).await.expect("units");
+    xlarge_module_uom::actions::seed(&handle)
+        .await
+        .expect("seeded units");
+    xlarge_module_products::migrate(&handle)
+        .await
+        .expect("products");
+    xlarge_module_website::migrate(&handle)
+        .await
+        .expect("the website schema");
+    xlarge_module_products::actions::create(
+        &handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "FLASK".into(),
+            name: "Glass flask".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "PCS".into(),
+            kind: Some("stocked".into()),
+        },
+    )
+    .await
+    .expect("a product");
+    xlarge_module_products::actions::create(
+        &handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "BEAKER".into(),
+            name: "Hidden beaker".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "PCS".into(),
+            kind: Some("stocked".into()),
+        },
+    )
+    .await
+    .expect("a second product");
+    let shown = xlarge_module_website::shop::create_listing(
+        &handle,
+        xlarge_module_website::model::NewListing {
+            sku: "FLASK".into(),
+            slug: "flask".into(),
+            description: None,
+            images: vec![],
+            category: None,
+            seo_title: None,
+            seo_description: None,
+            canonical: None,
+            price_kurus: None,
+        },
+    )
+    .await
+    .expect("a listing");
+    xlarge_module_website::shop::update_listing(
+        &handle,
+        &shown.id,
+        xlarge_module_website::model::ListingChange {
+            version: shown.version,
+            published: Some(true),
+            ..xlarge_module_website::model::ListingChange::default()
+        },
+    )
+    .await
+    .expect("published");
+    xlarge_module_website::shop::create_listing(
+        &handle,
+        xlarge_module_website::model::NewListing {
+            sku: "BEAKER".into(),
+            slug: "beaker".into(),
+            description: None,
+            images: vec![],
+            category: None,
+            seo_title: None,
+            seo_description: None,
+            canonical: None,
+            price_kurus: None,
+        },
+    )
+    .await
+    .expect("a draft");
+    let (ada, _) = xlarge_platform::identity::open_portal_session(&handle, "partner:ada")
+        .await
+        .expect("ada");
+    let (bert, _) = xlarge_platform::identity::open_portal_session(&handle, "partner:bert")
+        .await
+        .expect("bert");
+    let staff = session_for(
+        &handle,
+        "reader@acme.test",
+        xlarge_platform::identity::Role::Staff,
+    )
+    .await;
+    let app = app_router(api_for(
+        db,
+        Served::ByHost {
+            domain: "lab.test".into(),
+        },
+        Some("sites.test"),
+    ));
+
+    let (status, _, _) = send_editor(&app, "GET", "/shop/wishes", None, None).await;
+    assert_eq!(status, 404);
+    let (status, _, _) = send_editor(&app, "GET", "/shop/wishes", Some(&staff), None).await;
+    assert_eq!(status, 404);
+    let (status, _, body) = send_editor(
+        &app,
+        "POST",
+        "/shop/wishes",
+        Some(&staff),
+        Some("slug=flask&intent=keep"),
+    )
+    .await;
+    assert_eq!(status, 404, "{body}");
+
+    let (status, content_type, body) =
+        send_editor(&app, "GET", "/shop/flask", Some(&ada), None).await;
+    assert_eq!(status, 200, "{body}");
+    site_page(&body, &content_type);
+    assert!(body.contains("Save"), "{body}");
+    assert!(body.contains(&ada), "{body}");
+    assert!(!body.contains("<script"), "{body}");
+
+    let (status, content_type, body) = send_editor(
+        &app,
+        "POST",
+        "/shop/wishes",
+        Some(&ada),
+        Some("slug=flask&intent=keep"),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    site_page(&body, &content_type);
+    assert!(body.contains("Wishlist"), "{body}");
+    assert_eq!(body.matches("Glass flask").count(), 1, "{body}");
+    assert!(body.contains("Remove"), "{body}");
+
+    let (status, _, body) = send_editor(
+        &app,
+        "POST",
+        "/shop/wishes",
+        Some(&ada),
+        Some("slug=flask&intent=keep"),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body.matches("Glass flask").count(), 1, "{body}");
+
+    let (status, _, body) = send_editor(
+        &app,
+        "POST",
+        "/shop/wishes",
+        Some(&ada),
+        Some("slug=beaker&intent=keep"),
+    )
+    .await;
+    assert_eq!(status, 404, "{body}");
+
+    let (status, content_type, body) =
+        send_editor(&app, "GET", "/shop/wishes", Some(&bert), None).await;
+    assert_eq!(status, 200, "{body}");
+    site_page(&body, &content_type);
+    assert!(body.contains("Nothing saved yet."), "{body}");
+    assert!(!body.contains("Glass flask"), "{body}");
+
+    let (status, _, body) = send_editor(&app, "GET", "/shop/flask", Some(&ada), None).await;
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("Remove"), "{body}");
+
+    let (status, content_type, body) = send_editor(
+        &app,
+        "POST",
+        "/shop/wishes",
+        Some(&ada),
+        Some("slug=flask&intent=away"),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    site_page(&body, &content_type);
+    assert!(body.contains("Nothing saved yet."), "{body}");
+    assert!(!body.contains("Glass flask"), "{body}");
+}
+
+/// The shop feed is XML and CSV on the site host. With nothing priced, both
+/// are empty of products.
+#[tokio::test]
+async fn the_product_feed_is_xml_and_csv_on_the_site_host() {
+    let db = xlarge_platform::db::Db::in_memory()
+        .await
+        .expect("a database");
+    xlarge_platform::tenant::migrate(&db)
+        .await
+        .expect("the platform schema");
+    let tenant = xlarge_platform::db::TenantId::parse("acme").expect("acme");
+    let handle = db.tenant(&tenant).await.expect("the workspace");
+    xlarge_platform::identity::migrate(&handle)
+        .await
+        .expect("identity");
+    xlarge_module_website::migrate(&handle)
+        .await
+        .expect("the website schema");
+    let app = app_router(api_for(
+        db,
+        Served::ByHost {
+            domain: "lab.test".into(),
+        },
+        Some("sites.test"),
+    ));
+    let (status, content_type, body) =
+        send(&app, "GET", "acme.sites.test", "/shop/feed.xml", "en").await;
+    assert_eq!(status, 200, "{body}");
+    assert!(
+        content_type.starts_with("application/xml"),
+        "{content_type}"
+    );
+    assert!(body.contains("<channel>"), "{body}");
+    assert!(body.contains("http://base.google.com/ns/1.0"), "{body}");
+    assert!(!body.contains("<item>"), "{body}");
+    let (status, content_type, body) =
+        send(&app, "GET", "acme.sites.test", "/shop/feed.csv", "en").await;
+    assert_eq!(status, 200, "{body}");
+    assert!(content_type.starts_with("text/csv"), "{content_type}");
+    assert_eq!(
+        body,
+        "id,title,description,link,image_link,availability,price\n"
+    );
+}

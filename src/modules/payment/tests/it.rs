@@ -1,0 +1,19 @@
+//! Every integration test of this crate, in one binary: each file beside this
+//! one is a module of it. A new file is named here, or the platform's
+//! `tests/source.rs` says it never runs.
+
+mod books;
+mod cards;
+mod credits;
+mod demo;
+mod formula;
+mod iban_wall;
+mod iyzico;
+mod overlap;
+mod pay;
+mod prepay;
+mod refund;
+mod rules;
+mod secrets;
+mod settles;
+mod transfer;

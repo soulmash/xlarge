@@ -1,0 +1,144 @@
+# The credit wallet (spec 192, the `iap` row): what is left, what each call
+# costs, the packages and every move. A purchase is paid through this module's
+# own engine in whole kuruş.
+
+surface = "payment.credits"
+title = "payment.title.credits"
+profile = "full"
+
+[query]
+action = "payment.credits"
+key = "credits"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "payment.title.credits"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "payment.text.credits_about"
+
+[[components]]
+id = "wallet"
+type = "Detail"
+parent = "root"
+record = "/credits"
+rows = [
+  { field = "balance", label = "payment.field.credits_left", format = "number" },
+]
+
+[[components]]
+id = "prices"
+type = "Table"
+parent = "root"
+rows = "/credits/costs"
+
+[[components.columns]]
+field = "kind"
+label = "payment.field.service"
+enum_prefix = "payment.service."
+grow = true
+
+[[components.columns]]
+field = "credits"
+label = "payment.field.credits"
+format = "number"
+
+[[components]]
+id = "packages"
+type = "Table"
+parent = "root"
+rows = "/credits/packages"
+
+[[components.columns]]
+field = "credits"
+label = "payment.field.credits"
+format = "number"
+
+[[components.columns]]
+field = "amount_kurus"
+label = "payment.field.price"
+format = "money"
+grow = true
+
+[[components]]
+id = "buy"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "key"
+title = "payment.action.buy_credits"
+submit = "payment.buy_credits"
+submit_label = "payment.action.buy_credits"
+after = "screen:payment.credits"
+
+[[components]]
+id = "credits"
+type = "Field"
+parent = "buy"
+field = "credits"
+label = "payment.field.credits"
+input = "number"
+checks = ["required"]
+
+[[components]]
+id = "provider"
+type = "Field"
+parent = "buy"
+field = "provider"
+label = "payment.field.provider"
+input = "text"
+example = "payment.example.provider"
+checks = ["required"]
+
+[[components]]
+id = "ledger"
+type = "Table"
+parent = "root"
+rows = "/credits/entries"
+
+[[components.columns]]
+field = "kind"
+label = "payment.field.service"
+enum_prefix = "payment.service."
+grow = true
+
+[[components.columns]]
+field = "credits"
+label = "payment.field.credits"
+format = "number"
+
+[[components.columns]]
+field = "balanceAfter"
+label = "payment.field.credits_left"
+format = "number"
+
+[[components.columns]]
+field = "reference"
+label = "payment.field.reference"
+enum_prefix = ""
+
+[[components]]
+id = "purchases"
+type = "Table"
+parent = "root"
+rows = "/credits/purchases"
+
+[[components.columns]]
+field = "credits"
+label = "payment.field.credits"
+format = "number"
+
+[[components.columns]]
+field = "amountKurus"
+label = "payment.field.price"
+format = "money"
+
+[[components.columns]]
+field = "state"
+label = "payment.field.state"
+enum_prefix = "payment.purchase."
+grow = true

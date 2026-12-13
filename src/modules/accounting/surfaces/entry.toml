@@ -1,0 +1,93 @@
+# One journal entry (spec 027): its lines, never changed; reversed here, once,
+# by a mirror entry in an open month.
+
+surface = "accounting.entry"
+title = "accounting.title.entry"
+profile = "full"
+about = "id"
+
+[query]
+action = "accounting.entry"
+key = "entry"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.entry"
+heading = "/entry/number"
+subtitle = "/entry/description"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/entry"
+rows = [
+  { field = "day", label = "accounting.field.day", format = "date" },
+  { field = "journal", label = "accounting.field.journal", enum_prefix = "accounting.journal." },
+  { field = "source", label = "accounting.field.source", enum_prefix = "accounting.source." },
+  { field = "reverses", label = "accounting.field.reverses" },
+  { field = "reversed_by", label = "accounting.field.reversed_by" },
+  { field = "debit", label = "accounting.field.debit", format = "money" },
+  { field = "credit", label = "accounting.field.credit", format = "money" },
+  { field = "created_by", label = "accounting.field.created_by" },
+]
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/entry/lines"
+
+[[components.columns]]
+field = "account"
+label = "accounting.field.code"
+
+[[components.columns]]
+field = "accountName"
+label = "accounting.field.account"
+grow = true
+
+[[components.columns]]
+field = "partnerName"
+label = "accounting.field.partner"
+
+[[components.columns]]
+field = "debit"
+label = "accounting.field.debit"
+format = "money"
+
+[[components.columns]]
+field = "credit"
+label = "accounting.field.credit"
+format = "money"
+
+[[components]]
+id = "reverse"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "history"
+title = "accounting.action.reverse"
+submit = "accounting.reverse"
+submit_label = "accounting.action.reverse"
+unless = "/entry/reversedBy"
+after = "screen:accounting.entry"
+
+[[components]]
+id = "reverse_day"
+type = "Field"
+parent = "reverse"
+field = "day"
+label = "accounting.field.day"
+input = "date"
+example = "accounting.example.day"
+
+[[components]]
+id = "reason"
+type = "Field"
+parent = "reverse"
+field = "reason"
+label = "accounting.field.reason"
+input = "text"
+example = "accounting.example.reason"

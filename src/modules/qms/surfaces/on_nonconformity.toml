@@ -1,0 +1,51 @@
+# Offered on a nonconformity (spec 100, decision 2). The second press opens
+# the same CAPA. Absent where the workspace has no qms module.
+
+surface = "qms.on_nonconformity"
+title = "qms.title.one"
+fills = "quality.nonconformity#capa"
+order = 10
+
+[[reads]]
+action = "qms.for_source"
+key = "capa"
+about = "id"
+with = { kind = "nonconformity" }
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.one"
+
+[[components]]
+id = "absent"
+type = "Text"
+parent = "root"
+code = "qms.text.absent"
+when = "/capa/absent"
+
+[[components]]
+id = "number"
+type = "Text"
+parent = "root"
+text = "/capa/number"
+when = "/capa/present"
+
+[[components]]
+id = "open"
+type = "Button"
+parent = "root"
+label = "qms.action.open"
+variant = "primary"
+action = "qms.open_from_nonconformity"
+when = "/capa/absent"
+icon = "plus"
+
+[[components]]
+id = "see"
+type = "Button"
+parent = "root"
+label = "qms.action.see"
+action = "qms.open_from_nonconformity"
+when = "/capa/present"
+icon = "clipboard-list"

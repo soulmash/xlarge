@@ -1,0 +1,96 @@
+# One key result (spec 124): a value measured on a day, every value kept;
+# removed with its history.
+surface = "okr.key_result"
+title = "okr.title.key_result"
+profile = "full"
+about = "id"
+
+[query]
+action = "okr.key_result"
+key = "result"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "okr.title.key_result"
+heading = "/result/title"
+subtitle = "/result/objectiveTitle"
+
+[[components]]
+id = "record"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "okr.action.record_value"
+submit = "okr.record_value"
+submit_label = "okr.action.record_value"
+version = "/result/version"
+after = "screen:okr.key_result"
+
+[[components]]
+id = "record_value"
+type = "Field"
+parent = "record"
+field = "value"
+label = "okr.field.value"
+input = "decimal"
+example = "25"
+checks = ["required"]
+
+[[components]]
+id = "record_on"
+type = "Field"
+parent = "record"
+field = "on"
+label = "okr.field.measured_on"
+input = "date"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "okr.action.remove_key_result"
+action = "okr.remove_key_result"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/result"
+rows = [
+  { field = "percent", label = "okr.field.percent", format = "decimal" },
+  { field = "start", label = "okr.field.start", format = "decimal" },
+  { field = "target", label = "okr.field.target", format = "decimal" },
+  { field = "current", label = "okr.field.current", format = "decimal" },
+  { field = "unit", label = "okr.field.unit" },
+  { field = "currentOn", label = "okr.field.measured_on", format = "date" },
+]
+
+[[components]]
+id = "values_card"
+type = "Card"
+parent = "root"
+title = "okr.title.values"
+
+[[components]]
+id = "values"
+type = "Table"
+parent = "values_card"
+rows = "/result/items"
+
+[[components.columns]]
+field = "measuredOn"
+label = "okr.field.measured_on"
+format = "date"
+
+[[components.columns]]
+field = "value"
+label = "okr.field.value"
+format = "decimal"
+grow = true
+
+[[components.columns]]
+field = "writtenBy"
+label = "okr.field.written_by"

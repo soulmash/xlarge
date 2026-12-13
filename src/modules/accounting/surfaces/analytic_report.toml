@@ -1,0 +1,76 @@
+# turkish-on-purpose: the lira's minor unit is named in the source on purpose.
+# Analytic kuruş by account (spec 178). A debit portion is positive and a
+# credit portion is negative. The screen opens on every posted day.
+
+surface = "accounting.analytic_report"
+title = "accounting.title.analytic_report"
+profile = "full"
+
+[query]
+action = "accounting.analytic_report"
+key = "rows"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.analytic_report"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "accounting.action.show"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "filter"
+field = "from"
+label = "accounting.field.first_day"
+input = "date"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "filter"
+field = "to"
+label = "accounting.field.last_day"
+input = "date"
+
+# One ledger at a time, VUK unless the accountant switches (spec 204).
+[[components]]
+id = "ledger"
+type = "Field"
+parent = "filter"
+field = "ledger"
+label = "accounting.field.ledger"
+input = "choice"
+options = ["VUK", "TFRS_IFRS"]
+option_prefix = "accounting.ledger."
+default = "VUK"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rows"
+
+[[components.columns]]
+field = "account"
+label = "accounting.field.code"
+
+[[components.columns]]
+field = "name"
+label = "accounting.field.name"
+grow = true
+
+[[components.columns]]
+field = "period"
+label = "accounting.field.period"
+
+[[components.columns]]
+field = "kurus"
+label = "accounting.field.kurus"
+format = "number"

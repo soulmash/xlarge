@@ -1,0 +1,42 @@
+# The country package this workspace loads (spec 186). tr is the only id
+# this build accepts. Choosing it is what calls the chart, the rates and
+# the export position.
+
+surface = "country.package"
+title = "country.title.package"
+profile = "full"
+
+[query]
+action = "country.current"
+key = "current"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "country.title.package"
+
+[[components]]
+id = "now"
+type = "Detail"
+parent = "root"
+record = "/current"
+rows = [
+  { field = "country", label = "country.field.country", format = "text" },
+]
+
+[[components]]
+id = "choose"
+type = "Form"
+parent = "root"
+submit = "country.choose"
+submit_label = "country.action.choose"
+
+[[components]]
+id = "country"
+type = "Field"
+parent = "choose"
+field = "country"
+label = "country.field.country"
+input = "text"
+example = "country.example.country"
+checks = ["required"]

@@ -1,0 +1,624 @@
+//! Applying a module's schema, idempotently, with a version record.
+//!
+//! There are no numbered migration files. A module owns one `schema.surql`
+//! and a version in its manifest. Every definition in it is `OVERWRITE`, so the
+//! file is the truth, and a database reads it again **whenever the file
+//! changes** — or when the version rises, which still counts but is no longer
+//! the only thing that does. The one exception is a sequence, written
+//! `IF NOT EXISTS`, because redefining one starts its count again. Applying the
+//! file twice changes nothing and is not an error — measured over a workspace
+//! in use by `applying_every_schema_again_keeps_rows_extensions_and_counters`
+//! in the server — which is what lets a server bring a tenant up to date on its
+//! own instead of asking an operator to run something.
+//!
+//! **A definition is not always enough, and that is what the recompute section
+//! is for.** A `DEFINE FIELD … VALUE <expression>` is computed when a row is
+//! written and stored; redefining it changes what the *next* write computes and
+//! nothing that is already there, and redefining the unique index over it
+//! indexes what is stored. So a workspace created before `product.sku_key`
+//! moved from `string::lowercase(sku)` to `fn::fold_key(sku)` kept the old
+//! folding for ever — and then accepted the same SKU a second time, both rows
+//! live, both printing the same on every label. Measured on SurrealDB 3.2.4,
+//! against the real `product` table, by the phase 2 audit (2026-09-21).
+//!
+//! A file may therefore end with a line that reads `-- recompute`, and whatever
+//! follows it is run — as the server, on the same connection, after every
+//! definition above it — whenever the file is applied to a database that
+//! already carried this module. Not on a first apply: there is nothing to bring
+//! up to date on a workspace being born. The statement is the module's own
+//! sentence and not something the platform can write for it, because only the
+//! module knows its own guards: a bare `UPDATE product` is refused by the
+//! module's own `products.stale` event, so its recompute moves the version with
+//! the key, and it says `WHERE` the stored key differs from what the file now
+//! computes, so an edit that moves no expression writes no row and moves
+//! nobody's `updated_at`.
+//!
+//! This is not a tenth extension point (ADR 0024). It is the ninth — "tables,
+//! and a way to change them" — saying the rest of what it always meant: the
+//! file is the truth, derived columns included. The marker is a SurrealQL
+//! comment, so a file carrying one is still one valid file that a person can
+//! read top to bottom or paste into a shell.
+
+use std::time::Instant;
+
+use surrealdb::types::SurrealValue;
+
+mod defaults;
+pub use defaults::{Defaulted, FILLED_TABLE, FieldPath, defaulted};
+
+use crate::db::Handle;
+use crate::error::{AppError, Result};
+
+/// The table that records which version of which module a database carries.
+pub const VERSION_TABLE: &str = "_schema_version";
+
+/// The full-text analyzer every searched list uses (spec 165). The platform
+/// owns it, not a module (module boundary R3), and it is sent before a
+/// module's definitions so an old workspace gains it on its next apply.
+///
+/// `blank, class` keeps a code whole and also splits it at its punctuation,
+/// so `S-000` is a prefix of `S-000418` and `x12b` is a word inside
+/// `MFG-x12b`. `lowercase, ascii` folds case and the Turkish letters the way
+/// `fn::fold_key` does; `edgengram(1, 64)` keeps every prefix of a word.
+pub const SEARCH_ANALYZER: &str = "DEFINE ANALYZER OVERWRITE xlarge_search \
+    TOKENIZERS blank, class FILTERS lowercase, ascii, edgengram(1, 64);";
+
+/// The line that divides a schema file's definitions from the work that brings
+/// what is already stored up to what they now say.
+///
+/// A comment to SurrealDB and a marker to this module, which is deliberate: the
+/// file stays one file, valid on its own, and nothing downstream that reads a
+/// schema as text has to learn a second format.
+pub const RECOMPUTE_MARKER: &str = "-- recompute";
+
+/// SurrealDB 3.x carries its own value model rather than serde, so a type that
+/// crosses the driver derives `SurrealValue`. serde stays for the wire.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, SurrealValue)]
+pub struct AppliedVersion {
+    pub module: String,
+    pub version: u32,
+    pub applied_at: chrono::DateTime<chrono::Utc>,
+    /// A hash of the file this row was written from. `None` on a row written
+    /// before fingerprints were kept, which is taken as "not known to be
+    /// current" — so every workspace older than this takes its files once.
+    pub fingerprint: Option<String>,
+}
+
+/// Apply `surql` for `module` if the file has changed since it was last
+/// applied, or the database is behind `version` — and never if the database is
+/// already at a higher number than this binary knows.
+///
+/// Returns true when something was applied, false when it was already current.
+pub async fn apply(handle: &Handle, module: &str, version: u32, surql: &str) -> Result<bool> {
+    apply_leaving(handle, module, version, surql, &[]).await
+}
+
+/// [`apply`], with fields the default fill leaves alone, as `(table, field)`:
+/// the module's own code gives their old rows a value once this returns.
+///
+/// A company assigned from what a row is about (`files::assign_companies`,
+/// `approval::assign_companies`, the portal's links) is found by its
+/// `company = NONE`. Filled with the default first, every old row took
+/// `company:the` and the pass after found nothing to assign.
+pub async fn apply_leaving(
+    handle: &Handle,
+    module: &str,
+    version: u32,
+    surql: &str,
+    by_code: &[(&str, &str)],
+) -> Result<bool> {
+    // Two callers bringing one workspace forward at once — two servers
+    // starting together, or a server and the command making its workspace —
+    // take turns in this process. The first applies; the second then reads the
+    // version row and finds the work done, rather than colliding with it.
+    // Another process has no such turn, so a collision it reports is waited
+    // out below until its apply is seen or this one is allowed to finish.
+    let _turn = handle.turn().lock().await;
+    let started = Instant::now();
+    let mut attempt = 0;
+    loop {
+        match apply_once(handle, module, version, surql, by_code).await {
+            Err(err)
+                if err.code == "db.busy" && started.elapsed() < crate::db::SCHEMA_RETRY_FOR =>
+            {
+                attempt += 1;
+                tracing::debug!(
+                    module,
+                    attempt,
+                    database = handle.database(),
+                    "another process was applying this schema; waiting"
+                );
+                tokio::time::sleep(crate::db::pause_before(attempt)).await;
+            }
+            other => return other,
+        }
+    }
+}
+
+async fn apply_once(
+    handle: &Handle,
+    module: &str,
+    version: u32,
+    surql: &str,
+    by_code: &[(&str, &str)],
+) -> Result<bool> {
+    ensure_version_table(handle).await?;
+    // Before any module's indexes, so a schema that names the analyzer is
+    // applied to a database that has it. Idempotent and tiny; an old
+    // workspace gets it here even though its own platform schema predates it.
+    define(handle, SEARCH_ANALYZER).await?;
+    // Current means both: the number has been reached, and the text applied is
+    // this text. The number alone was the whole test, and it was a test of
+    // somebody remembering — `products` changed its schema three times and
+    // `stock` several at version 1, so a workspace older than each change ran
+    // the rule it replaced, silently. The file decides now; the number, when
+    // somebody does raise it, still forces a run.
+    let fingerprint = fingerprint(surql);
+    let found: Option<AppliedVersion> = handle
+        .conn()
+        .select((VERSION_TABLE, module))
+        .await
+        .map_err(AppError::from)?;
+    //
+    // A database at a **higher** number than this binary knows is left alone
+    // whatever the text says: an older binary started by accident must not
+    // undo a newer schema. At the **same** number the file decides, and that
+    // has a cost worth saying — a binary rolled back without its number moving
+    // applies its own, older text. That is the older code getting the rules it
+    // was written for, and newer fields stay, because `OVERWRITE` removes
+    // nothing it does not mention; raising the number is still how a change
+    // says "never go back past this".
+    let current = found.as_ref().is_some_and(|row| {
+        row.version > version
+            || (row.version == version && row.fingerprint.as_deref() == Some(fingerprint.as_str()))
+    });
+    if current {
+        return Ok(false);
+    }
+    // Whether this database carried the module before. A row here is the only
+    // thing that tells a workspace being born from one being brought forward,
+    // and the recompute below is only ever the second of those.
+    let upgrading = found.is_some();
+    let version = found.map_or(version, |row| row.version.max(version));
+    // Both halves are this same file — part of the program, read by
+    // `include_str!`, never a request — and both are named in the list a query
+    // body's contents have to be justified on
+    // (`tenant_boundary::no_text_from_outside_reaches_a_query_body`).
+    let (definitions, row_statements) = split_recompute(surql);
+    // Bounded once, here, so every statement sent from now on carries the
+    // bound: the fill sends a field again from the plan, as `before` read it
+    // (`tighten`, a READONLY field put back), and an unbounded one would be
+    // the field's last word in this workspace once the file is recorded.
+    let definitions = &crate::surql::decimals_bounded(definitions);
+    // Before the definitions: which new fields with a default old rows lack,
+    // written down so a fill stopped half way is picked up (`defaults`).
+    let plan = defaults::before(handle, definitions, surql, by_code).await?;
+    // Filled once the definitions are in, before the file's own statements on
+    // rows and the recompute, whose `UPDATE` an old row lacking a typed field
+    // would refuse.
+    let defaults::Plan { pending, loose } = plan;
+    let built =
+        define_with_indexes(handle, module, definitions, pending, &loose, upgrading).await?;
+    audit_stored_decimals(handle, module, definitions, upgrading).await?;
+    recompute(handle, module, row_statements, upgrading).await?;
+    // Tight again only now: a field the file backfills below its marker is
+    // still `NONE` on old rows until the recompute writes it, and the
+    // recompute's first `UPDATE` was refused for the next one it does not name
+    // (`mail_group`'s two backfills, schema 84).
+    defaults::tighten(handle, &loose).await?;
+    if !built {
+        return Ok(true);
+    }
+    let record = AppliedVersion {
+        module: module.to_string(),
+        version,
+        applied_at: chrono::Utc::now(),
+        fingerprint: Some(fingerprint),
+    };
+    record_applied(handle, module, record).await?;
+    tracing::info!(
+        module,
+        version,
+        database = handle.database(),
+        "schema applied"
+    );
+    Ok(true)
+}
+
+/// Say which modules a workspace carried, after a restore took its version
+/// table away.
+///
+/// A restore removes the table a takeout brought: its numbers and fingerprints
+/// are the takeout's word, and one that claimed to be current would skip this
+/// build's definitions. But with no row a module is taken for newborn, and a
+/// newborn workspace is never recomputed — so rows an older build wrote kept
+/// what that build derived. A restored phase-2 workspace had its stock lines
+/// without the key its list pages by, and the list refused every page. Each
+/// module the takeout carried is written down again at version 0 with no
+/// fingerprint, which says "carried, and not known to be current": its file is
+/// applied and its recompute runs, exactly as for a server upgrading in place.
+/// The record of which old rows were given a new field's default goes too.
+pub async fn carried_before(handle: &Handle, modules: &[String]) -> Result<()> {
+    ensure_version_table(handle).await?;
+    // What the takeout says it filled is its word too: every field is looked
+    // at again over the rows it brought.
+    defaults::forget(handle).await?;
+    for module in modules {
+        let record = AppliedVersion {
+            module: module.clone(),
+            version: 0,
+            applied_at: chrono::Utc::now(),
+            fingerprint: None,
+        };
+        let _: Option<AppliedVersion> = handle
+            .conn()
+            .upsert((VERSION_TABLE, module.as_str()))
+            .content(record)
+            .await
+            .map_err(AppError::from)?;
+    }
+    Ok(())
+}
+
+/// Find values written before every decimal got its bound. Redefining a field
+/// on SurrealDB 3.3.5 changes later writes, not what an old row holds. Only the
+/// stored columns are selected: a computed total could overflow while looking
+/// for the value that would overflow it.
+async fn audit_stored_decimals(
+    handle: &Handle,
+    module: &str,
+    definitions: &str,
+    upgrading: bool,
+) -> Result<()> {
+    if !upgrading {
+        return Ok(());
+    }
+    let mut tables = std::collections::BTreeMap::<String, Vec<String>>::new();
+    for (table, field) in crate::surql::stored_decimals(definitions) {
+        tables.entry(table).or_default().push(field);
+    }
+    for (table, fields) in tables {
+        let roots = fields
+            .iter()
+            .map(|field| field.split('.').next().expect("a field path"))
+            .collect::<std::collections::BTreeSet<_>>();
+        let selected = roots
+            .into_iter()
+            .map(|root| format!("`{root}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let rows: Vec<serde_json::Value> = handle
+            .conn()
+            .query(format!("SELECT id, {selected} FROM `{table}`"))
+            .await
+            .map_err(AppError::from)?
+            .take(0)
+            .map_err(AppError::from)?;
+        for row in rows {
+            let record = row
+                .get("id")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("unknown");
+            for path in &fields {
+                let path = path.split('.').collect::<Vec<_>>();
+                let mut found = Vec::new();
+                decimals_at(&row, &path, &mut found);
+                for _ in found {
+                    tracing::warn!(
+                        module,
+                        database = handle.database(),
+                        table,
+                        record,
+                        field = path.join("."),
+                        "a stored decimal is outside the sum-safe bound"
+                    );
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn decimals_at(value: &serde_json::Value, path: &[&str], found: &mut Vec<rust_decimal::Decimal>) {
+    let Some((part, rest)) = path.split_first() else {
+        let text = match value {
+            serde_json::Value::Number(number) => number.to_string(),
+            serde_json::Value::String(text) => text.strip_suffix("dec").unwrap_or(text).to_string(),
+            _ => return,
+        };
+        if let Ok(number) = text.parse::<rust_decimal::Decimal>()
+            && (number >= rust_decimal::Decimal::from(1_000_000_000_000_000_i64)
+                || number <= rust_decimal::Decimal::from(-1_000_000_000_000_000_i64))
+        {
+            found.push(number);
+        }
+        return;
+    };
+    if *part == "*" {
+        if let serde_json::Value::Array(values) = value {
+            for value in values {
+                decimals_at(value, rest, found);
+            }
+        }
+    } else if let Some(value) = value.get(*part) {
+        decimals_at(value, rest, found);
+    }
+}
+
+/// Which version of `module` this database carries, if any. A database no
+/// schema has been applied to yet carries none, rather than refusing to be
+/// asked (spec 010: a module asks before it applies its own).
+pub async fn current_version(handle: &Handle, module: &str) -> Result<Option<u32>> {
+    ensure_version_table(handle).await?;
+    let found: Option<AppliedVersion> = handle
+        .conn()
+        .select((VERSION_TABLE, module))
+        .await
+        .map_err(AppError::from)?;
+    Ok(found.map(|row| row.version))
+}
+
+async fn ensure_version_table(handle: &Handle) -> Result<()> {
+    define(
+        handle,
+        &format!(
+            "DEFINE TABLE IF NOT EXISTS {VERSION_TABLE} SCHEMAFULL PERMISSIONS FOR select FULL;
+             DEFINE FIELD IF NOT EXISTS module ON {VERSION_TABLE} TYPE string;
+             DEFINE FIELD IF NOT EXISTS version ON {VERSION_TABLE} TYPE int;
+             DEFINE FIELD IF NOT EXISTS applied_at ON {VERSION_TABLE} TYPE datetime;
+             DEFINE FIELD IF NOT EXISTS fingerprint ON {VERSION_TABLE} TYPE option<string>;"
+        ),
+    )
+    .await
+}
+
+/// Send definitions, and send them again when another process was defining at
+/// the same moment.
+///
+/// Two processes bring one workspace forward together more often than it
+/// sounds: a server for one workspace waits for it and applies its schema the
+/// moment it appears, while the command that made it is applying the same
+/// one; two servers start at once. SurrealDB 3.3.0 answers the second writer
+/// on its catalogue with a conflict that 3.2 let pass, and the first deploy to
+/// the hosted server was refused on it (spec 006). Every definition here is
+/// `OVERWRITE` or `IF NOT EXISTS`, so sending it again is the same as sending
+/// it once.
+async fn define(handle: &Handle, text: &str) -> Result<()> {
+    crate::db::define_again_on_conflict_for(handle.conn(), text, crate::db::SCHEMA_RETRY_FOR).await
+}
+
+/// A file's definitions, already bounded (`surql::decimals_bounded`), its
+/// `DEFINE INDEX OVERWRITE` statements last and
+/// each only if it needs it (spec 139, `index_build`): on SurrealDB 3.3.4 an
+/// `OVERWRITE` rebuilds an index from every row even when nothing about it
+/// changed. Sent after the rest, as a takeout's are (`surql::indexes_last`),
+/// and before the recompute, which a UNIQUE index must already guard.
+///
+/// The fields `loose` names are let go here and stay so: the caller tightens
+/// them once the recompute has run (`defaults::tighten`).
+///
+/// Answers whether every index is built. While one builds in the background
+/// the file is applied and not recorded, so the next boot offers it again and
+/// finds the build `ready`, or not, and starts it over (`index_build::send`).
+async fn define_with_indexes(
+    handle: &Handle,
+    module: &str,
+    definitions: &str,
+    pending: Vec<defaults::Defaulted>,
+    loose: &[defaults::Defaulted],
+    upgrading: bool,
+) -> Result<bool> {
+    let (rest, indexes) = crate::surql::overwritten_indexes(definitions);
+    // The file's own statements on rows (an `UPDATE` that backfills one field)
+    // wait until old rows have every new field's default: before, such a
+    // statement was refused on an old row for the next new field it did not
+    // write. Their order among themselves, and before the indexes, is kept.
+    let (defines, rows) = defaults::rows_apart(&rest);
+    define_unless_empty(handle, &defines).await?;
+    defaults::loosen(handle, loose).await?;
+    defaults::fill(handle, module, pending).await?;
+    define_unless_empty(handle, &rows).await?;
+    crate::index_build::send(handle, &indexes, upgrading).await
+}
+
+async fn define_unless_empty(handle: &Handle, text: &str) -> Result<()> {
+    if text.trim().is_empty() || crate::surql::code_only(text).trim().is_empty() {
+        return Ok(());
+    }
+    define(handle, text).await
+}
+
+/// Write the version row, again if another process was writing it too: the
+/// last one written says the same thing.
+async fn record_applied(handle: &Handle, module: &str, record: AppliedVersion) -> Result<()> {
+    crate::db::again_on_conflict_for(crate::db::SCHEMA_RETRY_FOR, || async {
+        let written: std::result::Result<Option<AppliedVersion>, AppError> = handle
+            .conn()
+            .upsert((VERSION_TABLE, module))
+            .content(record.clone())
+            .await
+            .map_err(AppError::from);
+        written.map(|_| ())
+    })
+    .await
+}
+
+/// Apply `surql` for `module` whenever the file itself has changed.
+///
+/// `apply` now goes by the file as well as the number, for the reason below
+/// arriving a second time: `schema.surql` edits reached no existing workspace
+/// either, because the number that was meant to carry them was never raised.
+///
+/// The version-number gate was wrong for `extends.surql`, and quietly so. That file had a key of its
+/// own — `<module>__extends` — but not a number of its own: it was applied at
+/// `manifest.schema_version`, the same number as the module's own schema. So a
+/// module that added a field to somebody else's table and left its
+/// `schema_version` alone, which three comments and the contract said it could
+/// do, applied nothing at all on every workspace that already existed. New
+/// workspaces got the field and old ones did not, both reading version 1, with
+/// no error and no log line. The first write that used the field succeeded on
+/// one and stored nothing on the other.
+///
+/// So there is no number here. What decides is the file: a hash of the text
+/// that was applied is kept beside the version, and a file whose hash differs
+/// is applied again. Nobody has to remember to raise anything, which is the
+/// point — the failure above was somebody not remembering, and being told by
+/// the documentation that they did not have to.
+pub async fn apply_when_changed(handle: &Handle, module: &str, surql: &str) -> Result<bool> {
+    // The same turn as `apply`: an addition to somebody else's table is part of
+    // the schema being brought forward, and the second caller sees the first's
+    // fingerprint rather than colliding with it.
+    let _turn = handle.turn().lock().await;
+    let started = Instant::now();
+    let mut attempt = 0;
+    loop {
+        match apply_when_changed_once(handle, module, surql).await {
+            Err(err)
+                if err.code == "db.busy" && started.elapsed() < crate::db::SCHEMA_RETRY_FOR =>
+            {
+                attempt += 1;
+                tracing::debug!(
+                    module,
+                    attempt,
+                    database = handle.database(),
+                    "another process was applying this schema; waiting"
+                );
+                tokio::time::sleep(crate::db::pause_before(attempt)).await;
+            }
+            other => return other,
+        }
+    }
+}
+
+async fn apply_when_changed_once(handle: &Handle, module: &str, surql: &str) -> Result<bool> {
+    ensure_version_table(handle).await?;
+    let fingerprint = fingerprint(surql);
+    let found: Option<AppliedVersion> = handle
+        .conn()
+        .select((VERSION_TABLE, module))
+        .await
+        .map_err(AppError::from)?;
+    if found
+        .as_ref()
+        .and_then(|row| row.fingerprint.as_deref())
+        .is_some_and(|already| already == fingerprint)
+    {
+        return Ok(false);
+    }
+    let upgrading = found.is_some();
+    // The same two halves as `apply`, named the same way.
+    let (definitions, row_statements) = split_recompute(surql);
+    let definitions = &crate::surql::decimals_bounded(definitions);
+    // An empty file is not a reason to send an empty query, which the driver
+    // refuses. Recording the fingerprint is still right: it is how the next
+    // boot knows that nothing has changed.
+    // A field added to somebody else's table is the case `defaults` was
+    // written for as much as a module's own: the owner's rows are already there.
+    let defaults::Plan { pending, loose } =
+        defaults::before(handle, definitions, surql, &[]).await?;
+    let built =
+        define_with_indexes(handle, module, definitions, pending, &loose, upgrading).await?;
+    audit_stored_decimals(handle, module, definitions, upgrading).await?;
+    // An addition to somebody else's table can be a computed column too, so it
+    // gets the same half a file that a module's own schema does.
+    recompute(handle, module, row_statements, upgrading).await?;
+    defaults::tighten(handle, &loose).await?;
+    if !built {
+        return Ok(true);
+    }
+    let record = AppliedVersion {
+        module: module.to_string(),
+        // Kept so that a person reading the row can see how many times this
+        // file has moved. Nothing compares it.
+        version: found.map(|row| row.version).unwrap_or(0) + 1,
+        applied_at: chrono::Utc::now(),
+        fingerprint: Some(fingerprint.clone()),
+    };
+    record_applied(handle, module, record).await?;
+    tracing::info!(
+        module,
+        fingerprint = &fingerprint[..12],
+        database = handle.database(),
+        "schema applied because the file changed"
+    );
+    Ok(true)
+}
+
+/// A file in two halves: the definitions, and the recompute that follows the
+/// marker line. A file with no marker is all definitions and no recompute.
+///
+/// The whole file is what the fingerprint is taken over, so editing either half
+/// offers the file again.
+///
+/// The marker is a SurrealQL comment, so a file sent whole would run its
+/// recompute anyway, in file order — which is worth knowing, because it means
+/// this split is not what makes a key move. What the split buys is the three
+/// things a convention alone does not: the recompute is a step with a name, so
+/// it can be logged and pointed at; it is skipped on a workspace being created,
+/// where there is nothing to bring up to date; and what is a definition and
+/// what is a data statement stops being something every reader of these files
+/// has to work out for itself.
+fn split_recompute(surql: &str) -> (&str, &str) {
+    let mut at = 0usize;
+    for line in surql.split_inclusive('\n') {
+        if line.trim() == RECOMPUTE_MARKER {
+            return (&surql[..at], &surql[at + line.len()..]);
+        }
+        at += line.len();
+    }
+    (surql, "")
+}
+
+/// Run what the file asks for after its definitions, if it asks for anything.
+///
+/// `upgrading` is false for a database that did not carry this module before.
+/// A recompute exists to move rows written under an older rule, and a workspace
+/// being born has none: running it there would be a full table scan per module
+/// on every provisioning, for nothing.
+async fn recompute(
+    handle: &Handle,
+    module: &str,
+    row_statements: &str,
+    upgrading: bool,
+) -> Result<()> {
+    if !upgrading || row_statements.trim().is_empty() {
+        return Ok(());
+    }
+    // A refusal here stops the apply, and the fingerprint is not written, so the
+    // file is offered again on the next boot. That is the intended end of the
+    // worst case: if the new fold makes two rows collide on a unique index,
+    // the workspace refuses to come up to date and says which two rows, rather
+    // than carrying a duplicate nobody can see.
+    handle
+        .conn()
+        .query(row_statements.to_string())
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    tracing::info!(
+        module,
+        database = handle.database(),
+        "stored values brought up to the schema"
+    );
+    Ok(())
+}
+
+/// The file, as a name that changes when it does, or when what is added to it
+/// does: a file with a decimal was applied without its bound before
+/// `surql::decimals_bounded`, and is applied once more. The audit of values
+/// already stored changes that name too for the same reason.
+fn fingerprint(surql: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(surql.as_bytes());
+    if surql.contains("decimal") {
+        hasher.update(b"decimals bounded");
+        hasher.update(b"stored decimals audited");
+    }
+    // Every file once more, for the step that gives old rows a new field's
+    // default (`defaults`): a workspace already past a file's last change has
+    // rows written before its fields, and only an apply looks at them.
+    hasher.update(b"defaults filled");
+    hex::encode(hasher.finalize())
+}

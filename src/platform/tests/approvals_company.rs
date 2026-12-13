@@ -1,0 +1,510 @@
+//! An approval stays inside its company (specs 189 and 199).
+//!
+//! A request belongs to the company of the record it is about, or else to the
+//! one it was asked in. Somebody who is not in that company neither sees it
+//! nor decides it, on their own authority or on authority lent to them, and
+//! authority lent by somebody outside the company decides nothing in it.
+
+use xlarge_platform::approval;
+use xlarge_platform::company;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::delegation::{self, Lending};
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::page::Page;
+use xlarge_platform::tenant;
+
+const PASSWORD: &str = "a long enough password";
+
+static EFFECTS: [approval::EffectDef; 1] = [approval::EffectDef {
+    action: "purchase.approve",
+    subject: "purchase.order",
+    summary: "Approve the order",
+    body: "CREATE posted SET what = $about, by = $decider;",
+}];
+
+/// Two companies, the workspace's first and `south`; an owner and a manager in
+/// each, and an asker and a manager in both, who work in the first. The order is
+/// a stand-in for purchase's: a table behind the company wall, with one row in
+/// `south`.
+async fn ready(steps: &str) -> Result<(Db, Handle)> {
+    let db = Db::in_memory().await?;
+    tenant::create(
+        &db,
+        tenant::NewTenant {
+            key: "acme".into(),
+            name: "Acme".into(),
+            timezone: None,
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await?;
+    xlarge_platform::entitlement::grant(&db, "acme", "purchase", None, None).await?;
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    identity::migrate(&handle).await?;
+    handle
+        .conn()
+        .query(
+            "CREATE company:south SET name = 'South';
+             DEFINE TABLE posted SCHEMALESS;
+             DEFINE TABLE purchase_order SCHEMALESS;
+             CREATE purchase_order:southern SET company = company:south;
+             CREATE approval_policy SET subject = 'purchase.order', steps = [$step];",
+        )
+        .bind(("step", steps.to_string()))
+        .await?
+        .check()?;
+    for (email, role, companies) in [
+        ("asker@example.com", Role::Operator, &["the", "south"][..]),
+        ("both@example.com", Role::Manager, &["the", "south"][..]),
+        ("first.manager@example.com", Role::Manager, &["the"][..]),
+        ("first.owner@example.com", Role::Owner, &["the"][..]),
+        ("south.manager@example.com", Role::Manager, &["south"][..]),
+        ("south.owner@example.com", Role::Owner, &["south"][..]),
+    ] {
+        let user = identity::create_user(
+            &handle,
+            NewUser {
+                email: email.into(),
+                name: email.into(),
+                role,
+                password: Some(PASSWORD.into()),
+            },
+        )
+        .await?;
+        for company in companies {
+            identity::add_company_member(&handle, company, &user.id).await?;
+        }
+    }
+    Ok((db, handle))
+}
+
+/// Signed in, a person of both companies working in the first.
+async fn signed_in(db: &Db, handle: &Handle, email: &str) -> Result<Ctx> {
+    let grant = identity::sign_in(handle, email, PASSWORD).await?;
+    let opened = Ctx::open(db, &Store::in_memory(), "acme", &grant.token).await?;
+    if opened.companies().len() < 2 {
+        return Ok(opened);
+    }
+    let session = opened.principal().session.clone().unwrap_or_default();
+    identity::set_current_company(handle, &session, &opened.principal().user, "the").await?;
+    Ctx::open(db, &Store::in_memory(), "acme", &grant.token).await
+}
+
+/// Ask for an order's approval, and answer the request's first step.
+async fn asked(ctx: &Ctx, handle: &Handle, about: Option<&str>) -> Result<String> {
+    let request = approval::ask(
+        ctx,
+        approval::Asking {
+            subject: "purchase.order",
+            transition: None,
+            about,
+            amount: None,
+            action: "purchase.approve",
+            input: serde_json::json!({}),
+        },
+    )
+    .await?;
+    let steps: Vec<String> = handle
+        .conn()
+        .query(
+            "SELECT VALUE record::id(id) FROM approval_step
+             WHERE request = type::record('approval_request', $request)",
+        )
+        .bind(("request", request))
+        .await?
+        .take(0)?;
+    Ok(steps[0].clone())
+}
+
+/// What waits for this person, by each of the three readers of one question.
+async fn waits(ctx: &Ctx) -> Result<usize> {
+    let person = &ctx.principal().user;
+    let page = approval::inbox_page(ctx.handle(), person, &Page::default()).await?;
+    let whole = approval::inbox(ctx.handle(), person).await?;
+    let counted = approval::waiting_for(ctx.handle(), person).await?;
+    assert_eq!(page.rows.len(), whole.len());
+    assert_eq!(page.rows.len(), counted);
+    Ok(counted)
+}
+
+fn lending(to: &str, from: &Ctx) -> Lending {
+    Lending {
+        delegate: to.into(),
+        starts_on: from.today().to_string(),
+        ends_on: from.today().to_string(),
+        reason: "On leave".into(),
+    }
+}
+
+#[tokio::test]
+async fn a_manager_of_another_company_neither_sees_nor_decides_a_request() -> Result<()> {
+    let (db, handle) = ready("manager").await?;
+    let asker = signed_in(&db, &handle, "asker@example.com").await?;
+    let first = signed_in(&db, &handle, "first.manager@example.com").await?;
+    let south = signed_in(&db, &handle, "south.manager@example.com").await?;
+
+    // Asked in the first company, about no record of a company's.
+    let step = asked(&asker, &handle, None).await?;
+    assert_eq!(waits(&south).await?, 0);
+    for decision in ["approved", "rejected"] {
+        let refused = approval::decide(&south, &EFFECTS, &step, decision)
+            .await
+            .expect_err("another company's request");
+        assert_eq!(refused.code, "approvals.of_another_company");
+    }
+    assert_eq!(waits(&first).await?, 1);
+    approval::decide(&first, &EFFECTS, &step, "approved").await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_request_belongs_to_the_company_of_the_record_it_is_about() -> Result<()> {
+    let (db, handle) = ready("manager").await?;
+    let asker = signed_in(&db, &handle, "asker@example.com").await?;
+    let first = signed_in(&db, &handle, "first.manager@example.com").await?;
+    let south = signed_in(&db, &handle, "south.manager@example.com").await?;
+    assert_eq!(asker.current_company().as_deref(), Some("the"));
+
+    // Named as the modules name it, by its bare id, and as an erasure does.
+    for about in ["southern", "purchase_order:southern"] {
+        let step = asked(&asker, &handle, Some(about)).await?;
+        assert_eq!(waits(&first).await?, 0, "{about}");
+        let refused = approval::decide(&first, &EFFECTS, &step, "approved")
+            .await
+            .expect_err("south's order");
+        assert_eq!(refused.code, "approvals.of_another_company");
+        assert_eq!(waits(&south).await?, 1, "{about}");
+        approval::decide(&south, &EFFECTS, &step, "approved").await?;
+    }
+
+    // And nobody asks about a record of a company they are not in.
+    let refused = asked(&first, &handle, Some("southern"))
+        .await
+        .expect_err("south's order");
+    assert_eq!(refused.code, "identity.not_in_company");
+    Ok(())
+}
+
+/// Somebody of both companies decides either's requests from either. A write
+/// gated as itself runs as whoever approves it, where they are working, so it
+/// is seen and decided in its own company alone.
+#[tokio::test]
+async fn somebody_of_both_companies_decides_both_and_a_gated_write_in_its_own() -> Result<()> {
+    let (db, handle) = ready("manager").await?;
+    let asker = signed_in(&db, &handle, "asker@example.com").await?;
+    let both = signed_in(&db, &handle, "both@example.com").await?;
+    assert_eq!(both.current_company().as_deref(), Some("the"));
+    let step = asked(&asker, &handle, Some("southern")).await?;
+    assert_eq!(waits(&both).await?, 1);
+    approval::decide(&both, &EFFECTS, &step, "approved").await?;
+
+    handle
+        .conn()
+        .query("CREATE approval_policy SET subject = 'action:purchase.save', steps = ['manager']")
+        .await?
+        .check()?;
+    let waiting = approval::asked_for_any(
+        &asker,
+        "purchase.save",
+        &serde_json::json!({ "id": "southern" }),
+    )
+    .await?
+    .expect("asked");
+    let steps: Vec<String> = handle
+        .conn()
+        .query(
+            "SELECT VALUE record::id(id) FROM approval_step
+             WHERE request = type::record('approval_request', $request)",
+        )
+        .bind(("request", waiting["request"].as_str().map(str::to_string)))
+        .await?
+        .take(0)?;
+    assert_eq!(waits(&both).await?, 0);
+    let refused = approval::decide(&both, &EFFECTS, &steps[0], "approved")
+        .await
+        .expect_err("working in the other company");
+    assert_eq!(refused.code, "approvals.of_another_company");
+    let south = signed_in(&db, &handle, "south.manager@example.com").await?;
+    assert_eq!(waits(&south).await?, 1);
+    approval::decide(&south, &EFFECTS, &steps[0], "approved").await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn lent_authority_decides_nothing_outside_the_lenders_or_the_delegates_company() -> Result<()>
+{
+    let (db, handle) = ready("owner").await?;
+    let asker = signed_in(&db, &handle, "asker@example.com").await?;
+    let first_owner = signed_in(&db, &handle, "first.owner@example.com").await?;
+    let south_owner = signed_in(&db, &handle, "south.owner@example.com").await?;
+    let first = signed_in(&db, &handle, "first.manager@example.com").await?;
+    let south = signed_in(&db, &handle, "south.manager@example.com").await?;
+    let step = asked(&asker, &handle, Some("southern")).await?;
+
+    // The first company's owner lends to south's manager: no authority in south.
+    delegation::lend(
+        &first_owner,
+        lending("south.manager@example.com", &first_owner),
+    )
+    .await?;
+    assert_eq!(waits(&south).await?, 0);
+    let refused = approval::decide(&south, &EFFECTS, &step, "approved")
+        .await
+        .expect_err("authority from outside the company");
+    assert_eq!(refused.code, "approvals.not_senior_enough");
+
+    // South's owner lends to the first company's manager: still not in south.
+    delegation::lend(
+        &south_owner,
+        lending("first.manager@example.com", &south_owner),
+    )
+    .await?;
+    assert_eq!(waits(&first).await?, 0);
+    let refused = approval::decide(&first, &EFFECTS, &step, "approved")
+        .await
+        .expect_err("a delegate outside the company");
+    assert_eq!(refused.code, "approvals.of_another_company");
+
+    // Inside the company it decides.
+    delegation::lend(
+        &south_owner,
+        lending("south.manager@example.com", &south_owner),
+    )
+    .await?;
+    assert_eq!(waits(&south).await?, 1);
+    approval::decide(&south, &EFFECTS, &step, "approved").await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_table_refuses_a_decider_and_a_lender_outside_the_company() -> Result<()> {
+    let (db, handle) = ready("owner").await?;
+    let asker = signed_in(&db, &handle, "asker@example.com").await?;
+    let first_owner = signed_in(&db, &handle, "first.owner@example.com").await?;
+    let step = asked(&asker, &handle, Some("southern")).await?;
+    delegation::lend(
+        &first_owner,
+        lending("south.manager@example.com", &first_owner),
+    )
+    .await?;
+    for (who, lender) in [
+        ("first.owner@example.com", None),
+        ("south.manager@example.com", Some("first.owner@example.com")),
+    ] {
+        let refused = handle
+            .conn()
+            .query(
+                "LET $who = (SELECT VALUE id FROM app_user WHERE email = $decider)[0];
+                 LET $lent = (SELECT VALUE id FROM app_user WHERE email = $lender)[0];
+                 UPDATE type::record('approval_step', $step) SET
+                     decided_by = $who, on_behalf_of = $lent,
+                     decision = 'approved', decided_at = time::now()",
+            )
+            .bind(("step", step.clone()))
+            .bind(("decider", who))
+            .bind(("lender", lender.unwrap_or_default()))
+            .await?
+            .check()
+            .map_err(AppError::from)
+            .expect_err("outside the company");
+        assert_eq!(refused.code, "approvals.of_another_company", "{who}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_request_nobody_in_its_company_could_decide_is_refused() -> Result<()> {
+    let (db, handle) = ready("owner").await?;
+    let asker = signed_in(&db, &handle, "asker@example.com").await?;
+    handle
+        .conn()
+        .query("DELETE company_member WHERE user.email = 'south.owner@example.com'")
+        .await?
+        .check()?;
+    let refused = asked(&asker, &handle, Some("southern"))
+        .await
+        .expect_err("the only owners are elsewhere");
+    assert_eq!(refused.code, "approvals.nobody_could_decide_this");
+    Ok(())
+}
+
+/// A request from before requests had a company takes its record's on the
+/// upgrade, and one about no company's record its asker's only company.
+#[tokio::test]
+async fn an_old_request_gets_its_company_from_the_record_it_is_about() -> Result<()> {
+    let (db, handle) = ready("manager").await?;
+    let asker = signed_in(&db, &handle, "asker@example.com").await?;
+    let south = signed_in(&db, &handle, "south.manager@example.com").await?;
+    let first = signed_in(&db, &handle, "first.manager@example.com").await?;
+    let owner = signed_in(&db, &handle, "south.owner@example.com").await?;
+    asked(&asker, &handle, Some("southern")).await?;
+    asked(&owner, &handle, None).await?;
+    handle
+        .conn()
+        .query(
+            "UPDATE approval_request SET company = NONE;
+             UPDATE _schema_version SET version = 101 WHERE module = 'identity';",
+        )
+        .await?
+        .check()?;
+
+    identity::migrate(&handle).await?;
+    assert_eq!(waits(&south).await?, 2);
+    assert_eq!(waits(&first).await?, 0);
+    Ok(())
+}
+
+/// How a workspace from before requests had a company reaches this build.
+#[derive(Clone, Copy, Debug)]
+enum Arrives {
+    /// Upgraded in place: the identity schema one version back.
+    Upgraded,
+    /// Restored from a takeout, which says nothing about what was applied.
+    Restored,
+}
+
+/// A workspace that never had `company` on a request: the field is not
+/// defined, the rows lack it, and nothing records that the field was looked
+/// at. Each pending request keeps its own company through the upgrade and
+/// through a restore, rather than taking the workspace's first.
+#[tokio::test]
+async fn requests_from_before_the_field_keep_their_own_company() -> Result<()> {
+    for arrives in [Arrives::Upgraded, Arrives::Restored] {
+        let (db, handle) = ready("manager").await?;
+        let asker = signed_in(&db, &handle, "asker@example.com").await?;
+        let owner = signed_in(&db, &handle, "south.owner@example.com").await?;
+        asked(&asker, &handle, Some("southern")).await?;
+        asked(&owner, &handle, None).await?;
+        asked(&asker, &handle, None).await?;
+        handle
+            .conn()
+            .query(
+                "UPDATE approval_request SET company = NONE;
+                 REMOVE FIELD company ON approval_request;
+                 DELETE type::record('_default_filled', ['approval_request', 'company']);",
+            )
+            .await?
+            .check()?;
+        match arrives {
+            Arrives::Upgraded => {
+                handle
+                    .conn()
+                    .query("UPDATE _schema_version SET version = 101 WHERE module = 'identity'")
+                    .await?
+                    .check()?;
+            }
+            Arrives::Restored => {
+                xlarge_platform::schema::carried_before(&handle, &["identity".into()]).await?;
+            }
+        }
+
+        identity::migrate(&handle).await?;
+        let mut companies: Vec<String> = handle
+            .conn()
+            .query("SELECT VALUE record::id(company) FROM approval_request WHERE company != NONE")
+            .await?
+            .take(0)?;
+        companies.sort();
+        assert_eq!(companies, vec!["south", "south", "the"], "{arrives:?}");
+        let south = signed_in(&db, &handle, "south.manager@example.com").await?;
+        let first = signed_in(&db, &handle, "first.manager@example.com").await?;
+        assert_eq!(waits(&south).await?, 2, "{arrives:?}");
+        assert_eq!(waits(&first).await?, 1, "{arrives:?}");
+    }
+    Ok(())
+}
+
+/// A till's table has no company of its own: it is read by the till's company.
+#[tokio::test]
+async fn a_line_is_read_by_the_company_of_the_record_it_hangs_on() -> Result<()> {
+    let (db, handle) = ready("manager").await?;
+    handle
+        .conn()
+        .query(
+            "DEFINE TABLE pos_till SCHEMALESS;
+             DEFINE TABLE pos_table SCHEMALESS;
+             CREATE pos_till:southern SET company = company:south;
+             CREATE pos_table:one SET till = pos_till:southern;",
+        )
+        .await?
+        .check()?;
+    assert_eq!(
+        company::reads_record(&handle, "pos_table", "one").await?,
+        Some(Some("south".to_string()))
+    );
+    assert_eq!(
+        company::reads_record(&handle, "pos_table", "gone").await?,
+        Some(None)
+    );
+    let first = signed_in(&db, &handle, "first.manager@example.com").await?;
+    let south = signed_in(&db, &handle, "south.manager@example.com").await?;
+    assert!(!company::may_read_record(first.handle(), "pos_table", "one").await?);
+    assert!(company::may_read_record(south.handle(), "pos_table", "one").await?);
+    Ok(())
+}
+
+/// A stock place hangs on its warehouse: it is read by the warehouse's
+/// company. A shelf with no warehouse is `company:the`, as stock reads it. A
+/// stocktake keeps the company of its shelf itself. A live
+/// chat is a kind named apart from its table.
+#[tokio::test]
+async fn a_record_reached_through_its_warehouse_is_read_by_that_company() -> Result<()> {
+    let (db, handle) = ready("manager").await?;
+    handle
+        .conn()
+        .query(
+            "DEFINE TABLE stock_warehouse SCHEMALESS;
+             DEFINE TABLE stock_location SCHEMALESS;
+             DEFINE TABLE stock_count SCHEMALESS;
+             DEFINE TABLE livechat_conversation SCHEMALESS;
+             CREATE stock_warehouse:southern SET company = company:south;
+             CREATE stock_location:shelf SET warehouse = stock_warehouse:southern;
+             CREATE stock_location:loose;
+             CREATE stock_count:one SET location = stock_location:shelf, company = company:south;
+             CREATE livechat_conversation:chat SET company = company:south;",
+        )
+        .await?
+        .check()?;
+    let south = Some(Some("south".to_string()));
+    assert_eq!(
+        company::reads_record(&handle, "stock_location", "shelf").await?,
+        south
+    );
+    assert_eq!(
+        company::reads_record(&handle, "stock_count", "one").await?,
+        south
+    );
+    assert_eq!(
+        company::reads_record(&handle, "livechat", "chat").await?,
+        south
+    );
+    assert_eq!(
+        company::reads_record(&handle, "stock_location", "loose").await?,
+        Some(Some("the".to_string()))
+    );
+    assert_eq!(
+        company::reads_record(&handle, "stock_location", "gone").await?,
+        Some(None)
+    );
+    let first = signed_in(&db, &handle, "first.manager@example.com").await?;
+    let south = signed_in(&db, &handle, "south.manager@example.com").await?;
+    for (kind, id) in [
+        ("stock_location", "shelf"),
+        ("stock_count", "one"),
+        ("livechat", "chat"),
+    ] {
+        assert!(
+            !company::may_read_record(first.handle(), kind, id).await?,
+            "{kind}"
+        );
+        assert!(
+            company::may_read_record(south.handle(), kind, id).await?,
+            "{kind}"
+        );
+    }
+    Ok(())
+}

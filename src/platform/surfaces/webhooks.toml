@@ -1,0 +1,69 @@
+# Webhooks (spec 023): the addresses this workspace tells what happens, the
+# owner's. A new one is a public https address and the events it wants; its
+# secret is shown once, in the answer, to sign with.
+
+surface = "webhooks.endpoints"
+title = "webhooks.title.endpoints"
+profile = "full"
+
+[query]
+action = "webhooks.endpoints"
+key = "endpoints"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "webhooks.title.endpoints"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+submit = "webhooks.add"
+submit_label = "webhooks.action.add"
+# The secret deliveries are signed with, shown under the form once — to be put
+# where they are checked.
+answer = "secret"
+after = "screen:webhooks.endpoints"
+
+[[components]]
+id = "url"
+type = "Field"
+parent = "add"
+field = "url"
+label = "webhooks.field.url"
+input = "text"
+example = "webhooks.example.url"
+checks = ["required"]
+
+[[components]]
+id = "events"
+type = "Field"
+parent = "add"
+field = "events"
+label = "webhooks.field.events"
+input = "text"
+example = "webhooks.example.events"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/endpoints"
+row_action = "screen:webhooks.endpoint"
+
+[[components.columns]]
+field = "url"
+label = "webhooks.field.url"
+grow = true
+
+[[components.columns]]
+field = "events"
+label = "webhooks.field.events"
+
+[[components.columns]]
+field = "paused"
+label = "webhooks.field.paused"
+format = "flag"

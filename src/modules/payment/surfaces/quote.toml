@@ -1,0 +1,32 @@
+# The pay link for one quote (spec 185), hung in the quote's work slot.
+# It shows the link. It does not take a card.
+
+surface = "payment.quote_link"
+title = "payment.title.link"
+fills = "sales.quote#work"
+
+[[reads]]
+action = "payment.for_document"
+key = "pay"
+about = "quote"
+with = { documentKind = "quote" }
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "links"
+type = "Table"
+parent = "root"
+rows = "/pay"
+
+[[components.columns]]
+field = "link"
+label = "payment.field.link"
+
+[[components.columns]]
+field = "state"
+label = "payment.field.state"
+enum_prefix = "payment.state."

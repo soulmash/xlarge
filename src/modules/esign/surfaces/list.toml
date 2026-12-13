@@ -1,0 +1,110 @@
+# The signatures (spec 098): the key is generated once, a document is signed
+# here, and a row opens the signature.
+surface = "esign.list"
+title = "esign.title.list"
+profile = "full"
+
+[query]
+action = "esign.list"
+key = "signatures"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "esign.title.list"
+
+[[components]]
+id = "generate"
+type = "Button"
+parent = "root"
+label = "esign.action.generate_key"
+action = "esign.generate_key"
+icon = "key"
+confirm = true
+after = "screen:esign.list"
+
+[[components]]
+id = "rights"
+type = "Button"
+parent = "root"
+label = "esign.action.rights"
+action = "screen:esign.rights"
+icon = "users"
+
+[[components]]
+id = "sign"
+type = "Form"
+parent = "root"
+submit = "esign.sign"
+submit_label = "esign.action.sign"
+after = "screen:esign.list"
+
+[[components]]
+id = "document_kind"
+type = "Field"
+parent = "sign"
+field = "documentKind"
+label = "esign.field.document_kind"
+input = "choice"
+options = ["report", "certificate", "review", "validation", "calibration", "notebook"]
+option_prefix = "esign.kind."
+default = "report"
+checks = ["required"]
+
+[[components]]
+id = "document_id"
+type = "Field"
+parent = "sign"
+field = "documentId"
+label = "esign.field.document_id"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "meaning"
+type = "Field"
+parent = "sign"
+field = "meaning"
+label = "esign.field.meaning"
+input = "choice"
+options = ["authored", "reviewed", "approved"]
+option_prefix = "esign.meaning."
+default = "reviewed"
+checks = ["required"]
+
+[[components]]
+id = "password"
+type = "Field"
+parent = "sign"
+field = "password"
+label = "esign.field.password"
+input = "password"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/signatures"
+search = true
+row_action = "screen:esign.one"
+
+[[components.columns]]
+field = "signerName"
+label = "esign.field.signer_name"
+grow = true
+
+[[components.columns]]
+field = "documentKind"
+label = "esign.field.document_kind"
+enum_prefix = "esign.kind."
+
+[[components.columns]]
+field = "meaning"
+label = "esign.field.meaning"
+enum_prefix = "esign.meaning."
+
+[[components.columns]]
+field = "at"
+label = "esign.field.at"
+format = "datetime"

@@ -1,0 +1,95 @@
+# Staff surveys (spec 129): those open today for everybody, every one for a
+# manager; a new one made here.
+surface = "feedback.surveys"
+title = "feedback.title.surveys"
+profile = "full"
+
+[query]
+action = "feedback.surveys"
+key = "surveys"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "feedback.title.surveys"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "feedback.action.create_survey"
+submit = "feedback.create_survey"
+submit_label = "feedback.action.create_survey"
+
+[[components]]
+id = "create_title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "feedback.field.title"
+input = "text"
+example = "feedback.example.title"
+checks = ["required"]
+
+[[components]]
+id = "create_questions"
+type = "Field"
+parent = "create"
+field = "questions"
+label = "feedback.field.questions"
+input = "note"
+example = "feedback.example.questions"
+checks = ["required"]
+
+[[components]]
+id = "create_opens"
+type = "Field"
+parent = "create"
+field = "opensOn"
+label = "feedback.field.opens_on"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "create_closes"
+type = "Field"
+parent = "create"
+field = "closesOn"
+label = "feedback.field.closes_on"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/surveys"
+row_action = "screen:feedback.survey"
+
+[[components.columns]]
+field = "title"
+label = "feedback.field.title"
+grow = true
+
+[[components.columns]]
+field = "opensOn"
+label = "feedback.field.opens_on"
+format = "date"
+
+[[components.columns]]
+field = "closesOn"
+label = "feedback.field.closes_on"
+format = "date"
+
+[[components.columns]]
+field = "answered"
+label = "feedback.field.answered"
+format = "flag"
+
+[[components.columns]]
+field = "standing"
+label = "feedback.field.standing"
+enum_prefix = "feedback.standing."
+tones = { coming = "info", open = "success", closed = "neutral" }

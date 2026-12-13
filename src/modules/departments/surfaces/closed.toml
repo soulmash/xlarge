@@ -1,0 +1,51 @@
+# Every department, closed ones included, so Reopen can be reached after
+# leaving the department screen. The ordinary list stays the open ones:
+# pickers call `departments.list` with the flag off, and this screen is the
+# one that sets it (docs/invariants.md 557).
+
+surface = "departments.closed"
+title = "departments.title.closed"
+profile = "full"
+
+[query]
+action = "departments.list"
+page_size = 50
+with = { includeArchived = true }
+
+[[components]]
+id = "root"
+type = "Card"
+title = "departments.title.closed"
+
+[[components]]
+id = "open"
+type = "Button"
+parent = "root"
+label = "departments.nav.departments"
+action = "screen:departments.list"
+icon = "network"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/departments"
+search = true
+row_action = "screen:departments.department"
+
+[[components.columns]]
+field = "code"
+label = "departments.field.code"
+
+[[components.columns]]
+field = "name"
+label = "departments.field.name"
+
+[[components.columns]]
+field = "description"
+label = "departments.field.description"
+grow = true
+
+[[components.columns]]
+field = "archived"
+label = "departments.field.archived"

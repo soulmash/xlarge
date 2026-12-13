@@ -1,0 +1,67 @@
+# One module (spec 081): on or off here, what it is for, what it needs and
+# what switching it on brings with it, what needs it, and the owner's button.
+# Switching off is offered only while nothing that is on needs it; the server
+# refuses it then anyway.
+
+surface = "workspace.module"
+title = "workspace.title.module"
+profile = "full"
+about = "id"
+
+[query]
+action = "workspace.module"
+key = "one"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workspace.title.module"
+
+[[components]]
+id = "on"
+type = "Button"
+parent = "root"
+label = "workspace.action.switch_on"
+variant = "primary"
+action = "workspace.switch_on"
+after = "screen:workspace.module"
+when = "/one/module/mayOn"
+icon = "check"
+
+[[components]]
+id = "off"
+type = "Button"
+parent = "root"
+label = "workspace.action.switch_off"
+action = "workspace.switch_off"
+after = "screen:workspace.module"
+when = "/one/module/mayOff"
+icon = "lock"
+
+# A paid module on the hosted service (spec 084): asked for in a conversation
+# with the team, which the operator answers by granting it.
+[[components]]
+id = "ask"
+type = "Button"
+parent = "root"
+label = "workspace.action.ask_for"
+variant = "primary"
+action = "workspace.ask_for"
+after = "screen:workspace.module"
+when = "/one/module/mayAsk"
+icon = "inbox"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/one/module"
+rows = [
+  { field = "name", label = "workspace.field.module", enum_prefix = "" },
+  { field = "about", label = "workspace.field.about", enum_prefix = "" },
+  { field = "state", label = "workspace.field.state", enum_prefix = "workspace.state." },
+  { field = "needs", label = "workspace.field.needs", format = "list", enum_prefix = "" },
+  { field = "alsoOn", label = "workspace.field.also_on", format = "list", enum_prefix = "" },
+  { field = "neededBy", label = "workspace.field.needed_by", format = "list", enum_prefix = "" },
+  { field = "worksWith", label = "workspace.field.works_with", format = "list", enum_prefix = "" },
+]

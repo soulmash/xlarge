@@ -1,0 +1,181 @@
+# One internal audit (spec 101). The question bank is on the screen, and an
+# answer or a finding is written only while the audit is in progress.
+
+surface = "qms.audit"
+title = "qms.title.audit"
+profile = "full"
+about = "id"
+
+[query]
+action = "qms.audit"
+key = "audit"
+
+[[reads]]
+action = "qms.questions"
+key = "bank"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.audit"
+heading = "/audit/title"
+subtitle = "/audit/number"
+
+[[components]]
+id = "start"
+type = "Button"
+parent = "root"
+label = "qms.action.start"
+variant = "primary"
+action = "qms.start_audit"
+version = "/audit/version"
+when = "/audit/canStart"
+after = "screen:qms.audit"
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "qms.action.close"
+action = "qms.close_audit"
+version = "/audit/version"
+when = "/audit/underway"
+confirm = true
+after = "screen:qms.audit"
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/audit"
+rows = [
+  { field = "number", label = "qms.field.number" },
+  { field = "state", label = "qms.field.state", enum_prefix = "qms.state." },
+  { field = "title", label = "qms.field.title" },
+  { field = "plannedOn", label = "qms.field.planned_on", format = "date" },
+  { field = "openedBy", label = "qms.field.opened_by" },
+]
+
+[[components]]
+id = "bank_text"
+type = "Text"
+parent = "root"
+code = "qms.text.bank"
+
+[[components]]
+id = "bank"
+type = "Table"
+parent = "root"
+rows = "/bank"
+
+[[components.columns]]
+field = "clause"
+label = "qms.field.clause"
+
+[[components.columns]]
+field = "title"
+label = "qms.field.title"
+grow = true
+
+[[components]]
+id = "answer"
+type = "Form"
+parent = "root"
+dialog = true
+title = "qms.action.answer"
+submit = "qms.answer"
+submit_label = "qms.action.answer"
+version = "/audit/version"
+when = "/audit/underway"
+after = "screen:qms.audit"
+
+[[components]]
+id = "question"
+type = "Field"
+parent = "answer"
+field = "question"
+label = "qms.field.question"
+input = "record"
+from = "qms.questions"
+show = "clause"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "result"
+type = "Field"
+parent = "answer"
+field = "result"
+label = "qms.field.result"
+input = "choice"
+options = ["conforming", "nonconforming", "not_applicable"]
+option_prefix = "qms.result."
+checks = ["required"]
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "answer"
+field = "note"
+label = "qms.field.note"
+input = "note"
+
+[[components]]
+id = "answers"
+type = "Table"
+parent = "root"
+rows = "/audit/answers"
+
+[[components.columns]]
+field = "clause"
+label = "qms.field.clause"
+
+[[components.columns]]
+field = "result"
+label = "qms.field.result"
+enum_prefix = "qms.result."
+
+[[components.columns]]
+field = "note"
+label = "qms.field.note"
+grow = true
+
+[[components]]
+id = "add_finding"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.add_finding"
+submit = "qms.add_finding"
+submit_label = "qms.action.add_finding"
+version = "/audit/version"
+when = "/audit/underway"
+after = "screen:qms.audit"
+
+[[components]]
+id = "finding_title"
+type = "Field"
+parent = "add_finding"
+field = "title"
+label = "qms.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "findings"
+type = "Table"
+parent = "root"
+rows = "/audit/findings"
+row_action = "screen:qms.finding"
+
+[[components.columns]]
+field = "title"
+label = "qms.field.title"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "qms.field.state"
+enum_prefix = "qms.state."

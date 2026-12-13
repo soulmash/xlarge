@@ -1,0 +1,240 @@
+# One fixed asset (spec 114): its card, changed in place; sent for repair and
+# back, retired; handed over to a member of staff and taken back, with whom it
+# was with; and its straight-line plan, month by month, the months in the
+# books ticked.
+
+surface = "assets.asset"
+title = "assets.title.asset"
+profile = "full"
+about = "id"
+
+[query]
+action = "assets.get"
+key = "asset"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "assets.title.asset"
+heading = "/asset/code"
+subtitle = "/asset/name"
+state = "/asset/state"
+enum_prefix = "assets.state."
+tones = { active = "success", in_repair = "warning", retired = "neutral" }
+
+[[components]]
+id = "hand_over"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "assets.action.hand_over"
+submit = "assets.hand_over"
+submit_label = "assets.action.hand_over"
+version = "/asset/version"
+when = "/asset/live"
+after = "screen:assets.asset"
+
+[[components]]
+id = "hand_employee"
+type = "Field"
+parent = "hand_over"
+field = "employee"
+label = "assets.field.holder"
+input = "record"
+from = "employees.directory"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "hand_day"
+type = "Field"
+parent = "hand_over"
+field = "day"
+label = "assets.field.from_day"
+input = "date"
+example = "2026-10-01"
+
+[[components]]
+id = "hand_note"
+type = "Field"
+parent = "hand_over"
+field = "note"
+label = "assets.field.note"
+input = "text"
+example = "assets.example.custody_note"
+
+[[components]]
+id = "take_back"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-x"
+title = "assets.action.take_back"
+submit = "assets.take_back"
+submit_label = "assets.action.take_back"
+version = "/asset/version"
+when = "/asset/held"
+after = "screen:assets.asset"
+
+[[components]]
+id = "back_day"
+type = "Field"
+parent = "take_back"
+field = "day"
+label = "assets.field.until_day"
+input = "date"
+example = "2026-10-31"
+
+[[components]]
+id = "to_repair"
+type = "Button"
+parent = "root"
+label = "assets.action.to_repair"
+action = "assets.to_repair"
+version = "/asset/version"
+when = "/asset/active"
+after = "screen:assets.asset"
+icon = "wrench"
+
+[[components]]
+id = "back"
+type = "Button"
+parent = "root"
+label = "assets.action.back"
+action = "assets.back"
+version = "/asset/version"
+when = "/asset/inRepair"
+after = "screen:assets.asset"
+icon = "check"
+
+[[components]]
+id = "retire"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "package-minus"
+title = "assets.action.retire"
+submit = "assets.retire"
+submit_label = "assets.action.retire"
+version = "/asset/version"
+when = "/asset/live"
+after = "screen:assets.asset"
+
+[[components]]
+id = "retire_day"
+type = "Field"
+parent = "retire"
+field = "day"
+label = "assets.field.retired_on"
+input = "date"
+example = "2026-10-31"
+
+# Until a month of it is in the books, everything its plan is read from.
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/asset"
+update = "assets.update"
+when = "/asset/unposted"
+rows = [
+  { field = "name", label = "assets.field.name", edit = { input = "text", checks = ["required"], example = "assets.example.name" } },
+  { field = "category_name", label = "assets.field.category", enum_prefix = "", edit = { input = "record", field = "category", from = "assets.category_choices", show = "name", value = "id", option_prefix = "", checks = ["required"] } },
+  { field = "acquired_on", label = "assets.field.acquired_on", format = "date", edit = { input = "date", field = "acquiredOn", checks = ["required"], example = "2026-10-01" } },
+  { field = "cost", label = "assets.field.cost", format = "decimal", edit = { input = "decimal", checks = ["required"], example = "12000" } },
+  { field = "salvage", label = "assets.field.salvage", format = "decimal", edit = { input = "decimal", example = "0" } },
+  { field = "life_months", label = "assets.field.life_months", edit = { input = "number", field = "lifeMonths", checks = ["required"], example = "36" } },
+  { field = "holder_name", label = "assets.field.holder" },
+  { field = "book_value", label = "assets.field.book_value", format = "decimal" },
+  { field = "note", label = "assets.field.note", edit = { input = "note", example = "assets.example.note" } },
+]
+
+# Once a month of it is in the books: its name and note only.
+[[components]]
+id = "as_posted"
+type = "Detail"
+parent = "root"
+record = "/asset"
+update = "assets.update"
+unless = "/asset/unposted"
+rows = [
+  { field = "name", label = "assets.field.name", edit = { input = "text", checks = ["required"], example = "assets.example.name" } },
+  { field = "category_name", label = "assets.field.category", enum_prefix = "" },
+  { field = "acquired_on", label = "assets.field.acquired_on", format = "date" },
+  { field = "cost", label = "assets.field.cost", format = "decimal" },
+  { field = "salvage", label = "assets.field.salvage", format = "decimal" },
+  { field = "life_months", label = "assets.field.life_months" },
+  { field = "retired_on", label = "assets.field.retired_on", format = "date" },
+  { field = "holder_name", label = "assets.field.holder" },
+  { field = "book_value", label = "assets.field.book_value", format = "decimal" },
+  { field = "note", label = "assets.field.note", edit = { input = "note", example = "assets.example.note" } },
+]
+
+[[components]]
+id = "custody_card"
+type = "Card"
+parent = "root"
+title = "assets.title.custody"
+
+[[components]]
+id = "custody"
+type = "Table"
+parent = "custody_card"
+rows = "/asset/custody"
+
+[[components.columns]]
+field = "employee_name"
+label = "assets.field.holder"
+grow = true
+
+[[components.columns]]
+field = "from_day"
+label = "assets.field.from_day"
+format = "date"
+
+[[components.columns]]
+field = "until_day"
+label = "assets.field.until_day"
+format = "date"
+
+[[components.columns]]
+field = "note"
+label = "assets.field.note"
+
+[[components]]
+id = "plan_card"
+type = "Card"
+parent = "root"
+title = "assets.title.plan"
+
+[[components]]
+id = "plan"
+type = "Table"
+parent = "plan_card"
+rows = "/asset/items"
+
+[[components.columns]]
+field = "month"
+label = "assets.field.month"
+
+[[components.columns]]
+field = "amount"
+label = "assets.field.amount"
+format = "decimal"
+
+[[components.columns]]
+field = "accumulated"
+label = "assets.field.accumulated"
+format = "decimal"
+
+[[components.columns]]
+field = "book_value"
+label = "assets.field.book_value"
+format = "decimal"
+
+[[components.columns]]
+field = "posted"
+label = "assets.field.posted"
+format = "flag"

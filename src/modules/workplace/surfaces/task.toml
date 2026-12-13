@@ -1,0 +1,87 @@
+# One cleaning task (spec 129): when it is due, ticked done today with a
+# note, and each time it was done.
+surface = "workplace.task"
+title = "workplace.title.task"
+profile = "full"
+about = "id"
+
+[query]
+action = "workplace.task"
+key = "task"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workplace.title.task"
+heading = "/task/title"
+subtitle = "/task/areaName"
+state = "/task/standing"
+enum_prefix = "workplace.standing."
+tones = { overdue = "danger", today = "warning", later = "neutral", done = "success" }
+
+[[components]]
+id = "done"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "workplace.action.done"
+submit = "workplace.done"
+submit_label = "workplace.action.done"
+unless = "/task/doneToday"
+after = "screen:workplace.task"
+
+[[components]]
+id = "done_note"
+type = "Field"
+parent = "done"
+field = "note"
+label = "workplace.field.note"
+input = "note"
+
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "workplace.action.archive_task"
+action = "workplace.archive_task"
+version = "/task/version"
+unless = "/task/archived"
+confirm = true
+after = "screen:workplace.cleaning"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/task"
+update = "workplace.update_task"
+rows = [
+  { field = "title", label = "workplace.field.title", edit = { input = "text" } },
+  { field = "every", label = "workplace.field.every", enum_prefix = "workplace.every.", edit = { input = "choice", options = ["once", "daily", "weekly", "monthly"], option_prefix = "workplace.every." } },
+  { field = "assigneeName", label = "workplace.field.assignee", edit = { input = "record", field = "assignee", from = "employees.list", show = "name", value = "id" } },
+  { field = "due", label = "workplace.field.due", format = "date" },
+  { field = "lastDone", label = "workplace.field.last_done", format = "date" },
+  { field = "createdOn", label = "workplace.field.created_on", format = "date" },
+]
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "root"
+rows = "/task/done"
+
+[[components.columns]]
+field = "day"
+label = "workplace.field.day"
+format = "date"
+
+[[components.columns]]
+field = "doneBy"
+label = "workplace.field.done_by"
+
+[[components.columns]]
+field = "note"
+label = "workplace.field.note"
+grow = true

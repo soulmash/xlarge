@@ -1,0 +1,7 @@
+External ID;Name;Tax ID;Email;Phone;Street;City;Customer;Supplier;Related Company/External ID
+partner_acme;Acme;1234567890;;;;;yes;no;
+partner_bolt;Bolt;10000000146;;;;;no;yes;
+;Nobody;;;;;;yes;no;
+partner_bad;Bad;123;;;;;yes;no;
+partner_ada;Ada;;;;;;yes;no;partner_acme
+partner_mail;Mail;;not-an-email;;;;yes;no;

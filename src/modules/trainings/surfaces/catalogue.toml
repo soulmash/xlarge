@@ -1,0 +1,138 @@
+# The training catalogue (spec 120): each training's code, title, kind, hours
+# and how long its certificate is good for; one added, one changed.
+
+surface = "trainings.catalogue"
+title = "trainings.title.catalogue"
+profile = "full"
+
+[query]
+action = "trainings.catalogue"
+key = "trainings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "trainings.title.catalogue"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "trainings.action.create"
+submit = "trainings.create"
+submit_label = "trainings.action.create"
+after = "screen:trainings.catalogue"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "create"
+field = "code"
+label = "trainings.field.code"
+input = "text"
+example = "trainings.example.code"
+checks = ["required"]
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "trainings.field.title"
+input = "text"
+example = "trainings.example.title"
+checks = ["required"]
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "create"
+field = "kind"
+label = "trainings.field.kind"
+input = "choice"
+options = ["internal", "external", "statutory"]
+option_prefix = "trainings.kind."
+default = "internal"
+checks = ["required"]
+
+[[components]]
+id = "hours"
+type = "Field"
+parent = "create"
+field = "hours"
+label = "trainings.field.hours"
+input = "decimal"
+example = "4"
+
+[[components]]
+id = "validity"
+type = "Field"
+parent = "create"
+field = "validityMonths"
+label = "trainings.field.validity_months"
+input = "number"
+example = "12"
+
+[[components]]
+id = "change"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "trainings.action.update"
+submit = "trainings.update"
+submit_label = "trainings.action.update"
+after = "screen:trainings.catalogue"
+
+[[components]]
+id = "change_training"
+type = "Field"
+parent = "change"
+field = "id"
+label = "trainings.field.training"
+input = "record"
+from = "trainings.catalogue"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "change_validity"
+type = "Field"
+parent = "change"
+field = "validityMonths"
+label = "trainings.field.validity_months"
+input = "number"
+example = "24"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/trainings"
+
+[[components.columns]]
+field = "code"
+label = "trainings.field.code"
+
+[[components.columns]]
+field = "title"
+label = "trainings.field.title"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "trainings.field.kind"
+enum_prefix = "trainings.kind."
+
+[[components.columns]]
+field = "hours"
+label = "trainings.field.hours"
+format = "decimal"
+
+[[components.columns]]
+field = "validityMonths"
+label = "trainings.field.validity_months"
+format = "number"

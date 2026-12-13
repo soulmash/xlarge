@@ -1,0 +1,25 @@
+name: Question
+description: How something works, or how to do something with it.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A question that is not a bug and not a feature. Building from a clone?
+        Run `just contributor-check` first and paste what it said.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you have read or tried
+      description: The page under `docs/`, the command and its output, the screen.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: The release tag, or the commit you built from.

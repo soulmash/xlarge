@@ -1,0 +1,109 @@
+# One activity plan (spec 178). A step is added before the plan is
+# launched, so a new plan is not launched empty.
+
+surface = "activities.plan"
+title = "activities.title.plan"
+profile = "full"
+about = "id"
+
+[query]
+action = "activities.plan"
+key = "plan"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "activities.title.plan"
+heading = "/plan/name"
+
+[[components]]
+id = "steps"
+type = "Table"
+parent = "root"
+rows = "/plan/lines"
+
+[[components.columns]]
+field = "typeName"
+label = "activities.field.type"
+
+[[components.columns]]
+field = "offsetDays"
+label = "activities.field.offset"
+format = "number"
+
+[[components.columns]]
+field = "summary"
+label = "activities.field.summary"
+grow = true
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "activities.action.add_line"
+submit = "activities.add_line"
+submit_label = "activities.action.add_line"
+after = "screen:activities.plan"
+
+[[components]]
+id = "add_type"
+type = "Field"
+parent = "add"
+field = "type"
+label = "activities.field.type"
+input = "choice"
+options = ["call", "meeting", "email", "todo", "upload"]
+option_prefix = "activities.type."
+checks = ["required"]
+
+[[components]]
+id = "add_offset"
+type = "Field"
+parent = "add"
+field = "offsetDays"
+label = "activities.field.offset"
+input = "text"
+example = "2"
+checks = ["required"]
+
+[[components]]
+id = "add_summary"
+type = "Field"
+parent = "add"
+field = "summary"
+label = "activities.field.summary"
+input = "text"
+example = "activities.example.summary"
+
+[[components]]
+id = "launch"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "calendar"
+title = "activities.action.launch"
+submit = "activities.launch"
+submit_label = "activities.action.launch"
+after = "screen:activities.plan"
+
+[[components]]
+id = "launch_kind"
+type = "Field"
+parent = "launch"
+field = "recordTable"
+label = "activities.field.record_table"
+input = "text"
+example = "p1"
+checks = ["required"]
+
+[[components]]
+id = "launch_record"
+type = "Field"
+parent = "launch"
+field = "recordId"
+label = "activities.field.record_id"
+input = "text"
+example = "r1"
+checks = ["required"]

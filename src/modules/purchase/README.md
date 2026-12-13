@@ -1,0 +1,171 @@
+# purchase
+
+What the laboratory buys, and what people ask for (spec 019).
+
+## What it holds
+
+- **Purchase orders** (`purchase_order`, `purchase_order_line`), SAS-2026-0001,
+  from a supplier in a currency the workspace offers. An order, a request for
+  quotation and a supplier invoice belong to one company (spec 189). A person
+  in another company does not list, read or change them. A new order takes the
+  company the session is working in, and its number counts on that company's
+  series. The first company keeps the series already printed. A supplier
+  invoice takes its order's company. A line, a receipt and an offer are
+  reached through that parent. A draft gathers lines (a
+  product and its variant, how much, in which unit, at what price, at a buying VAT rate, and
+  optionally a discount percent and the day it is expected). The default variant
+  when none is named; the supplier's price plus the variant's extra, in whole kuruş. The net, the
+  receipt and a return use that discounted price, half up at the currency's
+  places. `purchase.late` lists every line still open past its expected day
+  on an approved or partly received order.
+  A supplier price (`supplier_price`, spec 178) is what that supplier charges
+  for a product in a currency the workspace offers: a minimum quantity, a unit
+  price at the currency's places, a lead time, the supplier's own code, and
+  the days it is valid. The same product, supplier, currency, minimum and
+  first day corrects that row. A line takes the valid break with the greatest
+  minimum its quantity still reaches today; with no such row it keeps the
+  price it was given.
+  An order is billed by what arrived, unless it is set to the quantity
+  ordered. When that is the rule and what arrived is a different quantity,
+  the order warns. Locking it keeps its supplier, currency, note, billing
+  and lines as they are; goods can still arrive and it can still be
+  cancelled.
+  A dropship order (spec 178, C18) is raised for one sales order when exactly
+  one supplier prices the product in the workspace currency. It is not
+  received onto a shelf. The supplier's invoice is the cost, posted straight
+  to 621, and the supplier's despatch number is stored on the order.
+  A subcontracting service (spec 178, C27) is one service line at the fee
+  given. It is not received onto a shelf. The supplier's invoice must carry
+  the VAT; the line's rate is a placeholder of nought and is not used. The
+  fee itself is posted when the subcontract order is received. The invoice
+  posts the VAT, and only a net that differs from that fee. Withholding
+  (tevkifat) is not posted until the accountant names the account.
+  An approved order, and an open request for quotation, can be e-mailed to
+  a supplier as a PDF through the platform's outbox (`purchase_sent`). The
+  same document to the same address is queued once. A supplier with no
+  e-mail is refused, and so is a draft, a waiting or a cancelled order, and
+  a request that is not open.
+  Scoring a supplier for a quarter also writes the on-time percent of that
+  quarter's receipts whose line named a day: a receipt on or before that day
+  counts, and a line with no day is left out. No such receipt leaves the
+  percent empty. The scorecard's average of those percents is worked out.
+  Purchase analysis lists what was bought by supplier, product, unit,
+  currency and the month the order was approved: the quantity ordered, what
+  arrived, and the lines' net. A draft, a waiting order and a cancelled
+  order are not in it.
+  A blanket order (`purchase_blanket`, CZV-2026-0001) is a period, a supplier
+  and a currency, with one line per product: a unit price at the currency's
+  places and a total quantity. While it is open and today is inside its
+  period, a purchase line for that supplier, currency and product takes that
+  price, and the quantity still left falls by what the line orders. The open
+  blanket that ends soonest and still has enough left is the one used; if
+  none of them has enough, the line is refused. A draft, a closed blanket,
+  another supplier and a period that does not contain today are not used.
+  Taking the line off, or cancelling the order, gives the quantity back.
+  Taking the order back to draft does not.
+  Sent, an order is weighed on its net in the workspace's currency (another
+  currency at today's rate) against the workspace's approval tiers, subject
+  `purchase.order`: approved at once when no tier covers it, or waiting for
+  the yes the tier asks for — a manager, or a manager and then the owner —
+  never from the person who asked. A workspace starts with one tier: from
+  nought, a manager. An approved order whose price, quantity, currency or
+  supplier changes waits again at the tier of its new net; one whose note
+  changes does not. A waiting order can be taken back to draft; an order is
+  cancelled before anything arrives for it.
+- **Receipts** (`purchase_receipt`): goods arriving for one line of an
+  approved order, onto a shelf, into the supplier's batch with its last day,
+  through stock's own door — one move out of the supplier's place, in the
+  product's own unit (two tonnes ordered are two thousand kilograms on the
+  shelf), carrying what was paid without VAT in the workspace's currency, so
+  the average cost moves with it. An order in another currency is costed at
+  the rate of the receipt's own day, and the move names the currency, the rate
+  and its day. A line never receives more than was ordered; the order is
+  partly received, then received. Each receipt tells the books, in the same
+  transaction, what arrived and who is owed for it (spec 079): the platform's
+  `books.entry_due` (`receipt.stock`, document `receipt:<id>`, the supplier,
+  the value without VAT).
+- **Supplier's invoices** (`purchase_invoice`, `purchase_invoice_receipt`,
+  spec 079): entered on an order, they bill every receipt of it not billed
+  before — the supplier's number and day, and what the paper says the goods
+  came to and the VAT, the receipts at the order's prices and VAT rates when
+  left empty. One supplier's number is entered once however it is typed, and
+  one receipt is billed once; both are unique indexes, raced by eight writers
+  over two servers in `just rehearse supplier-invoice`. In the same
+  transaction the books are told its VAT (`supplier.vat`, 191 against 320)
+  and what it asks beyond or below what the goods were received at
+  (`supplier.dearer` or `supplier.cheaper`, against 153). Kept as entered.
+  A payment term copied onto it (`purchase_invoice_term`) gives the
+  installments from that day: percentages and days, whole minor units, the
+  remainder on the latest. Applying it again replaces that schedule.
+  A payment against it (`purchase_payment`, spec 142) is the day, the amount
+  in the invoice's currency and how the money left. What is open is worked
+  out, never stored: what the invoice asks, minus payments that still count,
+  minus the gross of returns that name that invoice, and never below nought.
+  More than that is refused. A mistake is voided with a reason by a manager
+  or the owner; the row stays and is never edited or deleted. The same
+  transaction tells the books (`supplier.payment.cash`, `.transfer`, `.card`,
+  `.cheque` or `.other`): 320 against 100, 102 or 103, by the profile, the
+  supplier on the 320 line. A cheque given is 103, never 101. Voiding tells
+  the opposite entry, dated in an open month when the payment's month has
+  since closed. A payment dated in a closed month is refused, where the
+  workspace has a ledger, and kept only as a finding — not recorded, and not
+  posted if that month is later opened. The invoice's VAT on 191 is left as
+  it was posted. An outgoing bank line of the same amount and currency
+  records the same payment, by transfer, in the same transaction as the match.
+  A supplier debit note (`purchase_debit_note`, spec 200) raises what is open
+  in the invoice's currency and at its stored rate. The note and one
+  `books.entry_due` (`supplier.debit`, document `supplier_debit_note:<id>`)
+  commit together: net to 153, input VAT to 191 and gross to 320, all rounded
+  half up to the workspace currency's whole minor units. Posting again adds
+  nothing, and the maximum payment stays the open amount.
+- **Accrued-order preview** (spec 203, round 1): the selected approved orders
+  read receipts, supplier-bill links and returns only through the chosen cutoff.
+  The order's discounted price and the rate at that cutoff go to accounting's
+  whole-minor-unit calculator. Later receipts and bills do not change an
+  earlier preview; unreceived and fully covered lines are left out.
+- **Material requests** (`material_request`), TAL-2026-0001: somebody asking
+  for a product and how much. A manager approves or rejects it, never their
+  own; the store prepares it, has it ready and delivers it, in that order,
+  each step stamped. An approved request becomes a draft purchase order once,
+  its line priced at what the product was last bought for. Listed by state
+  and by who asked. It may say the day it is needed by (spec 117); still
+  open past that day, its asker is told once (`purchase.request_overdue`).
+  Planning raises one for a bought product and reads what is on order
+  through purchase's door (`published::on_order`).
+- **Requests for quotation** (`rfq`, `rfq_quote`), TT-2026-0001: the product
+  and quantity on the request stay, so one written before further lines is
+  still a single product. Further lines are added while it is a draft. An
+  offer prices the request's product and then each further line, in order.
+  The request's screen compares those prices line by line; the cheapest of
+  a line is worked out, and one offer is still picked for the whole request.
+  The order it raises has one line per product at that offer's price. A
+  matching supplier price still replaces the quoted figure on the order. The
+  offer form prices the request's own product; further prices travel on the
+  offer itself.
+
+## Screens
+
+Purchase orders (`purchase.orders`, by state, and a new one with a supplier),
+one order (`purchase.order`: its lines, sending, taking back, cancelling) and
+one line (`purchase.order_line`: its quantity and price while open, and the
+receipt form). A supplier's invoice on the order opens its own screen
+(`purchase.supplier_invoice`), where a payment is recorded while something is
+still open, and one payment (`purchase.payment`), where a manager voids it
+with a reason. Material requests (`purchase.requests`, raised here, narrowed
+by state and by who asked) and one request (`purchase.request`: the decision,
+the store's next step, and the order written from it).
+
+## Also shipped
+
+- **Returns** (`purchase_return`), TIA-2026-0001, on `purchase.returns`: some
+  or all of one receipt sent back, never more than that receipt still has,
+  with a reason and the supplier's own invoice number and day. Stock leaves
+  that receipt's batch at the cost it came in at, prorated. The return writes
+  an IADE invoice to the supplier, to be issued from the invoice's own screen.
+- Requests for quotation, the line-by-line comparison and reading them
+  through the API are the request section above (`purchase.rfqs`). The
+  supplier scorecard is the scoring paragraph above (`purchase.scorecard`).
+  The supplier's invoice and what is still open to pay are the invoice
+  section above (`purchase.supplier_invoice`, `purchase.payment`).
+- An order a delegate approves names the delegate. A waiting order is a pool
+  a delegate may take (spec 025).

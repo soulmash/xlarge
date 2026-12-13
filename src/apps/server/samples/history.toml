@@ -1,0 +1,142 @@
+# Two months of trade for every demo kind (spec 148, test 3), applied after the
+# kind's own samples. A step is one of the product's own actions. `{ record =
+# "...", table = "..." }` names a seeded partner; `{ sample_sku = n }` the
+# nth product; `{ sample_customer = n }` the nth customer; `{ saved = "name",
+# field = "id" }` an answer an earlier step kept. A day is relative to the day
+# the demo is made. `[[age]]` moves the dates the actions write today, so
+# yesterday's payment is yesterday's and last month's invoice is last month's.
+
+# turkish-on-purpose: sample notes a person could read in the demo, kept neutral.
+# ── Sales orders: this month, last week, last month ─────────────────────────
+[[step]]
+action = "sales.create_order"
+save = "order_this_month"
+context = { partner = { record = "Ahmet Yılmaz", table = "partner" }, note = "sample order this month" }
+[[step]]
+action = "sales.add_order_line"
+context = { id = { saved = "order_this_month" }, product = { sample_sku = 1 }, qty = "3", unitPrice = "120", vatCode = "KDV20" }
+[[step]]
+action = "sales.confirm_order"
+context = { id = { saved = "order_this_month" }, version = { saved = "order_this_month", field = "version" } }
+
+[[step]]
+action = "sales.create_order"
+save = "order_last_week"
+context = { partner = { sample_customer = 1 }, note = "sample order last week" }
+[[step]]
+action = "sales.add_order_line"
+context = { id = { saved = "order_last_week" }, product = { sample_sku = 1 }, qty = "2", unitPrice = "110", vatCode = "KDV20" }
+[[step]]
+action = "sales.confirm_order"
+context = { id = { saved = "order_last_week" }, version = { saved = "order_last_week", field = "version" } }
+
+[[step]]
+action = "sales.create_order"
+save = "order_last_month"
+context = { partner = { sample_customer = 2 }, note = "sample order last month" }
+[[step]]
+action = "sales.add_order_line"
+context = { id = { saved = "order_last_month" }, product = { sample_sku = 1 }, qty = "5", unitPrice = "100", vatCode = "KDV20" }
+[[step]]
+action = "sales.confirm_order"
+context = { id = { saved = "order_last_month" }, version = { saved = "order_last_month", field = "version" } }
+
+# ── Invoices: open, paid last month, paid yesterday and today, overdue ──────
+# turkish-on-purpose: the customer a Turkish demo's ready question names.
+[[step]]
+action = "invoice.create"
+save = "invoice_open"
+context = { partner = { record = "Ahmet Yılmaz", table = "partner" }, paymentDays = 30, note = "sample open invoice" }
+[[step]]
+action = "invoice.add_line"
+context = { id = { saved = "invoice_open" }, product = { sample_sku = 1 }, qty = "2", unitPrice = "100", vatCode = "KDV20" }
+[[step]]
+action = "invoice.issue"
+context = { id = { saved = "invoice_open" }, version = { saved = "invoice_open", field = "version" } }
+
+[[step]]
+action = "invoice.create"
+save = "invoice_paid_last_month"
+context = { partner = { sample_customer = 1 }, paymentDays = 30, note = "sample paid last month" }
+[[step]]
+action = "invoice.add_line"
+context = { id = { saved = "invoice_paid_last_month" }, product = { sample_sku = 1 }, qty = "2", unitPrice = "100", vatCode = "KDV20" }
+[[step]]
+action = "invoice.issue"
+context = { id = { saved = "invoice_paid_last_month" }, version = { saved = "invoice_paid_last_month", field = "version" } }
+[[step]]
+action = "invoice.record_payment"
+context = { id = { saved = "invoice_paid_last_month" }, paidOn = { last_month_day = 15 }, amount = "240", method = "transfer", reference = "sample payment last month" }
+
+[[step]]
+action = "invoice.create"
+save = "invoice_paid_recent"
+context = { partner = { sample_customer = 2 }, paymentDays = 30, note = "sample paid recently" }
+[[step]]
+action = "invoice.add_line"
+context = { id = { saved = "invoice_paid_recent" }, product = { sample_sku = 1 }, qty = "2", unitPrice = "150", vatCode = "KDV20" }
+[[step]]
+action = "invoice.issue"
+context = { id = { saved = "invoice_paid_recent" }, version = { saved = "invoice_paid_recent", field = "version" } }
+[[step]]
+action = "invoice.record_payment"
+context = { id = { saved = "invoice_paid_recent" }, paidOn = { days_ago = 1 }, amount = "180", method = "card", reference = "sample payment yesterday" }
+[[step]]
+action = "invoice.record_payment"
+context = { id = { saved = "invoice_paid_recent" }, paidOn = { days_ago = 0 }, amount = "180", method = "cash", reference = "sample payment today" }
+
+# turkish-on-purpose: the customer a Turkish demo's ready question names.
+[[step]]
+action = "invoice.create"
+save = "invoice_overdue"
+context = { partner = { record = "Ahmet Yılmaz", table = "partner" }, paymentDays = 0, note = "sample overdue invoice" }
+[[step]]
+action = "invoice.add_line"
+context = { id = { saved = "invoice_overdue" }, product = { sample_sku = 1 }, qty = "1", unitPrice = "200", vatCode = "KDV20" }
+edit = { table = "invoice", module = "invoice", ids = { saved = "invoice_overdue" }, set = { due_on = { days_ago = 30 } } }
+[[step]]
+action = "invoice.issue"
+context = { id = { saved = "invoice_overdue" }, version = { saved = "invoice_overdue", field = "version" } }
+
+# ── Stock: two months of receipts, and one product left below five ──────────
+[[step]]
+action = "stock.receive"
+save = "stock_last_month"
+context = { sku = { sample_sku = 1 }, from = "SUPPLIER", to = "STOCK", qty = "30", value = "300", reference = "sample stock last month" }
+[[step]]
+action = "stock.receive"
+save = "stock_last_week"
+context = { sku = { sample_sku = 1 }, from = "SUPPLIER", to = "STOCK", qty = "20", value = "240", reference = "sample stock last week" }
+[[step]]
+action = "stock.receive"
+save = "stock_today"
+context = { sku = { sample_sku = 1 }, from = "SUPPLIER", to = "STOCK", qty = "10", value = "130", reference = "sample stock today" }
+[[step]]
+action = "stock.receive"
+save = "stock_low"
+context = { sku = { sample_sku = 2 }, from = "SUPPLIER", to = "STOCK", qty = "4", value = "80", reference = "sample stock low" }
+
+# ── Appointments: tomorrow, where the kind has them ─────────────────────────
+# turkish-on-purpose: the appointment type a Turkish demo shows is its own word, beside the German.
+[[step]]
+action = "appointment.create_type"
+save = "appointment_type"
+context = { name = { tr = "Görüşme", en = "Consultation", de = "Gespräch" }, minutes = 30, capacity = 2, weekdays = "1-7", opens = "09:00", closes = "18:00" }
+[[step]]
+action = "appointment.create"
+context = { kind = { saved = "appointment_type" }, partner = { record = "Ahmet Yılmaz", table = "partner" }, startsAt = { days_ahead = 1, local_time = "10:00" }, note = "sample appointment tomorrow morning" }
+[[step]]
+action = "appointment.create"
+context = { kind = { saved = "appointment_type" }, partner = { sample_customer = 2 }, startsAt = { days_ahead = 1, local_time = "15:30" }, note = "sample appointment tomorrow afternoon" }
+
+# ── The days the actions wrote today, moved where they belong ───────────────
+[[age]]
+table = "sales_order"
+module = "sales"
+ids = { saved = "order_last_week" }
+set = { confirmed_on = { last_week_day = 3 } }
+[[age]]
+table = "sales_order"
+module = "sales"
+ids = { saved = "order_last_month" }
+set = { confirmed_on = { last_month_day = 12 } }

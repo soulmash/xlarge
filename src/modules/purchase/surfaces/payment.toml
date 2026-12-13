@@ -1,0 +1,59 @@
+# One payment to a supplier (spec 142): what left, when, how, and who recorded
+# it. A mistake is voided with a reason by a manager or the owner; the payment
+# is never changed or deleted, and a voided one stops counting.
+
+surface = "purchase.payment"
+title = "purchase.title.payment"
+profile = "full"
+about = "id"
+
+[query]
+action = "purchase.payment"
+key = "payment"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.payment"
+heading = "/payment/invoiceNumber"
+subtitle = "/payment/paidOn"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/payment"
+rows = [
+  { field = "invoice_number", label = "purchase.field.invoice_number" },
+  { field = "paid_on", label = "purchase.field.paid_on", format = "date" },
+  { field = "amount", label = "purchase.field.amount", format = "decimal" },
+  { field = "currency", label = "purchase.field.currency" },
+  { field = "method", label = "purchase.field.method", enum_prefix = "purchase.method." },
+  { field = "reference", label = "purchase.field.reference" },
+  { field = "recorded_by", label = "purchase.field.recorded_by" },
+  { field = "voided_at", label = "purchase.field.voided_at", format = "datetime" },
+  { field = "voided_by", label = "purchase.field.voided_by" },
+  { field = "void_reason", label = "purchase.field.void_reason" },
+]
+
+[[components]]
+id = "void"
+type = "Form"
+parent = "root"
+title = "purchase.action.void_payment"
+submit = "purchase.void_payment"
+submit_label = "purchase.action.void_payment"
+version = "/payment/version"
+when = "/payment/live"
+confirm = true
+after = "screen:purchase.payment"
+
+[[components]]
+id = "void_reason"
+type = "Field"
+parent = "void"
+field = "voidReason"
+label = "purchase.field.void_reason"
+input = "note"
+example = "purchase.example.void_reason"
+checks = ["required"]

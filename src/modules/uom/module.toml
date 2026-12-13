@@ -1,0 +1,61 @@
+key = "uom"
+name = "Units of measure"
+group = "master_data"
+edition = "community"
+schema_version = 4
+depends_on = []
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["uom.create", "uom.get", "uom.update", "uom.list", "uom.convert"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["uom.list", "uom.form", "uom.unit"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+# Nine units every workspace starts with, so nobody has to invent kilograms.
+# Written on the grant, and nothing on a second grant.
+seeds = ["uom.defaults"]
+i18n = ["en", "tr", "de"]
+permissions = ["uom.read", "uom.write"]
+
+[[extends.nav]]
+surface = "uom.list"
+label = "uom.nav.uom"
+group = "system"
+icon = "ruler"
+order = 20
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check uom` reads this and refuses a
+# rule that is neither held, deferred nor refused.
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+# The kind, because a product's conversion must name a unit of another kind
+# than its own, and the database checks that through the link. The symbol,
+# because a method's unit is printed with it (spec 010).
+fields = ["uom.code", "uom.category", "uom.symbol"]
+
+[invariants]
+legacy_tables = ["uoms"]
+# 205  two units of one category convert through their factors, computed and
+#      never stored — `uom.convert`, with no column anywhere to hold an answer.
+# 206  a workspace can be seeded with the nine default units, KG and TON among
+#      them, TON converting at 2 TON = 2000 KG.
+held = [205, 206]
+# Nothing derivable is stored, said positively. `factor` is the only number here
+# and it is not derivable from anything: it is what a person declares when they
+# add a unit. Every converted quantity is worked out from it and kept nowhere.
+quantities = ["uom.factor", "uom.version"]
+
+# Rule number to the phase, or to the module it really belongs to.
+[invariants.later]
+242 = "purchase"   # a purchase order line keeps the unit it was ordered in, and the receipt converts to the stock unit before the move is written. The conversion is this module's and exists, and stock converts a receipt before it is written; the order line is purchase's, which is not open.
+
+# Rule number to why it does not apply. A reason, never a phase.
+[invariants.refuted]

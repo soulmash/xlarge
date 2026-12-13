@@ -1,0 +1,51 @@
+# The assistant (spec 033): a request in words, carried out under a set of
+# rights the person lent, with what the agent did shown under it, step by
+# step, and what waits for the person left for them to take. The words go to
+# the workspace's model; what it is shown of the answers is the owner's level.
+
+surface = "agents.assistant"
+title = "agents.title.assistant"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "agents.title.assistant"
+
+[[components]]
+id = "ask"
+type = "Form"
+parent = "root"
+submit = "agents.ask"
+submit_label = "agents.action.ask"
+
+[[components]]
+id = "rights"
+type = "Field"
+parent = "ask"
+field = "rights"
+label = "agents.field.rights"
+input = "record"
+from = "agents.lent"
+show = "rights"
+value = "rights"
+option_prefix = "agents.rights."
+checks = ["required"]
+
+[[components]]
+id = "words"
+type = "Field"
+parent = "ask"
+field = "words"
+label = "agents.field.words"
+input = "note"
+example = "agents.example.words"
+checks = ["required"]
+
+# What came of it, from the answer: the model's last words, each step, a
+# record a step made, and what waits for the person.
+[[components]]
+id = "steps"
+type = "Steps"
+parent = "root"
+answer = "steps"

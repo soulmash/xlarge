@@ -1,0 +1,463 @@
+# The apps a buyer understands (spec 145). Data, not a crate per app.
+#
+# The core is free in every plan and is never an app. Every other module is
+# in exactly one app. `needs` names the other apps a module's `depends_on`
+# reaches. `uses` is not a need: the module works where that neighbour is
+# absent, and naming it here would force a shop to take the laboratory.
+#
+# Category keys are the previous site's six, plus laboratuvar, written
+# without diacritics so this file stays English. The words a buyer sees are
+# in i18n/.
+
+core = [
+  "partners",
+  "products",
+  "uom",
+  "tax",
+  "currency",
+  "documents",
+  "employees",
+  "departments",
+  "country",
+  "platform",
+]
+
+[[category]]
+key = "operasyon"
+
+[[category]]
+key = "uretim"
+
+[[category]]
+key = "laboratuvar"
+
+[[category]]
+key = "finans"
+
+[[category]]
+key = "iliski"
+
+[[category]]
+key = "insan"
+
+[[category]]
+key = "hizmet"
+
+# --- operasyon: the day's commercial and floor work ---
+
+[[app]]
+key = "sales"
+category = "operasyon"
+icon = "briefcase"
+modules = ["sales"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "purchase"
+category = "operasyon"
+icon = "clipboard-list"
+modules = ["purchase"]
+edition = "community"
+needs = ["stock", "invoice"]
+
+[[app]]
+key = "stock"
+category = "operasyon"
+icon = "warehouse"
+modules = ["stock"]
+edition = "community"
+needs = ["sales"]
+
+[[app]]
+key = "pos"
+category = "operasyon"
+icon = "monitor"
+# The counter and the loyalty a counter hands out (spec 178, A54).
+modules = ["pos", "loyalty"]
+edition = "community"
+needs = ["sales", "stock"]
+
+[[app]]
+key = "quality"
+category = "operasyon"
+icon = "list-checks"
+modules = ["quality"]
+edition = "community"
+needs = []
+
+# Spec 207 step 3.B: three of the old commercial tier's shared modules, in the
+# core since amendment 1 ("what two or more verticals can use belongs to the
+# core"). Each depends on nothing; they sit beside daily quality.
+[[app]]
+key = "esign"
+category = "operasyon"
+icon = "lock"
+modules = ["esign"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "procedures"
+category = "operasyon"
+icon = "list-checks"
+modules = ["procedures"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "stats"
+category = "operasyon"
+icon = "dashboard"
+modules = ["stats"]
+edition = "community"
+needs = []
+
+# Spec 207 step 3.C: quality management and recall, the last two shared
+# modules to join the core. A CAPA hangs off daily quality's records and the
+# annual report is signed with esign; a recall traces a lot through stock,
+# purchase, manufacturing and sales.
+[[app]]
+key = "qms"
+category = "operasyon"
+icon = "check-circle"
+modules = ["qms"]
+edition = "community"
+needs = ["quality", "esign"]
+
+[[app]]
+key = "recall"
+category = "operasyon"
+icon = "package-minus"
+modules = ["recall"]
+edition = "community"
+needs = ["stock", "purchase", "manufacturing", "sales"]
+
+[[app]]
+key = "vehicles"
+category = "operasyon"
+icon = "move"
+modules = ["vehicles"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "visitors"
+category = "operasyon"
+icon = "id-card"
+modules = ["visitors"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "weighbridge"
+category = "operasyon"
+icon = "scale"
+modules = ["weighbridge"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "emergency"
+category = "operasyon"
+icon = "bell"
+modules = ["emergency"]
+edition = "community"
+needs = []
+
+# --- uretim: making goods, and the instruments that measure them ---
+
+[[app]]
+key = "manufacturing"
+category = "uretim"
+icon = "layers"
+modules = ["manufacturing", "subcontracting"]
+edition = "community"
+needs = ["stock", "purchase"]
+
+[[app]]
+key = "instruments"
+category = "uretim"
+icon = "wrench"
+modules = ["equipment", "calibration", "assets"]
+edition = "community"
+needs = []
+
+# --- laboratuvar: the laboratory's day, then what an auditor asks for ---
+#
+# `vertical` names the private repository an app's modules live in (spec 207):
+# the hosted service still sells the app, and docs/apps.md names the vertical
+# once instead of listing its apps. The laboratory's daily work and its nine
+# ISO/inspection modules are xlarge-lims'; customer_portal is core. esign,
+# procedures and stats (spec 207 step 3.B), qms and recall (step 3.C) joined
+# the core and are listed under operasyon.
+
+[[app]]
+key = "laboratory"
+category = "laboratuvar"
+icon = "flask"
+modules = ["lab_samples", "lab_results", "lab_methods", "lab_reports"]
+edition = "community"
+vertical = "xlarge-lims"
+needs = ["sales", "stock", "instruments"]
+
+[[app]]
+key = "portal"
+category = "laboratuvar"
+icon = "link"
+modules = ["customer_portal"]
+edition = "community"
+# Project since spec 178 C54: a shared project's tasks are read through that app.
+# Stock since spec 178 B14: an order's delivery status is read through that app.
+# The laboratory's samples and reports are used where the workspace has them,
+# not needed (spec 207 step 1.4).
+needs = ["sales", "stock", "invoice", "project"]
+
+[[app]]
+key = "accreditation"
+category = "laboratuvar"
+icon = "stamp"
+modules = ["accreditation", "coa"]
+edition = "enterprise"
+vertical = "xlarge-lims"
+needs = ["laboratory", "stock", "esign"]
+
+[[app]]
+key = "eln"
+category = "laboratuvar"
+icon = "notebook"
+modules = ["eln"]
+edition = "enterprise"
+vertical = "xlarge-lims"
+needs = ["esign"]
+
+[[app]]
+key = "qc"
+category = "laboratuvar"
+icon = "gauge"
+modules = ["qc"]
+edition = "enterprise"
+vertical = "xlarge-lims"
+needs = ["quality"]
+
+[[app]]
+key = "readiness"
+category = "laboratuvar"
+icon = "clipboard-list"
+modules = ["readiness"]
+edition = "enterprise"
+vertical = "xlarge-lims"
+needs = []
+
+[[app]]
+key = "standards"
+category = "laboratuvar"
+icon = "book-open"
+modules = ["standards"]
+edition = "enterprise"
+vertical = "xlarge-lims"
+needs = []
+
+[[app]]
+key = "stability"
+category = "laboratuvar"
+icon = "history"
+modules = ["stability"]
+edition = "enterprise"
+vertical = "xlarge-lims"
+needs = ["laboratory"]
+
+[[app]]
+key = "refstd"
+category = "laboratuvar"
+icon = "test-tube"
+modules = ["refstd"]
+edition = "enterprise"
+vertical = "xlarge-lims"
+needs = ["instruments"]
+
+# --- finans ---
+
+[[app]]
+key = "invoice"
+category = "finans"
+icon = "file-text"
+modules = ["invoice"]
+edition = "community"
+needs = ["sales"]
+
+[[app]]
+key = "einvoice"
+category = "finans"
+icon = "upload"
+modules = ["einvoice"]
+edition = "enterprise"
+needs = ["invoice"]
+
+[[app]]
+key = "edocument"
+category = "finans"
+icon = "file-text"
+modules = ["edocument"]
+edition = "community"
+needs = ["purchase"]
+
+[[app]]
+key = "accounting"
+category = "finans"
+icon = "book-open"
+modules = ["accounting", "bank"]
+edition = "community"
+needs = ["invoice"]
+
+[[app]]
+key = "odoo"
+category = "finans"
+icon = "upload"
+modules = ["odoo"]
+edition = "community"
+needs = ["accounting", "invoice"]
+
+[[app]]
+key = "expense"
+category = "finans"
+icon = "inbox"
+modules = ["expense"]
+edition = "community"
+needs = ["sales", "invoice"]
+
+[[app]]
+key = "payment"
+category = "finans"
+icon = "link"
+modules = ["payment"]
+edition = "community"
+needs = ["accounting", "invoice", "sales"]
+
+# --- iliski ---
+
+[[app]]
+key = "crm"
+category = "iliski"
+icon = "users"
+modules = ["crm", "campaigns"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "dealers"
+category = "iliski"
+icon = "network"
+modules = ["dealers"]
+edition = "community"
+needs = ["sales"]
+
+# --- insan ---
+
+[[app]]
+key = "hr"
+category = "insan"
+icon = "book-user"
+modules = [
+  "personnel",
+  "attendance",
+  "payroll",
+  "recruitment",
+  "trainings",
+  "okr",
+  "feedback",
+  "teams",
+]
+edition = "community"
+needs = []
+
+[[app]]
+key = "ohs"
+category = "insan"
+icon = "shield-check"
+modules = ["ohs"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "calendar"
+category = "insan"
+icon = "calendar-clock"
+modules = ["meetings", "company_events"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "content"
+category = "insan"
+icon = "notebook"
+modules = ["content_templates", "communication"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "workplace"
+category = "insan"
+icon = "building"
+modules = ["workplace", "lunch"]
+edition = "community"
+needs = []
+
+# --- hizmet ---
+
+[[app]]
+key = "project"
+category = "hizmet"
+icon = "panels"
+modules = ["project"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "service"
+category = "hizmet"
+icon = "map-pin"
+modules = ["service", "repair", "work_orders"]
+edition = "community"
+needs = ["stock"]
+
+[[app]]
+key = "inspection"
+category = "hizmet"
+icon = "clipboard-list"
+modules = ["inspection"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "impartiality"
+category = "hizmet"
+icon = "shield-check"
+modules = ["impartiality"]
+edition = "enterprise"
+vertical = "xlarge-lims"
+needs = ["inspection", "service"]
+
+[[app]]
+key = "helpdesk"
+category = "hizmet"
+icon = "message-circle"
+modules = ["helpdesk"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "appointment"
+category = "hizmet"
+icon = "calendar"
+modules = ["appointment"]
+edition = "community"
+needs = []
+
+[[app]]
+key = "website"
+category = "hizmet"
+icon = "monitor"
+modules = ["website", "livechat"]
+edition = "community"
+needs = []

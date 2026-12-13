@@ -1,0 +1,52 @@
+# One module and one person (spec 037): whether they may open it and why, and
+# the leader's button that closes it to them or opens it again. A leader is
+# never narrowed, and a module the workspace dropped is opened by nobody here.
+
+surface = "identity.module_access"
+title = "identity.title.module_access"
+profile = "full"
+about = "id"
+
+[query]
+action = "identity.module_access"
+key = "row"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "identity.title.module_access"
+heading = "/row/person/name"
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "identity.action.close_module"
+action = "identity.close_module"
+after = "screen:identity.module_access"
+when = "/row/module/mayClose"
+confirm = true
+icon = "lock"
+
+[[components]]
+id = "open"
+type = "Button"
+parent = "root"
+label = "identity.action.open_module"
+variant = "primary"
+action = "identity.open_module"
+after = "screen:identity.module_access"
+when = "/row/module/mayOpen"
+confirm = true
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/row/module"
+rows = [
+  { field = "name", label = "identity.field.module", enum_prefix = "" },
+  { field = "open", label = "identity.field.may_open", format = "flag" },
+  { field = "why", label = "identity.field.why", enum_prefix = "identity.access." },
+]

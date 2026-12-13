@@ -1,0 +1,22 @@
+# The modules each bundle gives, in the build's order (spec 207 step 2.2).
+# Written down while the core's `bundles.toml` still named the laboratory's
+# modules; the laboratory then declared its `lims` bundle and what it adds to
+# `ebr` and `elogs` in its own `vertical.toml`, and gave the same.
+# `workspace::tests::every_bundle_gives_the_modules_it_gave_before_the_
+# laboratory_declared_its_own` holds the build to it.
+#
+# Since the laboratory left the core (spec 207 step 2.5), `lims` is a
+# vertical's build's, and `ebr` and `elogs` give their core modules and what
+# those depend on: the employees, equipment and calibration the laboratory's
+# modules brought are no longer given with them.
+
+erp = ["departments", "partners", "uom", "tax", "currency", "products", "attendance", "employees", "sales", "invoice", "stock", "accounting", "purchase", "bank", "crm", "expense", "personnel"]
+qms = ["departments", "partners", "currency", "employees", "documents", "quality", "ohs", "trainings", "meetings"]
+eam = ["departments", "employees", "equipment", "calibration", "work_orders", "assets", "vehicles"]
+mes = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "purchase", "quality", "manufacturing", "work_orders", "subcontracting", "weighbridge"]
+ebr = ["partners", "uom", "tax", "currency", "products", "sales", "documents", "stock", "quality", "manufacturing"]
+wms = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "purchase"]
+elogs = ["departments", "attendance", "employees", "equipment", "personnel"]
+bi = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "accounting", "bank", "crm"]
+spm = ["partners", "uom", "tax", "currency", "products", "sales", "crm", "campaigns"]
+bms = ["departments", "attendance", "employees", "vehicles", "ohs", "personnel", "emergency", "visitors"]

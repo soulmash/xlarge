@@ -1,0 +1,170 @@
+# What a supplier charges for a product, by the quantity ordered (spec 178).
+# A purchase line takes the break the quantity reaches, valid that day.
+
+surface = "purchase.supplier_prices"
+title = "purchase.title.supplier_prices"
+profile = "full"
+
+[query]
+action = "purchase.supplier_prices"
+key = "prices"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.supplier_prices"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "purchase.action.set_supplier_price"
+submit = "purchase.set_supplier_price"
+submit_label = "purchase.action.set_supplier_price"
+after = "screen:purchase.supplier_prices"
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "add"
+field = "product"
+label = "purchase.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "add"
+field = "partner"
+label = "purchase.field.supplier"
+input = "record"
+from = "partners.suppliers"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "currency"
+type = "Field"
+parent = "add"
+field = "currency"
+label = "purchase.field.currency"
+input = "record"
+from = "currency.list"
+show = "code"
+value = "code"
+
+[[components]]
+id = "min_qty"
+type = "Field"
+parent = "add"
+field = "minQty"
+label = "purchase.field.min_qty"
+input = "decimal"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "price"
+type = "Field"
+parent = "add"
+field = "unitPrice"
+label = "purchase.field.unit_price"
+input = "decimal"
+example = "10"
+checks = ["required"]
+
+[[components]]
+id = "days"
+type = "Field"
+parent = "add"
+field = "leadDays"
+label = "purchase.field.lead_days"
+input = "number"
+example = "7"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "add"
+field = "supplierCode"
+label = "purchase.field.supplier_code"
+input = "text"
+example = "SUP-1"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "add"
+field = "validFrom"
+label = "purchase.field.valid_from"
+input = "date"
+example = "2026-01-01"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "add"
+field = "validTo"
+label = "purchase.field.valid_to"
+input = "date"
+example = "2026-12-31"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/prices"
+search = true
+
+[[components.columns]]
+field = "product"
+label = "purchase.field.product"
+
+[[components.columns]]
+field = "productName"
+label = "purchase.field.description"
+grow = true
+
+[[components.columns]]
+field = "partnerName"
+label = "purchase.field.supplier"
+
+[[components.columns]]
+field = "minQty"
+label = "purchase.field.min_qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unitPrice"
+label = "purchase.field.unit_price"
+format = "decimal"
+
+[[components.columns]]
+field = "currency"
+label = "purchase.field.currency"
+
+[[components.columns]]
+field = "leadDays"
+label = "purchase.field.lead_days"
+
+[[components.columns]]
+field = "supplierCode"
+label = "purchase.field.supplier_code"
+
+[[components.columns]]
+field = "validFrom"
+label = "purchase.field.valid_from"
+format = "date"
+
+[[components.columns]]
+field = "validTo"
+label = "purchase.field.valid_to"
+format = "date"

@@ -1,0 +1,153 @@
+[package]
+name = "xlarge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+# The one test file runs in a process of its own: it stands in for the wire's
+# provider, and the rest of the crate's tests share the process's egress.
+autotests = false
+
+[lib]
+name = "xlarge"
+path = "src/lib.rs"
+
+[[bin]]
+name = "xlarge-server"
+path = "src/main.rs"
+
+[[test]]
+name = "eval_148"
+path = "tests/eval_148.rs"
+
+[[test]]
+name = "migration_rehearsal"
+path = "tests/migration_rehearsal.rs"
+
+[features]
+default = []
+# Allocators under measurement for spec 151 (2026-11-09 night). Off by
+# default: the deployed binary keeps the system allocator. One feature at a
+# time, because a binary has one global allocator.
+mimalloc = ["dep:mimalloc"]
+snmalloc = ["dep:snmalloc-rs"]
+
+[dependencies]
+# Amounts summed across a group's workspaces (spec 083), as every module sums them.
+rust_decimal = { workspace = true }
+axum = { workspace = true }
+chrono = { workspace = true }
+futures = { workspace = true }
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+libc = { workspace = true }
+toml = { workspace = true }
+tower-http = { workspace = true }
+# The site router is called with `oneshot` from the gate in front of the
+# signed-in app (spec 179). The same crate the router tests already use.
+tower = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+xlarge-catalog = { workspace = true }
+xlarge-door = { workspace = true }
+xlarge-meaning = { workspace = true }
+xlarge-scripts = { workspace = true }
+# One line per module, by path. The other line a module needs is in
+# `src/modules.rs`, in `modules_in_this_build!`. Those two are the whole cost of
+# opening a module (docs/module-contract.md).
+xlarge-module-departments = { path = "../../modules/departments" }
+xlarge-module-employees = { path = "../../modules/employees" }
+xlarge-module-equipment = { path = "../../modules/equipment" }
+xlarge-module-calibration = { path = "../../modules/calibration" }
+xlarge-module-customer-portal = { path = "../../modules/customer_portal" }
+xlarge-module-partners = { path = "../../modules/partners" }
+xlarge-module-products = { path = "../../modules/products" }
+xlarge-module-stock = { path = "../../modules/stock" }
+xlarge-module-purchase = { path = "../../modules/purchase" }
+xlarge-module-edocument = { path = "../../modules/edocument" }
+xlarge-module-invoice = { path = "../../modules/invoice" }
+xlarge-module-documents = { path = "../../modules/documents" }
+xlarge-module-quality = { path = "../../modules/quality" }
+# Spec 207 step 3.B: signatures, procedures and statistics, from the old
+# commercial tier. Any vertical signs, runs a procedure or reads a gauge study.
+xlarge-module-esign = { path = "../../modules/esign" }
+xlarge-module-procedures = { path = "../../modules/procedures" }
+xlarge-module-stats = { path = "../../modules/stats" }
+# Spec 207 step 3.C: quality management and recall, the last two shared
+# modules from the old commercial tier.
+xlarge-module-qms = { path = "../../modules/qms" }
+xlarge-module-recall = { path = "../../modules/recall" }
+xlarge-module-accounting = { path = "../../modules/accounting" }
+# The country package (spec 186), after the ledger it calls.
+xlarge-module-country = { path = "../../modules/country" }
+xlarge-module-bank = { path = "../../modules/bank" }
+# Spec 185: a workspace's own payment providers.
+xlarge-module-payment = { path = "../../modules/payment" }
+xlarge-module-dealers = { path = "../../modules/dealers" }
+xlarge-module-pos = { path = "../../modules/pos" }
+xlarge-module-loyalty = { path = "../../modules/loyalty" }
+xlarge-module-project = { path = "../../modules/project" }
+xlarge-module-service = { path = "../../modules/service" }
+xlarge-module-inspection = { path = "../../modules/inspection" }
+xlarge-module-crm = { path = "../../modules/crm" }
+xlarge-module-manufacturing = { path = "../../modules/manufacturing" }
+xlarge-module-repair = { path = "../../modules/repair" }
+xlarge-module-work-orders = { path = "../../modules/work_orders" }
+xlarge-module-teams = { path = "../../modules/teams" }
+xlarge-module-company-events = { path = "../../modules/company_events" }
+xlarge-module-attendance = { path = "../../modules/attendance" }
+xlarge-module-expense = { path = "../../modules/expense" }
+xlarge-module-assets = { path = "../../modules/assets" }
+xlarge-module-vehicles = { path = "../../modules/vehicles" }
+xlarge-module-ohs = { path = "../../modules/ohs" }
+xlarge-module-subcontracting = { path = "../../modules/subcontracting" }
+xlarge-module-personnel = { path = "../../modules/personnel" }
+xlarge-module-recruitment = { path = "../../modules/recruitment" }
+xlarge-module-trainings = { path = "../../modules/trainings" }
+xlarge-module-helpdesk = { path = "../../modules/helpdesk" }
+xlarge-module-content-templates = { path = "../../modules/content_templates" }
+xlarge-module-campaigns = { path = "../../modules/campaigns" }
+xlarge-module-meetings = { path = "../../modules/meetings" }
+xlarge-module-okr = { path = "../../modules/okr" }
+xlarge-module-appointment = { path = "../../modules/appointment" }
+xlarge-module-emergency = { path = "../../modules/emergency" }
+xlarge-module-visitors = { path = "../../modules/visitors" }
+xlarge-module-weighbridge = { path = "../../modules/weighbridge" }
+xlarge-module-communication = { path = "../../modules/communication" }
+xlarge-module-livechat = { path = "../../modules/livechat" }
+xlarge-module-workplace = { path = "../../modules/workplace" }
+xlarge-module-lunch = { path = "../../modules/lunch" }
+xlarge-module-feedback = { path = "../../modules/feedback" }
+xlarge-module-payroll = { path = "../../modules/payroll" }
+xlarge-module-odoo = { path = "../../modules/odoo" }
+# The public site (spec 179). It depends on nothing.
+xlarge-module-website = { path = "../../modules/website" }
+xlarge-module-uom = { path = "../../modules/uom" }
+xlarge-module-tax = { path = "../../modules/tax" }
+xlarge-module-currency = { path = "../../modules/currency" }
+xlarge-module-sales = { path = "../../modules/sales" }
+# The kinds of business a workspace can be created as, the bundles and the
+# modules still to come (spec 081). A vertical's own kind is not in this
+# build: it installs itself through `kinds::install` (spec 207).
+xlarge-vertical-presets = { path = "../../verticals/presets" }
+xlarge-platform = { workspace = true }
+
+# Allocators measured against the system allocator for spec 151. Optional and
+# behind a feature, so the default and release builds carry neither.
+mimalloc = { version = "0.1.52", optional = true }
+snmalloc-rs = { version = "0.7.6", optional = true, default-features = false, features = ["build_cc"] }
+
+[dev-dependencies]
+# The published A2UI 1.0 schema the MCP screen walk validates against (spec
+# 208, spec 211 section 9), the same validator the catalog conformance test uses.
+jsonschema = { workspace = true }
+# To read a spreadsheet's sheets back (spec 038). The writer links zip 9, and
+# so does this reader; only candle-core still pulls zip 8 for its model files.
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[lints]
+workspace = true

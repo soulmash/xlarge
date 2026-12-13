@@ -1,0 +1,53 @@
+# What was bought (spec 178): supplier, product and the month the order was
+# approved, with the quantity ordered, what arrived, and the lines' net.
+
+surface = "purchase.analysis"
+title = "purchase.title.analysis"
+profile = "full"
+
+[query]
+action = "purchase.analysis"
+key = "analysis"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.analysis"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/analysis"
+
+[[components.columns]]
+field = "month"
+label = "purchase.field.month"
+
+[[components.columns]]
+field = "partnerName"
+label = "purchase.field.supplier"
+grow = true
+
+[[components.columns]]
+field = "product"
+label = "purchase.field.product"
+
+[[components.columns]]
+field = "ordered"
+label = "purchase.field.ordered"
+format = "decimal"
+
+[[components.columns]]
+field = "received"
+label = "purchase.field.received"
+format = "decimal"
+
+[[components.columns]]
+field = "value"
+label = "purchase.field.value"
+format = "decimal"
+
+[[components.columns]]
+field = "currency"
+label = "purchase.field.currency"

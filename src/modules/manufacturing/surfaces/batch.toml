@@ -1,0 +1,135 @@
+# One batch record (spec 144). The steps were copied from the procedure.
+# Somebody else verifies a recorded step. A verified step is kept.
+
+surface = "manufacturing.batch"
+title = "manufacturing.title.batch"
+profile = "full"
+about = "id"
+
+[query]
+action = "manufacturing.batch"
+key = "batch"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.batch"
+heading = "/batch/orderCode"
+subtitle = "/batch/procedureCode"
+state = "/batch/state"
+enum_prefix = "manufacturing.batch_state."
+
+[[components]]
+id = "eyes"
+type = "Text"
+parent = "root"
+code = "manufacturing.text.four_eyes"
+
+[[components]]
+id = "facts"
+type = "Detail"
+parent = "root"
+record = "/batch"
+rows = [
+  { field = "procedureVersion", label = "manufacturing.field.procedure_version", format = "number" },
+  { field = "state", label = "manufacturing.field.state", enum_prefix = "manufacturing.batch_state." },
+]
+
+[[components]]
+id = "record"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "manufacturing.action.record_batch_step"
+submit = "manufacturing.record_batch_step"
+submit_label = "manufacturing.action.record_batch_step"
+version = "/batch/version"
+when = "/batch/open"
+after = "screen:manufacturing.batch"
+
+[[components]]
+id = "number"
+type = "Field"
+parent = "record"
+field = "number"
+label = "manufacturing.field.number"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "value"
+type = "Field"
+parent = "record"
+field = "value"
+label = "manufacturing.field.value"
+input = "decimal"
+example = "7.0"
+checks = ["required"]
+
+[[components]]
+id = "verify"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "manufacturing.action.verify_batch_step"
+submit = "manufacturing.verify_batch_step"
+submit_label = "manufacturing.action.verify_batch_step"
+version = "/batch/version"
+when = "/batch/open"
+after = "screen:manufacturing.batch"
+
+[[components]]
+id = "verify_number"
+type = "Field"
+parent = "verify"
+field = "number"
+label = "manufacturing.field.number"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "finish"
+type = "Button"
+parent = "root"
+label = "manufacturing.action.finish_batch"
+action = "manufacturing.finish_batch"
+variant = "primary"
+version = "/batch/version"
+when = "/batch/open"
+after = "screen:manufacturing.batch"
+icon = "check-circle"
+
+[[components]]
+id = "steps"
+type = "Table"
+parent = "root"
+rows = "/batch/steps"
+
+[[components.columns]]
+field = "number"
+label = "manufacturing.field.number"
+format = "number"
+
+[[components.columns]]
+field = "instruction"
+label = "manufacturing.field.instruction"
+grow = true
+
+[[components.columns]]
+field = "value"
+label = "manufacturing.field.value"
+format = "decimal"
+
+[[components.columns]]
+field = "out_of_spec"
+label = "manufacturing.field.out_of_spec"
+format = "flag"
+
+[[components.columns]]
+field = "verified"
+label = "manufacturing.field.verified"
+format = "flag"

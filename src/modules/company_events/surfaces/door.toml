@@ -1,0 +1,31 @@
+# The door (spec 188): an organiser scans a ticket's code, or types it.
+# The first scan checks it in. A second one says when that was. A cancelled
+# or unpaid ticket is refused. The camera fills the box and submits nothing.
+
+surface = "company_events.door"
+title = "company_events.title.door"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "company_events.title.door"
+
+[[components]]
+id = "scan"
+type = "Form"
+parent = "root"
+submit = "company_events.check_in"
+submit_label = "company_events.action.check_in"
+after = "screen:company_events.door"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "scan"
+field = "code"
+label = "company_events.field.ticket_code"
+input = "text"
+example = "company_events.example.ticket_code"
+scan = true
+checks = ["required"]

@@ -1,0 +1,41 @@
+# An earlier version of a document (spec 021), exactly as it was published,
+# and its file as a download.
+
+surface = "documents.revision"
+title = "documents.title.revision"
+profile = "full"
+about = "id"
+
+[query]
+action = "documents.revision"
+key = "revision"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.revision"
+heading = "/revision/title"
+
+[[components]]
+id = "download"
+type = "Button"
+parent = "root"
+label = "documents.action.download"
+action = "export:documents.revision_file?shape=file"
+icon = "download"
+when = "/revision/hasFile"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/revision"
+rows = [
+  { field = "revision", label = "documents.field.revision", format = "number" },
+  { field = "title", label = "documents.field.title" },
+  { field = "file_name", label = "documents.field.file" },
+  { field = "reference", label = "documents.field.reference" },
+  { field = "published_at", label = "documents.field.published_at", format = "datetime" },
+  { field = "published_by", label = "documents.field.published_by" },
+  { field = "replaced_at", label = "documents.field.replaced_at", format = "datetime" },
+]

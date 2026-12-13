@@ -1,0 +1,25 @@
++++
+id = "accounting.closing"
+module = "accounting"
+lang = "de"
+title = "Belege buchen und einen Monat abschließen"
+screens = ["accounting.periods", "accounting.findings", "accounting.profiles"]
+asks = ["Monatsabschluss machen", "Rechnung taucht in der Buchhaltung nicht auf", "abgeschlossenen Zeitraum wieder aufmachen"]
++++
+Ausgestellte Rechnungen, Zahlungen und Rückgaben werden jede Nacht gebucht. Ist ein Monat vorbei, wird die Buchhaltung geprüft und der Monat abgeschlossen; danach wird nichts mehr hineingebucht.
+
+## So geht es
+1. Öffnen Sie im Menü unter **Kaufmännisch** den Eintrag **Buchungsprüfung**. Hier stehen, Fehler zuerst, Belege, die nicht oder mit anderem Betrag gebucht sind oder auf einen abgeschlossenen Monat warten.
+2. Um nicht auf die Nacht zu warten, klicken Sie auf **Jetzt buchen**.
+3. Unter **Buchungsprofile** sehen Sie, welche Konten jede Belegart bewegt. Um eine Zeile auf ein anderes Konto zu legen, klicken Sie auf **Konto ändern** und wählen **Beleg**, **Zeile** und **Konto**.
+4. Zum Abschließen öffnen Sie **Perioden**, tragen den **Monat** ein (etwa 2026-09) und klicken auf **Monat abschließen**.
+5. Um einen abgeschlossenen Monat wieder zu öffnen, geben Sie **Monat** und **Grund** ein und klicken auf **Monat wieder öffnen**.
+6. Für eine enge Ausnahme wählt der Inhaber unter **Sperrausnahme gewähren** das **Ledger**, die Person, den abgeschlossenen Monat, den letzten erlaubten Tag und den Grund. Die Erteilung bleibt erhalten und kann nicht geändert oder gelöscht werden.
+
+## Gut zu wissen
+- Nur der Inhaber schließt einen Monat ab und öffnet ihn wieder; der Grund bleibt erhalten.
+- Eine Sperrausnahme öffnet bis zum gewählten Tag nur das genannte Ledger für diese Person. Eine Anpassung in einem Ledger braucht nur dessen Erteilung; ein gewöhnliches Basispaar braucht in einem abgeschlossenen Monat eine Erteilung für VUK und TFRS/IFRS.
+- Erneutes Buchen bucht keinen Beleg doppelt. Eine gebuchte Rechnung, die storniert wird, wird gegengebucht.
+- Ein Beleg, dessen Datum in einen abgeschlossenen Monat fällt, wird nicht gebucht; er wartet als Befund. Öffnen Sie den Monat wieder oder fragen Sie den Steuerberater.
+- Eine Profiländerung gilt für Buchungen ab dann; erfasste Buchungssätze bleiben. Profile ändern Inhaber oder Manager.
+- Die Buchhaltung wird zweimal täglich geprüft; bei Fehlern werden Inhaber und Buchhaltung benachrichtigt.

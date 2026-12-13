@@ -1,0 +1,87 @@
+# The pipeline's stages (spec 091), the owner's: in their order, one added
+# after another; each opens its own screen to be renamed or archived.
+
+surface = "crm.stages"
+title = "crm.title.stages"
+profile = "full"
+
+[query]
+action = "crm.stages"
+key = "stages"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.stages"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "crm.action.add_stage"
+submit = "crm.add_stage"
+submit_label = "crm.action.add_stage"
+after = "screen:crm.stages"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "crm.field.stage"
+input = "text"
+example = "crm.example.stage"
+checks = ["required"]
+
+[[components]]
+id = "after"
+type = "Field"
+parent = "add"
+field = "after"
+label = "crm.field.after"
+input = "record"
+from = "crm.open_stages"
+show = "name"
+value = "id"
+option_prefix = ""
+
+[[components]]
+id = "pipeline"
+type = "Field"
+parent = "add"
+field = "pipeline"
+label = "crm.field.pipeline"
+input = "record"
+from = "crm.pipelines"
+show = "name"
+value = "id"
+option_prefix = ""
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/stages"
+row_action = "screen:crm.stage"
+
+[[components.columns]]
+field = "position"
+label = "crm.field.position"
+
+[[components.columns]]
+field = "name"
+label = "crm.field.stage"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "pipelineName"
+label = "crm.field.pipeline"
+enum_prefix = ""
+
+[[components.columns]]
+field = "archived"
+label = "crm.field.archived"
+format = "flag"

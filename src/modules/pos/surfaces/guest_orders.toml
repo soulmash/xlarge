@@ -1,0 +1,77 @@
+# Orders guests sent from a table's QR menu (spec 178, A52), waiting for staff
+# to accept them onto the table's open order or refuse them.
+
+surface = "pos.guest_orders"
+title = "pos.title.guest_orders"
+profile = "full"
+
+[query]
+action = "pos.guest_orders"
+key = "guest_orders"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "pos.title.guest_orders"
+
+[[components]]
+id = "orders"
+type = "Table"
+parent = "root"
+rows = "/guest_orders"
+row_action = "screen:pos.guest_order"
+
+[[components.columns]]
+field = "order_number"
+label = "pos.field.order_number"
+
+[[components.columns]]
+field = "table_name"
+label = "pos.field.table"
+grow = true
+
+[[components.columns]]
+field = "service"
+label = "pos.field.service"
+enum_prefix = "pos.service."
+
+[[components.columns]]
+field = "pay_how"
+label = "pos.field.kiosk_pay"
+enum_prefix = "pos.kiosk_pay."
+
+[[components.columns]]
+field = "lines"
+label = "pos.field.lines"
+
+[[components.columns]]
+field = "note"
+label = "pos.field.note"
+
+[[components.columns]]
+field = "state"
+label = "pos.field.guest_state"
+enum_prefix = "pos.guest_state."
+
+[[components.columns]]
+field = "created_at"
+label = "pos.field.created_at"
+format = "datetime"
+
+# The till's offline queue (spec 178). Hidden; the client draws it.
+[[components]]
+id = "offline_queue"
+type = "Button"
+parent = "root"
+label = "pos.offline.waiting"
+action = "pos.flush_offline"
+icon = "inbox"
+when = "/offline/held"
+away = "pos.offline.away"
+queue = "pos.action.queue_sale"
+till = "pos.field.till"
+product = "pos.field.product"
+qty = "pos.field.qty"
+cash = "pos.field.cash"
+add = "pos.action.add_line"

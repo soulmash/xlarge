@@ -1,0 +1,31 @@
+# One of the customer's own appointments (spec 125), cancelled by them up to
+# the hours the business allows.
+surface = "appointment.portal_appointment"
+title = "appointment.title.appointment"
+profile = "full"
+about = "id"
+
+[query]
+action = "appointment.portal_appointment"
+key = "appointment"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "appointment.title.appointment"
+heading = "/appointment/typeName"
+subtitle = "/appointment/when"
+state = "/appointment/state"
+enum_prefix = "appointment.state."
+tones = { booked = "info", done = "success", cancelled = "neutral", no_show = "warning" }
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "appointment.action.portal_cancel"
+action = "appointment.portal_cancel"
+version = "/appointment/version"
+when = "/appointment/booked"
+after = "screen:appointment.portal_appointment"
+icon = "x"

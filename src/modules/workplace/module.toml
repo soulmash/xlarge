@@ -1,0 +1,79 @@
+key = "workplace"
+name = "Workplace"
+group = "organisation"
+edition = "community"
+schema_version = 3
+depends_on = ["employees"]
+# A catering's supplier, where the workspace has partners.
+uses = ["partners"]
+
+[extends]
+schema = []
+actions = [
+  "workplace.menus", "workplace.menu", "workplace.create_menu", "workplace.update_menu",
+  "workplace.eat", "workplace.skip", "workplace.settings", "workplace.set_settings",
+  "workplace.catering", "workplace.catering_record", "workplace.create_catering",
+  "workplace.update_catering", "workplace.delete_catering",
+  "workplace.cleaning", "workplace.areas", "workplace.create_area", "workplace.task",
+  "workplace.create_task", "workplace.update_task", "workplace.archive_task", "workplace.done",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = [
+  "workplace.cafeteria", "workplace.menu", "workplace.settings", "workplace.catering",
+  "workplace.catering_record", "workplace.cleaning", "workplace.task",
+]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the menus and the cleaning board. own: one's own meal marks, and
+# ticking a task done. write: menus, catering and cleaning tasks. admin: the
+# hour meal marks close.
+permissions = ["workplace.read", "workplace.own", "workplace.write", "workplace.admin"]
+
+[[extends.nav]]
+surface = "workplace.cafeteria"
+label = "workplace.nav.cafeteria"
+group = "organisation"
+icon = "calendar"
+order = 50
+
+[[extends.nav]]
+surface = "workplace.catering"
+label = "workplace.nav.catering"
+group = "organisation"
+icon = "package"
+order = 51
+
+[[extends.nav]]
+surface = "workplace.cleaning"
+label = "workplace.nav.cleaning"
+group = "organisation"
+icon = "list-checks"
+order = 52
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's canteen, catering and cleaning (spec 129).
+legacy_tables = ["cafeteria_menu", "meal_attendance", "catering_records", "cleaning_tasks"]
+# 41  one workspace's menus, marks, catering and cleaning are another's never.
+# 501 editing a task's area, title, schedule or assignee never touches what
+#     was done.
+# 515 a task is assigned only to an employee of this workspace who is here.
+# 538, 999, 1000, 1001 another workspace's tasks, catering, menus and marks
+#     are neither seen nor changed.
+held = [41, 501, 515, 538, 999, 1000, 1001]
+quantities = [
+  "menu_day.version", "workplace_settings.cutoff_hour", "workplace_settings.version",
+  "catering.headcount", "catering.unit_cost", "catering.version",
+  "cleaning_area.version", "cleaning_task.version",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+42 = "a request that names no workspace opens no database (ADR 0008): there is no query that runs with no tenant, or an empty one, and could return rows; another workspace's rows are 41"
+523 = "a task on a schedule is not one job moving pending, in progress, done: each time it is done is a row of its own, never changed, and when it is due is worked out from its schedule and the last of them (spec 129, decision 3)"

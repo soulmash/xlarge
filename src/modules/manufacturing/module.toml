@@ -1,0 +1,206 @@
+key = "manufacturing"
+name = "Manufacturing"
+group = "daily_work"
+edition = "community"
+schema_version = 11
+# Goods made of products, off and onto stock's places.
+depends_on = ["products", "stock"]
+# The conversion cost is an entry where the workspace keeps its books, read
+# from the outbox like every other; nothing is called. docs/module-contract.md,
+# rule 10.
+uses = ["equipment", "purchase", "employees", "attendance"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+  "manufacturing.centres", "manufacturing.centre", "manufacturing.add_centre",
+  "manufacturing.update_centre", "manufacturing.bills", "manufacturing.bill",
+  "manufacturing.add_bill", "manufacturing.update_bill", "manufacturing.add_part",
+  "manufacturing.remove_part", "manufacturing.add_byproduct", "manufacturing.remove_byproduct",
+  "manufacturing.add_step", "manufacturing.remove_step",
+  "manufacturing.orders", "manufacturing.order", "manufacturing.make", "manufacturing.confirm",
+  "manufacturing.start", "manufacturing.cancel", "manufacturing.complete", "manufacturing.unbuild",
+  "manufacturing.split", "manufacturing.merge", "manufacturing.availability",
+  "manufacturing.of_product", "manufacturing.start_step", "manufacturing.done_step",
+  "manufacturing.skip_step", "manufacturing.load", "manufacturing.lot_tree", "manufacturing.floors", "manufacturing.floor", "manufacturing.running_orders", "manufacturing.start_run", "manufacturing.stop_run", "manufacturing.set_state", "manufacturing.oee", "manufacturing.pareto", "manufacturing.reasons", "manufacturing.downtime_reasons", "manufacturing.scrap_reasons", "manufacturing.add_reason", "manufacturing.archive_reason", "manufacturing.keep_equipment", "manufacturing.take_equipment", "manufacturing.plans", "manufacturing.set_plan", "manufacturing.suggestions", "manufacturing.convert",
+  "manufacturing.procedures", "manufacturing.procedure", "manufacturing.add_procedure",
+  "manufacturing.add_procedure_step", "manufacturing.release_procedure",
+  "manufacturing.batches", "manufacturing.batch", "manufacturing.open_batch",
+  "manufacturing.record_batch_step", "manufacturing.verify_batch_step", "manufacturing.finish_batch"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = [
+  "manufacturing.centres", "manufacturing.centre", "manufacturing.bills", "manufacturing.bill",
+  "manufacturing.orders", "manufacturing.order", "manufacturing.of_product", "manufacturing.load",
+  "manufacturing.lot_tree", "manufacturing.floors", "manufacturing.floor", "manufacturing.oee", "manufacturing.pareto", "manufacturing.reasons", "manufacturing.planning",
+  "manufacturing.procedures", "manufacturing.procedure", "manufacturing.batches", "manufacturing.batch"]
+slots = ["manufacturing.of_product", "manufacturing.lot_tree"]  # a product's bills; a batch's tree
+# The reasons a centre is down and units are scrapped (spec 116).
+seeds = ["manufacturing.reasons"]
+i18n = ["en", "tr", "de"]
+# Reading is everybody's who reads; starting and completing orders the
+# operators' and up; work centres, bills and making, confirming and
+# cancelling orders a manager's and the owner's.
+permissions = ["manufacturing.read", "manufacturing.write", "manufacturing.admin"]
+
+[[extends.nav]]
+surface = "manufacturing.planning"
+label = "manufacturing.nav.planning"
+group = "daily_work"
+icon = "list-checks"
+order = 48
+
+[[extends.nav]]
+surface = "manufacturing.floors"
+label = "manufacturing.nav.floors"
+group = "daily_work"
+icon = "gauge"
+order = 49
+
+[[extends.nav]]
+surface = "manufacturing.oee"
+label = "manufacturing.nav.oee"
+group = "daily_work"
+icon = "gauge"
+order = 54
+
+[[extends.nav]]
+surface = "manufacturing.pareto"
+label = "manufacturing.nav.pareto"
+group = "daily_work"
+icon = "list-checks"
+order = 55
+
+[[extends.nav]]
+surface = "manufacturing.reasons"
+label = "manufacturing.nav.reasons"
+group = "system"
+icon = "settings"
+order = 73
+
+[[extends.nav]]
+surface = "manufacturing.orders"
+label = "manufacturing.nav.orders"
+group = "daily_work"
+icon = "package"
+order = 50
+
+[[extends.nav]]
+surface = "manufacturing.batches"
+label = "manufacturing.nav.batches"
+group = "daily_work"
+icon = "list-checks"
+order = 56
+
+[[extends.nav]]
+surface = "manufacturing.procedures"
+label = "manufacturing.nav.procedures"
+group = "daily_work"
+icon = "list-checks"
+order = 57
+
+[[extends.nav]]
+surface = "manufacturing.bills"
+label = "manufacturing.nav.bills"
+group = "daily_work"
+icon = "layers"
+order = 51
+
+[[extends.nav]]
+surface = "manufacturing.load"
+label = "manufacturing.nav.load"
+group = "daily_work"
+icon = "gauge"
+order = 53
+
+[[extends.nav]]
+surface = "manufacturing.centres"
+label = "manufacturing.nav.centres"
+group = "daily_work"
+icon = "settings"
+order = 52
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table names this module is the home of; an order's
+# operations are kept on it, copied, as mo_operations were.
+legacy_tables = ["manufacturing_orders", "boms", "bom_lines", "bom_operations", "work_centers", "mo_operations", "product_planning_params", "planning_settings"]
+held = [
+  # Planning (spec 117): a suggestion read and never kept, none where nothing
+  # is needed, one workspace's planning another's never, and a product with
+  # no planning of its own planned at the defaults.
+  288, 314, 310, 298,
+  # A piece of equipment kept at a work centre keeps its link (spec 116).
+  767,
+  # Completing conserves stock's worth and costs the goods at what went
+  # into them; scrap is counted and costs nothing more; the operations'
+  # conversion is posted.
+  277, 280, 281, 282, 283, 291, 415,
+  # A consumption of a batch-kept component names its batch.
+  1128,
+  # The copy: the operations frozen at confirming, once, with the centre's
+  # name.
+  292, 293, 294,
+  # Bills: version one and active when new, one a run unless said, their
+  # components and centres this workspace's.
+  297, 299, 300, 316,
+  # Orders: a draft when new, the bill's product, its moves one at a time,
+  # completed only in progress and once, done with its time and its batch.
+  304, 305, 306, 307, 308, 315, 318,
+  # A work centre has no daily limit until one is set; one workspace never
+  # reaches another's centres, bills or orders.
+  309, 311, 313,
+  # A centre's load read when asked; an operation planned, started, done or
+  # skipped, done only after it was started (spec 093).
+  284, 301, 302,
+  # What a batch was made from and went into, read from stock's moves under
+  # an order's number; a batch made here says so in its history.
+  261, 262, 263, 276,
+]
+quantities = [
+  "mfg_centre.rate", "mfg_centre.minutes_a_day", "mfg_centre.version",
+  "mfg_bill.yields", "mfg_bill.version", "mfg_bill.parts.*.qty", "mfg_bill.parts.*.scrap_pct",
+  "mfg_bill.steps.*.minutes",
+  "mfg_bill.byproducts.*.qty", "mfg_bill.byproducts.*.share",
+  "mfg_order.qty", "mfg_order.version", "mfg_order.copied_parts.*.qty",
+  "mfg_order.copied_parts.*.scrap_pct",
+  "mfg_order.copied_byproducts.*.qty", "mfg_order.copied_byproducts.*.share",
+  "mfg_order.copied_steps.*.rate", "mfg_order.copied_steps.*.minutes",
+  # The minutes an operation really took (spec 093).
+  "mfg_order.copied_steps.*.taken",
+  # What completing wrote.
+  "mfg_order.scrap", "mfg_order.produced", "mfg_order.materials", "mfg_order.conversion",
+  "mfg_unbuild.qty", "mfg_unbuild.returned.*.qty",
+  # The shop floor (spec 116): what the runs made and scrapped.
+  "mfg_order.runs_good", "mfg_order.runs_scrap", "mfg_run.good", "mfg_run.scrap.*.qty",
+  "mfg_run.version", "mfg_reason.position",
+  # Nanoseconds of a state and of a run's stop (ADR 0043): the index keys.
+  "mfg_state.at_ns", "mfg_run.stopped_ns",
+  # Planning (spec 117).
+  "mfg_plan.safety", "mfg_plan.multiple", "mfg_plan.version",
+  # The batch record (spec 144): a procedure's version and its steps' numbers
+  # and limits, and the copy a record keeps.
+  "mfg_batch_procedure.version",
+  "mfg_batch_procedure_step.number", "mfg_batch_procedure_step.min_value",
+  "mfg_batch_procedure_step.max_value",
+  "mfg_batch.procedure_version", "mfg_batch.version",
+  "mfg_batch_step.number", "mfg_batch_step.min_value", "mfg_batch_step.max_value",
+  "mfg_batch_step.value",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+289 = "a product's lot multiple is its own, one unless it is set (spec 117, decision 1): there is no workspace-wide lot rule for it to fall back to"
+285 = "an operation's minutes are the ones whoever did it says it took (spec 093, decision 1), not the time between its start and its end: a step started before a break and done after it did not take the break"
+278 = "a consumption is costed at the product's moving average of its moment, the cost the books use (spec 079), whatever batch it came from; a batch names which goods were used, not a price of its own"
+279 = "completing is three whole writes, not one, because the moves are stock's and stock writes them: the order out of progress at the version read, the components and the goods through stock, the order done; a step refused puts back what was taken and the order in progress (spec 092)"
+1009 = "this edition has no engineering change orders (parked as never): a bill is edited in place, and an order keeps the copy it took when it was confirmed"

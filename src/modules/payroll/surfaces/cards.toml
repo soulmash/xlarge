@@ -1,0 +1,106 @@
+# Pay cards (spec 130): each person's gross monthly wage from a day; a new one
+# from a later day takes over.
+surface = "payroll.cards"
+title = "payroll.title.cards"
+profile = "full"
+
+[query]
+action = "payroll.cards"
+key = "cards"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "payroll.title.cards"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "payroll.action.add_card"
+submit = "payroll.add_card"
+submit_label = "payroll.action.add_card"
+
+[[components]]
+id = "create_employee"
+type = "Field"
+parent = "create"
+field = "employee"
+label = "payroll.field.employee"
+input = "record"
+from = "employees.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "create_from"
+type = "Field"
+parent = "create"
+field = "fromOn"
+label = "payroll.field.from_on"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "create_gross"
+type = "Field"
+parent = "create"
+field = "gross"
+label = "payroll.field.gross_monthly"
+input = "money"
+example = "payroll.example.gross"
+checks = ["required"]
+
+[[components]]
+id = "create_meal"
+type = "Field"
+parent = "create"
+field = "mealDaily"
+label = "payroll.field.meal_daily"
+input = "money"
+example = "payroll.example.meal_daily"
+
+[[components]]
+id = "create_travel"
+type = "Field"
+parent = "create"
+field = "travelDaily"
+label = "payroll.field.travel_daily"
+input = "money"
+example = "payroll.example.travel_daily"
+
+[[components]]
+id = "create_disability"
+type = "Field"
+parent = "create"
+field = "disability"
+label = "payroll.field.disability"
+input = "choice"
+options = ["0", "1", "2", "3"]
+option_prefix = "payroll.disability."
+default = "0"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/cards"
+row_action = "screen:payroll.card"
+
+[[components.columns]]
+field = "employeeName"
+label = "payroll.field.employee"
+grow = true
+
+[[components.columns]]
+field = "fromOn"
+label = "payroll.field.from_on"
+format = "date"
+
+[[components.columns]]
+field = "gross"
+label = "payroll.field.gross_monthly"
+format = "money"

@@ -1,0 +1,111 @@
+# The chart of accounts (spec 027): by code, those in use or every one; a new
+# account is added here and opens next.
+
+surface = "accounting.accounts"
+title = "accounting.title.accounts"
+profile = "full"
+
+[query]
+action = "accounting.accounts"
+key = "accounts"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.accounts"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "accounting.action.add_account"
+submit = "accounting.add_account"
+submit_label = "accounting.action.add_account"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "add"
+field = "code"
+label = "accounting.field.code"
+input = "text"
+example = "accounting.example.account_code"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "accounting.field.name"
+input = "text"
+example = "accounting.example.account_name"
+checks = ["required"]
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "add"
+field = "kind"
+label = "accounting.field.kind"
+input = "choice"
+options = ["asset", "liability", "equity", "income", "expense"]
+option_prefix = "accounting.kind."
+checks = ["required"]
+
+[[components]]
+id = "load"
+type = "Button"
+parent = "root"
+label = "accounting.action.load_chart"
+action = "accounting.load_chart"
+after = "screen:accounting.accounts"
+icon = "download"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "accounting.action.show"
+
+[[components]]
+id = "show"
+type = "Field"
+parent = "filter"
+field = "show"
+label = "accounting.field.show"
+input = "choice"
+options = ["in_use", "all"]
+option_prefix = "accounting.show."
+default = "in_use"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/accounts"
+search = true
+row_action = "screen:accounting.account"
+
+[[components.columns]]
+field = "code"
+label = "accounting.field.code"
+
+[[components.columns]]
+field = "name"
+label = "accounting.field.name"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "accounting.field.kind"
+enum_prefix = "accounting.kind."
+
+[[components.columns]]
+field = "archived"
+label = "accounting.field.archived"
+format = "flag"

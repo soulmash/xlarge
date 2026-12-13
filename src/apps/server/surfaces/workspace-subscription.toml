@@ -1,0 +1,323 @@
+# What this workspace pays (spec 146, spec 171): its apps, which one is free,
+# what each costs, the month against the cap, and the derived quarter and
+# year. A server of one's own has no billing row, and says so. Asking to buy
+# writes to the team, and only where a team answers.
+
+surface = "workspace.subscription"
+title = "workspace.title.subscription"
+profile = "full"
+
+[query]
+action = "workspace.subscription"
+key = "sub"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workspace.title.subscription"
+
+[[components]]
+id = "not_billed"
+type = "Text"
+parent = "root"
+code = "workspace.text.not_billed"
+unless = "/sub/billed"
+
+[[components]]
+id = "intro"
+type = "Text"
+parent = "root"
+code = "workspace.text.subscription"
+when = "/sub/billed"
+
+[[components]]
+id = "period"
+type = "Text"
+parent = "root"
+code = "workspace.text.period"
+params = { period = "/sub/period" }
+when = "/sub/billed"
+
+[[components]]
+id = "paid_until"
+type = "Text"
+parent = "root"
+code = "workspace.text.paid_until"
+params = { day = "/sub/paidUntil" }
+when = "/sub/paidUntil"
+
+[[components]]
+id = "cap"
+type = "Text"
+parent = "root"
+code = "workspace.text.cap"
+params = { monthly = "/sub/monthly", cap = "/sub/cap" }
+when = "/sub/billed"
+
+[[components]]
+id = "prepaid"
+type = "Text"
+parent = "root"
+code = "workspace.text.prepaid"
+params = { quarter = "/sub/quarter", year = "/sub/year" }
+when = "/sub/billed"
+
+# While a transfer waits. The reference, the IBAN with the account
+# holder's name, the amount and the total with KDV, and the sentence
+# that the reference goes in the description. It stays until the
+# transfer is received or it lapses.
+
+[[components]]
+id = "transfer"
+type = "Detail"
+parent = "root"
+record = "/sub/transfer"
+skip_empty = true
+when = "/sub/transfer"
+rows = [
+  { field = "reference", label = "pay.field.reference" },
+  { field = "iban", label = "pay.field.iban" },
+  { field = "holder", label = "pay.field.holder" },
+  { field = "amount", label = "pay.field.amount" },
+  { field = "vat", label = "pay.field.vat", enum_prefix = "" },
+  { field = "total", label = "pay.field.total" },
+]
+
+[[components]]
+id = "transfer_reference"
+type = "Text"
+parent = "root"
+code = "pay.text.write_reference"
+when = "/sub/transfer"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/sub/lines"
+when = "/sub/billed"
+
+[[components.columns]]
+field = "name"
+label = "workspace.field.app"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "workspace.field.line"
+enum_prefix = "workspace.line."
+tones = { free = "success", trial = "info", priced = "neutral", bundle = "neutral" }
+
+[[components.columns]]
+field = "price"
+label = "workspace.field.price"
+
+[[components.columns]]
+field = "days"
+label = "workspace.field.free_days"
+
+# A month by card. What is bought, the total with KDV, how it is paid,
+# that it does not renew, and the withdrawal sentence sit in this form,
+# immediately before its button. The three boxes start unticked.
+
+[[components]]
+id = "pay_month"
+type = "Form"
+parent = "root"
+submit = "workspace.buy"
+submit_label = "pay.action.confirm_card"
+when = "/sub/mayPay"
+
+[[components]]
+id = "pay_month_lines"
+type = "Table"
+parent = "pay_month"
+rows = "/sub/lines"
+
+[[components.columns]]
+field = "name"
+label = "workspace.field.app"
+enum_prefix = ""
+grow = true
+
+[[components]]
+id = "pay_month_summary"
+type = "Text"
+parent = "pay_month"
+code = "pay.text.before"
+params = { period = "workspace.period.month", net = "/sub/monthly", vat = "/sub/vatPercent", kdv = "/sub/monthVat", total = "/sub/monthTotal", how = "pay.how.card" }
+
+[[components]]
+id = "pay_month_pre"
+type = "Field"
+parent = "pay_month"
+field = "pre_information"
+label = "pay.field.pre_information"
+input = "flag"
+checks = ["required"]
+
+[[components.links]]
+phrase = "pay.link.pre_information"
+href = "https://yerly.tech/yasal/on-bilgilendirme/"
+
+[[components]]
+id = "pay_month_contract"
+type = "Field"
+parent = "pay_month"
+field = "distance_contract"
+label = "pay.field.distance_contract"
+input = "flag"
+checks = ["required"]
+
+[[components.links]]
+phrase = "pay.link.contract"
+href = "https://yerly.tech/yasal/mesafeli-satis/"
+
+[[components]]
+id = "pay_month_withdrawal"
+type = "Field"
+parent = "pay_month"
+field = "no_withdrawal"
+label = "pay.field.no_withdrawal"
+input = "flag"
+checks = ["required"]
+
+# Three months by transfer. The same block, for this period and this total.
+
+[[components]]
+id = "pay_quarter"
+type = "Form"
+parent = "root"
+submit = "workspace.ask_quarter"
+submit_label = "pay.action.confirm_transfer"
+after = "screen:workspace.subscription"
+when = "/sub/mayPay"
+
+[[components]]
+id = "pay_quarter_lines"
+type = "Table"
+parent = "pay_quarter"
+rows = "/sub/lines"
+
+[[components.columns]]
+field = "name"
+label = "workspace.field.app"
+enum_prefix = ""
+grow = true
+
+[[components]]
+id = "pay_quarter_summary"
+type = "Text"
+parent = "pay_quarter"
+code = "pay.text.before"
+params = { period = "workspace.period.quarter", net = "/sub/quarter", vat = "/sub/vatPercent", kdv = "/sub/quarterVat", total = "/sub/quarterTotal", how = "pay.how.transfer" }
+
+[[components]]
+id = "pay_quarter_pre"
+type = "Field"
+parent = "pay_quarter"
+field = "pre_information"
+label = "pay.field.pre_information"
+input = "flag"
+checks = ["required"]
+
+[[components.links]]
+phrase = "pay.link.pre_information"
+href = "https://yerly.tech/yasal/on-bilgilendirme/"
+
+[[components]]
+id = "pay_quarter_contract"
+type = "Field"
+parent = "pay_quarter"
+field = "distance_contract"
+label = "pay.field.distance_contract"
+input = "flag"
+checks = ["required"]
+
+[[components.links]]
+phrase = "pay.link.contract"
+href = "https://yerly.tech/yasal/mesafeli-satis/"
+
+[[components]]
+id = "pay_quarter_withdrawal"
+type = "Field"
+parent = "pay_quarter"
+field = "no_withdrawal"
+label = "pay.field.no_withdrawal"
+input = "flag"
+checks = ["required"]
+
+# A year by transfer.
+
+[[components]]
+id = "pay_year"
+type = "Form"
+parent = "root"
+submit = "workspace.ask_year"
+submit_label = "pay.action.confirm_transfer"
+after = "screen:workspace.subscription"
+when = "/sub/mayPay"
+
+[[components]]
+id = "pay_year_lines"
+type = "Table"
+parent = "pay_year"
+rows = "/sub/lines"
+
+[[components.columns]]
+field = "name"
+label = "workspace.field.app"
+enum_prefix = ""
+grow = true
+
+[[components]]
+id = "pay_year_summary"
+type = "Text"
+parent = "pay_year"
+code = "pay.text.before"
+params = { period = "workspace.period.year", net = "/sub/year", vat = "/sub/vatPercent", kdv = "/sub/yearVat", total = "/sub/yearTotal", how = "pay.how.transfer" }
+
+[[components]]
+id = "pay_year_pre"
+type = "Field"
+parent = "pay_year"
+field = "pre_information"
+label = "pay.field.pre_information"
+input = "flag"
+checks = ["required"]
+
+[[components.links]]
+phrase = "pay.link.pre_information"
+href = "https://yerly.tech/yasal/on-bilgilendirme/"
+
+[[components]]
+id = "pay_year_contract"
+type = "Field"
+parent = "pay_year"
+field = "distance_contract"
+label = "pay.field.distance_contract"
+input = "flag"
+checks = ["required"]
+
+[[components.links]]
+phrase = "pay.link.contract"
+href = "https://yerly.tech/yasal/mesafeli-satis/"
+
+[[components]]
+id = "pay_year_withdrawal"
+type = "Field"
+parent = "pay_year"
+field = "no_withdrawal"
+label = "pay.field.no_withdrawal"
+input = "flag"
+checks = ["required"]
+
+[[components]]
+id = "ask"
+type = "Button"
+parent = "root"
+label = "workspace.action.ask_to_buy"
+action = "workspace.ask_to_buy"
+when = "/sub/mayAsk"
+icon = "message-circle"

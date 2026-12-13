@@ -1,0 +1,135 @@
+# Trainings completed and certificates held (spec 120): newest first, by where
+# they stand today, due within 30 days and expired banded; one recorded here.
+
+surface = "trainings.records"
+title = "trainings.title.records"
+profile = "full"
+
+[query]
+action = "trainings.records"
+key = "records"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "trainings.title.records"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "trainings.action.add_record"
+submit = "trainings.add_record"
+submit_label = "trainings.action.add_record"
+
+[[components]]
+id = "employee"
+type = "Field"
+parent = "add"
+field = "employee"
+label = "trainings.field.employee"
+input = "record"
+from = "employees.directory"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "training"
+type = "Field"
+parent = "add"
+field = "training"
+label = "trainings.field.training"
+input = "record"
+from = "trainings.catalogue"
+show = "title"
+value = "id"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "add"
+field = "title"
+label = "trainings.field.certification"
+input = "text"
+example = "trainings.example.certification"
+
+[[components]]
+id = "completed"
+type = "Field"
+parent = "add"
+field = "completedOn"
+label = "trainings.field.completed_on"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "expires"
+type = "Field"
+parent = "add"
+field = "expiresOn"
+label = "trainings.field.expires_on"
+input = "date"
+
+[[components]]
+id = "file"
+type = "Field"
+parent = "add"
+field = "file"
+label = "trainings.field.file"
+input = "file"
+accept = "application/pdf,image/*"
+retention = "ordinary"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "trainings.action.show"
+
+[[components]]
+id = "standing"
+type = "Field"
+parent = "filter"
+field = "standing"
+label = "trainings.field.standing"
+input = "choice"
+options = ["all", "due", "expired", "valid"]
+option_prefix = "trainings.standing."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/records"
+search = true
+
+[[components.columns]]
+field = "employeeName"
+label = "trainings.field.employee"
+grow = true
+
+[[components.columns]]
+field = "title"
+label = "trainings.field.training"
+
+[[components.columns]]
+field = "completedOn"
+label = "trainings.field.completed_on"
+format = "date"
+
+[[components.columns]]
+field = "expiresOn"
+label = "trainings.field.expires_on"
+format = "date"
+
+[[components.columns]]
+field = "standing"
+label = "trainings.field.standing"
+enum_prefix = "trainings.standing."
+tones = { expired = "danger", due = "warning", valid = "success", lasting = "neutral" }

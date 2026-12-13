@@ -1,0 +1,499 @@
+# The same checks a person runs before saving work, on GitHub's machines.
+# Runs on every pull request and on main: rustfmt, clippy over the whole
+# workspace, and the tests of the crates the change touched (the `changed`
+# job). A release tag, or a run by hand, gets everything below: the whole
+# suite, the community build, a newcomer's module and the browser walks.
+#
+# The point is not that a machine repeats what `just lint && just test` does. It
+# is that a release is checked on a clean machine, and that the community build
+# is checked: a community binary that accidentally compiles an enterprise module
+# would be a licence problem nobody noticed for a year.
+#
+# Why the whole suite waits for a tag: `README.md` ("Build and test") measures
+# it at about 100 GB of `target/`, and a hosted runner has about 30 GB after
+# `room`. The crates a change touched fit; the rest is checked before a release.
+
+name: checks
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+# A branch under review can be pushed to three times in a minute, and there is
+# nothing to learn from the checks on the commit before last: the newest push
+# replaces them. On `main` every commit gets a group of its own, so each one
+# keeps its own answer and none of them waits behind another — that is the
+# history somebody reads later to find where something broke.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every job here reads this repository and writes nothing. Without this block
+# they get whatever the repository's default is, and three of the steps below
+# are other people's repositories running with this repository's token.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # A build that fails on a warning is a build that stays clean.
+  RUSTFLAGS: -D warnings
+  # A debug build carries a map of itself for a debugger to read, and nobody
+  # debugs on a machine they cannot log into. Seventeen test binaries built
+  # against a database and a typesetter come to more than the runner's free
+  # disk, and a linker that runs out of disk dies with a bus error rather than
+  # saying so. Line numbers are kept, because a panic without them names no
+  # test.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+
+jobs:
+  changed:
+    # A pull request and a push to main. Clippy checks every crate without
+    # linking a test binary, so it fits; the tests are those of the crates
+    # whose folders the change touched. A file outside every crate (the root
+    # Cargo.toml, a workflow, docs) touches no crate here; the tag runs it all.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      # A `uses: ./` step reads its action from this folder, which is empty
+      # until this step has run, so the fetch is a script and not an action.
+      # The same script opens every job here, and
+      # src/platform/tests/source.rs holds the copies equal and runs it.
+      - name: fetch this commit
+        shell: bash
+        env:
+          # 1: the commit alone.
+          FETCH_DEPTH: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          # The token reaches git on its command line, never .git/config,
+          # where every later step of the job could read it.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          if [ "$FETCH_DEPTH" = "0" ]; then
+            git -c http.extraheader="$auth" fetch -q origin \
+              "+refs/heads/*:refs/remotes/origin/*" "+refs/tags/*:refs/tags/*"
+            git checkout -q --detach "$GITHUB_SHA"
+          else
+            git -c http.extraheader="$auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+            git checkout -q --detach FETCH_HEAD
+          fi
+          git log -1 --oneline
+      - uses: ./.github/actions/room
+      - uses: ./.github/actions/rust
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: the tests of the crates this change touched
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          # The server's walks overflow the default stack in a debug build.
+          RUST_MIN_STACK: "16777216"
+        run: |
+          # The checkout holds one commit. The base is fetched beside it; a
+          # base GitHub cannot give (the first push of a branch names the
+          # all-zero id, a run by hand names none) falls back to the commit's
+          # parent. A repository's first commit has no parent either, and
+          # testing every crate instead would not fit the runner's disk, so
+          # the step says so and ends.
+          if [ -z "$BASE" ] || ! git fetch -q --depth=1 origin "$BASE" 2>/dev/null; then
+            git fetch -q --depth=2 origin "$GITHUB_SHA"
+            if ! git rev-parse -q --verify 'HEAD^' >/dev/null; then
+              echo "this commit has no parent to compare with; clippy and rustfmt are the check for it"
+              exit 0
+            fi
+            BASE=HEAD^
+          fi
+          changed=$(git diff --name-only "$BASE" HEAD)
+          printf 'changed since %s:\n%s\n' "$BASE" "$changed"
+          # Each crate's folder and name, from cargo itself.
+          cargo metadata --no-deps --format-version 1 \
+            | jq -r '(.workspace_root + "/") as $root | .packages[]
+                | "\(.manifest_path | ltrimstr($root) | rtrimstr("Cargo.toml"))\t\(.name)"' \
+            > packages.tsv
+          # A file belongs to the crate with the longest folder that holds it.
+          packages=$(printf '%s\n' "$changed" | while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            awk -F'\t' -v f="$f" \
+              'index(f, $1) == 1 && length($1) > best { best = length($1); name = $2 }
+               END { if (name != "") print name }' packages.tsv
+          done | sort -u)
+          if [ -z "$packages" ]; then
+            echo "no crate's folder changed; clippy and rustfmt are the check"
+            exit 0
+          fi
+          printf 'testing:\n%s\n' "$packages"
+          args=()
+          for p in $packages; do args+=(-p "$p"); done
+          cargo test "${args[@]}" --no-fail-fast
+
+  licences:
+    # deny.toml (`just licences`): every crate in the build under an allowed
+    # licence or a named exception, our own crates included, so a package
+    # without `license.workspace = true` or a new BUSL crate fails here. On
+    # every pull request, push to main and tag: it compiles nothing of the
+    # workspace, only cargo-deny itself, at the version deny.toml was measured on.
+    runs-on: ubuntu-latest
+    steps:
+      # A `uses: ./` step reads its action from this folder, which is empty
+      # until this step has run, so the fetch is a script and not an action.
+      # The same script opens every job here, and
+      # src/platform/tests/source.rs holds the copies equal and runs it.
+      - name: fetch this commit
+        shell: bash
+        env:
+          # 1: the commit alone.
+          FETCH_DEPTH: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          # The token reaches git on its command line, never .git/config,
+          # where every later step of the job could read it.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          if [ "$FETCH_DEPTH" = "0" ]; then
+            git -c http.extraheader="$auth" fetch -q origin \
+              "+refs/heads/*:refs/remotes/origin/*" "+refs/tags/*:refs/tags/*"
+            git checkout -q --detach "$GITHUB_SHA"
+          else
+            git -c http.extraheader="$auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+            git checkout -q --detach FETCH_HEAD
+          fi
+          git log -1 --oneline
+      - uses: ./.github/actions/rust
+      - run: cargo install cargo-deny --version 0.22.3 --locked
+      - run: cargo deny check licenses
+
+  advisories:
+    # deny.toml (`just advisories`): every crate in the build against the
+    # RustSec advisory database. An advisory that does not reach this product is
+    # triaged in docs/advisories.toml and named in deny.toml; any other fails
+    # here. A job beside `licences`, so an advisory published overnight does not
+    # hide the licence check's answer.
+    runs-on: ubuntu-latest
+    steps:
+      # A `uses: ./` step reads its action from this folder, which is empty
+      # until this step has run, so the fetch is a script and not an action.
+      # The same script opens every job here, and
+      # src/platform/tests/source.rs holds the copies equal and runs it.
+      - name: fetch this commit
+        shell: bash
+        env:
+          # 1: the commit alone.
+          FETCH_DEPTH: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          # The token reaches git on its command line, never .git/config,
+          # where every later step of the job could read it.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          if [ "$FETCH_DEPTH" = "0" ]; then
+            git -c http.extraheader="$auth" fetch -q origin \
+              "+refs/heads/*:refs/remotes/origin/*" "+refs/tags/*:refs/tags/*"
+            git checkout -q --detach "$GITHUB_SHA"
+          else
+            git -c http.extraheader="$auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+            git checkout -q --detach FETCH_HEAD
+          fi
+          git log -1 --oneline
+      - uses: ./.github/actions/rust
+      - run: cargo install cargo-deny --version 0.22.3 --locked
+      - run: cargo deny check advisories
+
+  rust:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      # A `uses: ./` step reads its action from this folder, which is empty
+      # until this step has run, so the fetch is a script and not an action.
+      # The same script opens every job here, and
+      # src/platform/tests/source.rs holds the copies equal and runs it.
+      - name: fetch this commit
+        shell: bash
+        env:
+          # 1: the commit alone.
+          FETCH_DEPTH: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          # The token reaches git on its command line, never .git/config,
+          # where every later step of the job could read it.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          if [ "$FETCH_DEPTH" = "0" ]; then
+            git -c http.extraheader="$auth" fetch -q origin \
+              "+refs/heads/*:refs/remotes/origin/*" "+refs/tags/*:refs/tags/*"
+            git checkout -q --detach "$GITHUB_SHA"
+          else
+            git -c http.extraheader="$auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+            git checkout -q --detach FETCH_HEAD
+          fi
+          git log -1 --oneline
+      - uses: ./.github/actions/room
+      - uses: ./.github/actions/rust
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      # `--no-fail-fast`, because cargo otherwise stops at the first test
+      # binary that fails and the rest are never run: one red push tells you
+      # about one defect, and you find the next one tomorrow. Six of the twenty
+      # binaries went unrun the first time these checks got this far.
+      - run: cargo test --workspace --no-fail-fast
+      - name: what each module does with the rules it inherited
+        # The line above already ran these — they are ordinary tests. This runs
+        # them again for their output: each crate's split, `partners: 7 held, 15
+        # later, 1 refuted`, which is the number a reviewer reads and the number
+        # that moves when somebody quietly stops holding a rule.
+        #
+        # `just module check` is the same command on a person's machine. It is
+        # spelled out here because a runner has no `just`.
+        # --no-fail-fast is a no-op for one test binary, and it is here anyway:
+        # `just ci-check` refuses a `cargo test` without it, and a waiver would
+        # have switched the rule off for this whole file. When the remedy costs
+        # nothing, take the remedy.
+        run: cargo test -p xlarge-platform --test invariants --no-fail-fast -- --nocapture --test-threads=1
+
+  community-build:
+    # The community edition is what the world gets. It has to build without the
+    # enterprise folder, and it has to carry none of it.
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      # A `uses: ./` step reads its action from this folder, which is empty
+      # until this step has run, so the fetch is a script and not an action.
+      # The same script opens every job here, and
+      # src/platform/tests/source.rs holds the copies equal and runs it.
+      - name: fetch this commit
+        shell: bash
+        env:
+          # 1: the commit alone.
+          FETCH_DEPTH: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          # The token reaches git on its command line, never .git/config,
+          # where every later step of the job could read it.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          if [ "$FETCH_DEPTH" = "0" ]; then
+            git -c http.extraheader="$auth" fetch -q origin \
+              "+refs/heads/*:refs/remotes/origin/*" "+refs/tags/*:refs/tags/*"
+            git checkout -q --detach "$GITHUB_SHA"
+          else
+            git -c http.extraheader="$auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+            git checkout -q --detach FETCH_HEAD
+          fi
+          git log -1 --oneline
+      - uses: ./.github/actions/room
+      - uses: ./.github/actions/rust
+      - name: build it, and keep a record of what went into it
+        run: |
+          cargo build --release --bin xlarge-server \
+            --message-format=json-render-diagnostics > built.json
+      - name: nothing enterprise is in the community binary
+        run: |
+          # First, that there is a record at all. An empty file would pass every
+          # test below without looking at anything, which is the failure this
+          # check was just rewritten to escape: the guard needs its own guard.
+          if ! jq -r 'select(.reason == "compiler-artifact") | .package_id' built.json \
+            | grep -q 'src/apps/server'; then
+            echo "the build record does not name the binary's own crate;"
+            echo "either nothing was built or cargo changed what it reports"
+            exit 1
+          fi
+          # What cargo compiled, by name. This is the check: the build itself
+          # says what it built, so there is nothing to infer.
+          #
+          # It replaces `strings ... | grep xlarge_enterprise`, which could not
+          # have worked: the release profile strips the binary, and a stripped
+          # Rust binary carries no crate names at all. A small experiment says
+          # so — an enterprise crate compiled in would have been reported as
+          # absent, which is worse than having no check.
+          if jq -r 'select(.reason == "compiler-artifact") | .package_id' built.json \
+            | grep -q 'src/enterprise/'; then
+            echo "an enterprise crate was compiled into the community build"
+            exit 1
+          fi
+          # A second net, for the day the first is fooled: stripping removes the
+          # names but not the source path of every place the code can panic, so
+          # a module that can fail leaves its folder behind.
+          if strings target/release/xlarge-server | grep -q 'src/enterprise/'; then
+            echo "an enterprise source path is in the community build"
+            exit 1
+          fi
+
+  contributor:
+    # CONTRIBUTING.md tells somebody who arrived today that a module costs
+    # `just module new <key>` and two lines, and that everything else they write
+    # lives inside their own folder. This job is that sentence, carried out
+    # against a clean checkout before every release.
+    #
+    # It is here because a promise made to people who have not arrived yet is
+    # the one nobody notices going stale. The template is excluded from the
+    # workspace, so nothing compiles it unless somebody makes a module from it;
+    # the last time it produced code that did not compile, it stayed broken for
+    # a whole phase and the first contributor to find out was a module we wrote
+    # ourselves.
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      # A `uses: ./` step reads its action from this folder, which is empty
+      # until this step has run, so the fetch is a script and not an action.
+      # The same script opens every job here, and
+      # src/platform/tests/source.rs holds the copies equal and runs it.
+      - name: fetch this commit
+        shell: bash
+        env:
+          # 1: the commit alone.
+          FETCH_DEPTH: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          # The token reaches git on its command line, never .git/config,
+          # where every later step of the job could read it.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          if [ "$FETCH_DEPTH" = "0" ]; then
+            git -c http.extraheader="$auth" fetch -q origin \
+              "+refs/heads/*:refs/remotes/origin/*" "+refs/tags/*:refs/tags/*"
+            git checkout -q --detach "$GITHUB_SHA"
+          else
+            git -c http.extraheader="$auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+            git checkout -q --detach FETCH_HEAD
+          fi
+          git log -1 --oneline
+      - uses: ./.github/actions/room
+      - uses: ./.github/actions/rust
+      # The other jobs spell their cargo commands out, because a runner has no
+      # `just`. This one installs it, because the thing under test IS the recipe
+      # a person types. A hand-written copy of it here would be a second path
+      # that drifts from the documented one, and then the document is wrong
+      # while the check stays green.
+      # The version this repository is developed against, installed from the registry at that exact version.
+      - run: cargo install just --version 1.58.0 --locked
+      - name: somebody who arrived today makes a module
+        run: just module new dryrun
+      - name: the two lines the contract allows, and no others
+        # Written as two one-line edits on purpose: the step after this one
+        # measures them, and a longer script here would be measuring itself.
+        run: |
+          perl -i -pe 'print "xlarge-module-dryrun = { path = \"../../modules/dryrun\" }\n" if /^xlarge-module-/ && !$done++' \
+            src/apps/server/Cargo.toml
+          perl -i -pe 's/^(modules_in_this_build!\()/${1}xlarge_module_dryrun, /' \
+            src/apps/server/src/modules.rs
+      - name: the rules it inherited, by the command CONTRIBUTING.md names
+        run: just module check dryrun
+      # The whole workspace, not only the new crate. A module made from the
+      # template has to not break what it was added to: the dictionary test and
+      # the wiring test live in the server, and the invariant ledger lives in
+      # the platform, so a template that quietly violates one of those would
+      # pass a check scoped to the module itself.
+      - run: cargo test --workspace --no-fail-fast
+      - name: and nothing outside the new folder was written by hand
+        run: |
+          changed=$(git status --porcelain | cut -c4-)
+          # The guard's own guard. If the scaffold never appeared, every line
+          # below passes while looking at nothing, which is how a check goes
+          # green and stops checking.
+          if ! printf '%s\n' "$changed" | grep -q '^src/modules/dryrun'; then
+            echo "src/modules/dryrun is not in the working tree: nothing was"
+            echo "created, so this job proved nothing."
+            exit 1
+          fi
+          # Cargo.lock is the one thing outside the folder that moves on its
+          # own: a new workspace member is a new entry, written by cargo and not
+          # by a person.
+          outside=$(printf '%s\n' "$changed" \
+            | grep -v '^src/modules/dryrun' \
+            | grep -v '^Cargo.lock$' || true)
+          expected=$'src/apps/server/Cargo.toml\nsrc/apps/server/src/modules.rs'
+          if [ "$(printf '%s\n' "$outside" | LC_ALL=C sort)" != "$expected" ]; then
+            echo "opening a module touched files the contract does not allow:"
+            printf '%s\n' "$outside"
+            echo
+            echo "CONTRIBUTING.md promises two hand edits and no more."
+            echo "The fix is in src/modules/_template, not in this check."
+            exit 1
+          fi
+          # Two edits is the promise; one line each is what makes the promise
+          # worth making. A module wired in through a growing block of
+          # boilerplate would satisfy the check above and break the promise.
+          #
+          # Written as a captured variable rather than `... | while read`,
+          # because a loop on the right of a pipe runs in a subshell and its
+          # `exit 1` leaves the step green. That is this project's most common
+          # defect in its own checks, and it is not going to be in the check
+          # that guards the contract.
+          overlong=$(git diff --numstat -- src/apps/server \
+            | awk '$1 > 1 { print $3 " gained " $1 " lines" }')
+          if [ -n "$overlong" ]; then
+            echo "the contract allows one line in each of the two files:"
+            printf '%s\n' "$overlong"
+            exit 1
+          fi
+          echo "a module costs its own folder, two lines, and Cargo.lock"
+
+  browser:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      # A `uses: ./` step reads its action from this folder, which is empty
+      # until this step has run, so the fetch is a script and not an action.
+      # The same script opens every job here, and
+      # src/platform/tests/source.rs holds the copies equal and runs it.
+      - name: fetch this commit
+        shell: bash
+        env:
+          # 1: the commit alone.
+          FETCH_DEPTH: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          # The token reaches git on its command line, never .git/config,
+          # where every later step of the job could read it.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          if [ "$FETCH_DEPTH" = "0" ]; then
+            git -c http.extraheader="$auth" fetch -q origin \
+              "+refs/heads/*:refs/remotes/origin/*" "+refs/tags/*:refs/tags/*"
+            git checkout -q --detach "$GITHUB_SHA"
+          else
+            git -c http.extraheader="$auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+            git checkout -q --detach FETCH_HEAD
+          fi
+          git log -1 --oneline
+      - uses: ./.github/actions/room
+      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/node
+      - run: npm ci
+        working-directory: src/apps/web
+      - name: the web client shipped dependencies have no unresolved high advisory
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: src/apps/web
+      # Types first. Playwright strips them without reading them, so without
+      # this line no machine anywhere checks the TypeScript.
+      - run: npx tsc --noEmit -p .
+        working-directory: src/apps/web
+      - run: npx playwright install --with-deps chromium
+        working-directory: src/apps/web
+      - name: build the server the browser tests talk to
+        # Playwright starts the server itself and gives it four minutes to
+        # answer. On a machine that has never built this project, `cargo run`
+        # spends longer than that compiling and the tests time out having tested
+        # nothing. Built here, the same command starts in a second.
+        run: cargo build --bin xlarge-server
+      # The web tests start the real server themselves, so this also proves the
+      # binary runs on a machine that is not the one it was written on.
+      - run: npx playwright test
+        working-directory: src/apps/web

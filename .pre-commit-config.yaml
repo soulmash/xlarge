@@ -1,0 +1,27 @@
+# xlarge's commit checks. Install them once with `prek install` (or
+# `pre-commit install`); both read this file. Lint runs in CI and through
+# `just lint`.
+repos:
+  # The language rule, enforced rather than remembered (AGENTS.md section 6):
+  # code and comments are English. Turkish belongs in the i18n dictionaries,
+  # which are data, not code.
+  - repo: local
+    hooks:
+      - id: english-source
+        name: source is English
+        entry: scripts/check-english-source.sh
+        language: script
+        files: ^src/.*\.(rs|ts|tsx|toml|surql|css|html)$
+
+  # The product's own rules, before the commit: the checks that read the source
+  # and say whether a rule is still true. The doctests are left to `just test`
+  # and to CI.
+  - repo: local
+    hooks:
+      - id: rules
+        name: just test-fast
+        entry: just test-fast
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]
+        exclude: '(\.md$|^docs/)'

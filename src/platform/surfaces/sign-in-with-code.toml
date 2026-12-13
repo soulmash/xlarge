@@ -1,0 +1,95 @@
+# Signing in with a code.
+#
+# How an owner made by `xlarge-server admin tenant create --owner` comes in for the
+# first time, and anybody invited after them: the command prints a code, the
+# person has no password yet, and this is the door for exactly that. Like the
+# password door it reads nothing, so a stranger can draw it.
+
+surface = "auth.sign-in-with-code"
+title = "auth.title.sign_in_with_code"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "auth.title.sign_in_with_code"
+
+[[components]]
+id = "enter"
+type = "Form"
+parent = "root"
+submit = "auth.sign_in_with_code"
+submit_label = "auth.action.sign_in"
+
+[[components]]
+id = "email"
+type = "Field"
+parent = "enter"
+field = "email"
+label = "auth.field.email"
+input = "email"
+autofill = "username"
+checks = ["required", "email"]
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "enter"
+field = "code"
+label = "auth.field.code"
+input = "text"
+autofill = "one-time-code"
+checks = ["required"]
+
+# Asking for a code: what an invited person does first, and what somebody
+# who has forgotten their password does. The answer is the same whether or not
+# the address has an account here.
+[[components]]
+id = "ask"
+type = "Form"
+parent = "root"
+submit = "auth.request_code"
+submit_label = "auth.action.send_code"
+
+[[components]]
+id = "ask_email"
+type = "Field"
+parent = "ask"
+field = "email"
+label = "auth.field.email_for_a_code"
+input = "email"
+autofill = "username"
+checks = ["required", "email"]
+
+# The way back to the password comes first. The card's buttons stand in the
+# page header, and on a phone the header keeps only its first button beside the
+# title and folds the rest into "more actions" (spec 213, 2C). With the passkey
+# first, a phone whose browser has no passkeys saw only a button that could
+# not work, and the password was behind the fold (2026-11-29).
+[[components]]
+id = "use_password"
+type = "Button"
+parent = "root"
+label = "auth.action.use_password"
+action = "screen:auth.sign-in"
+
+[[components]]
+id = "passkey"
+type = "Button"
+parent = "root"
+label = "auth.action.passkey_sign_in"
+action = "auth.passkey_start"
+icon = "key"
+
+# The workspace's single sign-on (spec 074), where it has one: the door puts
+# the provider's name at `/singleSignOn/name` for somebody with no session,
+# and nothing there when the workspace has none.
+[[components]]
+id = "single_sign_on"
+type = "Button"
+parent = "root"
+label = "auth.action.sign_in_with"
+label_params = { name = "/singleSignOn/name" }
+action = "auth.single_sign_on_start"
+icon = "shield-check"
+when = "/singleSignOn"

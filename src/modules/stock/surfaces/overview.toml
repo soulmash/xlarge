@@ -1,0 +1,29 @@
+# Stock on the management overview (spec 079): what it was worth at the end
+# of the period, at the moving average the books use, against the end of the
+# period before.
+
+surface = "stock.overview_card"
+title = "stock.title.overview"
+fills = "shell.overview#figures"
+order = 45
+
+[[reads]]
+action = "stock.overview"
+key = "stock_overview"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.overview"
+
+[[components]]
+id = "value"
+type = "Metric"
+parent = "root"
+label = "stock.metric.value"
+value = "/stock_overview/value"
+change = "/stock_overview/valueChange"
+format = "money"
+hint = "overview.at_end"
+icon = "warehouse"
+accent = "teal"

@@ -1,0 +1,51 @@
+# One expense category (spec 113, decision 3): renamed or sent to another
+# account where it is read, from then on; put away and brought back.
+
+surface = "expense.category"
+title = "expense.title.category"
+profile = "full"
+about = "id"
+
+[query]
+action = "expense.category"
+key = "category"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "expense.title.category"
+
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "expense.action.archive_category"
+action = "expense.archive_category"
+version = "/category/version"
+unless = "/category/archived"
+after = "screen:expense.categories"
+icon = "package-minus"
+
+[[components]]
+id = "restore"
+type = "Button"
+parent = "root"
+label = "expense.action.restore_category"
+action = "expense.restore_category"
+version = "/category/version"
+when = "/category/archived"
+after = "screen:expense.category"
+icon = "history"
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/category"
+update = "expense.update_category"
+rows = [
+  { field = "name", label = "expense.field.category", enum_prefix = "", edit = { input = "text", checks = ["required"] } },
+  { field = "account", label = "expense.field.account", edit = { input = "text", checks = ["required"], example = "770" } },
+  { field = "reinvoice_product", label = "expense.field.reinvoice_product", edit = { input = "text", example = "REINV" } },
+  { field = "archived", label = "expense.field.archived", format = "flag" },
+]

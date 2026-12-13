@@ -1,0 +1,111 @@
+# One line of a sales order (spec 015): corrected while its order is a draft.
+# A confirmed line keeps what was sold, and its VAT can still change
+# (spec 178, A40). A cancelled line is only read.
+
+surface = "sales.order_line"
+title = "sales.title.line"
+profile = "full"
+about = "id"
+
+[query]
+action = "sales.order_line"
+key = "line"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "sales.title.line"
+heading = "/line/description"
+subtitle = "/line/orderCode"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "sales.action.remove_line"
+action = "sales.remove_order_line"
+when = "/line/draft"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/line"
+update = "sales.update_order_line"
+when = "/line/draft"
+rows = [
+  { field = "item", label = "sales.field.item" },
+  { field = "variant", label = "sales.field.variant" },
+  { field = "description", label = "sales.field.description", edit = { input = "text", checks = ["required"], example = "sales.example.description" } },
+  { field = "qty", label = "sales.field.qty", format = "decimal", edit = { input = "decimal", checks = ["required"], example = "2" } },
+  { field = "unit", label = "sales.field.unit", edit = { input = "text", example = "sales.example.unit" } },
+  { field = "unit_price", label = "sales.field.unit_price", format = "decimal", edit = { input = "decimal", checks = ["required"], example = "1500" } },
+  { field = "discount", label = "sales.field.discount", format = "decimal", edit = { input = "decimal", example = "10" } },
+  { field = "vat_code", label = "sales.field.vat", edit = { input = "record", from = "tax.for_sale", show = "code", value = "code", checks = ["required"] } },
+  { field = "dropship", label = "sales.field.dropship", format = "flag", edit = { input = "flag" } },
+  { field = "net", label = "sales.field.net", format = "decimal" },
+  { field = "gross", label = "sales.field.gross", format = "decimal" },
+  { field = "margin_text", label = "sales.field.margin", enum_prefix = "" },
+]
+
+[[components]]
+id = "vat_on_confirmed"
+type = "Detail"
+parent = "root"
+record = "/line"
+update = "sales.update_order_line"
+when = "/line/confirmed"
+rows = [
+  { field = "item", label = "sales.field.item" },
+  { field = "variant", label = "sales.field.variant" },
+  { field = "description", label = "sales.field.description" },
+  { field = "qty", label = "sales.field.qty", format = "decimal" },
+  { field = "unit", label = "sales.field.unit" },
+  { field = "unit_price", label = "sales.field.unit_price", format = "decimal" },
+  { field = "discount", label = "sales.field.discount", format = "decimal" },
+  { field = "vat_code", label = "sales.field.vat", edit = { input = "record", from = "tax.for_sale", show = "code", value = "code", checks = ["required"] } },
+  { field = "dropship", label = "sales.field.dropship", format = "flag" },
+  { field = "net", label = "sales.field.net", format = "decimal" },
+  { field = "gross", label = "sales.field.gross", format = "decimal" },
+  { field = "margin_text", label = "sales.field.margin", enum_prefix = "" },
+]
+
+[[components]]
+id = "as_sent"
+type = "Detail"
+parent = "root"
+record = "/line"
+when = "/line/cancelled"
+rows = [
+  { field = "item", label = "sales.field.item" },
+  { field = "variant", label = "sales.field.variant" },
+  { field = "description", label = "sales.field.description" },
+  { field = "qty", label = "sales.field.qty", format = "decimal" },
+  { field = "unit", label = "sales.field.unit" },
+  { field = "unit_price", label = "sales.field.unit_price", format = "decimal" },
+  { field = "discount", label = "sales.field.discount", format = "decimal" },
+  { field = "vat_code", label = "sales.field.vat" },
+  { field = "dropship", label = "sales.field.dropship", format = "flag" },
+  { field = "net", label = "sales.field.net", format = "decimal" },
+  { field = "gross", label = "sales.field.gross", format = "decimal" },
+  { field = "margin_text", label = "sales.field.margin", enum_prefix = "" },
+]
+
+[[components]]
+id = "order_card"
+type = "Card"
+parent = "root"
+title = "sales.title.order"
+
+[[components]]
+id = "order"
+type = "Table"
+parent = "order_card"
+rows = "/line/orderRef"
+row_action = "screen:sales.order"
+
+[[components.columns]]
+field = "label"
+label = "sales.field.order_code"
+grow = true

@@ -1,0 +1,70 @@
+# Adding an employee's card.
+#
+# The position and the department are record pickers over the lists that own
+# them: positions here, departments in their own module, which is read through
+# its action and never through its table. The manager is set afterwards, on the
+# card, because a picker over people would put the whole workspace in one
+# dropdown.
+
+surface = "employees.form"
+title = "employees.title.form"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "employees.create"
+# Offered for a file: a spreadsheet can be loaded through this form, each
+# row through its action as the person loading it (src/platform/src/import.rs).
+import = true
+submit_label = "action.save"
+after = "screen:employees.list"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "root"
+field = "name"
+label = "employees.field.name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "phone"
+type = "Field"
+parent = "root"
+field = "phone"
+label = "employees.field.phone"
+input = "text"
+example = "+90 532 000 00 00"
+
+[[components]]
+id = "position"
+type = "Field"
+parent = "root"
+field = "position"
+label = "employees.field.position"
+input = "record"
+from = "employees.positions"
+show = "code"
+value = "code"
+
+[[components]]
+id = "department"
+type = "Field"
+parent = "root"
+field = "department"
+label = "employees.field.department"
+input = "record"
+from = "departments.list"
+show = "code"
+value = "code"
+
+[[components]]
+id = "hired_at"
+type = "Field"
+parent = "root"
+field = "hired_at"
+label = "employees.field.hired_at"
+input = "date"
+example = "2026-01-15"

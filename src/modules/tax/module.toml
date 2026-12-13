@@ -1,0 +1,77 @@
+key = "tax"
+name = "Tax rates"
+group = "master_data"
+edition = "community"
+schema_version = 4
+depends_on = []
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["tax.create", "tax.get", "tax.list", "tax.for_sale", "tax.for_purchase", "tax.update", "tax.archive", "tax.restore"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["tax.list", "tax.form", "tax.rate"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+# The Turkish VAT rates, for selling and for buying, so a workspace can write a
+# quote on its first day. Written on the grant, and nothing on a second grant.
+seeds = ["tax.defaults"]
+i18n = ["en", "tr", "de"]
+# Reading a rate is everybody's: a quote line shows it. Setting one is the
+# owner's and a manager's, because every document priced after it follows it.
+# The previous system let an accountant too; an accountant and an operator hold
+# the same rights until the ledger draws the finance line (P6), and giving it to
+# both would let every operator change a VAT rate.
+permissions = ["tax.read", "tax.admin"]
+
+[[extends.nav]]
+surface = "tax.list"
+label = "tax.nav.tax"
+group = "system"
+icon = "stamp"
+order = 22
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+# What a document line needs of its rate: the code it prints, the per cent it
+# works the tax out with, and whether it is for selling or for buying — a sales
+# line refuses a purchase rate through the link.
+fields = ["tax.code", "tax.name", "tax.rate", "tax.side", "tax.archived", "tax.declaration_tag", "tax.formula"]
+
+[invariants]
+legacy_tables = ["taxes"]
+held = []
+# `rate` is what a person declares when they add one — a per cent, not derived
+# from anything. A formula, when the rate has one, is the amount. Otherwise
+# every tax amount is worked out from the per cent on the document that uses
+# the rate, and none is stored here.
+quantities = ["tax.rate", "tax.version"]
+
+# Rule number to the phase that will hold it, or to the module it really
+# belongs to.
+[invariants.later]
+# 207, 208  a tax amount is the rate applied to the net amount, worked out and
+#           never typed: on the document line that uses the rate, which is the
+#           sales module's quote line (spec 013) and later the invoice's.
+207 = "sales"
+208 = "sales"
+# 209, 210  every rate has its side here, and the Turkish set is four for
+#           selling and four for buying (`the_turkish_rates_are_sown_once`);
+#           what is not here yet is the ledger account each posts to, which
+#           the ledger adds in P6 with the chart of accounts it needs first.
+209 = "accounting"   # a tax rate names its VAT account: a field the ledger adds (spec 027).
+210 = "accounting"   # the default rates name 391 and 191 (spec 027).
+# 220  a receipt's stock value is net of VAT and VAT never enters the cost:
+#      purchase's receipt, which writes the move.
+220 = "stock"   # VAT never enters inventory cost: stock holds it, taking the net value purchase hands it (spec 019).
+# 420, 421  a delivery and a receipt post the VAT to 391 and 191 beside the net
+#           and the gross: the ledger's postings.
+420 = "P6"
+421 = "P6"
+
+# Rule number to why it does not apply here. A reason, never a phase.
+[invariants.refuted]

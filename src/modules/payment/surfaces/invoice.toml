@@ -1,0 +1,32 @@
+# The pay link for one invoice (spec 185), hung beside the invoice.
+# It shows the link. It does not take a card.
+
+surface = "payment.invoice_link"
+title = "payment.title.link"
+fills = "invoice.invoice#pay"
+
+[[reads]]
+action = "payment.for_document"
+key = "pay"
+about = "id"
+with = { documentKind = "invoice" }
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "links"
+type = "Table"
+parent = "root"
+rows = "/pay"
+
+[[components.columns]]
+field = "link"
+label = "payment.field.link"
+
+[[components.columns]]
+field = "state"
+label = "payment.field.state"
+enum_prefix = "payment.state."

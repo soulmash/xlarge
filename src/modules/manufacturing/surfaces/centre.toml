@@ -1,0 +1,30 @@
+# One work centre (spec 092), corrected where it is read.
+
+surface = "manufacturing.centre"
+title = "manufacturing.title.centre"
+profile = "full"
+about = "id"
+
+[query]
+action = "manufacturing.centre"
+key = "centre"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.centre"
+heading = "/centre/code"
+subtitle = "/centre/name"
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/centre"
+update = "manufacturing.update_centre"
+rows = [
+  { field = "name", label = "manufacturing.field.name", edit = { input = "text", checks = ["required"] } },
+  { field = "rate", label = "manufacturing.field.rate", format = "decimal", edit = { input = "decimal", example = "120" } },
+  { field = "minutes_a_day", label = "manufacturing.field.minutes_a_day", edit = { input = "number", field = "minutesADay", example = "480" } },
+  { field = "active", label = "manufacturing.field.active", format = "flag", edit = { input = "flag" } },
+]

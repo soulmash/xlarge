@@ -1,0 +1,45 @@
+# One webhook delivery (spec 023): the event, its tries and the last answer;
+# a dead letter is sent again from here.
+
+surface = "webhooks.delivery"
+title = "webhooks.title.delivery"
+profile = "full"
+about = "id"
+
+[query]
+action = "webhooks.delivery"
+key = "delivery"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "webhooks.title.delivery"
+heading = "/delivery/eventName"
+
+[[components]]
+id = "resend"
+type = "Button"
+parent = "root"
+label = "webhooks.action.resend"
+variant = "primary"
+action = "webhooks.resend"
+when = "/delivery/dead"
+after = "screen:webhooks.delivery"
+icon = "upload"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/delivery"
+rows = [
+  { field = "event_name", label = "webhooks.field.event" },
+  { field = "event", label = "webhooks.field.event_id" },
+  { field = "state", label = "webhooks.field.state", enum_prefix = "webhooks.state." },
+  { field = "attempts", label = "webhooks.field.attempts", format = "number" },
+  { field = "last_status", label = "webhooks.field.last_status" },
+  { field = "last_error", label = "webhooks.field.last_error" },
+  { field = "next_at", label = "webhooks.field.next_at", format = "datetime" },
+  { field = "delivered_at", label = "webhooks.field.delivered_at", format = "datetime" },
+  { field = "died_at", label = "webhooks.field.died_at", format = "datetime" },
+]

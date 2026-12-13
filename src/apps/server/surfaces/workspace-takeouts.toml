@@ -1,0 +1,64 @@
+# The owner's own takeout of the whole workspace (spec 082): asked for here,
+# made in the background, kept seven days, said on the bell and by mail, one a
+# day. Only the owner opens this screen: a takeout is everybody's work in the
+# workspace, not one person's.
+
+surface = "workspace.takeouts"
+title = "workspace.title.takeouts"
+profile = "full"
+
+[query]
+action = "workspace.takeouts"
+key = "takeout"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workspace.title.takeouts"
+
+[[components]]
+id = "intro"
+type = "Text"
+parent = "root"
+code = "workspace.text.takeouts"
+
+[[components]]
+id = "ask"
+type = "Button"
+parent = "root"
+label = "workspace.action.takeout_ask"
+variant = "primary"
+action = "workspace.takeout_ask"
+after = "screen:workspace.takeouts"
+when = "/takeout/mayAsk"
+icon = "download"
+
+[[components]]
+id = "list"
+type = "Table"
+parent = "root"
+rows = "/takeout/list"
+row_action = "screen:workspace.takeout"
+
+[[components.columns]]
+field = "askedAt"
+label = "workspace.field.asked_at"
+format = "datetime"
+
+[[components.columns]]
+field = "state"
+label = "workspace.field.takeout_state"
+enum_prefix = "workspace.takeout_state."
+tones = { waiting = "info", making = "info", ready = "success", failed = "danger", gone = "neutral" }
+
+[[components.columns]]
+field = "size"
+label = "workspace.field.size"
+format = "decimal"
+unit_field = "sizeUnit"
+
+[[components.columns]]
+field = "until"
+label = "workspace.field.until"
+format = "datetime"
+grow = true

@@ -1,0 +1,101 @@
+[package]
+name = "xlarge-door"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+# Every test binary is named below, as it is in every crate here.
+autotests = false
+license.workspace = true
+
+[dependencies]
+axum = { workspace = true }
+chrono = { workspace = true }
+futures = { workspace = true }
+# What a followed screen saw, as a digest (spec 140); both are already in the
+# build through the platform.
+hex = { workspace = true }
+# Free space on the data volume (`statvfs`). Already in the workspace for the
+# server; the door is where `/health` asks.
+libc = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tokio = { workspace = true }
+toml = { workspace = true }
+tower-http = { workspace = true }
+tracing = { workspace = true }
+xlarge-catalog = { workspace = true }
+xlarge-platform = { workspace = true }
+
+[dev-dependencies]
+# The door is exercised as a router, serving a product of the test's own.
+tower = { workspace = true }
+# One guard test reads the line a refusal writes, as a caller's log would.
+tracing-subscriber = { workspace = true }
+# The mount helper is tested against real module crates (spec 166), the way a
+# product outside the workspace mounts them by git at a pin. The small set
+# mounts expense and tax and carries what expense declares (spec 178 A40);
+# the books set is the console's.
+xlarge-module-expense = { path = "../modules/expense" }
+xlarge-module-tax = { path = "../modules/tax" }
+xlarge-module-partners = { path = "../modules/partners" }
+xlarge-module-currency = { path = "../modules/currency" }
+xlarge-module-accounting = { path = "../modules/accounting" }
+xlarge-module-bank = { path = "../modules/bank" }
+xlarge-module-invoice = { path = "../modules/invoice" }
+xlarge-module-products = { path = "../modules/products" }
+xlarge-module-sales = { path = "../modules/sales" }
+xlarge-module-uom = { path = "../modules/uom" }
+
+# Each in a process of its own: a process serves one product, and each of
+# these is a different one.
+[[test]]
+name = "a_second_product"
+path = "tests/a_second_product.rs"
+
+[[test]]
+name = "helper_no_team"
+path = "tests/helper_no_team.rs"
+
+[[test]]
+name = "helper_off"
+path = "tests/helper_off.rs"
+
+[[test]]
+name = "no_devices"
+path = "tests/no_devices.rs"
+
+[[test]]
+name = "added"
+path = "tests/added.rs"
+
+[[test]]
+name = "language"
+path = "tests/language.rs"
+
+[[test]]
+name = "headers"
+path = "tests/headers.rs"
+
+[[test]]
+name = "mount"
+path = "tests/mount.rs"
+
+[[test]]
+name = "jobs"
+path = "tests/jobs.rs"
+
+# The books set is a different product from the fake in `jobs`: one process
+# installs one product (spec 166).
+[[test]]
+name = "books_jobs"
+path = "tests/books_jobs.rs"
+
+[[test]]
+name = "support"
+path = "tests/support.rs"
+
+[lints]
+workspace = true

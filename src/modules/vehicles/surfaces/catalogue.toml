@@ -1,0 +1,169 @@
+# The fleet's catalogue (spec 178): the brands and models a vehicle may be,
+# and the kinds of service its logbook may name.
+
+surface = "vehicles.catalogue"
+title = "vehicles.title.catalogue"
+profile = "full"
+
+[query]
+action = "vehicles.models"
+key = "models"
+page_size = 100
+
+[[reads]]
+action = "vehicles.service_types"
+key = "service_types"
+page_size = 100
+
+[[components]]
+id = "root"
+type = "Card"
+title = "vehicles.title.catalogue"
+
+[[components]]
+id = "add_model"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "vehicles.action.add_model"
+submit = "vehicles.add_model"
+submit_label = "vehicles.action.add_model"
+
+[[components]]
+id = "brand"
+type = "Field"
+parent = "add_model"
+field = "brand"
+label = "vehicles.field.brand"
+input = "text"
+example = "vehicles.example.brand"
+checks = ["required"]
+
+[[components]]
+id = "model"
+type = "Field"
+parent = "add_model"
+field = "model"
+label = "vehicles.field.model"
+input = "text"
+example = "vehicles.example.model"
+checks = ["required"]
+
+[[components]]
+id = "category"
+type = "Field"
+parent = "add_model"
+field = "category"
+label = "vehicles.field.category"
+input = "text"
+example = "vehicles.example.category"
+
+[[components]]
+id = "add_service"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "vehicles.action.add_service_type"
+submit = "vehicles.add_service_type"
+submit_label = "vehicles.action.add_service_type"
+
+[[components]]
+id = "service_code"
+type = "Field"
+parent = "add_service"
+field = "code"
+label = "vehicles.field.code"
+input = "text"
+example = "vehicles.example.new_service_code"
+checks = ["required"]
+
+[[components]]
+id = "service_name"
+type = "Field"
+parent = "add_service"
+field = "name"
+label = "vehicles.field.name"
+input = "text"
+example = "vehicles.example.service_name"
+checks = ["required"]
+
+[[components]]
+id = "service_interval"
+type = "Field"
+parent = "add_service"
+field = "intervalKm"
+label = "vehicles.field.interval_km"
+input = "number"
+example = "15000"
+
+[[components]]
+id = "sides"
+type = "Columns"
+parent = "root"
+widths = [7, 5]
+
+[[components]]
+id = "models_box"
+type = "Card"
+parent = "sides"
+title = "vehicles.title.models"
+
+[[components]]
+id = "models"
+type = "Table"
+parent = "models_box"
+rows = "/models"
+search = true
+
+[[components.columns]]
+field = "brand"
+label = "vehicles.field.brand"
+grow = true
+
+[[components.columns]]
+field = "model"
+label = "vehicles.field.model"
+grow = true
+
+[[components.columns]]
+field = "category"
+label = "vehicles.field.category"
+
+[[components.columns]]
+field = "archived"
+label = "vehicles.field.archived"
+format = "flag"
+
+[[components]]
+id = "services_box"
+type = "Card"
+parent = "sides"
+title = "vehicles.title.service_types"
+
+[[components]]
+id = "services"
+type = "Table"
+parent = "services_box"
+rows = "/service_types"
+
+[[components.columns]]
+field = "code"
+label = "vehicles.field.code"
+width = "10rem"
+
+[[components.columns]]
+field = "name"
+label = "vehicles.field.name"
+grow = true
+
+[[components.columns]]
+field = "intervalKm"
+label = "vehicles.field.interval_km"
+format = "number"
+
+[[components.columns]]
+field = "archived"
+label = "vehicles.field.archived"
+format = "flag"

@@ -1,0 +1,132 @@
+# The questions an empty bubble offers on the demo (spec 148, part B).
+#
+# Each one is a question the evaluation set proves answers right, with the
+# tool it is expected to end at: `report.run` and the source it names, a
+# module's `.similar`, or an action that drafts something for the person to
+# confirm. `modules = ["*"]` means every screen; a module's own questions are
+# offered first on its screens. `kinds` is empty for every kind of business.
+# Every name here is a record the demo's own seed writes (`samples/*.toml`),
+# and the test beside the samples says so. The laboratory's quote left with the
+# laboratory (spec 207 step 2.5), and so did tomorrow's appointments: the
+# laboratory was the one demo kind with appointments, and its two questions
+# were the only ones in spec 148's set that proved it.
+
+# turkish-on-purpose: a ready question is written in Turkish for the demo, beside its English and German.
+[[draft]]
+id = "top_payers"
+modules = ["*"]
+tr = "geçen ay en çok ödeme yapan 10 müşteri"
+en = "the 10 customers who paid the most last month"
+de = "die 10 Kundinnen und Kunden, die letzten Monat am meisten bezahlt haben"
+tool = "report.run"
+source = "payments"
+
+# turkish-on-purpose: a ready question is written in Turkish for the demo, beside its English and German.
+[[draft]]
+id = "open_invoices"
+modules = ["*"]
+records = [{ tr = "Ahmet Yılmaz", en = "Ahmet Yılmaz" }]
+tr = "Ahmet Yılmaz'ın açık faturaları"
+en = "Ahmet Yılmaz's open invoices"
+de = "Ahmet Yılmaz' offene Rechnungen"
+tool = "report.run"
+source = "invoice"
+
+# turkish-on-purpose: a ready question is written in Turkish for the demo, beside its English and German.
+[[draft]]
+id = "low_stock"
+modules = ["*"]
+tr = "stokta 5'ten az kalan ürünler"
+en = "the products with fewer than 5 left in stock"
+de = "die Produkte, von denen weniger als 5 auf Lager sind"
+tool = "report.run"
+source = "stock"
+
+# turkish-on-purpose: a ready question is written in Turkish for the demo, beside its English and German.
+[[draft]]
+id = "similar_customers"
+modules = ["*"]
+tr = "bu müşteriye benzer müşteriler"
+en = "customers similar to this one"
+de = "Kundinnen und Kunden, die diesem ähnlich sind"
+tool = "partners.similar"
+
+# turkish-on-purpose: a ready question is written in Turkish for the demo, beside its English and German.
+[[draft]]
+id = "sales_this_month"
+modules = ["*"]
+tr = "bu ayın satışları"
+en = "this month's sales"
+de = "die Verkäufe dieses Monats"
+tool = "report.run"
+source = "sales"
+
+# A quote is a draft the person confirms; the kind of business says whose
+# coffee, shirt or steel it is about.
+
+# turkish-on-purpose: a ready question is written in Turkish for the demo, beside its English and German.
+[[draft]]
+id = "quote_cafe"
+modules = ["sales"]
+kinds = ["cafe"]
+records = [
+  { tr = "Kafe Ada", en = "Kafe Ada" },
+  { tr = "Latte", en = "Latte" },
+]
+tr = "Kafe Ada için 3 latte teklifi hazırla"
+en = "prepare a quote of 3 lattes for Kafe Ada"
+de = "bereite ein Angebot über 3 Latte für Kafe Ada vor"
+tool = "sales.create_quote"
+
+# turkish-on-purpose: a ready question is written in Turkish for the demo, beside its English and German.
+[[draft]]
+id = "quote_retail"
+modules = ["sales"]
+kinds = ["retail"]
+records = [
+  { tr = "Ayşe Kaya", en = "Ayse Kaya" },
+  { tr = "Tişört, M beden", en = "T-shirt, size M" },
+]
+tr = "Ayşe Kaya için Tişört, M beden ürününden 3 teklif hazırla"
+en = "prepare a quote of 3 T-shirt, size M for Ayse Kaya"
+de = "bereite ein Angebot über 3 T-Shirt, size M für Ayşe Kaya vor"
+tool = "sales.create_quote"
+
+# turkish-on-purpose: a ready question is written in Turkish for the demo, beside its English and German.
+[[draft]]
+id = "quote_services"
+modules = ["sales"]
+kinds = ["services"]
+records = [{ tr = "Marmara Danışmanlık", en = "Marmara Consulting" }]
+tr = "Marmara Danışmanlık için bir teklif hazırla"
+en = "prepare a quote for Marmara Consulting"
+de = "bereite ein Angebot für Marmara Consulting vor"
+tool = "sales.create_quote"
+
+# turkish-on-purpose: a ready question is written in Turkish for the demo, beside its English and German.
+[[draft]]
+id = "quote_manufacturing"
+modules = ["sales"]
+kinds = ["manufacturing"]
+records = [
+  { tr = "Ege Makine", en = "Aegean Machinery" },
+  { tr = "Sac levha 2 mm", en = "Steel sheet 2 mm" },
+]
+tr = "Ege Makine için Sac levha 2 mm ürününden 3 teklif hazırla"
+en = "prepare a quote of 3 Steel sheet 2 mm for Aegean Machinery"
+de = "bereite ein Angebot über 3 Steel sheet 2 mm für Ege Makine vor"
+tool = "sales.create_quote"
+
+# turkish-on-purpose: a ready question is written in Turkish for the demo, beside its English and German.
+[[draft]]
+id = "quote_general"
+modules = ["sales"]
+kinds = ["general"]
+records = [
+  { tr = "Yıldız Ticaret A.Ş.", en = "Star Trading Ltd" },
+  { tr = "Defter", en = "Notebook" },
+]
+tr = "Yıldız Ticaret A.Ş. için 3 defter teklifi hazırla"
+en = "prepare a quote of 3 notebooks for Star Trading Ltd"
+de = "bereite ein Angebot über 3 Notebook für Yıldız Ticaret A.Ş. vor"
+tool = "sales.create_quote"

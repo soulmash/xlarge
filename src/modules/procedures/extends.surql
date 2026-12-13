@@ -1,0 +1,2 @@
+-- What this module adds to another module's tables. Nothing: a procedure
+-- and its execution are this module's own rows (spec 107, decision 3).

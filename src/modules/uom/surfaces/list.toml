@@ -1,0 +1,56 @@
+# The units list, as data. The server turns this into A2UI messages; no module
+# ships components. A component named here must exist in the catalog.
+
+surface = "uom.list"
+title = "uom.title.list"
+profile = "full"
+
+[query]
+action = "uom.list"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "uom.title.list"
+
+[[components]]
+id = "add"
+type = "Button"
+parent = "root"
+label = "uom.action.create"
+variant = "primary"
+icon = "plus"
+action = "screen:uom.form"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/uom"
+search = true
+# A row opens the unit, where its name and symbol are corrected by clicking
+# them (spec 009).
+row_action = "screen:uom.unit"
+
+[[components.columns]]
+field = "code"
+label = "uom.field.code"
+
+[[components.columns]]
+field = "symbol"
+label = "uom.field.symbol"
+
+[[components.columns]]
+field = "name"
+label = "uom.field.name"
+grow = true
+
+[[components.columns]]
+field = "category"
+label = "uom.field.category"
+
+[[components.columns]]
+field = "factor"
+label = "uom.field.factor"
+format = "decimal"

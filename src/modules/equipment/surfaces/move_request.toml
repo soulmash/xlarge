@@ -1,0 +1,62 @@
+# Starting, finishing or cancelling a piece of work. The day is the
+# workspace's, written by the server; nobody types it.
+
+surface = "equipment.move_request"
+title = "equipment.title.move_request"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "equipment.move_request"
+submit_label = "action.save"
+after = "screen:equipment.requests"
+
+[[components]]
+id = "request"
+type = "Field"
+parent = "root"
+field = "id"
+label = "equipment.field.request"
+input = "record"
+from = "equipment.requests"
+show = "title"
+value = "id"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "root"
+field = "state"
+label = "equipment.field.to"
+input = "choice"
+options = ["in_progress", "done", "cancelled"]
+option_prefix = "equipment.state."
+default = "in_progress"
+
+# A stage of the workspace, when the work should land on that name rather
+# than on the first stage of the state above. Empty: the state decides.
+[[components]]
+id = "stage"
+type = "Field"
+parent = "root"
+field = "stage"
+label = "equipment.field.stage"
+input = "record"
+from = "equipment.stages"
+show = "label"
+value = "id"
+option_prefix = ""
+example = "equipment.example.move_stage"
+
+
+# What the work cost, said as it moves on (spec 034): in the workspace's base
+# currency; refused on work cancelled.
+[[components]]
+id = "cost"
+type = "Field"
+parent = "root"
+field = "cost"
+label = "equipment.field.cost"
+input = "decimal"
+example = "250"

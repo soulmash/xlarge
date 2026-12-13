@@ -1,0 +1,83 @@
+# One fiscal position (spec 178): its id, so a partner can name it, and the
+# selling rates it replaces.
+
+surface = "invoice.fiscal_position"
+title = "invoice.title.fiscal_position"
+profile = "full"
+about = "id"
+
+[query]
+action = "invoice.fiscal_position"
+key = "position"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.fiscal_position"
+heading = "/position/name"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/position"
+rows = [
+  { field = "id", label = "invoice.field.position_id" },
+  { field = "name", label = "invoice.field.fiscal_name" },
+  { field = "country", label = "invoice.field.fiscal_country" },
+  { field = "abroad", label = "invoice.field.fiscal_abroad", format = "flag" },
+  { field = "exemptionCode", label = "invoice.field.exemption_code" },
+]
+
+[[components]]
+id = "map"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "stamp"
+title = "invoice.action.map_tax"
+submit = "invoice.map_fiscal_tax"
+submit_label = "invoice.action.map_tax"
+after = "screen:invoice.fiscal_position"
+
+[[components]]
+id = "from_tax"
+type = "Field"
+parent = "map"
+field = "fromCode"
+label = "invoice.field.from_tax"
+input = "record"
+from = "tax.for_sale"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "to_tax"
+type = "Field"
+parent = "map"
+field = "toCode"
+label = "invoice.field.to_tax"
+input = "record"
+from = "tax.for_sale"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "taxes"
+type = "Table"
+parent = "root"
+rows = "/position/taxes"
+
+[[components.columns]]
+field = "fromCode"
+label = "invoice.field.from_tax"
+
+[[components.columns]]
+field = "toCode"
+label = "invoice.field.to_tax"
+
+[[components.columns]]
+field = "exemptionCode"
+label = "invoice.field.exemption_code"

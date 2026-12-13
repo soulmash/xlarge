@@ -1,0 +1,24 @@
+# payment
+
+A workspace takes a payment on a quote, an invoice, a shop cart, a public course or an event registration with its own provider (spec 185). Demo is for a trial. A bank transfer shows the IBAN its document's company names. iyzico uses a key sealed on that workspace. The card stays on the provider's page.
+
+| | |
+|---|---|
+| Edition | community |
+| Group | commercial |
+| Depends on | bank, invoice, sales, partners |
+| Uses | accounting |
+| Schema version | 10 |
+
+## The rules the database keeps
+
+- A provider is `demo`, `transfer`, `iyzico`, `paypal`, `adyen`, `mollie`, `stripe`, `paytr` or `param`.
+- The iyzico key and secret sit in `payment_secret`, sealed, and that table grants nothing (`PERMISSIONS NONE`).
+- One transfer IBAN per company and currency, a live bank account of that company; a person reads and names only those of their companies.
+- The first IBAN a company names for a currency is taken at once. A change of one already named waits for somebody else's yes (`payment.iban`, a manager unless the workspace has said otherwise).
+- A transfer keeps the IBAN it was prepared with; an IBAN named later reaches only the transfers prepared after it.
+- A transaction's amount, fee and refund are whole kuruş. The fee is its own column.
+- A refund cannot exceed the amount, and the state has to agree with what was given back.
+- Pending may become done or failed. Done may become partly refunded or refunded. A partial refund may become refunded. Failed and refunded do not move.
+- One link, and one transaction, per document.
+- The version moves by one on every update.

@@ -1,0 +1,84 @@
+# One of a person's conversations with the assistant (spec 095): its turns,
+# oldest first, continued with its earlier words sent to the model, or
+# deleted. Nobody else opens it, an owner included.
+
+surface = "agents.conversation"
+title = "agents.title.conversation"
+profile = "full"
+about = "id"
+
+[query]
+action = "agents.conversation"
+key = "conversation"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "agents.title.conversation"
+heading = "/conversation/title"
+
+[[components]]
+id = "forget"
+type = "Button"
+parent = "root"
+label = "agents.action.forget_conversation"
+action = "agents.forget_conversation"
+after = "screen:agents.conversations"
+icon = "trash"
+
+[[components]]
+id = "turns"
+type = "Table"
+parent = "root"
+rows = "/conversation/items"
+
+[[components.columns]]
+field = "speaker"
+label = "agents.field.speaker"
+enum_prefix = "agents.speaker."
+
+[[components.columns]]
+field = "words"
+label = "agents.field.said"
+grow = true
+
+[[components.columns]]
+field = "at"
+label = "agents.field.at"
+format = "datetime"
+
+[[components]]
+id = "continue"
+type = "Form"
+parent = "root"
+submit = "agents.ask"
+submit_label = "agents.action.ask"
+
+[[components]]
+id = "rights"
+type = "Field"
+parent = "continue"
+field = "rights"
+label = "agents.field.rights"
+input = "record"
+from = "agents.lent"
+show = "rights"
+value = "rights"
+option_prefix = "agents.rights."
+checks = ["required"]
+
+[[components]]
+id = "words"
+type = "Field"
+parent = "continue"
+field = "words"
+label = "agents.field.words"
+input = "note"
+example = "agents.example.words"
+checks = ["required"]
+
+[[components]]
+id = "steps"
+type = "Steps"
+parent = "root"
+answer = "steps"

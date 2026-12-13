@@ -1,0 +1,88 @@
+# Blanket orders (spec 178): a period, a supplier and a price for each product.
+# A purchase line takes that price while the blanket is open.
+
+surface = "purchase.blankets"
+title = "purchase.title.blankets"
+profile = "full"
+
+[query]
+action = "purchase.blankets"
+key = "blankets"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.blankets"
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "purchase.action.add_blanket"
+submit = "purchase.add_blanket"
+submit_label = "purchase.action.add_blanket"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "new"
+field = "partner"
+label = "purchase.field.supplier"
+input = "record"
+from = "partners.suppliers"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "new"
+field = "from_on"
+label = "purchase.field.from_on"
+input = "date"
+example = "2020-01-01"
+checks = ["required"]
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "new"
+field = "to_on"
+label = "purchase.field.to_on"
+input = "date"
+example = "2099-12-31"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/blankets"
+row_action = "screen:purchase.blanket"
+
+[[components.columns]]
+field = "code"
+label = "purchase.field.code"
+
+[[components.columns]]
+field = "partner_name"
+label = "purchase.field.supplier"
+grow = true
+
+[[components.columns]]
+field = "from_on"
+label = "purchase.field.from_on"
+format = "date"
+
+[[components.columns]]
+field = "to_on"
+label = "purchase.field.to_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "purchase.field.state"
+enum_prefix = "purchase.blanket_state."

@@ -1,0 +1,542 @@
+//! What another module may ask of this one (contract rule 10): the customer
+//! portal shows a customer their issued invoices (spec 020), and purchase
+//! writes the invoice a return to a supplier needs (spec 025), the ledger
+//! reads what to post (spec 027), a counter receipt prints the fiscal
+//! identity, and a counter sale writes one paid e-Archive draft (spec 088).
+
+use rust_decimal::Decimal;
+use serde::Deserialize;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::Handle;
+use xlarge_platform::error::{AppError, Result};
+
+pub use crate::down::issue_down_payment;
+pub use crate::intercompany::{Bills, Mirror, MirrorLine};
+pub use crate::model::{Invoice, PaymentInstallment, PaymentSchedule};
+pub use crate::purchases::{Bought, Purchases};
+pub use crate::terms::PaymentTerm;
+
+/// What a counter receipt prints of the workspace (spec 020, spec 088): the
+/// legal name, tax number, office and address. A field nobody has set is
+/// empty, and the receipt leaves it off.
+#[derive(Debug, Clone, Default)]
+pub struct Seller {
+    pub legal_name: Option<String>,
+    pub tax_number: Option<String>,
+    pub tax_office: Option<String>,
+    pub address: Option<String>,
+    pub city: Option<String>,
+}
+
+/// The workspace's fiscal identity, as a receipt prints it.
+pub async fn seller(handle: &Handle) -> Result<Seller> {
+    let found = crate::identity::get(handle).await?;
+    Ok(Seller {
+        legal_name: found.legal_name,
+        tax_number: found.tax_number,
+        tax_office: found.tax_office,
+        address: found.address,
+        city: found.city,
+    })
+}
+
+/// The three letters a delivery note's file number starts with. `EIR` until
+/// the workspace changes them (spec 163).
+pub async fn despatch_letters(handle: &Handle) -> Result<String> {
+    Ok(crate::identity::get(handle).await?.eirsaliye_letters)
+}
+
+/// A customer's issued invoices, newest first.
+pub async fn issued_for_customer(handle: &Handle, partner: &str) -> Result<Vec<Invoice>> {
+    crate::invoices::for_customer(handle, partner).await
+}
+
+/// Goods going back to the supplier they were bought from (spec 025).
+#[derive(Debug, Clone, Deserialize)]
+pub struct ReturnToSupplier {
+    /// The supplier, by id.
+    pub partner: String,
+    pub currency: String,
+    /// The supplier's own invoice this return undoes: its number and day.
+    pub refers_to_number: String,
+    pub refers_to_date: String,
+    pub note: Option<String>,
+    pub lines: Vec<ReturnLine>,
+}
+
+/// One line as it was bought: VAT and price as the purchase had them, the
+/// quantity sent back.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ReturnLine {
+    pub sku: String,
+    pub description: String,
+    pub qty: Decimal,
+    pub unit: Option<String>,
+    pub unit_price: Decimal,
+    pub vat_code: String,
+    pub vat_rate: Decimal,
+}
+
+/// The return invoice, written as a sealed draft to be issued from its own
+/// screen; its id.
+pub async fn return_to_supplier(ctx: &Ctx, input: ReturnToSupplier) -> Result<String> {
+    crate::invoices::write_return(ctx, input).await
+}
+
+/// An invoice's number, once issued.
+pub async fn number_of(handle: &Handle, id: &str) -> Result<Option<String>> {
+    Ok(crate::invoices::get(handle, id).await?.row.number)
+}
+
+pub use crate::posting::{Sold, ToPost};
+
+/// What was sold between two days, line by line, in the workspace's currency,
+/// returns below nought: what a profit by product and customer is read from
+/// (spec 079).
+pub async fn sold(handle: &Handle, from: &str, to: &str) -> Result<Vec<Sold>> {
+    crate::posting::sold(handle, from, to).await
+}
+
+/// Every document the ledger posts: issued invoices, payments and customers'
+/// returns, in the workspace's currency, standing or undone (spec 027).
+pub async fn to_post(handle: &Handle, timezone: &str) -> Result<Vec<ToPost>> {
+    crate::posting::to_post(handle, timezone).await
+}
+
+/// Account codes a partner's fiscal position replaces, as `(from, to)`.
+/// Empty when no position applies (spec 178). The ledger substitutes these
+/// as it posts; this module does not write the journal.
+pub async fn account_maps(handle: &Handle, partner: &str) -> Result<Vec<(String, String)>> {
+    crate::fiscal::account_maps(handle, partner).await
+}
+
+pub use crate::model::Receivable;
+
+/// The company stored on this invoice. A row from before the field is
+/// `company:the`. A company this request cannot see is the same as no invoice.
+pub async fn company_of(handle: &Handle, id: &str) -> Result<String> {
+    crate::invoices::company_of(handle, id).await
+}
+
+/// Issued invoices with something still open, oldest first: what a bank line
+/// may pay (spec 028).
+pub async fn open_receivables(ctx: &Ctx) -> Result<Vec<Receivable>> {
+    Ok(
+        crate::collections::receivables(ctx, crate::model::ReceivableFilter::default(), None)
+            .await?
+            .rows,
+    )
+}
+
+/// SurrealQL for another module to run inside its own transaction, with the
+/// values it reads: the caller's write and this module's land together or
+/// neither does (spec 071). The values are bound under `bind`.
+#[derive(Debug, Clone)]
+pub struct Written {
+    pub statement: &'static str,
+    pub bind: &'static str,
+    pub values: serde_json::Value,
+}
+
+/// A payment a bank line brought: by transfer, its reference the bank's own
+/// id for the line (spec 028), checked as a payment typed by hand is, and
+/// handed back unwritten, so the line taken and the payment recorded are one
+/// transaction (spec 071). Its id, and what to run.
+pub async fn transfer(
+    ctx: &Ctx,
+    invoice: &str,
+    paid_on: &str,
+    amount: Decimal,
+    reference: Option<String>,
+) -> Result<(String, Written)> {
+    let write = crate::collections::payment_write(
+        ctx,
+        crate::model::NewPayment {
+            id: invoice.to_string(),
+            paid_on: paid_on.to_string(),
+            amount,
+            method: "transfer".into(),
+            reference,
+        },
+    )
+    .await?;
+    Ok((
+        write.id,
+        Written {
+            statement: crate::collections::PAYMENT_RECORDED,
+            bind: "invoice_payment",
+            values: write.values,
+        },
+    ))
+}
+
+/// A payment checked as `record_payment` checks one and handed back unwritten,
+/// so a caller's own write and the payment are one transaction: a settled
+/// card or transfer payment and the transaction that names it (spec 185).
+/// Its id, and what to run.
+pub async fn payment_unwritten(ctx: &Ctx, input: NewPayment) -> Result<(String, Written)> {
+    let write = crate::collections::payment_write(ctx, input).await?;
+    Ok((
+        write.id,
+        Written {
+            statement: crate::collections::PAYMENT_RECORDED,
+            bind: "invoice_payment",
+            values: write.values,
+        },
+    ))
+}
+
+/// That payment voided, with a reason, when the match that made it is undone
+/// (spec 028): the posting run reverses it, and the journal is never edited.
+/// Handed back unwritten, so the payment voided and the line opened again are
+/// one transaction (spec 071).
+pub async fn transfer_voided(ctx: &Ctx, payment: &str, reason: &str) -> Result<Written> {
+    let found = crate::collections::payment(ctx.handle(), payment).await?;
+    let values = crate::collections::void_write(
+        ctx,
+        crate::model::Voiding {
+            id: found.id,
+            version: found.version,
+            void_reason: Some(reason.to_string()),
+        },
+    )
+    .await?;
+    Ok(Written {
+        statement: crate::collections::PAYMENT_VOIDED,
+        bind: "voided_payment",
+        values,
+    })
+}
+
+/// A payment reduced by what a refund gave back (spec 185): a part lowers
+/// its amount, a full refund voids it as the payment void does. Handed back
+/// unwritten, so the refund and this write are one transaction (spec 071).
+/// The posting intake (`to_post`) reports the voided row or the smaller
+/// amount, and the ledger run reverses what it posted.
+pub async fn payment_refunded(ctx: &Ctx, payment: &str, amount: Decimal) -> Result<Written> {
+    let found = crate::collections::payment(ctx.handle(), payment).await?;
+    if amount <= Decimal::ZERO || amount > found.amount {
+        return Err(AppError::new("invoice.refund_more_than_payment").on_field("amount"));
+    }
+    if amount == found.amount {
+        return transfer_voided(ctx, payment, "payment refunded").await;
+    }
+    let values = crate::collections::refund_write(ctx, &found.id, amount).await?;
+    Ok(Written {
+        statement: crate::collections::PAYMENT_REFUNDED,
+        bind: "refunded_payment",
+        values,
+    })
+}
+
+/// A line of a draft another module writes (spec 090): a product by its SKU,
+/// or words alone, at a price before VAT and a VAT rate's code.
+#[derive(Debug, Clone)]
+pub struct DraftLine {
+    pub product: Option<String>,
+    pub description: String,
+    pub qty: Decimal,
+    pub unit_price: Decimal,
+    /// A discount on the line, in per cent, before VAT (spec 088).
+    pub discount: Option<Decimal>,
+    /// The part of a loyalty code discount taken off this line, in whole
+    /// minor units (spec 200).
+    pub loyalty_discount: i64,
+    pub vat_code: String,
+}
+
+/// A draft invoice another module writes for a customer (spec 090): a done
+/// service job's chargeable lines.
+#[derive(Debug, Clone)]
+pub struct DraftInvoice {
+    pub partner: String,
+    pub note: Option<String>,
+    pub lines: Vec<DraftLine>,
+}
+
+/// An e-Archive draft for a counter sale (spec 088). A customer abroad or an
+/// e-invoice user is refused. The sale itself is linked by pos, which owns
+/// that field.
+pub async fn counter_draft(ctx: &Ctx, partner: &str, lines: Vec<DraftLine>) -> Result<String> {
+    crate::invoices::counter_draft(ctx, partner, lines).await
+}
+
+/// Write a draft and its lines, as a person would by hand, and answer its id.
+/// A line refused throws the draft away, so nothing half-written is left.
+pub async fn draft(ctx: &Ctx, draft: DraftInvoice) -> Result<String> {
+    write_draft(ctx, xlarge_platform::ids::new_id(), draft, false).await
+}
+
+/// Resume a draft with a caller-chosen id. Existing lines are kept and only
+/// lines not yet written are added, so a caller can recover after a crash.
+pub async fn draft_with_id(ctx: &Ctx, id: &str, draft: DraftInvoice) -> Result<String> {
+    write_draft(ctx, id.to_string(), draft, true).await
+}
+
+async fn write_draft(
+    ctx: &Ctx,
+    id: String,
+    draft: DraftInvoice,
+    resumable: bool,
+) -> Result<String> {
+    let expected = draft.lines.len();
+    let invoice = match crate::invoices::get(ctx.handle(), &id).await {
+        Ok(invoice) => invoice,
+        Err(err) if err.code == "invoice.no_such_invoice" => match crate::invoices::create_with_id(
+            ctx,
+            crate::model::NewInvoice {
+                partner: draft.partner,
+                currency: None,
+                payment_days: None,
+                note: draft.note,
+            },
+            id.clone(),
+        )
+        .await
+        {
+            Ok(invoice) => invoice,
+            Err(err) => match crate::invoices::get(ctx.handle(), &id).await {
+                Ok(invoice) => invoice,
+                Err(_) => return Err(err),
+            },
+        },
+        Err(err) => return Err(err),
+    };
+    if invoice.row.state != "draft" || invoice.lines.len() > expected {
+        return Err(AppError::internal("action.bad_output"));
+    }
+    for line in draft.lines.into_iter().skip(invoice.lines.len()) {
+        let loyalty_discount = line.loyalty_discount;
+        let written = crate::invoices::add_line(
+            ctx,
+            crate::model::NewLine {
+                id: id.clone(),
+                product: line.product,
+                description: Some(line.description),
+                qty: line.qty,
+                unit: None,
+                unit_price: line.unit_price,
+                discount: line.discount,
+                vat_code: line.vat_code,
+                withholding_code: None,
+            },
+        )
+        .await;
+        let created = match written {
+            Ok(created) => created,
+            Err(err) => {
+                if !resumable && let Err(dropped) = drop_draft(ctx, &id).await {
+                    tracing::warn!(kind = %dropped.code, "an invoice draft with a refused line was left");
+                }
+                return Err(err);
+            }
+        };
+        // The part of a loyalty code discount taken off this line is written
+        // after the line, because add_line owns its price fields (spec 200).
+        // A draft takes it; an issued line never does.
+        if loyalty_discount > 0
+            && let Err(err) =
+                crate::invoices::set_line_loyalty(ctx, &created.row.id, &id, loyalty_discount).await
+        {
+            if !resumable && let Err(dropped) = drop_draft(ctx, &id).await {
+                tracing::warn!(kind = %dropped.code, "an invoice draft with a refused line was left");
+            }
+            return Err(err);
+        }
+    }
+    Ok(id)
+}
+
+/// One line of an invoice brought from another program (spec 164).
+#[derive(Debug, Clone)]
+pub struct BroughtLine {
+    /// The product's SKU, when the line names one this workspace has.
+    pub sku: Option<String>,
+    pub description: String,
+    pub qty: Decimal,
+    pub unit_price: Decimal,
+    pub vat_code: String,
+}
+
+/// An issued customer invoice brought from another program (spec 164).
+///
+/// The number is the one that program showed. No series number is taken, no
+/// profile is chosen and no UBL file is written. `paid` is recorded so the
+/// open amount is the residual, and that payment is not posted.
+#[derive(Debug, Clone)]
+pub struct BroughtInvoice {
+    pub partner: String,
+    pub number: String,
+    pub currency: String,
+    pub written_on: String,
+    pub due_on: String,
+    /// What the lines add up to, in the invoice currency.
+    pub total: Decimal,
+    /// Already paid. Zero records no payment.
+    pub paid: Decimal,
+    pub lines: Vec<BroughtLine>,
+}
+
+/// Write a brought invoice and answer its id. A line or a total that does not
+/// add up throws the draft away.
+pub async fn bring(ctx: &Ctx, brought: BroughtInvoice) -> Result<String> {
+    crate::invoices::bring(ctx, brought).await
+}
+
+/// Mark a partner as an e-invoice user, or clear that mark (spec 164). The
+/// column is optional on a load: absence leaves the flag as it was.
+pub async fn mark_e_invoice(ctx: &Ctx, partner: &str, e_invoice: bool) -> Result<()> {
+    let before = crate::identity::partner_fiscal(ctx.handle(), partner).await?;
+    crate::identity::set_partner_fiscal(
+        ctx,
+        crate::model::PartnerFiscalChange {
+            id: before.id,
+            version: before.version,
+            e_invoice: Some(e_invoice),
+            e_despatch: None,
+            e_profile: None,
+            tax_office: None,
+            country: None,
+            fiscal_position: None,
+        },
+    )
+    .await?;
+    Ok(())
+}
+
+/// Sales orders that already have an invoice, by the order's id (spec 178,
+/// A40). The id of `invoice_of_order` is the order's. A caller that offers
+/// an open order drops these.
+pub async fn invoiced_orders(handle: &Handle) -> Result<Vec<String>> {
+    handle
+        .conn()
+        .query("SELECT VALUE record::id(id) FROM invoice_of_order")
+        .await
+        .map_err(xlarge_platform::error::AppError::from)?
+        .take(0)
+        .map_err(xlarge_platform::error::AppError::from)
+}
+
+/// Throw away a draft another module wrote and could not use (spec 090).
+pub async fn drop_draft(ctx: &Ctx, id: &str) -> Result<()> {
+    let now = crate::invoices::get(ctx.handle(), id).await?;
+    crate::invoices::delete_draft(
+        ctx,
+        crate::model::At {
+            id: now.row.id.clone(),
+            version: now.row.version,
+        },
+    )
+    .await
+}
+
+/// What a ready text may say of an invoice (spec 122): its number once it has
+/// one, the day it is due and its customer.
+pub async fn invoice_words(
+    handle: &Handle,
+    id: &str,
+) -> Result<Option<std::collections::BTreeMap<String, String>>> {
+    let Ok(invoice) = crate::invoices::get(handle, id).await else {
+        return Ok(None);
+    };
+    let mut words = std::collections::BTreeMap::new();
+    if let Some(number) = invoice.row.number.clone() {
+        words.insert("invoice.number".to_string(), number);
+    }
+    words.insert("invoice.due_on".to_string(), invoice.row.due_on.clone());
+    words.insert(
+        "invoice.partner".to_string(),
+        invoice.row.customer_name.clone(),
+    );
+    Ok(Some(words))
+}
+
+/// The export fiscal position, and any rate map it does not have yet.
+/// A country package calls this (spec 186). A position already there is
+/// left as the workspace set it.
+pub async fn ensure_export_position(handle: &Handle) -> Result<()> {
+    crate::fiscal::ensure(handle).await
+}
+
+/// One withholding code a dated list asks the table to hold. The fraction
+/// is the list's, already a decimal between zero and one.
+pub struct WithholdingToLoad {
+    pub code: String,
+    pub name: String,
+    pub fraction: Decimal,
+}
+
+/// Copy withholding codes into the table. A code already there is left as
+/// it is, so a second load adds nothing. The table still has no screen that
+/// types a code: this is the only way a row arrives (spec 163, spec 186).
+pub async fn load_withholding_codes(handle: &Handle, rows: &[WithholdingToLoad]) -> Result<usize> {
+    crate::invoices::load_withholding_codes(handle, rows).await
+}
+
+/// A saved payment term, for another module to copy onto its own document
+/// (spec 178). Purchase uses this for a supplier's invoice.
+pub async fn payment_term(handle: &Handle, id: &str) -> Result<crate::terms::PaymentTerm> {
+    crate::terms::load(handle, id).await
+}
+
+/// Installments of `total` from `anchor`, in whole minor units of the
+/// currency, the remainder on the latest. The same rule an invoice uses.
+pub fn payment_schedule(
+    anchor: &str,
+    total: Decimal,
+    places: u32,
+    name: &str,
+    lines: &[crate::model::PaymentInstallment],
+    discount_percent: Option<Decimal>,
+    discount_days: Option<i64>,
+) -> Result<crate::model::PaymentSchedule> {
+    let mut schedule = crate::terms::compute(
+        anchor,
+        total,
+        places,
+        lines,
+        discount_percent,
+        discount_days,
+    )?;
+    schedule.name = name.to_string();
+    Ok(schedule)
+}
+
+pub use crate::epc::EuroAccount;
+pub use crate::model::NewPayment;
+pub use crate::payee::SellerAccount;
+
+/// What a payment needs of an invoice (spec 185): whether it is issued, in
+/// which currency, to how many places, and what is still open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvoiceToPay {
+    pub id: String,
+    pub currency: String,
+    pub places: i64,
+    pub open: Decimal,
+    pub issued: bool,
+}
+
+/// The invoice a pay link would collect, or the error a missing one already
+/// raises. The open amount is what a person can still record.
+pub async fn invoice_to_pay(handle: &Handle, id: &str) -> Result<InvoiceToPay> {
+    let invoice = crate::invoices::get(handle, id).await?;
+    Ok(InvoiceToPay {
+        id: invoice.row.id,
+        currency: invoice.row.currency,
+        places: invoice.row.places,
+        open: invoice.open,
+        issued: invoice.issued,
+    })
+}
+
+/// Record money the customer paid, once, for the amount they paid (spec 185).
+/// The id returned is the payment's, so the caller can refuse a second one.
+pub async fn record_payment(ctx: &Ctx, input: NewPayment) -> Result<String> {
+    Ok(crate::collections::record_payment(ctx, input).await?.id)
+}
+
+/// Drafts whose day has arrived and whose partner opted in (spec 196).
+pub async fn autopost_due(ctx: &Ctx) -> Result<u32> {
+    crate::invoices::autopost_due(ctx).await
+}

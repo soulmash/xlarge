@@ -1,0 +1,43 @@
+# A notice a leader writes (spec 037): to one person, by address, or to
+# everybody in the workspace when the address is left empty. Plain text, at
+# most a title and five hundred characters, shown in the bell as written and
+# with the writer's name.
+
+surface = "notify.broadcast_form"
+title = "notify.title.broadcast"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "notify.broadcast"
+submit_label = "notify.action.broadcast"
+after = "screen:notify.page"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "root"
+field = "to"
+label = "notify.field.to"
+input = "email"
+example = "notify.example.to"
+checks = ["email"]
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "root"
+field = "title"
+label = "notify.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "text"
+type = "Field"
+parent = "root"
+field = "text"
+label = "notify.field.text"
+input = "note"
+checks = ["required"]

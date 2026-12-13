@@ -1,0 +1,454 @@
+# One project (spec 089): its card, corrected where it is read; its tasks on
+# one board grouped by state, dragged through the task's own action; the
+# hours logged on it; where it stands; and its hours billed.
+
+surface = "project.project"
+title = "project.title.project"
+profile = "full"
+about = "id"
+
+[query]
+action = "project.project"
+key = "project"
+
+# Purchase orders, transfers, manufacturing orders and expenses this project
+# names. The id is stored as given; those modules are not read.
+[[reads]]
+action = "project.links"
+key = "links"
+about = "project"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "project.title.project"
+heading = "/project/name"
+subtitle = "/project/partnerName"
+state = "/project/state"
+enum_prefix = "project.state."
+tones = { active = "success", closed = "neutral" }
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "project.action.close"
+action = "project.close"
+version = "/project/version"
+when = "/project/active"
+after = "screen:project.project"
+icon = "check"
+
+[[components]]
+id = "reopen"
+type = "Button"
+parent = "root"
+label = "project.action.reopen"
+action = "project.reopen"
+version = "/project/version"
+unless = "/project/active"
+after = "screen:project.project"
+icon = "history"
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/project"
+update = "project.update"
+rows = [
+  { field = "name", label = "project.field.name", edit = { input = "text", checks = ["required"] } },
+  { field = "partner_name", label = "project.field.partner", edit = { input = "record", field = "partner", from = "partners.list", show = "name", value = "id" } },
+  { field = "manager", label = "project.field.manager", edit = { input = "record", from = "project.people", show = "email", value = "email" } },
+  { field = "starts_on", label = "project.field.starts_on", format = "date", edit = { input = "date", field = "startsOn" } },
+  { field = "deadline", label = "project.field.deadline", format = "date", edit = { input = "date" } },
+  { field = "rate", label = "project.field.rate", format = "decimal", edit = { input = "decimal", example = "1500" } },
+  { field = "service_name", label = "project.field.service", edit = { input = "record", field = "service", from = "products.list", show = "name", value = "id" } },
+  { field = "note", label = "project.field.note", edit = { input = "note" } },
+  { field = "latest_status", label = "project.field.latest_status", enum_prefix = "project.update_status." },
+  { field = "latest_title", label = "project.field.latest_title" },
+  { field = "latest_day", label = "project.field.latest_day", format = "date" },
+  { field = "latest_note", label = "project.field.latest_note" },
+]
+
+[[components]]
+id = "tasks_metric"
+type = "Metric"
+parent = "root"
+label = "project.metric.done"
+value = "/project/progress"
+icon = "list-checks"
+accent = "blue"
+
+[[components]]
+id = "planned_metric"
+type = "Metric"
+parent = "root"
+label = "project.metric.planned"
+value = "/project/planned"
+format = "decimal"
+icon = "calendar-clock"
+accent = "indigo"
+
+[[components]]
+id = "logged_metric"
+type = "Metric"
+parent = "root"
+label = "project.metric.logged"
+value = "/project/logged"
+format = "decimal"
+icon = "history"
+accent = "teal"
+
+[[components]]
+id = "unbilled_metric"
+type = "Metric"
+parent = "root"
+label = "project.metric.unbilled"
+value = "/project/unbilled"
+format = "decimal"
+icon = "file-text"
+accent = "purple"
+
+[[components]]
+id = "cost_metric"
+type = "Metric"
+parent = "root"
+label = "project.metric.cost"
+value = "/project/costKurus"
+format = "money"
+icon = "scale"
+accent = "info"
+
+[[components]]
+id = "invoiced_metric"
+type = "Metric"
+parent = "root"
+label = "project.metric.invoiced"
+value = "/project/invoicedKurus"
+format = "money"
+icon = "file-text"
+accent = "teal"
+
+[[components]]
+id = "profit_metric"
+type = "Metric"
+parent = "root"
+label = "project.metric.profit"
+value = "/project/profitKurus"
+format = "money"
+icon = "clipboard-list"
+accent = "indigo"
+
+[[components]]
+id = "add_status"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "clipboard-list"
+title = "project.action.add_status"
+submit = "project.add_status"
+submit_label = "project.action.add_status"
+after = "screen:project.project"
+
+[[components]]
+id = "status_state"
+type = "Field"
+parent = "add_status"
+field = "status"
+label = "project.field.update_status"
+input = "choice"
+options = ["on_track", "at_risk", "off_track", "on_hold", "done"]
+option_prefix = "project.update_status."
+default = "on_track"
+checks = ["required"]
+
+[[components]]
+id = "status_title"
+type = "Field"
+parent = "add_status"
+field = "title"
+label = "project.field.update_title"
+input = "text"
+example = "project.example.update"
+checks = ["required"]
+
+[[components]]
+id = "status_day"
+type = "Field"
+parent = "add_status"
+field = "day"
+label = "project.field.update_day"
+input = "date"
+example = "2026-12-31"
+checks = ["required"]
+
+[[components]]
+id = "status_note"
+type = "Field"
+parent = "add_status"
+field = "note"
+label = "project.field.update_note"
+input = "note"
+
+[[components]]
+id = "add_task"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "project.action.add_task"
+submit = "project.add_task"
+submit_label = "project.action.add_task"
+when = "/project/active"
+after = "screen:project.project"
+
+[[components]]
+id = "task_name"
+type = "Field"
+parent = "add_task"
+field = "name"
+label = "project.field.task"
+input = "text"
+example = "project.example.task"
+checks = ["required"]
+
+[[components]]
+id = "task_assignee"
+type = "Field"
+parent = "add_task"
+field = "assignee"
+label = "project.field.assignee"
+input = "record"
+from = "project.people"
+show = "email"
+value = "email"
+
+[[components]]
+id = "task_planned"
+type = "Field"
+parent = "add_task"
+field = "plannedHours"
+label = "project.field.planned_hours"
+input = "decimal"
+example = "8"
+
+[[components]]
+id = "task_deadline"
+type = "Field"
+parent = "add_task"
+field = "deadline"
+label = "project.field.deadline"
+input = "date"
+example = "2026-12-31"
+
+[[components]]
+id = "bill"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "file-text"
+title = "project.action.bill"
+submit = "project.bill"
+submit_label = "project.action.bill"
+version = "/project/version"
+
+[[components]]
+id = "until"
+type = "Field"
+parent = "bill"
+field = "until"
+label = "project.field.until"
+input = "date"
+example = "2026-10-31"
+
+[[components]]
+id = "tasks"
+type = "Table"
+parent = "root"
+rows = "/project/items"
+row_action = "screen:project.task"
+group = "state"
+group_options = ["todo", "doing", "done"]
+group_prefix = "project.task_state."
+move = "project.update_task"
+move_field = "state"
+card = "name"
+
+[[components.columns]]
+field = "name"
+label = "project.field.task"
+grow = true
+
+[[components.columns]]
+field = "assignee"
+label = "project.field.assignee"
+
+[[components]]
+id = "by_person_card"
+type = "Card"
+parent = "root"
+title = "project.title.by_person"
+
+[[components]]
+id = "by_person"
+type = "Table"
+parent = "by_person_card"
+rows = "/project/byPerson"
+
+[[components.columns]]
+field = "person"
+label = "project.field.person"
+grow = true
+
+[[components.columns]]
+field = "planned"
+label = "project.field.planned_hours"
+format = "decimal"
+
+[[components.columns]]
+field = "logged"
+label = "project.field.logged_hours"
+format = "decimal"
+
+[[components]]
+id = "late_card"
+type = "Card"
+parent = "root"
+title = "project.title.late"
+
+[[components]]
+id = "late"
+type = "Table"
+parent = "late_card"
+rows = "/project/late"
+row_action = "screen:project.task"
+
+[[components.columns]]
+field = "name"
+label = "project.field.task"
+grow = true
+
+[[components.columns]]
+field = "deadline"
+label = "project.field.deadline"
+format = "date"
+
+[[components]]
+id = "hours_card"
+type = "Card"
+parent = "root"
+title = "project.title.hours"
+
+[[components]]
+id = "hours"
+type = "Table"
+parent = "hours_card"
+rows = "/project/hours"
+row_action = "screen:project.line"
+
+[[components.columns]]
+field = "day"
+label = "project.field.day"
+format = "date"
+
+[[components.columns]]
+field = "task_name"
+label = "project.field.task"
+grow = true
+
+[[components.columns]]
+field = "person"
+label = "project.field.person"
+
+[[components.columns]]
+field = "hours"
+label = "project.field.hours"
+format = "decimal"
+
+[[components.columns]]
+field = "billed_by"
+label = "project.field.billed"
+format = "flag"
+
+[[components]]
+id = "links_card"
+type = "Card"
+parent = "root"
+title = "project.title.links"
+
+[[components]]
+id = "add_link"
+type = "Form"
+parent = "links_card"
+dialog = true
+icon = "plus"
+title = "project.action.add_link"
+submit = "project.add_link"
+submit_label = "project.action.add_link"
+after = "screen:project.project"
+
+[[components]]
+id = "link_project"
+type = "Field"
+parent = "add_link"
+field = "project"
+label = "project.field.project"
+input = "record"
+from = "project.projects"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "link_kind"
+type = "Field"
+parent = "add_link"
+field = "kind"
+label = "project.field.link_kind"
+input = "choice"
+options = ["purchase", "transfer", "manufacturing", "expense"]
+option_prefix = "project.link."
+default = "purchase"
+checks = ["required"]
+
+[[components]]
+id = "link_foreign"
+type = "Field"
+parent = "add_link"
+field = "foreign_id"
+label = "project.field.foreign_id"
+input = "text"
+example = "PO1"
+checks = ["required"]
+
+[[components]]
+id = "link_label"
+type = "Field"
+parent = "add_link"
+field = "label"
+label = "project.field.link_label"
+input = "text"
+example = "ACME"
+checks = ["required"]
+
+[[components]]
+id = "links"
+type = "Table"
+parent = "links_card"
+rows = "/links"
+search = true
+
+[[components.columns]]
+field = "label"
+label = "project.field.link_label"
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "project.field.link_kind"
+enum_prefix = "project.link."
+
+[[components.columns]]
+field = "foreign_id"
+label = "project.field.foreign_id"

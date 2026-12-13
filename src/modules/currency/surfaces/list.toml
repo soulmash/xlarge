@@ -1,0 +1,67 @@
+# The currencies (spec 013): those a document may be written in — the
+# workspace's own and those switched on — or every one in ISO 4217, by code. A
+# row opens the currency, where it is switched on or off and its rates are
+# typed.
+
+surface = "currency.list"
+title = "currency.title.list"
+profile = "full"
+
+[query]
+action = "currency.list"
+key = "currencies"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "currency.title.list"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "currency.action.show"
+
+[[components]]
+id = "show"
+type = "Field"
+parent = "filter"
+field = "show"
+label = "currency.field.show"
+input = "choice"
+options = ["in_use", "all"]
+option_prefix = "currency.show."
+default = "in_use"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/currencies"
+search = true
+row_action = "screen:currency.currency"
+
+[[components.columns]]
+field = "code"
+label = "currency.field.code"
+
+[[components.columns]]
+field = "name"
+label = "currency.field.name"
+grow = true
+
+[[components.columns]]
+field = "places"
+label = "currency.field.places"
+
+[[components.columns]]
+field = "in_use"
+label = "currency.field.in_use"
+enum_prefix = "currency.in_use."
+
+[[components.columns]]
+field = "base"
+label = "currency.field.base"
+enum_prefix = "currency.base."

@@ -1,0 +1,44 @@
+{
+  "from": "0.1.0",
+  "to": "0.2.0",
+  "backup": "20260601T120000Z",
+  "rolled_back": false,
+  "detail": null,
+  "health": {
+    "install_dir": "/opt/yerly-xl",
+    "services": [
+      {
+        "service": "database",
+        "state": "running",
+        "health": "healthy",
+        "image": "surrealdb/surrealdb@sha256:aa",
+        "healthy": true
+      },
+      {
+        "service": "server",
+        "state": "running",
+        "health": "healthy",
+        "image": "ghcr.io/example/xlarge-server@sha256:bb",
+        "healthy": true
+      },
+      {
+        "service": "caddy",
+        "state": "running",
+        "health": null,
+        "image": "caddy@sha256:cc",
+        "healthy": true
+      }
+    ],
+    "disk": {
+      "total_bytes": 107374182400,
+      "available_bytes": 53687091200
+    },
+    "memory": {
+      "total_bytes": 8589934592,
+      "available_bytes": 6442450944
+    },
+    "cpu_percent": 0,
+    "error": null
+  },
+  "harbor": "2026.11.0"
+}

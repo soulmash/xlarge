@@ -1,0 +1,133 @@
+{
+  "date": "2026-10-25",
+  "machine": "mac",
+  "note": "One run per model; the other machine's run is separate (spec 148, part E).",
+  "runs": [
+    {
+      "date": "2026-10-25",
+      "quick": false,
+      "host": {
+        "os": "macos",
+        "arch": "aarch64",
+        "cpus": 15
+      },
+      "model": {
+        "name": "ibm-granite/granite-embedding-97m-multilingual-r2",
+        "revision": "835ad14087e140460703cf0fae09f97d469d65c2",
+        "dimension": 384,
+        "weights_dtype": "f32",
+        "compute_dtype": "f32",
+        "load_ms": 309
+      },
+      "help": {
+        "pairs": 30,
+        "recall_at_5": 0.533,
+        "mrr": 0.405,
+        "index_ms": 27727
+      },
+      "records": {
+        "count": 2000,
+        "pairs": 100,
+        "recall_at_5": 0.98,
+        "mrr": 0.946
+      },
+      "query_ms": {
+        "runs": 200,
+        "p50": 13.4,
+        "p95": 14.5
+      },
+      "index": {
+        "records": 10000,
+        "ms": 180884
+      },
+      "index_10k_ms": 180884,
+      "index_10k_projected": false,
+      "peak_rss_mb": 800.4,
+      "notes": "help is the product's fused list (words and meaning, ADR 0034); records are the cosine list, as .similar ranks by; quick projects the ten-thousand index time from a smaller set"
+    },
+    {
+      "date": "2026-10-25",
+      "quick": false,
+      "host": {
+        "os": "macos",
+        "arch": "aarch64",
+        "cpus": 15
+      },
+      "model": {
+        "name": "Qwen/Qwen3-Embedding-0.6B",
+        "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+        "dimension": 512,
+        "weights_dtype": "bf16",
+        "compute_dtype": "f16",
+        "load_ms": 916
+      },
+      "help": {
+        "pairs": 30,
+        "recall_at_5": 0.2,
+        "mrr": 0.19,
+        "index_ms": 166143
+      },
+      "records": {
+        "count": 2000,
+        "pairs": 100,
+        "recall_at_5": 0.99,
+        "mrr": 0.985
+      },
+      "query_ms": {
+        "runs": 200,
+        "p50": 101.9,
+        "p95": 107.5
+      },
+      "index": {
+        "records": 10000,
+        "ms": 1236728
+      },
+      "index_10k_ms": 1236728,
+      "index_10k_projected": false,
+      "peak_rss_mb": 3753.0,
+      "notes": "help is the product's fused list (words and meaning, ADR 0034); records are the cosine list, as .similar ranks by; quick projects the ten-thousand index time from a smaller set"
+    },
+    {
+      "date": "2026-10-25",
+      "quick": false,
+      "host": {
+        "os": "macos",
+        "arch": "aarch64",
+        "cpus": 15
+      },
+      "model": {
+        "name": "Qwen/Qwen3-Embedding-0.6B",
+        "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+        "dimension": 1024,
+        "weights_dtype": "bf16",
+        "compute_dtype": "f16",
+        "load_ms": 1001
+      },
+      "help": {
+        "pairs": 30,
+        "recall_at_5": 0.2,
+        "mrr": 0.19,
+        "index_ms": 256721
+      },
+      "records": {
+        "count": 2000,
+        "pairs": 100,
+        "recall_at_5": 0.99,
+        "mrr": 0.99
+      },
+      "query_ms": {
+        "runs": 200,
+        "p50": 102.1,
+        "p95": 103.6
+      },
+      "index": {
+        "records": 10000,
+        "ms": 1241720
+      },
+      "index_10k_ms": 1241720,
+      "index_10k_projected": false,
+      "peak_rss_mb": 3753.0,
+      "notes": "help is the product's fused list (words and meaning, ADR 0034); records are the cosine list, as .similar ranks by; quick projects the ten-thousand index time from a smaller set"
+    }
+  ]
+}

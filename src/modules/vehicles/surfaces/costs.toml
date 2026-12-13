@@ -1,0 +1,62 @@
+# What the fleet costs (spec 178): each vehicle's fuel, maintenance,
+# inspections and contracts, and their total.
+
+surface = "vehicles.costs"
+title = "vehicles.title.costs"
+profile = "full"
+
+[query]
+action = "vehicles.costs"
+key = "costs"
+page_size = 100
+
+[[components]]
+id = "root"
+type = "Card"
+title = "vehicles.title.costs"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/costs"
+search = true
+
+[[components.columns]]
+field = "plate"
+label = "vehicles.field.plate"
+width = "12rem"
+
+[[components.columns]]
+field = "make"
+label = "vehicles.field.make"
+
+[[components.columns]]
+field = "model"
+label = "vehicles.field.model"
+grow = true
+
+[[components.columns]]
+field = "fuel"
+label = "vehicles.field.fuel"
+format = "money"
+
+[[components.columns]]
+field = "maintenance"
+label = "vehicles.field.maintenance"
+format = "money"
+
+[[components.columns]]
+field = "inspections"
+label = "vehicles.field.inspections"
+format = "money"
+
+[[components.columns]]
+field = "contracts"
+label = "vehicles.field.contracts"
+format = "money"
+
+[[components.columns]]
+field = "total"
+label = "vehicles.field.total"
+format = "money"

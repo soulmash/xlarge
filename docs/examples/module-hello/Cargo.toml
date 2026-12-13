@@ -1,0 +1,30 @@
+# The contract's fixture, not a module of the product.
+#
+# It lives under docs/ because it is an example: it is a workspace member, so it
+# compiles and its tests run, and nothing depends on it, so it is in neither
+# build. That is the point — everything it declares is present when a test asks
+# for it and absent from the server, which is what "a module adds without
+# editing anything" has to mean.
+[package]
+name = "xlarge-module-hello"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+surrealdb = { workspace = true }
+xlarge-platform = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+toml = { workspace = true }
+xlarge-catalog = { workspace = true }
+xlarge-module-partners = { path = "../../../src/modules/partners" }
+
+[lints]
+workspace = true

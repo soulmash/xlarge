@@ -1,0 +1,44 @@
+# One supplier's offer against a request for quotation (spec 025): picked
+# here, which awards the request to it or moves the choice to it.
+
+surface = "purchase.rfq_quote"
+title = "purchase.title.rfq_quote"
+profile = "full"
+about = "id"
+
+[query]
+action = "purchase.rfq_quote"
+key = "quote"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.rfq_quote"
+heading = "/quote/partnerName"
+subtitle = "/quote/rfqCode"
+
+[[components]]
+id = "award"
+type = "Button"
+parent = "root"
+label = "purchase.action.award"
+variant = "primary"
+action = "purchase.award"
+when = "/quote/pickable"
+after = "screen:purchase.rfq_quote"
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/quote"
+rows = [
+  { field = "rfq_code", label = "purchase.field.rfq" },
+  { field = "unit_price", label = "purchase.field.unit_price", format = "decimal" },
+  { field = "currency", label = "purchase.field.currency" },
+  { field = "lead_days", label = "purchase.field.lead_days" },
+  { field = "cheapest", label = "purchase.field.cheapest", format = "flag" },
+  { field = "winner", label = "purchase.field.winner", format = "flag" },
+  { field = "note", label = "purchase.field.note" },
+]

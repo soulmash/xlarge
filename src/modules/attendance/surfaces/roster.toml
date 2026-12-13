@@ -1,0 +1,238 @@
+# The week's roster (spec 112), a manager's: the shifts, who works which on
+# which day, on leave where approved leave covers it; and the handovers from
+# one shift to the next.
+
+surface = "attendance.roster"
+title = "attendance.title.roster"
+profile = "full"
+
+[query]
+action = "attendance.roster"
+key = "roster"
+
+[[reads]]
+action = "attendance.shifts"
+key = "attendance.shifts"
+
+[[reads]]
+action = "attendance.handovers"
+key = "handovers"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "attendance.title.roster"
+subtitle = "/roster/monday"
+
+[[components]]
+id = "add_shift"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "attendance.action.add_shift"
+submit = "attendance.add_shift"
+submit_label = "attendance.action.add_shift"
+after = "screen:attendance.roster"
+
+[[components]]
+id = "shift_name"
+type = "Field"
+parent = "add_shift"
+field = "name"
+label = "attendance.field.shift"
+input = "text"
+example = "attendance.example.shift"
+checks = ["required"]
+
+[[components]]
+id = "shift_starts"
+type = "Field"
+parent = "add_shift"
+field = "starts"
+label = "attendance.field.starts"
+input = "text"
+example = "attendance.example.starts"
+checks = ["required"]
+
+[[components]]
+id = "shift_ends"
+type = "Field"
+parent = "add_shift"
+field = "ends"
+label = "attendance.field.ends"
+input = "text"
+example = "attendance.example.ends"
+checks = ["required"]
+
+[[components]]
+id = "put_on"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "attendance.action.put_on"
+submit = "attendance.put_on"
+submit_label = "attendance.action.put_on"
+after = "screen:attendance.roster"
+
+[[components]]
+id = "put_person"
+type = "Field"
+parent = "put_on"
+field = "person"
+label = "attendance.field.person"
+input = "record"
+from = "attendance.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "put_day"
+type = "Field"
+parent = "put_on"
+field = "day"
+label = "attendance.field.day"
+input = "date"
+example = "attendance.example.from"
+checks = ["required"]
+
+[[components]]
+id = "put_shift"
+type = "Field"
+parent = "put_on"
+field = "shift"
+label = "attendance.field.shift"
+input = "record"
+from = "attendance.shifts"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "hand_over"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "message-circle"
+title = "attendance.action.hand_over"
+submit = "attendance.hand_over"
+submit_label = "attendance.action.hand_over"
+after = "screen:attendance.roster"
+
+[[components]]
+id = "handing_shift"
+type = "Field"
+parent = "hand_over"
+field = "shift"
+label = "attendance.field.shift"
+input = "record"
+from = "attendance.shifts"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "handing_note"
+type = "Field"
+parent = "hand_over"
+field = "note"
+label = "attendance.field.handover"
+input = "note"
+checks = ["required"]
+
+[[components]]
+id = "acknowledge"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check-circle"
+title = "attendance.action.acknowledge"
+submit = "attendance.acknowledge"
+submit_label = "attendance.action.acknowledge"
+after = "screen:attendance.roster"
+
+[[components]]
+id = "acknowledged"
+type = "Field"
+parent = "acknowledge"
+field = "id"
+label = "attendance.field.handover"
+input = "record"
+from = "attendance.handovers"
+show = "note"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "week"
+type = "Table"
+parent = "root"
+rows = "/roster/items"
+
+[[components.columns]]
+field = "day"
+label = "attendance.field.day"
+format = "date"
+
+[[components.columns]]
+field = "shift_name"
+label = "attendance.field.shift"
+
+[[components.columns]]
+field = "email"
+label = "attendance.field.person"
+grow = true
+
+[[components.columns]]
+field = "on_leave"
+label = "attendance.field.on_leave"
+format = "flag"
+
+[[components]]
+id = "shifts"
+type = "Table"
+parent = "root"
+rows = "/attendance.shifts"
+
+[[components.columns]]
+field = "name"
+label = "attendance.field.shift"
+grow = true
+
+[[components.columns]]
+field = "starts"
+label = "attendance.field.starts"
+
+[[components.columns]]
+field = "ends"
+label = "attendance.field.ends"
+
+[[components.columns]]
+field = "overnight"
+label = "attendance.field.overnight"
+format = "flag"
+
+[[components]]
+id = "handovers"
+type = "Table"
+parent = "root"
+rows = "/handovers"
+
+[[components.columns]]
+field = "shift_name"
+label = "attendance.field.shift"
+
+[[components.columns]]
+field = "note"
+label = "attendance.field.handover"
+grow = true
+
+[[components.columns]]
+field = "by"
+label = "attendance.field.by"
+
+[[components.columns]]
+field = "acknowledged_by"
+label = "attendance.field.acknowledged_by"

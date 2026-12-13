@@ -1,0 +1,46 @@
+# The catalogue of degrees an applicant can hold (spec 178).
+
+surface = "recruitment.degrees"
+title = "recruitment.title.degrees"
+profile = "full"
+
+[query]
+action = "recruitment.degrees"
+key = "rows"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "recruitment.title.degrees"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "recruitment.action.add_degree"
+submit = "recruitment.add_degree"
+submit_label = "recruitment.action.add_degree"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "create"
+field = "name"
+label = "recruitment.field.name"
+input = "text"
+checks = ["required"]
+example = "recruitment.example.degree_name"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rows"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "recruitment.field.name"
+grow = true

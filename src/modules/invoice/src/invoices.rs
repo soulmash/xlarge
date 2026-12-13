@@ -1,0 +1,229 @@
+//! Invoices (spec 020).
+//!
+//! A draft, written by hand or once from a confirmed sales order, with the
+//! customer as they are on that day (docs/invariants.md 385) and a due day from
+//! its payment terms (394). Issued, it takes its profile — e-Fatura for a
+//! customer marked as an e-invoice user, export for one abroad, e-Archive for
+//! anybody else — and its number from that profile's gapless yearly series:
+//! three letters, the year and nine digits (386–389). An invoice in another
+//! currency keeps the Central Bank's buying rate of its issue day, typed in
+//! until spec 023 fetches it, with its kind and its day (the Yerly Tech
+//! session). Issued, it changes no more; it may be cancelled before it is
+//! sent, keeping its number (397, 398).
+
+use rust_decimal::Decimal;
+use rust_decimal::RoundingStrategy;
+use rust_decimal::prelude::ToPrimitive;
+use serde::Deserialize;
+use surrealdb::types::SurrealValue;
+use xlarge_platform::company::{self, READ_AND, READ_IN};
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::Handle;
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::page::{Cursor, Listing, Page};
+use xlarge_platform::{ids, series};
+
+use crate::model::{
+    At, Invoice, InvoiceChange, InvoiceFilter, InvoiceRow, InvoiceSummary, Issuing, Line, LineRow,
+    NewInvoice, NewLine, VatShare, WithholdingCode,
+};
+
+const FIELDS: &str = "record::id(id) AS id, number, profile, state, brought ?? false AS brought, \
+     record::id(partner) AS partner, \
+     IF sales_order = NONE THEN NONE ELSE record::id(sales_order) END AS sales_order, \
+     IF sales_order = NONE THEN NONE ELSE sales_order.code END AS sales_order_code, \
+     currency, base_currency, places, \
+     IF salesperson = NONE THEN NONE ELSE record::id(salesperson) END AS salesperson, \
+     rate, rate_kind, rate_day, written_on, issued_on, payment_days, \
+     due_on, payment_term_name, payment_discount_percent, payment_discount_days, \
+     IF payment_term = NONE THEN NONE ELSE record::id(payment_term) END AS payment_term, \
+     note, rounding ?? 0dec AS rounding, rounding_account, incoterm, \
+     auto_post ?? 'no' AS auto_post, post_on, \
+     customer_name, customer_tax_number, customer_tax_office, customer_address, \
+     customer_city, customer_country, customer_e_invoice, cancelled_on, kind, refers_to_number, \
+     refers_to_date, registered_export ?? false AS registered_export, \
+     seller_account.iban AS seller_iban, seller_account.bic AS seller_bic, version";
+
+const LINE_FIELDS: &str = "record::id(id) AS id, position, \
+     IF product = NONE THEN NONE ELSE product.sku END AS product, description, qty, unit, \
+     unit_price, discount, vat_code, vat_rate, exemption_code, customs_code, \
+     withholding_code, withholding_fraction, declaration_tag, vat_formula, \
+     line_kind ?? 'product' AS line_kind, signed_gross, loyalty_discount ?? 0 AS loyalty_discount, \
+     IF down_payment = NONE THEN NONE ELSE record::id(down_payment) END AS down_payment";
+
+/// What each profile's series is called.
+/// The series an invoice of each profile is numbered from.
+pub(crate) const SERIES: [&str; 3] = ["invoice.efatura", "invoice.earsiv", "invoice.export"];
+
+pub(crate) fn series_of(profile: &str) -> &'static str {
+    match profile {
+        "efatura" | "ticari" | "kamu" => "invoice.efatura",
+        "export" => "invoice.export",
+        _ => "invoice.earsiv",
+    }
+}
+
+pub(crate) fn tidy(text: Option<String>) -> Option<String> {
+    text.map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
+}
+
+/// Write a line share of a loyalty code discount on a draft (spec 200). A
+/// published door may only read, so the write lives here.
+pub(crate) async fn set_line_loyalty(
+    ctx: &Ctx,
+    line: &str,
+    invoice: &str,
+    loyalty: i64,
+) -> Result<()> {
+    ctx.handle()
+        .guarded(
+            "UPDATE type::record('invoice_line', $line) SET loyalty_discount = $loyalty
+             WHERE invoice = type::record('invoice', $invoice)",
+        )
+        .bind("line", line.to_string())
+        .bind("invoice", invoice.to_string())
+        .bind("loyalty", loyalty)
+        .run()
+        .await?;
+    Ok(())
+}
+
+async fn base_of(ctx: &Ctx) -> Result<String> {
+    Ok(xlarge_platform::tenant::get_by_handle(ctx)
+        .await?
+        .base_currency)
+}
+
+pub(crate) async fn places_of(handle: &Handle, currency: &str) -> Result<u32> {
+    Ok(xlarge_module_currency::published::by_code(handle, currency)
+        .await?
+        .and_then(|found| u32::try_from(found.places).ok())
+        .unwrap_or(2))
+}
+
+fn day_after(day: &str, days: i64) -> Result<String> {
+    let start = chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d")
+        .map_err(|_| AppError::internal("invoice.bad_day"))?;
+    Ok((start + chrono::Duration::days(days))
+        .format("%Y-%m-%d")
+        .to_string())
+}
+
+async fn currency_named(handle: &Handle, given: Option<&str>, base: &str) -> Result<String> {
+    let code = given
+        .map(str::trim)
+        .filter(|code| !code.is_empty())
+        .unwrap_or(base)
+        .to_ascii_uppercase();
+    if !xlarge_module_currency::published::offered(handle, &code, base).await? {
+        return Err(AppError::new("invoice.currency_not_offered")
+            .with("currency", &code)
+            .on_field("currency"));
+    }
+    Ok(code)
+}
+
+/// The customer as an invoice names them today: the partner's own details,
+/// read through its door, and what invoice keeps on it.
+pub(crate) struct Customer {
+    id: String,
+    name: String,
+    tax_number: Option<String>,
+    tax_office: Option<String>,
+    address: Option<String>,
+    city: Option<String>,
+    country: String,
+    e_invoice: bool,
+}
+
+pub(crate) async fn customer_named(handle: &Handle, id: &str) -> Result<Customer> {
+    match xlarge_module_partners::published::kind_of(handle, id)
+        .await?
+        .as_deref()
+    {
+        Some("customer") | Some("both") => {}
+        Some(_) => return Err(AppError::new("invoice.not_a_customer").on_field("partner")),
+        None => return Err(AppError::not_found("invoice.no_such_partner").on_field("partner")),
+    }
+    let fiscal = xlarge_module_partners::published::fiscal_of(handle, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("invoice.no_such_partner").on_field("partner"))?;
+    let own = crate::identity::partner_fiscal(handle, id).await?;
+    Ok(Customer {
+        id: fiscal.id,
+        name: fiscal.name,
+        tax_number: fiscal.tax_number,
+        tax_office: own.tax_office,
+        address: fiscal.address,
+        city: fiscal.city,
+        country: own.country,
+        e_invoice: own.e_invoice,
+    })
+}
+
+pub(crate) async fn row(handle: &Handle, id: &str) -> Result<InvoiceRow> {
+    let (open, companies) = company::bound(handle);
+    let mut response = handle
+        .company_read()
+        .conn()
+        .query(format!(
+            "SELECT {FIELDS} FROM type::record('invoice', $id) WHERE {READ_IN}"
+        ))
+        .bind(("id", id.trim().to_string()))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies))
+        .await
+        .map_err(AppError::from)?;
+    let found: Option<InvoiceRow> = response.take(0).map_err(AppError::from)?;
+    let mut found =
+        found.ok_or_else(|| AppError::not_found("invoice.no_such_invoice").on_field("id"))?;
+    // `app_user` grants nothing to this session (spec 177). The id is on the
+    // invoice; the address is read on the editor connection.
+    if let Some(person) = found.salesperson.clone()
+        && let Ok(user) = xlarge_platform::identity::get_by_id(handle, &person).await
+    {
+        found.salesperson = Some(user.email);
+    }
+    Ok(found)
+}
+
+/// The company stored on this invoice. A row from before the field is
+/// `company:the`. A company this request cannot see is the same as no invoice.
+pub(crate) async fn company_of(handle: &Handle, id: &str) -> Result<String> {
+    let (open, companies) = company::bound(handle);
+    let mut response = handle
+        .company_read()
+        .conn()
+        .query(format!(
+            "SELECT VALUE record::id(company ?? type::record('company', 'the')) \
+             FROM type::record('invoice', $id) WHERE {READ_IN}"
+        ))
+        .bind(("id", id.trim().to_string()))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies))
+        .await
+        .map_err(AppError::from)?;
+    let found: Option<String> = response.take(0).map_err(AppError::from)?;
+    found.ok_or_else(|| AppError::not_found("invoice.no_such_invoice").on_field("id"))
+}
+
+mod drafts;
+mod editing;
+mod figures;
+mod issuing;
+mod orders;
+mod rates;
+mod reading;
+
+pub use drafts::*;
+pub use editing::*;
+pub use figures::backfill_figures;
+pub(crate) use figures::{KEEP_FIGURES, figures_of};
+pub use issuing::*;
+pub use orders::*;
+pub use rates::*;
+pub use reading::*;
+
+#[cfg(test)]
+mod withholding_load;

@@ -1,0 +1,44 @@
+# Accounts that can sign in and have no open card: somebody the workspace
+# cannot yet say who they are at work, or somebody who has left and whose
+# account is still open. Either is something an owner should act on.
+
+surface = "employees.unlinked"
+title = "employees.title.unlinked"
+profile = "full"
+
+[query]
+action = "employees.unlinked_accounts"
+key = "accounts"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "employees.title.unlinked"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/accounts"
+search = true
+
+[[components.columns]]
+field = "email"
+label = "employees.field.email"
+grow = true
+
+[[components.columns]]
+field = "label"
+label = "employees.field.account_name"
+
+[[components.columns]]
+field = "state"
+label = "employees.field.state"
+enum_prefix = "identity.state."
+tones = { invited = "info", active = "success", disabled = "neutral" }
+
+[[components.columns]]
+field = "left"
+label = "employees.field.left"
+format = "flag"

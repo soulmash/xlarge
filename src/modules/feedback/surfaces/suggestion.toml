@@ -1,0 +1,98 @@
+# One suggestion (spec 129): its words as sent, its writer when named, and a
+# reviewer's moves, one step at a time, a decline with its reason.
+surface = "feedback.suggestion"
+title = "feedback.title.suggestion"
+profile = "full"
+about = "id"
+
+[query]
+action = "feedback.suggestion"
+key = "suggestion"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "feedback.title.suggestion"
+heading = "/suggestion/receivedOn"
+state = "/suggestion/state"
+enum_prefix = "feedback.state."
+tones = { received = "info", under_review = "warning", accepted = "success", declined = "neutral" }
+
+[[components]]
+id = "take_up"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "search"
+title = "feedback.action.take_up"
+submit = "feedback.take_up"
+submit_label = "feedback.action.take_up"
+version = "/suggestion/version"
+when = "/suggestion/mayTakeUp"
+after = "screen:feedback.suggestion"
+
+[[components]]
+id = "take_up_note"
+type = "Field"
+parent = "take_up"
+field = "reason"
+label = "feedback.field.note"
+input = "note"
+
+[[components]]
+id = "accept"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "feedback.action.accept"
+submit = "feedback.accept"
+submit_label = "feedback.action.accept"
+version = "/suggestion/version"
+when = "/suggestion/mayDecide"
+after = "screen:feedback.suggestion"
+
+[[components]]
+id = "accept_note"
+type = "Field"
+parent = "accept"
+field = "reason"
+label = "feedback.field.note"
+input = "note"
+
+[[components]]
+id = "decline"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "x"
+title = "feedback.action.decline"
+submit = "feedback.decline"
+submit_label = "feedback.action.decline"
+version = "/suggestion/version"
+when = "/suggestion/mayDecide"
+after = "screen:feedback.suggestion"
+
+[[components]]
+id = "decline_reason"
+type = "Field"
+parent = "decline"
+field = "reason"
+label = "feedback.field.reason"
+input = "note"
+checks = ["required"]
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/suggestion"
+rows = [
+  { field = "text", label = "feedback.field.text" },
+  { field = "receivedOn", label = "feedback.field.received_on", format = "date" },
+  { field = "writerEmail", label = "feedback.field.writer" },
+  { field = "unnamed", label = "feedback.field.unnamed", format = "flag" },
+  { field = "reason", label = "feedback.field.reason" },
+  { field = "reviewedByEmail", label = "feedback.field.reviewed_by" },
+  { field = "reviewedOn", label = "feedback.field.reviewed_on", format = "date" },
+]

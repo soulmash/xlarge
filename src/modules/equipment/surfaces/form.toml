@@ -1,0 +1,67 @@
+# Registering an instrument. The parent is picked from the register itself:
+# a detector that is part of a chromatograph names the chromatograph.
+
+surface = "equipment.form"
+title = "equipment.title.form"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "equipment.create"
+submit_label = "action.save"
+after = "screen:equipment.list"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "root"
+field = "code"
+label = "equipment.field.code"
+input = "text"
+checks = ["required"]
+example = "BAL-01"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "root"
+field = "name"
+label = "equipment.field.name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "category"
+type = "Field"
+parent = "root"
+field = "category"
+label = "equipment.field.category"
+input = "text"
+
+[[components]]
+id = "serial_no"
+type = "Field"
+parent = "root"
+field = "serial_no"
+label = "equipment.field.serial_no"
+input = "text"
+
+[[components]]
+id = "location"
+type = "Field"
+parent = "root"
+field = "location"
+label = "equipment.field.location"
+input = "text"
+
+[[components]]
+id = "parent"
+type = "Field"
+parent = "root"
+field = "parent"
+label = "equipment.field.parent"
+input = "record"
+from = "equipment.list"
+show = "code"
+value = "code"

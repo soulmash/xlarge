@@ -1,0 +1,58 @@
+# One line of hours (spec 089): corrected where it is read by its writer on
+# the day it was written, by a manager or the owner after; taken away while
+# it is not billed.
+
+surface = "project.line"
+title = "project.title.line"
+profile = "full"
+about = "id"
+
+[query]
+action = "project.line"
+key = "line"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "project.title.line"
+heading = "/line/taskName"
+subtitle = "/line/projectName"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/line"
+update = "project.correct_hours"
+unless = "/line/billed"
+rows = [
+  { field = "day", label = "project.field.day", format = "date" },
+  { field = "person", label = "project.field.person" },
+  { field = "hours", label = "project.field.hours", format = "decimal", edit = { input = "decimal", example = "1.5" } },
+  { field = "text", label = "project.field.text", edit = { input = "text", example = "project.example.text" } },
+  { field = "written_by", label = "project.field.written_by" },
+]
+
+[[components]]
+id = "as_billed"
+type = "Detail"
+parent = "root"
+record = "/line"
+when = "/line/billed"
+rows = [
+  { field = "day", label = "project.field.day", format = "date" },
+  { field = "person", label = "project.field.person" },
+  { field = "hours", label = "project.field.hours", format = "decimal" },
+  { field = "text", label = "project.field.text" },
+  { field = "written_by", label = "project.field.written_by" },
+]
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "project.action.remove_hours"
+action = "project.remove_hours"
+unless = "/line/billed"
+after = "screen:project.timesheet"
+icon = "trash"

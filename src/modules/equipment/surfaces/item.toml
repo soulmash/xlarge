@@ -1,0 +1,364 @@
+# One instrument (spec 009), opened from the list: what it is, where it is and
+# what it belongs to, each corrected by clicking it at the version this screen
+# read; closing and reopening it; and what the chain says was done to it. The
+# code is what labels, calibrations and results name it by and is only read.
+
+surface = "equipment.item"
+title = "equipment.title.item"
+profile = "full"
+about = "id"
+
+[query]
+action = "equipment.get"
+key = "item"
+
+# Its conversation (spec 077): whoever may read this piece of equipment's history talks
+# on it here, and the people they name are told.
+[[reads]]
+action = "talk.on"
+key = "talk"
+about = "id"
+with = { kind = "equipment" }
+page_size = 20
+
+[[reads]]
+action = "talk.about"
+key = "talk_about"
+about = "id"
+with = { kind = "equipment" }
+
+[[reads]]
+action = "audit.history"
+key = "history"
+about = "id"
+with = { kind = "equipment" }
+page_size = 20
+
+[[components]]
+id = "root"
+type = "Card"
+title = "equipment.title.item"
+heading = "/item/name"
+subtitle = "/item/code"
+state = "/item/archived"
+enum_prefix = "equipment.archived."
+tones = { true = "neutral", false = "success" }
+
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "equipment.action.archive"
+action = "equipment.archive"
+version = "/item/version"
+unless = "/item/archived"
+after = "screen:equipment.item"
+icon = "ban"
+
+[[components]]
+id = "restore"
+type = "Button"
+parent = "root"
+label = "equipment.action.restore"
+action = "equipment.restore"
+version = "/item/version"
+when = "/item/archived"
+after = "screen:equipment.item"
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/item"
+update = "equipment.update"
+rows = [
+  { field = "code", label = "equipment.field.code" },
+  { field = "name", label = "equipment.field.name", edit = { input = "text", checks = ["required"] } },
+  { field = "category", label = "equipment.field.category", edit = { input = "text" } },
+  { field = "serial_no", label = "equipment.field.serial_no", edit = { input = "text" } },
+  { field = "location", label = "equipment.field.location", edit = { input = "text" } },
+  { field = "parent", label = "equipment.field.parent", edit = { input = "record", from = "equipment.list", show = "code", value = "code" } },
+  { field = "meter_unit", label = "equipment.field.meter_unit", enum_prefix = "equipment.meter_unit.", edit = { input = "choice", options = ["hours", "cycles", "km", "kwh", "gas_m3", "water_m3"], option_prefix = "equipment.meter_unit." } },
+  { field = "last_reading", label = "equipment.field.last_reading", format = "decimal" },
+]
+
+# Its own line of cost and reliability, over the last 90 days (spec 034).
+[[reads]]
+action = "equipment.reliability_of"
+key = "line"
+about = "id"
+
+[[components]]
+id = "line"
+type = "Detail"
+parent = "root"
+record = "/line"
+rows = [
+  { field = "requests", label = "equipment.field.requests", format = "number" },
+  { field = "cost", label = "equipment.field.cost", format = "decimal" },
+  { field = "cost_with_parts", label = "equipment.field.cost_with_parts", format = "decimal" },
+  { field = "failures", label = "equipment.field.failures", format = "number" },
+  { field = "mttr_hours", label = "equipment.field.mttr", format = "decimal" },
+  { field = "mtbf_hours", label = "equipment.field.mtbf", format = "decimal" },
+  { field = "availability", label = "equipment.field.availability", format = "decimal" },
+]
+
+# Its meter (spec 034): what it read, newest first, a reading recorded now,
+# and the last one struck out with why when it was wrong.
+[[reads]]
+action = "equipment.readings"
+key = "readings"
+about = "id"
+page_size = 10
+
+[[components]]
+id = "meter_card"
+type = "Card"
+parent = "root"
+title = "equipment.title.readings"
+when = "/item/meterUnit"
+
+[[components]]
+id = "record_reading"
+type = "Form"
+parent = "meter_card"
+dialog = true
+icon = "plus"
+title = "equipment.action.record_reading"
+submit = "equipment.record_reading"
+submit_label = "equipment.action.record_reading"
+after = "screen:equipment.item"
+
+[[components]]
+id = "reading_value"
+type = "Field"
+parent = "record_reading"
+field = "value"
+label = "equipment.field.reading"
+input = "decimal"
+example = "1250"
+checks = ["required"]
+
+[[components]]
+id = "strike_reading"
+type = "Form"
+parent = "meter_card"
+dialog = true
+icon = "ban"
+title = "equipment.action.strike_reading"
+submit = "equipment.strike_reading"
+submit_label = "equipment.action.strike_reading"
+when = "/item/lastReading"
+after = "screen:equipment.item"
+
+[[components]]
+id = "strike_why"
+type = "Field"
+parent = "strike_reading"
+field = "struck_why"
+label = "equipment.field.struck_why"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "readings"
+type = "Table"
+parent = "meter_card"
+rows = "/readings"
+
+[[components.columns]]
+field = "value"
+label = "equipment.field.reading"
+format = "decimal"
+
+[[components.columns]]
+field = "read_at"
+label = "equipment.field.read_at"
+format = "datetime"
+
+[[components.columns]]
+field = "counted"
+label = "equipment.field.counted"
+format = "flag"
+
+[[components.columns]]
+field = "struck_why"
+label = "equipment.field.struck_why"
+grow = true
+
+# Its open faults and its coming bookings (spec 034), and booking it from
+# here: the form sends this instrument's id, as the meter's does.
+[[reads]]
+action = "equipment.faults"
+key = "faults"
+about = "of"
+page_size = 10
+
+[[components]]
+id = "faults_card"
+type = "Card"
+parent = "root"
+title = "equipment.title.open_faults"
+
+[[components]]
+id = "faults"
+type = "Table"
+parent = "faults_card"
+rows = "/faults"
+row_action = "screen:equipment.fault"
+
+[[components.columns]]
+field = "title"
+label = "equipment.field.title"
+grow = true
+
+[[components.columns]]
+field = "severity"
+label = "equipment.field.severity"
+enum_prefix = "equipment.severity."
+tones = { critical = "danger", high = "warning", medium = "info", low = "neutral" }
+
+[[components.columns]]
+field = "stops_use"
+label = "equipment.field.stops_use"
+format = "flag"
+
+[[reads]]
+action = "equipment.bookings"
+key = "bookings"
+about = "of"
+page_size = 10
+
+[[components]]
+id = "bookings_card"
+type = "Card"
+parent = "root"
+title = "equipment.title.bookings"
+
+[[components]]
+id = "book"
+type = "Form"
+parent = "bookings_card"
+dialog = true
+icon = "plus"
+title = "equipment.action.book"
+submit = "equipment.book"
+submit_label = "equipment.action.book"
+unless = "/item/archived"
+after = "screen:equipment.item"
+
+[[components]]
+id = "book_starts_at"
+type = "Field"
+parent = "book"
+field = "starts_at"
+label = "equipment.field.starts_at"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "book_ends_at"
+type = "Field"
+parent = "book"
+field = "ends_at"
+label = "equipment.field.ends_at"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "book_purpose"
+type = "Field"
+parent = "book"
+field = "purpose"
+label = "equipment.field.purpose"
+input = "text"
+example = "equipment.example.purpose"
+checks = ["required"]
+
+[[components]]
+id = "book_note"
+type = "Field"
+parent = "book"
+field = "note"
+label = "equipment.field.note"
+input = "note"
+
+[[components]]
+id = "bookings"
+type = "Table"
+parent = "bookings_card"
+rows = "/bookings"
+row_action = "screen:equipment.booking"
+
+[[components.columns]]
+field = "purpose"
+label = "equipment.field.purpose"
+grow = true
+
+[[components.columns]]
+field = "starts_at"
+label = "equipment.field.starts_at"
+format = "datetime"
+
+[[components.columns]]
+field = "ends_at"
+label = "equipment.field.ends_at"
+format = "datetime"
+
+[[components.columns]]
+field = "booked_by_name"
+label = "equipment.field.booked_by"
+
+
+[[components]]
+id = "talk_card"
+type = "Card"
+parent = "root"
+title = "talk.title"
+
+[[components]]
+id = "talk"
+type = "Conversation"
+parent = "talk_card"
+rows = "/talk"
+around = "/talk_about"
+kind = "equipment"
+screen = "equipment.item"
+called = "/item/name"
+
+# Its history: who did what to it and when, and which of its fields changed
+# (spec 008).
+[[components]]
+id = "history_card"
+type = "Card"
+parent = "root"
+title = "audit.title.history"
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "history_card"
+rows = "/history"
+
+[[components.columns]]
+field = "at"
+label = "audit.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "actor"
+label = "audit.field.actor"
+enum_prefix = ""
+
+[[components.columns]]
+field = "what"
+label = "audit.field.what"
+enum_prefix = ""
+
+[[components.columns]]
+field = "changed"
+label = "audit.field.changed"
+format = "list"
+enum_prefix = ""
+grow = true

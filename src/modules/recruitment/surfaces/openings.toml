@@ -1,0 +1,128 @@
+# The job openings (spec 119): newest first, by state, searched by number and
+# title; one written here, and one opened.
+
+surface = "recruitment.openings"
+title = "recruitment.title.openings"
+profile = "full"
+
+[query]
+action = "recruitment.openings"
+key = "openings"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "recruitment.title.openings"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "recruitment.action.create_opening"
+submit = "recruitment.create_opening"
+submit_label = "recruitment.action.create_opening"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "recruitment.field.title"
+input = "text"
+example = "recruitment.example.title"
+checks = ["required"]
+
+[[components]]
+id = "department"
+type = "Field"
+parent = "create"
+field = "department"
+label = "recruitment.field.department"
+input = "record"
+from = "departments.list"
+show = "name"
+value = "code"
+
+[[components]]
+id = "position"
+type = "Field"
+parent = "create"
+field = "position"
+label = "recruitment.field.position"
+input = "record"
+from = "employees.positions"
+show = "name"
+value = "code"
+
+[[components]]
+id = "sought"
+type = "Field"
+parent = "create"
+field = "sought"
+label = "recruitment.field.sought"
+input = "number"
+example = "2"
+checks = ["required"]
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "create"
+field = "description"
+label = "recruitment.field.description"
+input = "note"
+example = "recruitment.example.description"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "recruitment.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "recruitment.field.state"
+input = "choice"
+options = ["all", "open", "closed"]
+option_prefix = "recruitment.state."
+default = "open"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/openings"
+search = true
+row_action = "screen:recruitment.opening"
+
+[[components.columns]]
+field = "code"
+label = "recruitment.field.code"
+
+[[components.columns]]
+field = "title"
+label = "recruitment.field.title"
+grow = true
+
+[[components.columns]]
+field = "hired"
+label = "recruitment.field.hired"
+format = "number"
+
+[[components.columns]]
+field = "sought"
+label = "recruitment.field.sought"
+format = "number"
+
+[[components.columns]]
+field = "state"
+label = "recruitment.field.state"
+enum_prefix = "recruitment.state."
+tones = { open = "info", closed = "neutral" }

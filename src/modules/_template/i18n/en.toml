@@ -1,0 +1,14 @@
+"__KEY__.nav.__KEY__" = "__KEY__"
+"__KEY__.module_name" = "__KEY__"
+"__KEY__.module_about" = "What __KEY__ is for, in one line."
+"__KEY__.title.list" = "__KEY__"
+"__KEY__.field.name" = "Name"
+"__KEY__.not_found" = "This record does not exist."
+"__KEY__.not_created" = "The record could not be created."
+"__KEY__.stale" = "Someone else changed this record while you were editing it."
+# What the audit log says each write did (spec 008). Every write needs one;
+# `every_write_says_in_every_language_what_it_did` refuses a build without.
+"audit.action.__KEY__.create" = "__KEY__ added"
+"audit.action.__KEY__.update" = "__KEY__ changed"
+"audit.action.__KEY__.archive" = "__KEY__ archived"
+"audit.action.__KEY__.restore" = "__KEY__ restored"

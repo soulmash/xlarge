@@ -1,0 +1,123 @@
+# The objectives (spec 124): the latest first, by state and period,
+# searched, with their progress; one written here, one opened.
+surface = "okr.list"
+title = "okr.title.list"
+profile = "full"
+
+[query]
+action = "okr.list"
+key = "objectives"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "okr.title.list"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "okr.action.create"
+submit = "okr.create"
+submit_label = "okr.action.create"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "okr.field.title"
+input = "text"
+example = "okr.example.title"
+checks = ["required"]
+
+[[components]]
+id = "period"
+type = "Field"
+parent = "create"
+field = "period"
+label = "okr.field.period"
+input = "text"
+example = "okr.example.period"
+checks = ["required"]
+
+[[components]]
+id = "owner"
+type = "Field"
+parent = "create"
+field = "owner"
+label = "okr.field.owner"
+input = "record"
+from = "employees.directory"
+show = "name"
+value = "id"
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "create"
+field = "description"
+label = "okr.field.description"
+input = "note"
+example = "okr.example.description"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "okr.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "okr.field.state"
+input = "choice"
+options = ["all", "active", "achieved", "archived"]
+option_prefix = "okr.state."
+default = "active"
+
+[[components]]
+id = "filter_period"
+type = "Field"
+parent = "filter"
+field = "period"
+label = "okr.field.period"
+input = "text"
+example = "okr.example.year"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/objectives"
+search = true
+row_action = "screen:okr.objective"
+
+[[components.columns]]
+field = "title"
+label = "okr.field.title"
+grow = true
+
+[[components.columns]]
+field = "period"
+label = "okr.field.period"
+
+[[components.columns]]
+field = "ownerName"
+label = "okr.field.owner"
+
+[[components.columns]]
+field = "percent"
+label = "okr.field.percent"
+format = "decimal"
+
+[[components.columns]]
+field = "state"
+label = "okr.field.state"
+enum_prefix = "okr.state."
+tones = { active = "info", achieved = "success", archived = "neutral" }

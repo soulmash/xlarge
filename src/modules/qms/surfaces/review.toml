@@ -1,0 +1,114 @@
+# One management review (spec 101). Its inputs are what they were when it was
+# drafted. Decisions and actions are written only while it is a draft.
+
+surface = "qms.review"
+title = "qms.title.review"
+profile = "full"
+about = "id"
+
+[query]
+action = "qms.review"
+key = "review"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.review"
+heading = "/review/title"
+subtitle = "/review/number"
+
+[[components]]
+id = "decisions"
+type = "Form"
+parent = "root"
+dialog = true
+title = "qms.action.decisions"
+submit = "qms.write_decisions"
+submit_label = "qms.action.decisions"
+version = "/review/version"
+when = "/review/draft"
+after = "screen:qms.review"
+
+[[components]]
+id = "decisions_text"
+type = "Field"
+parent = "decisions"
+field = "decisions"
+label = "qms.field.decisions"
+input = "note"
+checks = ["required"]
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.add_review_action"
+submit = "qms.add_review_action"
+submit_label = "qms.action.add_review_action"
+version = "/review/version"
+when = "/review/draft"
+after = "screen:qms.review"
+
+[[components]]
+id = "what"
+type = "Field"
+parent = "add"
+field = "what"
+label = "qms.field.what"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "finalise"
+type = "Button"
+parent = "root"
+label = "qms.action.finalise"
+action = "qms.finalise_review"
+version = "/review/version"
+when = "/review/draft"
+confirm = true
+after = "screen:qms.review"
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/review"
+rows = [
+  { field = "number", label = "qms.field.number" },
+  { field = "state", label = "qms.field.state", enum_prefix = "qms.state." },
+  { field = "heldOn", label = "qms.field.held_on", format = "date" },
+  { field = "decisions", label = "qms.field.decisions" },
+]
+
+[[components]]
+id = "inputs"
+type = "Detail"
+parent = "root"
+record = "/review/inputs"
+rows = [
+  { field = "auditsOpen", label = "qms.field.audits_open" },
+  { field = "auditsClosed", label = "qms.field.audits_closed" },
+  { field = "findingsOpen", label = "qms.field.findings_open" },
+  { field = "findingsClosed", label = "qms.field.findings_closed" },
+  { field = "capasOpen", label = "qms.field.capas_open" },
+  { field = "capasClosed", label = "qms.field.capas_closed" },
+  { field = "complaintsOpen", label = "qms.field.complaints_open" },
+  { field = "complaintsClosed", label = "qms.field.complaints_closed" },
+  { field = "customerFeedback", label = "qms.field.feedback" },
+  { field = "objectives", label = "qms.field.objectives" },
+]
+
+[[components]]
+id = "actions"
+type = "Table"
+parent = "root"
+rows = "/review/actions"
+
+[[components.columns]]
+field = "what"
+label = "qms.field.what"
+grow = true

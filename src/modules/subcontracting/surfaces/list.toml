@@ -1,0 +1,120 @@
+# The subcontract orders (spec 117): newest first, by state, searched by
+# number and product; one written here, and one opened.
+
+surface = "subcontracting.list"
+title = "subcontracting.title.list"
+profile = "full"
+
+[query]
+action = "subcontracting.list"
+key = "orders"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "subcontracting.title.list"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "subcontracting.action.create"
+submit = "subcontracting.create"
+submit_label = "subcontracting.action.create"
+
+[[components]]
+id = "subcontractor"
+type = "Field"
+parent = "create"
+field = "subcontractor"
+label = "subcontracting.field.subcontractor"
+input = "record"
+from = "subcontracting.subcontractors"
+show = "partnerName"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "bill"
+type = "Field"
+parent = "create"
+field = "bill"
+label = "subcontracting.field.bill"
+input = "record"
+from = "subcontracting.bills"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "create"
+field = "qty"
+label = "subcontracting.field.qty"
+input = "decimal"
+example = "10"
+checks = ["required"]
+
+[[components]]
+id = "fee"
+type = "Field"
+parent = "create"
+field = "fee"
+label = "subcontracting.field.fee"
+input = "decimal"
+example = "5"
+checks = ["required"]
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "subcontracting.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "subcontracting.field.state"
+input = "choice"
+options = ["all", "draft", "sent", "received", "cancelled"]
+option_prefix = "subcontracting.state."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/orders"
+search = true
+row_action = "screen:subcontracting.order"
+
+[[components.columns]]
+field = "code"
+label = "subcontracting.field.code"
+
+[[components.columns]]
+field = "partnerName"
+label = "subcontracting.field.subcontractor"
+grow = true
+
+[[components.columns]]
+field = "sku"
+label = "subcontracting.field.sku"
+
+[[components.columns]]
+field = "qty"
+label = "subcontracting.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "state"
+label = "subcontracting.field.state"
+enum_prefix = "subcontracting.state."
+tones = { draft = "info", sending = "warning", sent = "warning", receiving = "warning", received = "success", cancelled = "neutral" }

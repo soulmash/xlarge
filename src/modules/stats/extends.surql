@@ -1,0 +1,3 @@
+-- What this module adds to another module's tables.
+--
+-- Empty. A gauge study keeps its own readings (spec 109, decision 1).

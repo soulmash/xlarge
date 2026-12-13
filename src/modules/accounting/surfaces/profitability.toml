@@ -1,0 +1,199 @@
+# What the business earned (spec 079): for a period, revenue (600 and 601 net
+# of 610), the cost of what was sold (621) and the gross margin, from the
+# ledger, against the period before; then the same by product and by
+# customer, from the invoiced lines' price and the delivered lines' cost. As a
+# spreadsheet or a printed page from the screen's own columns.
+
+surface = "accounting.profitability"
+title = "accounting.title.profitability"
+profile = "full"
+period = "this_month"
+
+[query]
+action = "accounting.profitability"
+key = "profit"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.profitability"
+
+[[components]]
+id = "when"
+type = "Form"
+parent = "root"
+submit = "screen:accounting.profitability"
+submit_label = "period.action.show"
+row = true
+
+[[components]]
+id = "period"
+type = "Field"
+parent = "when"
+field = "period"
+label = "period.field.period"
+input = "choice"
+options = ["this_month", "last_month", "this_quarter", "this_year", "last_30_days", "between"]
+option_prefix = "period.preset."
+default = "/_period/preset"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "when"
+field = "from"
+label = "period.field.from"
+input = "date"
+default = "/_period/from"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "when"
+field = "to"
+label = "period.field.to"
+input = "date"
+default = "/_period/to"
+
+# One ledger at a time, VUK unless the accountant switches (spec 204).
+[[components]]
+id = "ledger"
+type = "Field"
+parent = "when"
+field = "ledger"
+label = "accounting.field.ledger"
+input = "choice"
+options = ["VUK", "TFRS_IFRS"]
+option_prefix = "accounting.ledger."
+default = "/profit/ledger"
+checks = ["required"]
+
+[[components]]
+id = "books_from"
+type = "Text"
+parent = "root"
+code = "accounting.profitability.books_from"
+
+[[components]]
+id = "revenue"
+type = "Metric"
+parent = "root"
+value = "/profit/revenue"
+change = "/profit/revenueChange"
+better = "up"
+label = "accounting.metric.revenue"
+format = "money"
+icon = "layers"
+accent = "teal"
+
+[[components]]
+id = "cost"
+type = "Metric"
+parent = "root"
+value = "/profit/cost"
+change = "/profit/costChange"
+better = "down"
+label = "accounting.metric.cost_of_sales"
+format = "money"
+icon = "package"
+accent = "rose"
+
+[[components]]
+id = "margin"
+type = "Metric"
+parent = "root"
+value = "/profit/margin"
+change = "/profit/marginChange"
+better = "up"
+label = "accounting.metric.gross_margin"
+format = "money"
+icon = "scale"
+accent = "blue"
+
+[[components]]
+id = "share"
+type = "Metric"
+parent = "root"
+value = "/profit/share"
+label = "accounting.metric.margin_share"
+format = "decimal"
+icon = "gauge"
+accent = "indigo"
+
+[[components]]
+id = "products_card"
+type = "Card"
+parent = "root"
+title = "accounting.title.by_product"
+
+[[components]]
+id = "by_product"
+type = "Table"
+parent = "products_card"
+rows = "/profit/byProduct"
+
+[[components.columns]]
+field = "key"
+label = "accounting.field.sku"
+
+[[components.columns]]
+field = "name"
+label = "accounting.field.name"
+grow = true
+
+[[components.columns]]
+field = "revenue"
+label = "accounting.field.revenue"
+format = "money"
+
+[[components.columns]]
+field = "cost"
+label = "accounting.field.cost"
+format = "money"
+
+[[components.columns]]
+field = "margin"
+label = "accounting.field.margin"
+format = "money"
+
+[[components.columns]]
+field = "share"
+label = "accounting.field.share"
+format = "decimal"
+
+[[components]]
+id = "customers_card"
+type = "Card"
+parent = "root"
+title = "accounting.title.by_customer"
+
+[[components]]
+id = "by_customer"
+type = "Table"
+parent = "customers_card"
+rows = "/profit/byCustomer"
+
+[[components.columns]]
+field = "name"
+label = "accounting.field.customer"
+grow = true
+
+[[components.columns]]
+field = "revenue"
+label = "accounting.field.revenue"
+format = "money"
+
+[[components.columns]]
+field = "cost"
+label = "accounting.field.cost"
+format = "money"
+
+[[components.columns]]
+field = "margin"
+label = "accounting.field.margin"
+format = "money"
+
+[[components.columns]]
+field = "share"
+label = "accounting.field.share"
+format = "decimal"

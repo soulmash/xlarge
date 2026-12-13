@@ -1,0 +1,78 @@
+key = "subcontracting"
+name = "Subcontracting"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "daily_work"
+edition = "community"
+schema_version = 3
+# A subcontractor is a supplier, its place and the goods are stock's, and an
+# order is made by a bill of manufacturing's. Sending raises a purchase
+# order for the seeded service (spec 178, C27): products owns that service,
+# purchase owns the order.
+depends_on = ["partners", "products", "stock", "manufacturing", "purchase"]
+uses = []
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["subcontracting.subcontractors", "subcontracting.register", "subcontracting.update", "subcontracting.list", "subcontracting.get", "subcontracting.create", "subcontracting.send", "subcontracting.receive", "subcontracting.cancel", "subcontracting.bills", "subcontracting.issue_link", "subcontracting.withdraw_link", "subcontracting.portal_orders", "subcontracting.portal_order", "subcontracting.portal_return"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["subcontracting.list", "subcontracting.order", "subcontracting.subcontractors", "subcontracting.portal"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = ["subcontracting.fee_product"]
+i18n = ["en", "tr", "de"]
+# read: the orders and subcontractors. write: an order written, sent and
+# received. admin: a subcontractor registered — managers and the owner.
+permissions = ["subcontracting.read", "subcontracting.write", "subcontracting.admin", "subcontracting.portal"]
+
+[[extends.nav]]
+surface = "subcontracting.list"
+label = "subcontracting.nav.orders"
+group = "daily_work"
+icon = "package"
+order = 56
+
+[[extends.nav]]
+surface = "subcontracting.subcontractors"
+label = "subcontracting.nav.subcontractors"
+group = "commercial"
+icon = "building"
+order = 93
+
+# The subcontractor's own orders: a portal session sees it and staff do not.
+# It sits after the customer's own pages so a customer following their link
+# still lands on their samples; what a customer's session may read here is
+# refused by the portal's own actions, which ask for a subcontractor.
+[[extends.nav]]
+surface = "subcontracting.portal"
+label = "subcontracting.nav.portal"
+group = "portal"
+icon = "package"
+order = 60
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's tables: the registry, its orders and their
+# components (here a list on the order).
+legacy_tables = ["subcontractors", "subcontract_orders", "subcontract_components"]
+held = [
+  # One workspace's subcontractors are another's never.
+  996,
+]
+quantities = [
+  "subcontractor.version", "subcontract_order.qty", "subcontract_order.fee",
+  "subcontract_order.parts.*.qty", "subcontract_order.materials", "subcontract_order.worth",
+  "subcontract_order.version",
+  "subcontractor_link.version", "subcontract_return.qty", "subcontract_return.version",
+]
+
+[invariants.later]
+
+[invariants.refuted]

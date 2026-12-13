@@ -1,0 +1,70 @@
+# One module's note (spec 131): rewritten at the version read, or taken
+# away.
+surface = "module_notes.note"
+title = "module_notes.title.note"
+profile = "full"
+about = "id"
+
+[query]
+action = "module_notes.note"
+key = "note"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "module_notes.title.note"
+heading = "/note/id"
+
+[[components]]
+id = "rewrite"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "module_notes.action.rewrite"
+submit = "module_notes.write"
+submit_label = "module_notes.action.rewrite"
+version = "/note/version"
+after = "screen:module_notes.note"
+
+[[components]]
+id = "rewrite_text"
+type = "Field"
+parent = "rewrite"
+field = "text"
+label = "module_notes.field.text"
+input = "note"
+default = "/note/text"
+checks = ["required"]
+
+[[components]]
+id = "rewrite_audience"
+type = "Field"
+parent = "rewrite"
+field = "audience"
+label = "module_notes.field.audience"
+input = "choice"
+options = ["everybody", "managers", "owner"]
+option_prefix = "module_notes.audience."
+default = "/note/audience"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "module_notes.action.remove"
+action = "module_notes.remove"
+version = "/note/version"
+confirm = true
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/note"
+rows = [
+  { field = "text", label = "module_notes.field.text" },
+  { field = "audience", label = "module_notes.field.audience", enum_prefix = "module_notes.audience." },
+  { field = "writtenByEmail", label = "module_notes.field.written_by" },
+]

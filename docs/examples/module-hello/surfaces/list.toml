@@ -1,0 +1,33 @@
+# The greetings list, as data. The server turns this into A2UI messages; no
+# module ships components. A component named here must exist in the catalog.
+
+surface = "hello.list"
+title = "hello.title.list"
+profile = "full"
+
+[query]
+action = "hello.list"
+# The rows land under the module's key, `/hello`, unless `key` says otherwise;
+# the table below reads them from there. The catalog refuses a table bound
+# where no rows land, because an empty list looks like nothing to show.
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "hello.title.list"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/hello"
+
+[[components.columns]]
+field = "words"
+label = "hello.field.words"
+grow = true
+
+[[components.columns]]
+field = "archived"
+label = "hello.field.archived"

@@ -1,0 +1,549 @@
+use super::*;
+use crate::fake::FakeSystem;
+use crate::firewall::NoFirewall;
+use crate::manifest::{Images, PinnedImage};
+use crate::runtime::RUNTIME_ACTIONS;
+use crate::update::sign_beside;
+use std::time::Duration;
+
+mod macos;
+mod windows;
+
+fn manifest(version: &str, digests: [char; 3]) -> ReleaseManifest {
+    let image = |name: &str, digest: char| PinnedImage {
+        image: name.to_string(),
+        digest: format!("sha256:{}", digest.to_string().repeat(64)),
+    };
+    ReleaseManifest {
+        version: version.to_string(),
+        images: Images {
+            database: image("surrealdb/surrealdb", digests[0]),
+            server: image("ghcr.io/example/xlarge-server", digests[1]),
+            caddy: image("caddy", digests[2]),
+        },
+    }
+}
+
+fn pin(role: &str, file_name: &str, version: &str, bytes: &[u8]) -> BinaryPin {
+    BinaryPin {
+        role: role.to_string(),
+        file_name: file_name.to_string(),
+        version: version.to_string(),
+        sha256: content_sha256(bytes),
+    }
+}
+
+fn programs(server: &[u8]) -> (Vec<BinaryPin>, MapFetch) {
+    let surreal = b"surreal-bytes";
+    let caddy = b"caddy-bytes";
+    let pins = vec![
+        pin("database", "surreal", SURREAL_VERSION, surreal),
+        pin("server", "xlarge-server", "0.1.0", server),
+        pin("caddy", "caddy", "fixture", caddy),
+    ];
+    let mut fetch = MapFetch::new();
+    fetch.insert(pins[0].artifact(), surreal.to_vec());
+    fetch.insert(pins[1].artifact(), server.to_vec());
+    fetch.insert(pins[2].artifact(), caddy.to_vec());
+    (pins, fetch)
+}
+
+struct Held {
+    root: PathBuf,
+    places: Places,
+    host: FakeHost,
+    fetch: MapFetch,
+    pins: Vec<BinaryPin>,
+    system: FakeSystem,
+    env: Env,
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        set_halt(None);
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+fn held(name: &str, server: &[u8]) -> Held {
+    held_on(name, server, OsKind::Linux)
+}
+
+fn held_on(name: &str, server: &[u8], kind: OsKind) -> Held {
+    let root = std::env::temp_dir().join(format!(
+        "harbor-native-{name}-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("root");
+    let places = match kind {
+        OsKind::Linux => Places::under(&root),
+        OsKind::Macos => Places::macos_under(&root),
+        OsKind::Windows => Places::windows_under(&root),
+    };
+    let (pins, mut fetch) = programs(server);
+    let old = manifest("0.1.0", ['a', 'b', 'c']);
+    let new = manifest("0.2.0", ['d', 'e', 'f']);
+    let old_path = root.join("0.1.0.json");
+    let old_text = serde_json::to_string_pretty(&old).expect("json") + "\n";
+    std::fs::write(&old_path, &old_text).expect("manifest");
+    sign_beside(&old_path, old_text.as_bytes());
+    let text = serde_json::to_string_pretty(&new).expect("json") + "\n";
+    let new_path = root.join("0.2.0.json");
+    std::fs::write(&new_path, &text).expect("new manifest");
+    let keys = sign_beside(&new_path, text.as_bytes());
+    let _ = text;
+    let next_server = b"server-2";
+    let next = vec![
+        pins[0].clone(),
+        pin("server", "xlarge-server", "0.2.0", next_server),
+        pins[2].clone(),
+    ];
+    fetch.insert(next[1].artifact(), next_server.to_vec());
+    let backup_dir = root.join("backups");
+    Held {
+        root,
+        places,
+        host: FakeHost::default(),
+        fetch,
+        pins,
+        system: FakeSystem::default(),
+        env: Env {
+            install_dir: places_install_placeholder(),
+            backup_dir,
+            domain: "xl.example.com".into(),
+            email: "admin@example.com".into(),
+            manifest: old_path,
+            update_manifest: new_path,
+            release_keys: keys,
+            unsigned_manifest: false,
+            service: "server".into(),
+            backup_id: None,
+            yes: true,
+            purge: false,
+            lines: 50,
+            health: update::HealthCheck::at_once(),
+            next_pins: next,
+        },
+    }
+}
+
+fn places_install_placeholder() -> PathBuf {
+    PathBuf::from("/opt/yerly-xl")
+}
+
+fn native<'a>(held: &'a Held) -> Native<'a> {
+    Native {
+        host: &held.host,
+        fetch: &held.fetch,
+        system: &held.system,
+        firewall: &NoFirewall,
+        pins: &held.pins,
+        places: held.places.clone(),
+    }
+}
+
+#[test]
+fn the_linux_folders_and_the_surreal_version_are_the_ones_spec_182_names() {
+    let places = Places::linux();
+    assert_eq!(places.install, Path::new("/opt/yerly-xl"));
+    assert_eq!(places.data, Path::new("/var/lib/yerly-xl"));
+    assert_eq!(places.units, Path::new("/etc/systemd/system"));
+    assert_eq!(SERVICE_USER, "xlarge");
+    assert_eq!(SURREAL_VERSION, "3.3.5");
+    let upstream = include_str!("../../../../docs/upstream.toml");
+    assert!(
+        upstream.contains("name = \"surrealdb\""),
+        "the pin is the surrealdb row"
+    );
+    assert!(
+        upstream.contains("pin = \"3.3.5\""),
+        "3.3.5 is the pinned server"
+    );
+    let units = unit_texts(&places, "xl.example.com").expect("units");
+    let database = &units[0].1;
+    assert!(database.contains("User=xlarge"));
+    assert!(database.contains("--bind 127.0.0.1:8000"));
+    assert!(database.contains("surrealkv:///var/lib/yerly-xl/database"));
+    assert!(database.contains("EnvironmentFile=/opt/yerly-xl/secrets/database.env"));
+    assert!(
+        units[1]
+            .1
+            .contains("ExecStart=/opt/yerly-xl/bin/xlarge-server serve")
+    );
+    assert!(units[1].1.contains("XLARGE_FILES=/var/lib/yerly-xl/files"));
+    assert!(units[2].1.contains("/opt/yerly-xl/bin/caddy run"));
+    assert!(RUNTIME_ACTIONS.contains(&"uninstall"));
+}
+
+#[test]
+fn the_linux_server_trusts_only_the_local_proxy_for_caller_addresses() {
+    let units = unit_texts(&Places::linux(), "xl.example.com").expect("units");
+    let server = &units[1].1;
+    assert!(server.contains("Environment=XLARGE_CLIENT_ADDRESS_HEADER=X-Forwarded-For\n"));
+    assert!(server.contains("Environment=XLARGE_TRUSTED_PROXY=127.0.0.1\n"));
+}
+
+#[test]
+fn a_download_whose_checksum_is_not_the_pin_is_not_installed() {
+    let mut world = held("bad-sum", b"server-1");
+    world.pins[0].sha256 = "ab".repeat(32);
+    let runtime = native(&world);
+    let error = runtime.perform("install", &world.env).expect_err("refused");
+    assert!(matches!(error, Error::Plan(_)), "{error}");
+    assert!(!world.places.install.exists(), "nothing was written");
+    assert!(
+        world.host.commands().is_empty(),
+        "useradd was not run either"
+    );
+}
+
+#[test]
+fn install_writes_the_units_the_user_and_the_pinned_bytes() {
+    let world = held("install", b"server-1");
+    let runtime = native(&world);
+    let installed = runtime.perform("install", &world.env).expect("install");
+    assert!(installed["admin_password"].is_string());
+    assert!(world.host.ran(
+        "useradd",
+        &[
+            "--system",
+            "--no-create-home",
+            "--home-dir",
+            &world.places.data.display().to_string(),
+            "--shell",
+            "/usr/sbin/nologin",
+            "--user-group",
+            "xlarge",
+        ]
+    ));
+    assert!(
+        world
+            .host
+            .ran("systemctl", &["enable", "--now", "xlarge-database.service"])
+    );
+    assert!(
+        world
+            .host
+            .ran("systemctl", &["enable", "--now", "xlarge-server.service"])
+    );
+    assert!(
+        world
+            .host
+            .ran("systemctl", &["enable", "--now", "xlarge-caddy.service"])
+    );
+    let unit =
+        std::fs::read_to_string(world.places.units.join("xlarge-database.service")).expect("unit");
+    assert!(unit.contains("User=xlarge"));
+    assert!(unit.contains("127.0.0.1:8000"));
+    assert_eq!(
+        std::fs::read(world.places.install.join("bin").join("surreal")).expect("bytes"),
+        b"surreal-bytes"
+    );
+    let again = runtime.perform("install", &world.env).expect("second");
+    assert_eq!(installed["admin_password"], again["admin_password"]);
+    let useradds = world
+        .host
+        .commands()
+        .iter()
+        .filter(|(program, _)| program == "useradd")
+        .count();
+    assert_eq!(useradds, 1, "the account is not created twice");
+    let password_path = world
+        .places
+        .install
+        .join("secrets")
+        .join("admin_password")
+        .display()
+        .to_string();
+    assert!(
+        world.host.commands().iter().any(|(program, args)| {
+            program.ends_with("xlarge-server")
+                && args.windows(2).any(|pair| pair == ["--tenant", "acme"])
+                && args
+                    .windows(2)
+                    .any(|pair| pair == ["--owner", "admin@example.com"])
+                && args
+                    .windows(2)
+                    .any(|pair| pair == ["--owner-password-file", password_path.as_str()])
+        }),
+        "the native install did not create the first workspace owner"
+    );
+}
+
+#[test]
+fn a_dir_fetch_is_checked_the_same_way() {
+    let world = held("dir", b"server-1");
+    let dir = world.root.join("published");
+    std::fs::create_dir_all(&dir).expect("dir");
+    for (name, bytes) in [
+        (world.pins[0].artifact(), &b"surreal-bytes"[..]),
+        (world.pins[1].artifact(), &b"server-1"[..]),
+        (world.pins[2].artifact(), &b"caddy-bytes"[..]),
+    ] {
+        std::fs::write(dir.join(name), bytes).expect("file");
+    }
+    let fetch = DirFetch { dir };
+    let runtime = Native {
+        host: &world.host,
+        fetch: &fetch,
+        system: &world.system,
+        firewall: &NoFirewall,
+        pins: &world.pins,
+        places: world.places.clone(),
+    };
+    runtime.perform("install", &world.env).expect("install");
+    assert_eq!(
+        std::fs::read(world.places.install.join("bin").join("xlarge-server")).expect("server"),
+        b"server-1"
+    );
+}
+
+#[test]
+fn backup_and_restore_put_the_files_and_the_database_back() {
+    let mut world = held("restore", b"server-1");
+    native(&world)
+        .perform("install", &world.env)
+        .expect("install");
+    std::fs::write(world.places.data.join("files").join("note.txt"), b"kept\n").expect("note");
+    *world.host.database.borrow_mut() = b"kept\n".to_vec();
+    let backup = native(&world)
+        .perform("backup", &world.env)
+        .expect("backup");
+    let id = backup["id"].as_str().expect("id").to_string();
+    std::fs::write(
+        world.places.data.join("files").join("note.txt"),
+        b"changed\n",
+    )
+    .expect("change");
+    *world.host.database.borrow_mut() = b"changed\n".to_vec();
+    world.env.backup_id = Some(id);
+    world.system.clock += Duration::from_secs(60);
+    native(&world)
+        .perform("restore", &world.env)
+        .expect("restore");
+    assert_eq!(
+        std::fs::read(world.places.data.join("files").join("note.txt")).expect("note"),
+        b"kept\n"
+    );
+    assert_eq!(world.host.database.borrow().as_slice(), b"kept\n");
+}
+
+/// The order and the undo are `backup::restore_stack`'s, shared with Compose.
+/// This is that a native stack goes through it.
+#[test]
+fn a_native_restore_checks_first_and_puts_the_safety_copy_back_when_it_stops() {
+    let mut world = held("restore-stops", b"server-1");
+    native(&world)
+        .perform("install", &world.env)
+        .expect("install");
+    let note = world.places.data.join("files").join("note.txt");
+    std::fs::write(&note, b"kept\n").expect("note");
+    *world.host.database.borrow_mut() = b"kept\n".to_vec();
+    let backup = native(&world)
+        .perform("backup", &world.env)
+        .expect("backup");
+    let id = backup["id"].as_str().expect("id").to_string();
+    let export = world.env.backup_dir.join(&id).join("database.xlarge");
+    std::fs::write(&note, b"changed\n").expect("change");
+    *world.host.database.borrow_mut() = b"changed\n".to_vec();
+    world.env.backup_id = Some(id);
+
+    world.system.clock += Duration::from_secs(60);
+    world.host.failing_imports.set(1);
+    let said = native(&world)
+        .perform("restore", &world.env)
+        .expect_err("stopped half way")
+        .to_string();
+    let safety = backup::moment(&world.system);
+    assert!(said.contains(&safety), "{said}");
+    assert_eq!(world.host.database.borrow().as_slice(), b"changed\n");
+    assert_eq!(std::fs::read(&note).expect("note"), b"changed\n");
+    assert!(!world.places.data.join("files").join("maintenance").exists());
+
+    std::fs::write(&export, b"ke").expect("cut short");
+    let ran = world.host.commands().len();
+    world.system.clock += Duration::from_secs(60);
+    let _refused = native(&world)
+        .perform("restore", &world.env)
+        .expect_err("a backup that is not whole");
+    assert_eq!(world.host.commands().len(), ran, "nothing was run");
+    assert_eq!(world.host.database.borrow().as_slice(), b"changed\n");
+}
+
+#[test]
+fn a_release_that_does_not_come_up_restores_the_data_and_the_old_programs() {
+    let mut world = held("rollback", b"server-1");
+    native(&world)
+        .perform("install", &world.env)
+        .expect("install");
+    std::fs::write(world.places.data.join("files").join("note.txt"), b"kept\n").expect("note");
+    *world.host.database.borrow_mut() = b"kept\n".to_vec();
+    *world.host.files_dir.borrow_mut() = Some(world.places.data.join("files"));
+    world.host.fail_server_once.set(true);
+    world.system.clock += Duration::from_secs(60);
+    let updated = native(&world)
+        .perform("update", &world.env)
+        .expect("update");
+    assert_eq!(updated["rolled_back"], true);
+    assert_eq!(
+        std::fs::read_to_string(world.places.install.join("current"))
+            .expect("current")
+            .trim(),
+        "0.1.0"
+    );
+    assert_eq!(
+        std::fs::read(world.places.install.join("bin").join("xlarge-server")).expect("old"),
+        b"server-1"
+    );
+    assert_eq!(
+        std::fs::read(world.places.data.join("files").join("note.txt")).expect("note"),
+        b"kept\n"
+    );
+    assert_eq!(world.host.database.borrow().as_slice(), b"kept\n");
+    assert!(!world.places.data.join("files").join("maintenance").exists());
+}
+
+#[test]
+fn an_update_stopped_after_the_swap_is_rolled_back_by_the_next_run() {
+    let mut world = held("journal", b"server-1");
+    native(&world)
+        .perform("install", &world.env)
+        .expect("install");
+    world.system.clock += Duration::from_secs(60);
+    set_halt(Some("swap"));
+    let error = native(&world)
+        .perform("update", &world.env)
+        .expect_err("stopped");
+    assert!(matches!(error, Error::Plan(_)), "{error}");
+    set_halt(None);
+    let updated = native(&world)
+        .perform("update", &world.env)
+        .expect("resume");
+    assert_eq!(updated["rolled_back"], true);
+    assert_eq!(
+        std::fs::read_to_string(world.places.install.join("current"))
+            .expect("current")
+            .trim(),
+        "0.1.0"
+    );
+    let journal: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(world.places.install.join(update::JOURNAL_FILE)).expect("journal"),
+    )
+    .expect("json");
+    assert_eq!(journal["open"], false);
+    assert_eq!(journal["kind"], "native");
+}
+
+#[test]
+fn a_bad_signature_is_refused_before_the_programs_change() {
+    let world = held("sig", b"server-1");
+    let runtime = native(&world);
+    runtime.perform("install", &world.env).expect("install");
+    std::fs::write(
+        format!("{}.sig", world.env.update_manifest.display()),
+        "nope\n",
+    )
+    .expect("bad sig");
+    let error = runtime.perform("update", &world.env).expect_err("refused");
+    assert!(matches!(error, Error::Signature(_)), "{error}");
+    assert_eq!(
+        std::fs::read(world.places.install.join("bin").join("xlarge-server")).expect("same"),
+        b"server-1"
+    );
+}
+
+#[test]
+fn uninstall_keeps_the_data_unless_purge_is_asked() {
+    let world = held("uninstall", b"server-1");
+    let runtime = native(&world);
+    runtime.perform("install", &world.env).expect("install");
+    std::fs::write(world.places.data.join("files").join("note.txt"), b"kept\n").expect("note");
+    let removed = runtime.perform("uninstall", &world.env).expect("uninstall");
+    assert_eq!(removed["data_kept"], true);
+    assert!(!world.places.units.join("xlarge-server.service").exists());
+    assert!(!world.places.install.join("bin").exists());
+    assert_eq!(
+        std::fs::read(world.places.data.join("files").join("note.txt")).expect("kept"),
+        b"kept\n"
+    );
+    runtime.perform("install", &world.env).expect("back");
+    let mut env = world.env.clone();
+    env.purge = true;
+    runtime.perform("uninstall", &env).expect("purge");
+    assert!(!world.places.data.exists());
+}
+
+/// Windows and macOS are the same [`Runtime`] as Linux. The host is a
+/// fake, so this never calls systemd, launchd or the Service Control
+/// Manager on this machine.
+#[test]
+fn every_runtime_action_runs_on_windows_and_on_macos() {
+    for kind in [OsKind::Windows, OsKind::Macos] {
+        let name = match kind {
+            OsKind::Windows => "walk-win",
+            OsKind::Macos => "walk-mac",
+            OsKind::Linux => "walk-linux",
+        };
+        let mut world = held_on(name, b"server-1", kind);
+        for action in RUNTIME_ACTIONS {
+            if matches!(*action, "restore" | "update" | "rollback") {
+                world.system.clock += Duration::from_secs(60);
+            }
+            let value = native(&world)
+                .perform(action, &world.env)
+                .unwrap_or_else(|error| panic!("{kind:?} {action} failed: {error}"));
+            assert!(value.is_object(), "{kind:?} {action} returned {value}");
+            assert_eq!(
+                value["harbor"],
+                crate::transport::VERSION,
+                "{kind:?} {action}"
+            );
+            if *action == "backup" {
+                world.env.backup_id = Some(
+                    value["id"]
+                        .as_str()
+                        .unwrap_or_else(|| panic!("{action} named no id"))
+                        .to_string(),
+                );
+            }
+            if *action == "update" {
+                world.env.backup_id = Some(
+                    value["backup"]
+                        .as_str()
+                        .unwrap_or_else(|| panic!("{action} named no backup"))
+                        .to_string(),
+                );
+            }
+        }
+        let programs: Vec<String> = world
+            .host
+            .commands()
+            .into_iter()
+            .map(|(program, _)| program)
+            .collect();
+        assert!(
+            programs.iter().all(|program| program != "systemctl"),
+            "{kind:?} ran systemd: {programs:?}"
+        );
+        assert!(
+            world.places.data.join("files").is_dir(),
+            "{kind:?} uninstall removed the data"
+        );
+        match kind {
+            OsKind::Windows => {
+                assert!(programs.iter().any(|program| program == "sc.exe"));
+                assert!(world.host.ran("sc.exe", &["delete", "xlarge-database"]));
+            }
+            OsKind::Macos => {
+                assert!(programs.iter().any(|program| program == "launchctl"));
+                assert!(world.host.ran(
+                    "launchctl",
+                    &["bootout", "system/tech.yerly.xlarge.database"]
+                ));
+            }
+            OsKind::Linux => {}
+        }
+    }
+}

@@ -1,0 +1,180 @@
+# One stocktake (spec 017): its lines, each counted on its own. A counted
+# line keeps what the books held at that moment, so the difference it shows is
+# the count against that. Closing asks a second person for each difference.
+
+surface = "stock.count"
+title = "stock.title.count"
+profile = "full"
+about = "id"
+
+[query]
+action = "stock.count"
+key = "count"
+
+# The variants a line may name. Left empty, the line is the product's own
+# default; a size is counted on a line of its own.
+[[reads]]
+action = "products.variants"
+key = "products.variants"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.count"
+heading = "/count/code"
+subtitle = "/count/place"
+
+[[components]]
+id = "count_line"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "stock.action.count_line"
+submit = "stock.count_line"
+submit_label = "stock.action.count_line"
+when = "/count/open"
+after = "screen:stock.count"
+
+[[components]]
+id = "sku"
+type = "Field"
+parent = "count_line"
+field = "sku"
+label = "stock.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "variant"
+type = "Field"
+parent = "count_line"
+field = "variant"
+label = "stock.field.variant"
+input = "record"
+from = "products.variants"
+show = "code"
+value = "id"
+
+[[components]]
+id = "lot"
+type = "Field"
+parent = "count_line"
+field = "lot"
+label = "stock.field.lot"
+input = "text"
+# Read with the phone's camera too (spec 131); typed as before.
+scan = true
+example = "L-2026-001"
+
+[[components]]
+id = "place"
+type = "Field"
+parent = "count_line"
+field = "place"
+label = "stock.field.place"
+input = "record"
+from = "stock.shelves"
+show = "path"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "counted"
+type = "Field"
+parent = "count_line"
+field = "counted"
+label = "stock.field.counted"
+input = "decimal"
+example = "12"
+checks = ["required"]
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "stock.action.close_count"
+variant = "primary"
+action = "stock.close_count"
+when = "/count/open"
+after = "screen:stock.count"
+icon = "check"
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "stock.action.cancel_count"
+action = "stock.cancel_count"
+when = "/count/open"
+after = "screen:stock.count"
+icon = "x"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/count"
+rows = [
+  { field = "state", label = "stock.field.state", enum_prefix = "stock.count_state." },
+  { field = "opened_on", label = "stock.field.opened_on", format = "date" },
+  { field = "closed_on", label = "stock.field.closed_on", format = "date" },
+]
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/count/lines"
+
+[[components.columns]]
+field = "position"
+label = "stock.field.position"
+
+[[components.columns]]
+field = "sku"
+label = "stock.field.sku"
+
+[[components.columns]]
+field = "name"
+label = "stock.field.description"
+grow = true
+
+[[components.columns]]
+field = "variantCode"
+label = "stock.field.variant"
+
+[[components.columns]]
+field = "lot"
+label = "stock.field.lot"
+
+[[components.columns]]
+field = "place"
+label = "stock.field.place"
+
+[[components.columns]]
+field = "expected"
+label = "stock.field.expected"
+format = "decimal"
+
+[[components.columns]]
+field = "counted"
+label = "stock.field.counted"
+format = "decimal"
+
+[[components.columns]]
+field = "book"
+label = "stock.field.book"
+format = "decimal"
+
+[[components.columns]]
+field = "difference"
+label = "stock.field.difference"
+format = "decimal"
+
+[[components.columns]]
+field = "unit"
+label = "stock.field.unit"

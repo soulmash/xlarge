@@ -1,0 +1,47 @@
+# What an image build never sees. The private vault and other people's code
+# have no business in a build context, and neither do things that are rebuilt
+# inside the image anyway.
+.git
+# rustup obeys this file over the toolchain the image installs, so leaving it
+# in the build context made the release image download whatever `stable` meant
+# that day instead of the version `deploy/Dockerfile` names. The image's own
+# toolchain is the pin.
+rust-toolchain.toml
+brain
+.references
+.archive
+graphify-out
+**/node_modules
+**/dist
+**/test-results
+target
+.env
+deploy/.env
+files
+.snapshots
+.claude
+.vscode
+history.txt
+
+# ── Secrets and key material ─────────────────────────────────
+# The Dockerfile copies the whole context, so a secret left beside a
+# compose file or an install must never enter the daemon or a layer.
+**/secrets
+**/backups
+**/*.pem
+**/*.key
+**/*.p8
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/*.mobileprovision
+**/*.token
+**/*.secret
+**/*.crt
+**/*.der
+**/*.csr
+**/*.p7b
+**/*.cer
+**/*.ovpn
+**/*.asc

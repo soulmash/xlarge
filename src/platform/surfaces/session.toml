@@ -1,0 +1,43 @@
+# One place this person is signed in (spec 037): the device in two words,
+# when it was opened and last used, and the button that signs it out. Not
+# offered for the session that is looking: signing out here is the door's.
+
+surface = "auth.session"
+title = "auth.title.session"
+profile = "full"
+about = "id"
+
+[query]
+action = "auth.session"
+key = "session"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "auth.title.session"
+
+[[components]]
+id = "end"
+type = "Button"
+parent = "root"
+label = "auth.action.end_session"
+action = "auth.end_session"
+when = "/session/elsewhere"
+confirm = true
+# Back to where the person opened it from (spec 080): the account screen
+# here, a product's own list of sessions where it has one.
+after = "back"
+icon = "log-out"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/session"
+rows = [
+  { field = "browser", label = "auth.field.browser", enum_prefix = "auth.browser." },
+  { field = "system", label = "auth.field.system", enum_prefix = "auth.system." },
+  { field = "createdAt", label = "auth.field.opened", format = "datetime" },
+  { field = "lastUsedAt", label = "auth.field.last_used", format = "datetime" },
+  { field = "here", label = "auth.field.here", format = "flag" },
+]

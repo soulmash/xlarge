@@ -1,0 +1,71 @@
+# The quality objectives (spec 102). Each is active from the day it is created.
+surface = "qms.objectives"
+title = "qms.title.objectives"
+profile = "full"
+
+[query]
+action = "qms.objectives"
+key = "objectives"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.objectives"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.add_objective"
+submit = "qms.add_objective"
+submit_label = "qms.action.add_objective"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "add"
+field = "title"
+label = "qms.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "target"
+type = "Field"
+parent = "add"
+field = "target"
+label = "qms.field.target"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "measure"
+type = "Field"
+parent = "add"
+field = "measure"
+label = "qms.field.measure"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/objectives"
+row_action = "screen:qms.objective"
+
+[[components.columns]]
+field = "title"
+label = "qms.field.title"
+grow = true
+
+[[components.columns]]
+field = "target"
+label = "qms.field.target"
+
+[[components.columns]]
+field = "state"
+label = "qms.field.state"
+enum_prefix = "qms.state."

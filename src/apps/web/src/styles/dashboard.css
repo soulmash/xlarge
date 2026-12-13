@@ -1,0 +1,154 @@
+/* The summary screen (spec 213, 3A): a twelve-column grid of tiles from
+   1024 px, a group's heading over its tiles, and the tile itself.
+
+   Imported by components/metric.tsx, as table.css is by table.tsx. Not in a
+   layer: every class here is this file's own, and no utility on the same
+   element sets the same property. Sizes are the type scale of index.css (1A);
+   colours are its tokens, so light and dark come from the same names. Nothing
+   here moves. */
+
+/* ── The grid ── */
+
+/* One column on a phone; twelve from 640 px. Each block says how many it
+   takes (`--xl-span-middle` under 1024 px, `--xl-span-wide` from it), worked
+   out in components/metric.tsx from what the surface holds. */
+.xl-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem 1rem;
+  align-items: start;
+}
+
+.xl-span {
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .xl-board {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .xl-board > .xl-span {
+    grid-column: span var(--xl-span-middle, 12) / span var(--xl-span-middle, 12);
+  }
+}
+
+@media (min-width: 1024px) {
+  .xl-board > .xl-span {
+    grid-column: span var(--xl-span-wide, 12) / span var(--xl-span-wide, 12);
+  }
+}
+
+/* A row of buttons among the blocks. */
+.xl-board-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ── A group: a card's title over its tiles, on the page, not on a card ── */
+
+.xl-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.xl-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.xl-group-title {
+  font-size: var(--text-xl-16);
+  line-height: var(--text-xl-16--line-height);
+  font-weight: 600;
+  color: var(--color-xl-navy);
+}
+
+.xl-group-gap {
+  flex: 1 1 0;
+}
+
+/* ── A tile ── */
+
+.xl-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 1rem 1.25rem;
+}
+
+.xl-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.xl-tile-chip {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+}
+
+/* A label is the server's words in any language: it wraps, never clips. A
+   German compound longer than the line is hyphenated in the page's language
+   (main.tsx sets it on <html>), and broken only where no hyphen is known. */
+.xl-tile-label {
+  min-width: 0;
+  font-size: var(--text-xl-14);
+  line-height: var(--text-xl-14--line-height);
+  color: var(--color-xl-muted);
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+/* The figure: 30 px, tabular, so figures in a row line up digit by digit. */
+.xl-tile-figure {
+  font-size: var(--text-xl-30);
+  line-height: var(--text-xl-30--line-height);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-xl-navy);
+  overflow-wrap: anywhere;
+}
+
+/* A count of nought in words, as tall as a figure so a row of tiles keeps
+   its line. */
+.xl-tile-none {
+  display: flex;
+  align-items: center;
+  min-height: var(--text-xl-30--line-height);
+  font-size: var(--text-xl-16);
+  line-height: var(--text-xl-16--line-height);
+  font-weight: 600;
+  color: var(--color-xl-navy);
+}
+
+/* The change; its tone is a utility on the same element (success, danger or
+   muted), so no colour is named here. */
+.xl-tile-change {
+  font-size: var(--text-xl-12);
+  line-height: var(--text-xl-12--line-height);
+  font-weight: 600;
+}
+
+.xl-tile-against {
+  font-weight: 400;
+  color: var(--color-xl-muted);
+}
+
+.xl-tile-hint {
+  font-size: var(--text-xl-12);
+  line-height: var(--text-xl-12--line-height);
+  color: var(--color-xl-muted);
+}

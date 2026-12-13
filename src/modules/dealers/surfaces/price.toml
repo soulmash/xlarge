@@ -1,0 +1,53 @@
+# One catalog price (spec 086), corrected at the version this screen read.
+# Closing and opening again keep that version too.
+
+surface = "dealers.price"
+title = "dealers.title.price"
+profile = "full"
+about = "id"
+
+[query]
+action = "dealers.price"
+key = "price"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "dealers.title.price"
+heading = "/price/sku"
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "dealers.action.close_product"
+action = "dealers.close_product"
+version = "/price/version"
+when = "/price/active"
+confirm = true
+after = "screen:dealers.price"
+icon = "ban"
+
+[[components]]
+id = "reopen"
+type = "Button"
+parent = "root"
+label = "dealers.action.reopen_product"
+action = "dealers.reopen_product"
+version = "/price/version"
+unless = "/price/active"
+after = "screen:dealers.price"
+icon = "history"
+
+[[components]]
+id = "price"
+type = "Detail"
+parent = "root"
+record = "/price"
+update = "dealers.update_price"
+rows = [
+  { field = "name", label = "dealers.field.product" },
+  { field = "price", label = "dealers.field.price", format = "decimal", edit = { input = "decimal", example = "dealers.example.price" } },
+  { field = "vat", label = "dealers.field.vat", edit = { input = "record", from = "tax.for_sale", show = "code", value = "code" } },
+  { field = "active", label = "dealers.field.active", format = "flag" },
+]

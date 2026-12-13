@@ -1,0 +1,43 @@
+# A person's jobs still to be done, on their staff card (spec 110).
+
+surface = "work_orders.of_card"
+title = "work_orders.title.of_card"
+fills = "employees.card#work_orders"
+
+[[reads]]
+action = "work_orders.of_card"
+key = "card_jobs"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "work_orders.title.of_card"
+when = "/card_jobs/any"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/card_jobs/items"
+row_action = "screen:work_orders.order"
+
+[[components.columns]]
+field = "code"
+label = "work_orders.field.code"
+
+[[components.columns]]
+field = "title"
+label = "work_orders.field.title"
+grow = true
+
+[[components.columns]]
+field = "due_on"
+label = "work_orders.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "standing"
+label = "work_orders.field.state"
+enum_prefix = "work_orders.state."
+tones = { overdue = "danger", open = "info", in_progress = "warning", waiting = "warning", closed = "success", cancelled = "neutral" }

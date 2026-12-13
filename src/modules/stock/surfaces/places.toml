@@ -1,0 +1,92 @@
+# The places stock can be (spec 016), each shown by its path: a shelf inside an
+# aisle inside a warehouse reads `STOCK / A / 3`. A new place is added here,
+# inside an internal one if it is a shelf.
+
+surface = "stock.places"
+title = "stock.title.places"
+profile = "full"
+
+[query]
+action = "stock.locations"
+key = "places"
+page_size = 100
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.places"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "stock.action.add_place"
+submit = "stock.add_location"
+submit_label = "stock.action.add_place"
+after = "screen:stock.places"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "add"
+field = "code"
+label = "stock.field.code"
+input = "text"
+example = "STOCK-A3"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "stock.field.name"
+input = "text"
+example = "stock.example.place_name"
+checks = ["required"]
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "add"
+field = "kind"
+label = "stock.field.kind"
+input = "choice"
+options = ["internal", "supplier", "customer", "production", "scrap"]
+option_prefix = "stock.location_kind."
+default = "internal"
+
+[[components]]
+id = "parent"
+type = "Field"
+parent = "add"
+field = "parent"
+label = "stock.field.inside"
+input = "record"
+from = "stock.shelves"
+show = "path"
+value = "code"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/places"
+search = true
+row_action = "screen:stock.place"
+
+[[components.columns]]
+field = "path"
+label = "stock.field.place"
+grow = true
+
+[[components.columns]]
+field = "name"
+label = "stock.field.name"
+
+[[components.columns]]
+field = "kind"
+label = "stock.field.kind"
+enum_prefix = "stock.location_kind."

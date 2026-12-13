@@ -1,0 +1,13 @@
+"__KEY__.nav.__KEY__" = "__KEY__"
+"__KEY__.module_name" = "__KEY__"
+"__KEY__.module_about" = "__KEY__ ne işe yarar, tek satırda."
+"__KEY__.title.list" = "__KEY__"
+"__KEY__.field.name" = "Ad"
+"__KEY__.not_found" = "Böyle bir kayıt yok."
+"__KEY__.not_created" = "Kayıt oluşturulamadı."
+"__KEY__.stale" = "Sen düzenlerken bu kaydı başkası değiştirdi."
+# What the audit log says each write did (spec 008).
+"audit.action.__KEY__.create" = "__KEY__ eklendi"
+"audit.action.__KEY__.update" = "__KEY__ değiştirildi"
+"audit.action.__KEY__.archive" = "__KEY__ arşivlendi"
+"audit.action.__KEY__.restore" = "__KEY__ geri alındı"

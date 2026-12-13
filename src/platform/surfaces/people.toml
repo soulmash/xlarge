@@ -1,0 +1,86 @@
+# Who is here, as data.
+#
+# The workspace's own screen, shipped by the platform rather than by a module,
+# because everything on it belongs to the product itself: people, roles and the
+# sessions they hold. An operator sees this list; only an owner or a manager can
+# change anything on it, and that follows from the permission on the actions
+# rather than from anything written here.
+
+surface = "identity.people"
+title = "identity.title.people"
+profile = "full"
+
+[query]
+action = "identity.list"
+key = "people"
+
+# How full the plan is (spec 145). Hidden where there is no limit: a server
+# of one's own, the free plan, and a workspace still keeping what it uses.
+[[reads]]
+action = "identity.seats"
+key = "seats"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "identity.title.people"
+
+[[components]]
+id = "seats"
+type = "Text"
+parent = "root"
+code = "identity.text.seats"
+params = { used = "/seats/used", seats = "/seats/seats", plan = "/seats/plan" }
+when = "/seats/limited"
+
+[[components]]
+id = "invite"
+type = "Button"
+parent = "root"
+label = "identity.action.invite"
+action = "screen:identity.invite"
+variant = "primary"
+
+[[components]]
+id = "second_step"
+type = "Button"
+parent = "root"
+label = "identity.title.second_step"
+action = "screen:identity.second-step"
+icon = "shield-check"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/people"
+search = true
+row_action = "screen:identity.person"
+
+[[components.columns]]
+field = "email"
+label = "identity.field.email"
+grow = true
+
+[[components.columns]]
+field = "name"
+label = "identity.field.name"
+
+[[components.columns]]
+field = "role"
+label = "identity.field.role"
+enum_prefix = "identity.role."
+
+# A delegation, and until when (spec 149). Empty when nobody holds one.
+# The controls stay on the person's screen.
+[[components.columns]]
+field = "delegationKind"
+label = "identity.field.delegation"
+enum_prefix = ""
+params_field = "delegationParams"
+
+[[components.columns]]
+field = "state"
+label = "identity.field.state"
+enum_prefix = "identity.state."
+tones = { invited = "info", active = "success", disabled = "neutral" }

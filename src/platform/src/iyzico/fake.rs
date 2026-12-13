@@ -1,0 +1,244 @@
+//! An iyzico that lives in this process, for the tests (spec 171).
+//!
+//! It speaks the same initialize, retrieve and webhook V3 as the live
+//! client, on the sandbox and live hosts, and never reaches the network.
+
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr};
+use std::sync::{Arc, Mutex};
+
+use serde_json::{Value, json};
+
+use crate::egress::{Answer, Deliver, Egress, Outgoing, Resolve};
+use crate::error::{AppError, Result};
+
+use super::{
+    Buyer, Checkout, INIT_PATH, Keys, LIVE_HOST, RETRIEVE_PATH, SANDBOX_HOST, amount_kurus,
+    amount_string, authorization_ok, webhook_signature,
+};
+
+struct Held {
+    conversation_id: String,
+    amount_kurus: i64,
+    status: String,
+}
+
+struct Inner {
+    keys: Keys,
+    by_token: HashMap<String, Held>,
+    next: u64,
+}
+
+/// The fake. One pair of keys, and the checkouts it has seen.
+pub struct Fake {
+    inner: Arc<Mutex<Inner>>,
+}
+
+impl Fake {
+    pub fn new(api_key: &str, secret: &str) -> Result<Self> {
+        Ok(Self {
+            inner: Arc::new(Mutex::new(Inner {
+                keys: Keys::new(api_key, secret)?,
+                by_token: HashMap::new(),
+                next: 1,
+            })),
+        })
+    }
+
+    pub fn keys(&self) -> Keys {
+        let inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        inner.keys.clone()
+    }
+
+    /// The conversation iyzico stored for this checkout token, if it saw it.
+    pub fn conversation_of(&self, token: &str) -> Option<String> {
+        let inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        inner
+            .by_token
+            .get(token)
+            .map(|held| held.conversation_id.clone())
+    }
+
+    /// `X-IYZ-SIGNATURE-V3` for this payment, signed with the fake's secret.
+    pub fn webhook_header(
+        &self,
+        event_type: &str,
+        payment_id: &str,
+        conversation_id: &str,
+        status: &str,
+    ) -> String {
+        let inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        webhook_signature(
+            inner.keys.secret(),
+            event_type,
+            payment_id,
+            conversation_id,
+            status,
+        )
+    }
+
+    /// The egress the live client talks to: only iyzico's two hosts, answered
+    /// here.
+    pub fn egress(&self) -> Egress {
+        Egress::stand_in(resolve(), send(self.inner.clone()))
+    }
+}
+
+fn resolve() -> Resolve {
+    Arc::new(|host: String| {
+        Box::pin(async move {
+            if host == SANDBOX_HOST || host == LIVE_HOST {
+                Ok(vec![IpAddr::V4(Ipv4Addr::new(93, 184, 216, 34))])
+            } else {
+                Err(AppError::new("egress.name_not_found").on_field("url"))
+            }
+        })
+    })
+}
+
+fn send(inner: Arc<Mutex<Inner>>) -> Deliver {
+    Arc::new(move |outgoing: Outgoing| {
+        let inner = inner.clone();
+        Box::pin(async move { answer(&inner, outgoing) })
+    })
+}
+
+fn answer(inner: &Arc<Mutex<Inner>>, outgoing: Outgoing) -> Result<Answer> {
+    if outgoing.host != SANDBOX_HOST && outgoing.host != LIVE_HOST {
+        return Err(AppError::new("iyzico.not_ours"));
+    }
+    if outgoing.method != "POST" {
+        return Err(AppError::new("iyzico.refused"));
+    }
+    let path = path_of(&outgoing.url);
+    let header = outgoing
+        .headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("authorization"))
+        .map(|(_, value)| value.as_str())
+        .unwrap_or("");
+    let keys = {
+        let held = inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        held.keys.clone()
+    };
+    if !authorization_ok(&keys, header, path, &outgoing.body) {
+        tracing::info!("iyzico fake refused a signature");
+        return Ok(json_answer(401, json!({ "status": "failure" })));
+    }
+    match path {
+        INIT_PATH => initialize(inner, &outgoing.body),
+        RETRIEVE_PATH => retrieve(inner, &outgoing.body),
+        _ => Ok(json_answer(404, json!({ "status": "failure" }))),
+    }
+}
+
+fn path_of(url: &str) -> &str {
+    let rest = url.split_once("://").map(|(_, rest)| rest).unwrap_or(url);
+    rest.find('/').map(|at| &rest[at..]).unwrap_or("/")
+}
+
+fn initialize(inner: &Arc<Mutex<Inner>>, body: &[u8]) -> Result<Answer> {
+    let asked: Value = serde_json::from_slice(body).map_err(|_| AppError::new("iyzico.refused"))?;
+    let conversation_id = asked
+        .get("conversationId")
+        .and_then(Value::as_str)
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| AppError::new("iyzico.refused"))?;
+    let paid = asked
+        .get("paidPrice")
+        .and_then(Value::as_str)
+        .ok_or_else(|| AppError::new("iyzico.refused"))?;
+    let amount_kurus = amount_kurus(paid)?;
+    let mut held = inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let n = held.next;
+    held.next += 1;
+    let token = format!("tok-{n}");
+    held.by_token.insert(
+        token.clone(),
+        Held {
+            conversation_id: conversation_id.to_string(),
+            amount_kurus,
+            status: "SUCCESS".into(),
+        },
+    );
+    Ok(json_answer(
+        200,
+        json!({
+            "status": "success",
+            "token": token,
+            "paymentPageUrl": format!("https://sandbox-cpp.iyzipay.com/{token}"),
+        }),
+    ))
+}
+
+fn retrieve(inner: &Arc<Mutex<Inner>>, body: &[u8]) -> Result<Answer> {
+    let asked: Value = serde_json::from_slice(body).map_err(|_| AppError::new("iyzico.refused"))?;
+    let token = asked
+        .get("token")
+        .and_then(Value::as_str)
+        .ok_or_else(|| AppError::new("iyzico.refused"))?;
+    let held = inner
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let Some(row) = held.by_token.get(token) else {
+        return Ok(json_answer(200, json!({ "status": "failure" })));
+    };
+    let paid = amount_string(row.amount_kurus)?;
+    Ok(json_answer(
+        200,
+        json!({
+            "status": "success",
+            "paymentStatus": row.status,
+            "conversationId": row.conversation_id,
+            "paidPrice": paid,
+            "token": token,
+        }),
+    ))
+}
+
+fn json_answer(status: u16, body: Value) -> Answer {
+    Answer {
+        status,
+        body: serde_json::to_vec(&body).unwrap_or_else(|_| b"{}".to_vec()),
+    }
+}
+
+impl Fake {
+    /// A buyer the form will accept, for tests.
+    pub fn buyer() -> Buyer {
+        Buyer {
+            id: "ws-1".into(),
+            name: "Ada".into(),
+            surname: "Yilmaz".into(),
+            email: "ada@example.com".into(),
+            identity_number: "11111111111".into(),
+            address: "Somewhere".into(),
+            city: "Istanbul".into(),
+            country: "Turkey".into(),
+            zip: "34000".into(),
+            ip: "203.0.113.10".into(),
+        }
+    }
+
+    pub fn checkout(conversation_id: &str, amount_kurus: i64) -> Checkout {
+        Checkout {
+            conversation_id: conversation_id.into(),
+            amount_kurus,
+            callback_url: "https://xl.yerly.app/pay/back".into(),
+            buyer: Self::buyer(),
+        }
+    }
+}

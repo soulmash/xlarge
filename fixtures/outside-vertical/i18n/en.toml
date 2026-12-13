@@ -1,0 +1,10 @@
+# The apiary's own words, beside the platform's: its menu group, its home
+# screen's tour step, how the front page offers it and its bundle. They
+# travel with the shell's wherever the build carries the apiary kind.
+
+"shell.group.apiary" = "Apiary"
+"shell.tour.hive" = "Your hives are here: each one's scale sends its weight by itself."
+"workspace.kind.apiary" = "Apiary"
+"demo.action.open.apiary" = "Open my apiary"
+"workspace.bundle.beekeeping" = "Beekeeping"
+"workspace.bundle_about.beekeeping" = "The hives, their scales' weights, and the partners who buy the honey."

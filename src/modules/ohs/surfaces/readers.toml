@@ -1,0 +1,83 @@
+# Who reads the health details of incidents (spec 115): named by the owner,
+# person by person, and taken off; every change in the chain. With nobody
+# named, the details are written and read by nobody.
+
+surface = "ohs.readers"
+title = "ohs.title.readers"
+profile = "full"
+
+[query]
+action = "ohs.health_readers"
+key = "readers"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "ohs.title.readers"
+
+[[components]]
+id = "said"
+type = "Text"
+parent = "root"
+code = "ohs.text.readers"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "ohs.action.add_health_reader"
+submit = "ohs.add_health_reader"
+submit_label = "ohs.action.add_health_reader"
+after = "screen:ohs.readers"
+
+[[components]]
+id = "add_person"
+type = "Field"
+parent = "add"
+field = "person"
+label = "ohs.field.person"
+input = "record"
+from = "ohs.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "remove"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-x"
+title = "ohs.action.remove_health_reader"
+submit = "ohs.remove_health_reader"
+submit_label = "ohs.action.remove_health_reader"
+after = "screen:ohs.readers"
+
+[[components]]
+id = "remove_person"
+type = "Field"
+parent = "remove"
+field = "person"
+label = "ohs.field.person"
+input = "record"
+from = "ohs.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/readers"
+
+[[components.columns]]
+field = "name"
+label = "ohs.field.name"
+grow = true
+
+[[components.columns]]
+field = "email"
+label = "ohs.field.email"

@@ -1,0 +1,52 @@
+# The tax rates (spec 013): the ones in use, by code. A row opens the rate,
+# where its name is corrected by clicking it and it is put away or brought
+# back; an owner or a manager adds one.
+
+surface = "tax.list"
+title = "tax.title.list"
+profile = "full"
+
+[query]
+action = "tax.list"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "tax.title.list"
+
+[[components]]
+id = "add"
+type = "Button"
+parent = "root"
+label = "tax.action.create"
+variant = "primary"
+icon = "plus"
+action = "screen:tax.form"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/tax"
+search = true
+row_action = "screen:tax.rate"
+
+[[components.columns]]
+field = "code"
+label = "tax.field.code"
+
+[[components.columns]]
+field = "name"
+label = "tax.field.name"
+grow = true
+
+[[components.columns]]
+field = "rate"
+label = "tax.field.rate"
+format = "decimal"
+
+[[components.columns]]
+field = "side"
+label = "tax.field.side"
+enum_prefix = "tax.side."

@@ -1,0 +1,50 @@
+[package]
+name = "xlarge-harbor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[lib]
+name = "xlarge_harbor"
+path = "src/lib.rs"
+
+[dev-dependencies]
+# A test signs a release manifest the way the release tooling will, so the good
+# update path is proven against a real Minisign signature (spec 147, task 5).
+# blake2 hashes for Minisign's pre-hashed mode. It is already in the tree.
+# Signing stays in the tests.
+blake2 = { workspace = true }
+
+[dependencies]
+# Backup secrets are sealed with AES-256-GCM and PBKDF2-HMAC-SHA256. aws-lc-rs
+# is the crypto the workspace already builds (spec 182, task 8). The same crate
+# signs the test fixtures above.
+# aws-lc-rs also verifies a release's ML-DSA-87 signature (spec 234).
+aws-lc-rs = { workspace = true }
+# A .mldsa file and the carried ML-DSA key are base64 (spec 234). Already in
+# the tree, and a test-only dependency of this crate before.
+base64 = { workspace = true }
+chrono = { workspace = true }
+getrandom = { workspace = true }
+hex = { workspace = true }
+minisign-verify = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+# macOS and Windows live CPU and memory (spec 182). Linux still reads
+# `/proc`. The pin is the workspace one, which matches SurrealDB.
+sysinfo = { workspace = true }
+thiserror = { workspace = true }
+toml = { workspace = true }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

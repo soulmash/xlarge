@@ -1,0 +1,288 @@
+//! Projects, tasks and hours stay inside their company (spec 199).
+
+use rust_decimal::Decimal;
+use xlarge_module_project::model::{HoursChange, NewHours, NewProject, NewTask, ProjectFilter};
+use xlarge_module_project::{plan, share, work};
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::page::Page;
+use xlarge_platform::tenant;
+
+struct World {
+    _db: Db,
+    handle: Handle,
+    a: Ctx,
+    b: Ctx,
+    multi: Ctx,
+}
+
+struct Filled {
+    project: String,
+    task: String,
+    hours: String,
+}
+
+async fn open_again(db: &Db, handle: &Handle, email: &str) -> Result<Ctx> {
+    let grant = identity::sign_in(handle, email, "a long enough password").await?;
+    Ctx::open(db, &Store::in_memory(), "acme", &grant.token).await
+}
+
+async fn person(db: &Db, handle: &Handle, email: &str) -> Result<Ctx> {
+    identity::create_user(
+        handle,
+        NewUser {
+            email: email.into(),
+            name: email.into(),
+            role: Role::Owner,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    open_again(db, handle, email).await
+}
+
+async fn ready() -> Result<World> {
+    let db = Db::in_memory().await?;
+    tenant::create(
+        &db,
+        tenant::NewTenant {
+            key: "acme".into(),
+            name: "Acme".into(),
+            timezone: Some("UTC".into()),
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await?;
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    identity::migrate(&handle).await?;
+    xlarge_module_project::migrate(&handle).await?;
+    xlarge_module_project::seed(&handle).await?;
+    let owner = person(&db, &handle, "owner@example.com").await?;
+    let owner_id = owner.principal().user.clone();
+    let session = owner.principal().session.clone().expect("a session");
+    identity::add_company(
+        &handle,
+        Some(&session),
+        &owner_id,
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    identity::set_current_company(&handle, &session, &owner_id, "the").await?;
+    let multi = open_again(&db, &handle, "owner@example.com").await?;
+    let a = person(&db, &handle, "a@example.com").await?;
+    let b = person(&db, &handle, "b@example.com").await?;
+    identity::add_company_member(&handle, "the", &a.principal().user).await?;
+    identity::add_company_member(&handle, "south", &b.principal().user).await?;
+    let a = open_again(&db, &handle, "a@example.com").await?;
+    let b = open_again(&db, &handle, "b@example.com").await?;
+    Ok(World {
+        _db: db,
+        handle,
+        a,
+        b,
+        multi,
+    })
+}
+
+async fn fill(ctx: &Ctx, name: &str) -> Result<Filled> {
+    let project = work::create(
+        ctx,
+        NewProject {
+            name: name.into(),
+            partner: None,
+            manager: None,
+            starts_on: None,
+            deadline: None,
+            note: None,
+            rate: Some(Decimal::new(125, 0)),
+            service: None,
+        },
+    )
+    .await?;
+    let task = work::add_task(
+        ctx,
+        NewTask {
+            id: project.id.clone(),
+            name: format!("{name} task"),
+            assignee: None,
+            parent: None,
+            priority: None,
+            planned_hours: Some(Decimal::new(8, 0)),
+            deadline: None,
+            note: None,
+        },
+    )
+    .await?;
+    let hours = work::log(
+        ctx,
+        NewHours {
+            task: task.id.clone(),
+            hours: Decimal::new(15, 1),
+            day: None,
+            text: Some(name.into()),
+            person: None,
+        },
+    )
+    .await?;
+    Ok(Filled {
+        project: project.id,
+        task: task.id,
+        hours: hours.id,
+    })
+}
+
+#[tokio::test]
+async fn boards_hours_rates_and_writes_stop_at_the_company_wall() -> Result<()> {
+    let world = ready().await?;
+    let a = fill(&world.a, "A project").await?;
+    let b = fill(&world.b, "B project").await?;
+    assert_eq!(
+        work::project_row(world.a.handle(), &a.project)
+            .await?
+            .company,
+        "the"
+    );
+    assert_eq!(
+        work::project_row(world.b.handle(), &b.project)
+            .await?
+            .company,
+        "south"
+    );
+    let list = work::projects(
+        world.a.handle(),
+        Page::default(),
+        ProjectFilter { state: None },
+    )
+    .await?;
+    assert_eq!(list.rows.len(), 1);
+    assert_eq!(list.rows[0].row.id, a.project);
+    assert!(
+        work::project_row(world.a.handle(), &b.project)
+            .await
+            .is_err()
+    );
+    assert!(work::task_row(world.a.handle(), &b.task).await.is_err());
+    assert!(work::hours_row(world.a.handle(), &b.hours).await.is_err());
+    assert!(
+        work::add_task(
+            &world.a,
+            NewTask {
+                id: b.project.clone(),
+                name: "Stolen".into(),
+                assignee: None,
+                parent: None,
+                priority: None,
+                planned_hours: None,
+                deadline: None,
+                note: None,
+            },
+        )
+        .await
+        .is_err()
+    );
+    assert!(
+        work::correct(
+            &world.a,
+            HoursChange {
+                id: b.hours.clone(),
+                version: 1,
+                hours: Some(Decimal::ONE),
+                text: None
+            },
+        )
+        .await
+        .is_err()
+    );
+    assert!(share::share(world.a.handle(), &b.project).await.is_err());
+    assert_eq!(
+        work::project_row(world.multi.handle(), &b.project)
+            .await?
+            .name,
+        "B project"
+    );
+    assert_eq!(
+        plan::tags(world.a.handle(), &Page::default())
+            .await?
+            .rows
+            .len(),
+        0
+    );
+
+    let reading = world.a.handle().company_read();
+    reading
+        .conn()
+        .query("UPDATE type::record('project', $id) SET name = 'Raw', version = version + 1")
+        .bind(("id", b.project.clone()))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    let mut raw = reading
+        .conn()
+        .query("CREATE project SET company = company:south, name = 'Raw', state = 'active'")
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    let created: Vec<serde_json::Value> = raw.take(0).map_err(AppError::from)?;
+    assert!(created.is_empty());
+    assert_eq!(
+        work::project_row(world.b.handle(), &b.project).await?.name,
+        "B project"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn old_project_rows_migrate_to_the_first_company() -> Result<()> {
+    let world = ready().await?;
+    let made = fill(&world.a, "Old project").await?;
+    for table in ["project", "project_task", "project_hours", "project_stage"] {
+        world
+            .handle
+            .conn()
+            .query(format!("UPDATE {table} SET company = NONE, version = version + 1; REMOVE FIELD company ON {table};"))
+            .await
+            .map_err(AppError::from)?
+            .check()
+            .map_err(AppError::from)?;
+    }
+    world
+        .handle
+        .conn()
+        .query("UPDATE _schema_version:project SET fingerprint = NONE")
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    xlarge_module_project::migrate(&world.handle).await?;
+    assert_eq!(
+        work::project_row(world.a.handle(), &made.project)
+            .await?
+            .company,
+        "the"
+    );
+    assert_eq!(
+        work::task_row(world.a.handle(), &made.task).await?.company,
+        "the"
+    );
+    assert_eq!(
+        work::hours_row(world.a.handle(), &made.hours)
+            .await?
+            .company,
+        "the"
+    );
+    assert!(
+        work::project_row(world.b.handle(), &made.project)
+            .await
+            .is_err()
+    );
+    Ok(())
+}

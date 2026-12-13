@@ -1,0 +1,165 @@
+# The leads (spec 091): newest first, each with its stage and state, what it
+# may be worth and how likely; one written here.
+
+surface = "crm.leads"
+title = "crm.title.leads"
+profile = "full"
+
+[query]
+action = "crm.leads"
+key = "leads"
+page_size = 50
+
+# The columns of the board. Archived stages are left out by the client.
+[[reads]]
+action = "crm.stages"
+key = "leadStages"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.leads"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "crm.action.create"
+submit = "crm.create"
+submit_label = "crm.action.create"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "add"
+field = "title"
+label = "crm.field.title"
+input = "text"
+example = "crm.example.title"
+checks = ["required"]
+
+[[components]]
+id = "company"
+type = "Field"
+parent = "add"
+field = "company"
+label = "crm.field.company"
+input = "text"
+example = "crm.example.company"
+
+[[components]]
+id = "contact"
+type = "Field"
+parent = "add"
+field = "contact"
+label = "crm.field.contact"
+input = "text"
+example = "crm.example.contact"
+
+[[components]]
+id = "email"
+type = "Field"
+parent = "add"
+field = "email"
+label = "crm.field.email"
+input = "email"
+
+[[components]]
+id = "worth"
+type = "Field"
+parent = "add"
+field = "worth"
+label = "crm.field.worth"
+input = "decimal"
+example = "25000"
+
+[[components]]
+id = "likelihood"
+type = "Field"
+parent = "add"
+field = "likelihood"
+label = "crm.field.likelihood"
+input = "number"
+example = "40"
+
+[[components]]
+id = "priority"
+type = "Field"
+parent = "add"
+field = "priority"
+label = "crm.field.priority"
+input = "choice"
+options = ["low", "medium", "high", "very_high"]
+option_prefix = "crm.priority."
+default = "low"
+
+[[components]]
+id = "referred"
+type = "Field"
+parent = "add"
+field = "referredBy"
+label = "crm.field.referred_by"
+input = "text"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "crm.action.show"
+
+[[components]]
+id = "which_priority"
+type = "Field"
+parent = "filter"
+field = "priority"
+label = "crm.field.priority"
+input = "choice"
+options = ["low", "medium", "high", "very_high"]
+option_prefix = "crm.priority."
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/leads"
+search = true
+row_action = "screen:crm.lead"
+group = "stage"
+group_columns = "/leadStages"
+group_column_value = "id"
+group_column_label = "name"
+move = "crm.move"
+move_field = "stage"
+card = "title"
+
+[[components.columns]]
+field = "title"
+label = "crm.field.title"
+grow = true
+
+[[components.columns]]
+field = "stage_name"
+label = "crm.field.stage"
+enum_prefix = ""
+
+[[components.columns]]
+field = "worth"
+label = "crm.field.worth"
+format = "decimal"
+
+[[components.columns]]
+field = "likelihood"
+label = "crm.field.likelihood"
+
+[[components.columns]]
+field = "priority"
+label = "crm.field.priority"
+enum_prefix = "crm.priority."
+
+[[components.columns]]
+field = "state"
+label = "crm.field.state"
+enum_prefix = "crm.state."

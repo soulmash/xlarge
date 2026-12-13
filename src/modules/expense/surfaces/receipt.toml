@@ -1,0 +1,37 @@
+# A line's receipt, as a download (spec 113): the table is the line.
+
+surface = "expense.receipt"
+title = "expense.title.line"
+profile = "full"
+about = "id"
+
+[query]
+action = "expense.receipt"
+key = "rows"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "expense.title.line"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rows"
+
+[[components.columns]]
+field = "day"
+label = "expense.field.day"
+format = "date"
+
+[[components.columns]]
+field = "file_name"
+label = "expense.field.receipt"
+grow = true
+
+[[components.columns]]
+field = "gross"
+label = "expense.field.gross"
+format = "money"
+currency_field = "currency"

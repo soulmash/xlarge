@@ -1,0 +1,59 @@
+key = "lunch"
+name = "Lunch"
+group = "organisation"
+edition = "community"
+schema_version = 3
+depends_on = []
+uses = []
+
+[extends]
+schema = []
+actions = [
+  "lunch.suppliers", "lunch.create_supplier", "lunch.update_supplier", "lunch.supplier",
+  "lunch.menus", "lunch.menu", "lunch.create_menu", "lunch.add_item",
+  "lunch.update_item", "lunch.remove_item",
+  "lunch.order", "lunch.place_order", "lunch.cancel_order",
+  "lunch.balance", "lunch.top_up", "lunch.balances",
+  "lunch.cutoff", "lunch.set_cutoff", "lunch.day", "lunch.send",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = ["lunch.day"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the day's menu and suppliers. own: one's own order and balance.
+# write: suppliers, menus and their prices. admin: the cut-off, top-ups, the
+# day's orders and sending them to the supplier.
+permissions = ["lunch.read", "lunch.own", "lunch.write", "lunch.admin"]
+
+[[extends.nav]]
+surface = "lunch.day"
+label = "lunch.nav.day"
+group = "organisation"
+icon = "menu"
+order = 53
+
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = []
+held = []
+quantities = [
+  "lunch_supplier.version", "lunch_menu.version", "lunch_item.price",
+  "lunch_item.version", "lunch_order.version", "lunch_line.price",
+  "lunch_line.quantity", "lunch_credit.amount", "lunch_purse.touched",
+  "lunch_setting.version",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): a day's order mailed to the
+# supplier leaves the workspace. An agent under a lending is refused it with
+# `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["lunch.send"]

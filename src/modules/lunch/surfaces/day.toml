@@ -1,0 +1,54 @@
+# The lunch day (spec 178, C49): the day's menu and prices, one's own order
+# before the cut-off, and the admin's view of everything ordered.
+surface = "lunch.day"
+title = "lunch.title.day"
+profile = "full"
+
+[query]
+action = "lunch.menu"
+key = "day"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "lunch.title.day"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "lunch.text.day"
+
+[[components]]
+id = "balance"
+type = "Metric"
+parent = "root"
+label = "lunch.field.balance"
+value = "/day/balance"
+
+[[components]]
+id = "closed"
+type = "Text"
+parent = "root"
+code = "lunch.text.closed"
+unless = "/day/mayOrder"
+
+[[components]]
+id = "items"
+type = "Table"
+parent = "root"
+rows = "/day/items"
+
+[[components.columns]]
+field = "name"
+label = "lunch.field.item"
+
+[[components.columns]]
+field = "price"
+label = "lunch.field.price"
+format = "money"
+
+[[components.columns]]
+field = "vegetarian"
+label = "lunch.field.vegetarian"
+format = "flag"

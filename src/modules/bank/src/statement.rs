@@ -1,0 +1,805 @@
+//! A bank statement read from a file (spec 178): CSV, CAMT.053 or MT940.
+//!
+//! The lines are the same rows a person would type. An amount is a decimal
+//! read from the text, then half-up at the account currency's places — the
+//! platform's rounding, so a kuruş is whole. A file loaded again adds
+//! nothing that was already recorded.
+
+use rust_decimal::Decimal;
+use sha2::{Digest, Sha256};
+use xlarge_platform::context::Ctx;
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::import::fold;
+use xlarge_platform::money::Rounding;
+
+use crate::banking::{self, tidy};
+use crate::model::{Line, NewLine};
+
+const MAX_LINES: usize = 5_000;
+
+/// One line as the file wrote it, before rounding to the currency's places.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParsedLine {
+    pub day: String,
+    /// `in` or `out`.
+    pub direction: String,
+    /// Above nought.
+    pub amount: Decimal,
+    pub description: String,
+    pub counterparty: Option<String>,
+    pub balance: Option<Decimal>,
+    /// The bank's own reference, when the file gives one.
+    pub bank_id: Option<String>,
+}
+
+/// What a statement file says: the account it names, when it names one, and
+/// its lines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParsedStatement {
+    pub iban: Option<String>,
+    pub lines: Vec<ParsedLine>,
+}
+
+/// How many lines a file added, and how many were already recorded.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportResult {
+    pub added: i64,
+    pub skipped: i64,
+    pub lines: Vec<Line>,
+}
+
+/// Read a statement. `format` is `csv`, `camt.053` or `mt940`.
+pub fn parse(format: &str, text: &str) -> Result<ParsedStatement> {
+    let text = text.trim_start_matches('\u{feff}').trim();
+    if text.is_empty() {
+        return Err(AppError::new("bank.statement_empty"));
+    }
+    // A dot in the format name (`camt.053`) is not a word break for fold.
+    let format = fold(format).replace('.', "");
+    match format.as_str() {
+        "csv" => parse_csv(text),
+        "camt053" | "camt" => parse_camt(text),
+        "mt940" => parse_mt940(text),
+        _ => Err(AppError::new("bank.statement_format").on_field("format")),
+    }
+}
+
+/// Load a file onto one account. A line already recorded is skipped. Nothing
+/// is written when the file names a different account, or a line cannot be
+/// read.
+pub async fn import(ctx: &Ctx, account: &str, format: &str, text: &str) -> Result<ImportResult> {
+    let parsed = parse(format, text)?;
+    if parsed.lines.is_empty() {
+        return Err(AppError::new("bank.statement_empty"));
+    }
+    if parsed.lines.len() > MAX_LINES {
+        return Err(AppError::new("bank.statement_too_long").with("max", MAX_LINES.to_string()));
+    }
+    let found = banking::account_named(ctx.handle(), account).await?;
+    if let Some(iban) = &parsed.iban {
+        let file_iban = banking::iban_of(iban).map_err(|_| {
+            AppError::new("bank.statement_account")
+                .with("iban", iban.as_str())
+                .on_field("account")
+        })?;
+        if file_iban != found.iban {
+            return Err(AppError::new("bank.statement_account")
+                .with("iban", file_iban)
+                .on_field("account"));
+        }
+    }
+    let places = places(ctx.handle(), &found.currency).await?;
+    let mut rows = rounded(&parsed.lines, places)?;
+    for row in &mut rows {
+        row.account.clone_from(&found.iban);
+    }
+    let mut added = Vec::new();
+    let mut skipped = 0_i64;
+    for row in rows {
+        match banking::add_line(ctx, row).await {
+            Ok(line) => added.push(line),
+            Err(err) if err.code == "bank.line_recorded" => skipped += 1,
+            Err(err) => return Err(err),
+        }
+    }
+    let count = i64::try_from(added.len()).unwrap_or(i64::MAX);
+    Ok(ImportResult {
+        added: count,
+        skipped,
+        lines: added,
+    })
+}
+
+pub(crate) async fn places(handle: &xlarge_platform::db::Handle, currency: &str) -> Result<u32> {
+    Ok(xlarge_module_currency::published::by_code(handle, currency)
+        .await?
+        .and_then(|found| u32::try_from(found.places).ok())
+        .unwrap_or(2))
+}
+
+fn rounded(lines: &[ParsedLine], places: u32) -> Result<Vec<NewLine>> {
+    let mut seen: Vec<(String, usize)> = Vec::new();
+    let mut out = Vec::with_capacity(lines.len());
+    for (at, line) in lines.iter().enumerate() {
+        let amount = Rounding::HalfUp.apply(line.amount, places);
+        if amount <= Decimal::ZERO {
+            return Err(line_error(at));
+        }
+        let balance = line
+            .balance
+            .map(|balance| Rounding::HalfUp.apply(balance, places));
+        let bank_id = match &line.bank_id {
+            Some(id) => {
+                if seen.iter().any(|(known, _)| known == id) {
+                    return Err(AppError::new("bank.statement_repeated")
+                        .with("id", id.as_str())
+                        .on_field("id"));
+                }
+                seen.push((id.clone(), at));
+                Some(id.clone())
+            }
+            None if balance.is_some() => None,
+            None => Some(synthetic(line, &amount, balance, &mut seen)),
+        };
+        out.push(NewLine {
+            account: String::new(),
+            bank_id,
+            day: line.day.clone(),
+            amount,
+            direction: Some(line.direction.clone()),
+            description: Some(line.description.clone()),
+            counterparty: line.counterparty.clone(),
+            balance,
+        });
+    }
+    Ok(out)
+}
+
+/// The account is filled in by the caller of `add_line` from the account the
+/// person named. `NewLine.account` is set here to a placeholder and replaced
+/// just before the write — see [`import`].
+fn synthetic(
+    line: &ParsedLine,
+    amount: &Decimal,
+    balance: Option<Decimal>,
+    seen: &mut Vec<(String, usize)>,
+) -> String {
+    let balance = balance
+        .map(|balance| balance.normalize().to_string())
+        .unwrap_or_default();
+    let key = format!(
+        "{}|{}|{}|{}|{}|{}",
+        line.day,
+        line.direction,
+        amount.normalize(),
+        fold(&line.description),
+        fold(line.counterparty.as_deref().unwrap_or("")),
+        balance
+    );
+    let nth = seen
+        .iter()
+        .filter(|(known, _)| known.starts_with(&key))
+        .count();
+    let digest = hex::encode(Sha256::digest(format!("{key}|{nth}").as_bytes()));
+    let id = format!("stmt-{}", &digest[..16]);
+    seen.push((format!("{key}|{nth}"), 0));
+    id
+}
+
+fn line_error(at: usize) -> AppError {
+    AppError::new("bank.statement_line")
+        .with("line", (at + 1).to_string())
+        .on_field("text")
+}
+
+fn parse_csv(text: &str) -> Result<ParsedStatement> {
+    let sep = if text.lines().next().unwrap_or("").matches(';').count()
+        > text.lines().next().unwrap_or("").matches(',').count()
+    {
+        ';'
+    } else {
+        ','
+    };
+    let mut rows = text.lines().filter(|line| !line.trim().is_empty());
+    let header = rows
+        .next()
+        .ok_or_else(|| AppError::new("bank.statement_empty"))?;
+    let columns: Vec<Option<&'static str>> = split_row(header, sep)
+        .iter()
+        .map(|cell| csv_column(cell))
+        .collect();
+    if !columns.contains(&Some("day")) || !columns.contains(&Some("amount")) {
+        return Err(line_error(0));
+    }
+    let mut lines = Vec::new();
+    for (at, row) in rows.enumerate() {
+        let cells = split_row(row, sep);
+        let mut day = None;
+        let mut amount = None;
+        let mut direction = None;
+        let mut description = String::new();
+        let mut counterparty = None;
+        let mut balance = None;
+        let mut bank_id = None;
+        for (index, cell) in cells.iter().enumerate() {
+            let Some(column) = columns.get(index).copied().flatten() else {
+                continue;
+            };
+            let cell = cell.trim();
+            if cell.is_empty() {
+                continue;
+            }
+            match column {
+                "day" => day = Some(day_text(cell).map_err(|()| line_error(at + 1))?),
+                "amount" => amount = Some(money_text(cell).map_err(|()| line_error(at + 1))?),
+                "direction" => direction = Some(cell.to_string()),
+                "description" => description = clip(cell, 500),
+                "counterparty" => counterparty = Some(clip(cell, 200)),
+                "balance" => balance = Some(money_text(cell).map_err(|()| line_error(at + 1))?),
+                "id" => bank_id = Some(clip(cell, 80)),
+                _ => {}
+            }
+        }
+        let (Some(day), Some(amount)) = (day, amount) else {
+            return Err(line_error(at + 1));
+        };
+        lines.push(signed_line(
+            day,
+            amount,
+            direction.as_deref(),
+            description,
+            counterparty,
+            balance,
+            bank_id,
+        )?);
+    }
+    Ok(ParsedStatement { iban: None, lines })
+}
+
+fn csv_column(header: &str) -> Option<&'static str> {
+    match fold(header).as_str() {
+        "day" | "date" | "bookingdate" | "tarih" | "datum" => Some("day"),
+        "amount" | "amt" | "tutar" | "betrag" => Some("amount"),
+        // fold turns `ı` into `i` and leaves `ç`, so `açıklama` arrives as `açiklama`.
+        "description" | "desc" | "narrative" | "aciklama" | "açıklama" | "açiklama"
+        | "beschreibung" | "text" => Some("description"),
+        "counterparty" | "partner" | "name" | "cari" | "gegenpartei" => Some("counterparty"),
+        "balance" | "bakiye" | "saldo" => Some("balance"),
+        "id" | "reference" | "ref" | "bankid" => Some("id"),
+        "direction" | "yon" | "yön" | "dc" => Some("direction"),
+        _ => None,
+    }
+}
+
+fn split_row(line: &str, sep: char) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cell = String::new();
+    let mut quoted = false;
+    for ch in line.chars() {
+        match ch {
+            '"' => quoted = !quoted,
+            c if c == sep && !quoted => {
+                out.push(std::mem::take(&mut cell));
+            }
+            c => cell.push(c),
+        }
+    }
+    out.push(cell);
+    out
+}
+
+fn parse_camt(text: &str) -> Result<ParsedStatement> {
+    let root =
+        xml_tree(text).map_err(|_| AppError::new("bank.statement_format").on_field("text"))?;
+    let bare = strip_named(&root, "ntry");
+    let iban =
+        first_text(&bare, "iban").map(|iban| iban.chars().filter(|c| !c.is_whitespace()).collect());
+    let mut lines = Vec::new();
+    for entry in named(&root, "ntry") {
+        let amount_node = named(entry, "amt")
+            .into_iter()
+            .next()
+            .ok_or_else(|| line_error(lines.len()))?;
+        let amount = money_text(amount_node.text.trim()).map_err(|()| line_error(lines.len()))?;
+        let mark = first_text(entry, "cdtdbtind").unwrap_or_default();
+        let day = child_text(entry, "bookgdt", "dt")
+            .or_else(|| child_text(entry, "valdt", "dt"))
+            .or_else(|| first_text(entry, "dt"))
+            .ok_or_else(|| line_error(lines.len()))?;
+        let day = day_text(day.trim()).map_err(|()| line_error(lines.len()))?;
+        let description = named(entry, "ustrd")
+            .into_iter()
+            .map(|node| node.text.trim().to_string())
+            .filter(|text| !text.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let description = if description.is_empty() {
+            first_text(entry, "addtlntryinf").unwrap_or_default()
+        } else {
+            description
+        };
+        let bank_id = first_text(entry, "acctsvcrref").or_else(|| first_text(entry, "ntryref"));
+        let credit = fold(&mark) == "crdt";
+        let counterparty = if credit {
+            child_text(entry, "dbtr", "nm")
+        } else {
+            child_text(entry, "cdtr", "nm")
+        };
+        lines.push(ParsedLine {
+            day,
+            direction: if credit { "in" } else { "out" }.to_string(),
+            amount: amount.abs(),
+            description: clip(&description, 500),
+            counterparty: counterparty.map(|name| clip(name.trim(), 200)),
+            balance: None,
+            bank_id: bank_id.map(|id| clip(id.trim(), 80)),
+        });
+        if lines
+            .last()
+            .is_some_and(|line| line.amount <= Decimal::ZERO)
+        {
+            return Err(line_error(lines.len() - 1));
+        }
+    }
+    Ok(ParsedStatement { iban, lines })
+}
+
+fn parse_mt940(text: &str) -> Result<ParsedStatement> {
+    let mut fields: Vec<(String, String)> = Vec::new();
+    for line in text.lines() {
+        let line = line.trim_end();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some((tag, value)) = mt_tag(line) {
+            fields.push((tag.to_string(), value.to_string()));
+        } else if let Some((_, value)) = fields.last_mut() {
+            value.push(' ');
+            value.push_str(line.trim());
+        }
+    }
+    if fields.is_empty() {
+        return Err(AppError::new("bank.statement_format").on_field("text"));
+    }
+    let iban = fields
+        .iter()
+        .find(|(tag, _)| tag == "25")
+        .and_then(|(_, value)| {
+            let compact: String = value
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .collect();
+            banking::iban_of(&compact).ok()
+        });
+    let mut lines = Vec::new();
+    let mut at = 0;
+    while at < fields.len() {
+        if fields[at].0 != "61" {
+            at += 1;
+            continue;
+        }
+        let narrative = fields
+            .get(at + 1)
+            .filter(|(tag, _)| tag == "86")
+            .map(|(_, value)| value.clone());
+        let line =
+            mt_line(&fields[at].1, narrative.as_deref()).map_err(|()| line_error(lines.len()))?;
+        if narrative.is_some() {
+            at += 2;
+        } else {
+            at += 1;
+        }
+        lines.push(line);
+    }
+    Ok(ParsedStatement { iban, lines })
+}
+
+fn mt_tag(line: &str) -> Option<(&str, &str)> {
+    let rest = line.strip_prefix(':')?;
+    let end = rest.find(':')?;
+    let tag = &rest[..end];
+    if (2..=3).contains(&tag.len()) && tag.chars().next()?.is_ascii_digit() {
+        Some((tag, &rest[end + 1..]))
+    } else {
+        None
+    }
+}
+
+fn mt_line(value: &str, narrative: Option<&str>) -> std::result::Result<ParsedLine, ()> {
+    let value = value.trim();
+    if value.len() < 7 {
+        return Err(());
+    }
+    let day = mt_day(&value[..6])?;
+    let mut rest = &value[6..];
+    if rest.len() >= 4 && rest.as_bytes()[..4].iter().all(|b| b.is_ascii_digit()) {
+        rest = &rest[4..];
+    }
+    let (credit, rest) = if let Some(rest) = rest.strip_prefix("RC") {
+        (false, rest)
+    } else if let Some(rest) = rest.strip_prefix("RD") {
+        (true, rest)
+    } else if let Some(rest) = rest.strip_prefix('C') {
+        (true, rest)
+    } else if let Some(rest) = rest.strip_prefix('D') {
+        (false, rest)
+    } else {
+        return Err(());
+    };
+    let rest = match rest.chars().next() {
+        Some(c) if c.is_ascii_alphabetic() => &rest[c.len_utf8()..],
+        _ => rest,
+    };
+    let amount_end = rest
+        .find(|c: char| c.is_ascii_alphabetic())
+        .unwrap_or(rest.len());
+    let amount = money_text(&rest[..amount_end])?.abs();
+    if amount <= Decimal::ZERO {
+        return Err(());
+    }
+    let after = rest[amount_end..].trim();
+    let (reference, bank_ref) = after.split_once("//").unwrap_or((after, ""));
+    let reference = reference.get(4..).unwrap_or(reference).trim();
+    let bank_id = tidy(Some(if bank_ref.trim().is_empty() {
+        reference.to_string()
+    } else {
+        bank_ref.trim().to_string()
+    }))
+    .map(|id| clip(&id, 80));
+    let description = narrative
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .unwrap_or(reference);
+    Ok(ParsedLine {
+        day,
+        direction: if credit { "in" } else { "out" }.to_string(),
+        amount,
+        description: clip(description, 500),
+        counterparty: None,
+        balance: None,
+        bank_id,
+    })
+}
+
+fn mt_day(yymmdd: &str) -> std::result::Result<String, ()> {
+    if yymmdd.len() != 6 || !yymmdd.chars().all(|c| c.is_ascii_digit()) {
+        return Err(());
+    }
+    let year: i32 = yymmdd[..2].parse().map_err(|_| ())?;
+    let year = if year >= 70 { 1900 + year } else { 2000 + year };
+    let month: u32 = yymmdd[2..4].parse().map_err(|_| ())?;
+    let day: u32 = yymmdd[4..6].parse().map_err(|_| ())?;
+    let date = chrono::NaiveDate::from_ymd_opt(year, month, day).ok_or(())?;
+    Ok(date.to_string())
+}
+
+fn signed_line(
+    day: String,
+    amount: Decimal,
+    direction: Option<&str>,
+    description: String,
+    counterparty: Option<String>,
+    balance: Option<Decimal>,
+    bank_id: Option<String>,
+) -> Result<ParsedLine> {
+    let direction = match direction.map(fold).as_deref() {
+        Some("in" | "credit" | "c" | "crdt" | "giris" | "giriş" | "alacak") => "in",
+        Some("out" | "debit" | "d" | "dbit" | "cikis" | "çıkış" | "borc" | "borç") => "out",
+        Some(_) => return Err(AppError::new("bank.no_such_direction").on_field("direction")),
+        None if amount < Decimal::ZERO => "out",
+        None => "in",
+    };
+    Ok(ParsedLine {
+        day,
+        direction: direction.to_string(),
+        amount: amount.abs(),
+        description,
+        counterparty: counterparty.filter(|text| !text.is_empty()),
+        balance,
+        bank_id: bank_id.filter(|text| !text.is_empty()),
+    })
+}
+
+fn money_text(raw: &str) -> std::result::Result<Decimal, ()> {
+    let mut text = raw.trim().replace(['\u{00a0}', ' '], "");
+    let mut negative = false;
+    if text.starts_with('(') && text.ends_with(')') && text.len() >= 2 {
+        negative = true;
+        text = text[1..text.len() - 1].to_string();
+    }
+    if let Some(stripped) = text.strip_suffix('-') {
+        negative = true;
+        text = stripped.to_string();
+    }
+    if let Some(stripped) = text.strip_prefix('+') {
+        text = stripped.to_string();
+    }
+    if let Some(stripped) = text.strip_prefix('-') {
+        negative = true;
+        text = stripped.to_string();
+    }
+    let digits: String = text
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == ',' || *c == '.')
+        .collect();
+    if digits.is_empty() {
+        return Err(());
+    }
+    let decimal = match (digits.rfind(','), digits.rfind('.')) {
+        (Some(comma), Some(dot)) if comma > dot => digits.replace('.', "").replace(',', "."),
+        (Some(_), Some(_)) => digits.replace(',', ""),
+        (Some(_), None) => digits.replace(',', "."),
+        _ => digits,
+    };
+    let mut amount: Decimal = decimal.parse().map_err(|_| ())?;
+    if negative {
+        amount = -amount;
+    }
+    Ok(amount)
+}
+
+fn day_text(raw: &str) -> std::result::Result<String, ()> {
+    let raw = raw.trim();
+    let parsed = chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d")
+        .or_else(|_| chrono::NaiveDate::parse_from_str(raw, "%d.%m.%Y"))
+        .or_else(|_| chrono::NaiveDate::parse_from_str(raw, "%d/%m/%Y"))
+        .or_else(|_| chrono::NaiveDate::parse_from_str(raw, "%Y%m%d"));
+    parsed.map(|day| day.to_string()).map_err(|_| ())
+}
+
+fn clip(text: &str, max: usize) -> String {
+    text.trim().chars().take(max).collect()
+}
+
+// ─────────────────────────── a small XML reader ───────────────────────────
+//
+// CAMT.053 is namespaced. Only the local names matter, and a statement is
+// not a document this needs a parser crate for.
+
+struct Xml {
+    name: String,
+    text: String,
+    children: Vec<Xml>,
+}
+
+fn xml_tree(text: &str) -> std::result::Result<Xml, ()> {
+    let mut rest = text;
+    skip_prolog(&mut rest);
+    xml_node(&mut rest)
+}
+
+fn skip_prolog(rest: &mut &str) {
+    loop {
+        let trimmed = rest.trim_start();
+        *rest = trimmed;
+        if let Some(stripped) = trimmed.strip_prefix("<?") {
+            let Some(end) = stripped.find("?>") else {
+                return;
+            };
+            *rest = &stripped[end + 2..];
+            continue;
+        }
+        if let Some(stripped) = trimmed.strip_prefix("<!--") {
+            let Some(end) = stripped.find("-->") else {
+                return;
+            };
+            *rest = &stripped[end + 3..];
+            continue;
+        }
+        break;
+    }
+}
+
+fn xml_node(rest: &mut &str) -> std::result::Result<Xml, ()> {
+    skip_prolog(rest);
+    let Some(stripped) = rest.strip_prefix('<') else {
+        return Err(());
+    };
+    if stripped.starts_with('/') {
+        return Err(());
+    }
+    let (name_raw, after_name) = take_name(stripped)?;
+    let name = name_raw.rsplit(':').next().unwrap_or(name_raw).to_string();
+    let (empty, mut body) = take_attrs_end(after_name)?;
+    if empty {
+        *rest = body;
+        return Ok(Xml {
+            name,
+            text: String::new(),
+            children: Vec::new(),
+        });
+    }
+    let mut children = Vec::new();
+    let mut text = String::new();
+    loop {
+        body = body.trim_start();
+        if let Some(stripped) = body.strip_prefix("</") {
+            let close = stripped.trim_start();
+            let (close_name, after) = take_name(close)?;
+            let close_name = close_name.rsplit(':').next().unwrap_or(close_name);
+            if !close_name.eq_ignore_ascii_case(&name) {
+                return Err(());
+            }
+            let after = after.trim_start();
+            let Some(stripped) = after.strip_prefix('>') else {
+                return Err(());
+            };
+            *rest = stripped;
+            return Ok(Xml {
+                name,
+                text: text.trim().to_string(),
+                children,
+            });
+        }
+        if body.starts_with('<') {
+            children.push(xml_node(&mut body)?);
+        } else if body.is_empty() {
+            return Err(());
+        } else {
+            let end = body.find('<').unwrap_or(body.len());
+            text.push_str(&body[..end]);
+            body = &body[end..];
+        }
+    }
+}
+
+fn take_name(text: &str) -> std::result::Result<(&str, &str), ()> {
+    let end = text
+        .find(|c: char| !c.is_ascii_alphanumeric() && c != ':' && c != '_' && c != '-')
+        .unwrap_or(text.len());
+    if end == 0 {
+        return Err(());
+    }
+    Ok((&text[..end], &text[end..]))
+}
+
+fn take_attrs_end(text: &str) -> std::result::Result<(bool, &str), ()> {
+    let mut rest = text;
+    loop {
+        rest = rest.trim_start();
+        if let Some(stripped) = rest.strip_prefix("/>") {
+            return Ok((true, stripped));
+        }
+        if let Some(stripped) = rest.strip_prefix('>') {
+            return Ok((false, stripped));
+        }
+        if rest.is_empty() {
+            return Err(());
+        }
+        if rest.starts_with('"') || rest.starts_with('\'') {
+            let quote = rest
+                .chars()
+                .next()
+                .expect("a quote character was just matched");
+            let Some(end) = rest[1..].find(quote) else {
+                return Err(());
+            };
+            rest = &rest[end + 2..];
+            continue;
+        }
+        rest = &rest[rest.chars().next().map(|c| c.len_utf8()).unwrap_or(1)..];
+    }
+}
+
+fn named<'a>(node: &'a Xml, name: &str) -> Vec<&'a Xml> {
+    let mut out = Vec::new();
+    if node.name.eq_ignore_ascii_case(name) {
+        out.push(node);
+    }
+    for child in &node.children {
+        out.extend(named(child, name));
+    }
+    out
+}
+
+fn first_text(node: &Xml, name: &str) -> Option<String> {
+    named(node, name)
+        .into_iter()
+        .find(|found| !found.text.is_empty())
+        .map(|found| found.text.clone())
+}
+
+fn child_text(node: &Xml, parent: &str, child: &str) -> Option<String> {
+    named(node, parent)
+        .into_iter()
+        .find_map(|found| first_text(found, child))
+}
+
+fn strip_named(node: &Xml, name: &str) -> Xml {
+    Xml {
+        name: node.name.clone(),
+        text: node.text.clone(),
+        children: node
+            .children
+            .iter()
+            .filter(|child| !child.name.eq_ignore_ascii_case(name))
+            .map(|child| strip_named(child, name))
+            .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn d(text: &str) -> Decimal {
+        Decimal::from_str_exact(text).expect("a number")
+    }
+
+    #[test]
+    fn a_csv_with_comma_decimals_and_a_signed_amount() {
+        let parsed = parse(
+            "csv",
+            "tarih;tutar;açıklama;bakiye;ref\n01.11.2026;1.500,50;KİRA;10.000,00;R1\n02.11.2026;-200,00;MASRAF;;\n",
+        )
+        .expect("csv");
+        assert!(parsed.iban.is_none());
+        assert_eq!(parsed.lines.len(), 2);
+        assert_eq!(parsed.lines[0].day, "2026-11-01");
+        assert_eq!(parsed.lines[0].direction, "in");
+        assert_eq!(parsed.lines[0].amount, d("1500.50"));
+        assert_eq!(parsed.lines[0].description, "KİRA");
+        assert_eq!(parsed.lines[0].balance, Some(d("10000.00")));
+        assert_eq!(parsed.lines[0].bank_id.as_deref(), Some("R1"));
+        assert_eq!(parsed.lines[1].direction, "out");
+        assert_eq!(parsed.lines[1].amount, d("200.00"));
+        assert!(parsed.lines[1].bank_id.is_none());
+    }
+
+    #[test]
+    fn camt_053_reads_the_account_and_both_directions() {
+        let xml = r#"<?xml version="1.0"?>
+            <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+              <BkToCstmrStmt><Stmt>
+                <Acct><Id><IBAN>TR330006100519786457841326</IBAN></Id></Acct>
+                <Ntry>
+                  <Amt Ccy="TRY">1500.50</Amt>
+                  <CdtDbtInd>CRDT</CdtDbtInd>
+                  <BookgDt><Dt>2026-11-01</Dt></BookgDt>
+                  <AcctSvcrRef>REF1</AcctSvcrRef>
+                  <NtryDtls><TxDtls>
+                    <RltdPties><Dbtr><Nm>Acme</Nm></Dbtr></RltdPties>
+                    <RmtInf><Ustrd>KIRA</Ustrd></RmtInf>
+                  </TxDtls></NtryDtls>
+                </Ntry>
+                <Ntry>
+                  <Amt Ccy="TRY">12.00</Amt>
+                  <CdtDbtInd>DBIT</CdtDbtInd>
+                  <BookgDt><Dt>2026-11-02</Dt></BookgDt>
+                  <AddtlNtryInf>MASRAF</AddtlNtryInf>
+                </Ntry>
+              </Stmt></BkToCstmrStmt>
+            </Document>"#;
+        let parsed = parse("camt.053", xml).expect("camt");
+        assert_eq!(parsed.iban.as_deref(), Some("TR330006100519786457841326"));
+        assert_eq!(parsed.lines[0].direction, "in");
+        assert_eq!(parsed.lines[0].amount, d("1500.50"));
+        assert_eq!(parsed.lines[0].counterparty.as_deref(), Some("Acme"));
+        assert_eq!(parsed.lines[0].bank_id.as_deref(), Some("REF1"));
+        assert_eq!(parsed.lines[1].direction, "out");
+        assert_eq!(parsed.lines[1].description, "MASRAF");
+    }
+
+    #[test]
+    fn mt940_reads_credit_and_debit() {
+        let text = "\
+:20:START
+:25:TR330006100519786457841326
+:61:2611011101C1500,50NTRFREF1//BANK1
+:86:KIRA ODEMESI
+:61:261102D12,00NCHG
+:86:MASRAF
+:62F:C261102TRY0,00
+";
+        let parsed = parse("mt940", text).expect("mt940");
+        assert_eq!(parsed.iban.as_deref(), Some("TR330006100519786457841326"));
+        assert_eq!(parsed.lines[0].day, "2026-11-01");
+        assert_eq!(parsed.lines[0].direction, "in");
+        assert_eq!(parsed.lines[0].amount, d("1500.50"));
+        assert_eq!(parsed.lines[0].description, "KIRA ODEMESI");
+        assert_eq!(parsed.lines[0].bank_id.as_deref(), Some("BANK1"));
+        assert_eq!(parsed.lines[1].direction, "out");
+        assert_eq!(parsed.lines[1].amount, d("12.00"));
+    }
+}

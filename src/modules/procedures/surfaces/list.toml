@@ -1,0 +1,81 @@
+# Procedures (spec 107). A draft is opened here, with its steps.
+surface = "procedures.procedures"
+title = "procedures.title.list"
+profile = "full"
+
+[query]
+action = "procedures.procedures"
+key = "procedures"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "procedures.title.list"
+
+[[components]]
+id = "open"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "procedures.action.open"
+submit = "procedures.open"
+submit_label = "procedures.action.open"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "open"
+field = "code"
+label = "procedures.field.code"
+input = "text"
+example = "procedures.example.code"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "open"
+field = "name"
+label = "procedures.field.name"
+input = "text"
+example = "procedures.example.name"
+checks = ["required"]
+
+[[components]]
+id = "steps"
+type = "Field"
+parent = "open"
+field = "steps"
+label = "procedures.field.steps"
+input = "note"
+example = "procedures.example.steps"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/procedures"
+search = true
+row_action = "screen:procedures.procedure"
+
+[[components.columns]]
+field = "code"
+label = "procedures.field.code"
+
+[[components.columns]]
+field = "name"
+label = "procedures.field.name"
+grow = true
+
+[[components.columns]]
+field = "version"
+label = "procedures.field.version"
+format = "number"
+
+[[components.columns]]
+field = "state"
+label = "procedures.field.state"
+enum_prefix = "procedures.state."

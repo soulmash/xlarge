@@ -1,0 +1,8 @@
+# Arılığın kendi sözcükleri (bkz. en.toml).
+
+"shell.group.apiary" = "Arılık"
+"shell.tour.hive" = "Kovanlarınız burada: her birinin tartısı ağırlığını kendisi gönderir."
+"workspace.kind.apiary" = "Arılık"
+"demo.action.open.apiary" = "Arılığımı aç"
+"workspace.bundle.beekeeping" = "Arıcılık"
+"workspace.bundle_about.beekeeping" = "Kovanlar, tartılarının ağırlıkları ve balı alan iş ortakları."

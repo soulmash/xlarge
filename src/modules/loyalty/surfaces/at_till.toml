@@ -1,0 +1,30 @@
+# A code or a gift card presented on the open till sale (spec 178, A54).
+# The sale's own screen is where the cashier is. This hangs in its slot.
+
+surface = "loyalty.at_till"
+title = "loyalty.title.at_till"
+fills = "pos.sale#loyalty"
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "apply"
+type = "Form"
+parent = "root"
+submit = "loyalty.apply"
+submit_label = "loyalty.action.apply"
+when = "/sale/draft"
+after = "screen:pos.sale"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "apply"
+field = "code"
+label = "loyalty.field.code"
+input = "text"
+example = "loyalty.example.discount_code"
+checks = ["required"]

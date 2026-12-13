@@ -1,0 +1,241 @@
+# My account (spec 014).
+#
+# In everybody's menu. Choosing a password lives on its own screen, and so
+# do turning a code from an app on and off (spec 035), offered on a server
+# that keeps apps and left on while everybody here is asked for it; deleting
+# the account is here, because the privacy page promises it ("My account →
+# Delete account"). Deleting asks first, ends every session
+# this person holds, this one included, and goes back to the door.
+
+surface = "auth.account"
+title = "auth.title.account"
+profile = "full"
+
+# Whether this person signs in with a code from an app (spec 035).
+[query]
+action = "auth.second_step"
+key = "step"
+
+# Where this person is signed in (spec 037): each device in two words, when it
+# was opened and last used, and which one is this. A row opens it, to sign it
+# out; every other one is signed out at once from here, never this one.
+[[reads]]
+action = "auth.sessions"
+key = "sessions"
+
+# Whether this session looks without changing (spec 131), and whether this
+# person may: the owner's.
+[[reads]]
+action = "auth.viewing"
+key = "viewing"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "auth.title.account"
+
+[[components]]
+id = "password"
+type = "Button"
+parent = "root"
+label = "auth.title.password"
+action = "screen:auth.password"
+icon = "key"
+
+# Only where the server keeps apps: a product with no sealing key offers no
+# second step, and a card saying so to every person who opens their account
+# is a card about the server, not about them (Yerly, 2026-10-08).
+[[components]]
+id = "passkeys"
+type = "Button"
+parent = "root"
+label = "auth.title.passkeys"
+action = "screen:auth.passkeys"
+icon = "key"
+
+[[components]]
+id = "second_step"
+type = "Card"
+parent = "root"
+title = "auth.title.own_second_step"
+when = "/step/offered"
+
+[[components]]
+id = "step_off"
+type = "Text"
+parent = "second_step"
+code = "auth.text.own_second_step_off"
+when = "/step/offered"
+unless = "/step/on"
+
+[[components]]
+id = "step_turn_on"
+type = "Button"
+parent = "second_step"
+label = "auth.action.own_second_step_on"
+action = "screen:auth.own-second-step"
+when = "/step/offered"
+unless = "/step/on"
+icon = "shield-check"
+
+[[components]]
+id = "step_on"
+type = "Text"
+parent = "second_step"
+code = "auth.text.own_second_step_on"
+when = "/step/on"
+
+[[components]]
+id = "step_required"
+type = "Text"
+parent = "second_step"
+code = "auth.text.own_second_step_required"
+when = "/step/required"
+
+[[components]]
+id = "step_turn_off"
+type = "Button"
+parent = "second_step"
+label = "auth.action.own_second_step_off"
+action = "screen:auth.own-second-step-off"
+when = "/step/on"
+unless = "/step/required"
+icon = "ban"
+
+[[components]]
+id = "viewing_card"
+type = "Card"
+parent = "root"
+title = "auth.title.viewing"
+when = "/viewing/mayLook"
+
+[[components]]
+id = "viewing_says"
+type = "Text"
+parent = "viewing_card"
+code = "auth.text.viewing"
+unless = "/viewing/viewOnly"
+
+[[components]]
+id = "viewing_now"
+type = "Text"
+parent = "viewing_card"
+code = "auth.text.viewing_now"
+when = "/viewing/viewOnly"
+
+[[components]]
+id = "view_only"
+type = "Button"
+parent = "viewing_card"
+label = "auth.action.view_only"
+action = "auth.view_only"
+unless = "/viewing/viewOnly"
+after = "screen:auth.account"
+icon = "search"
+
+[[components]]
+id = "change_again"
+type = "Button"
+parent = "viewing_card"
+label = "auth.action.change_again"
+action = "auth.change_again"
+when = "/viewing/viewOnly"
+after = "screen:auth.account"
+icon = "check"
+
+# The figures mail (spec 178): off until this person turns it on, and only
+# the numbers they may see.
+[[reads]]
+action = "auth.digest"
+key = "figures"
+
+[[components]]
+id = "digest_card"
+type = "Card"
+parent = "root"
+title = "auth.title.digest"
+
+[[components]]
+id = "digest_says"
+type = "Text"
+parent = "digest_card"
+code = "auth.text.digest"
+
+[[components]]
+id = "digest_form"
+type = "Form"
+parent = "digest_card"
+submit = "auth.set_digest"
+submit_label = "auth.action.set_digest"
+after = "screen:auth.account"
+
+[[components]]
+id = "digest_choice"
+type = "Field"
+parent = "digest_form"
+field = "digest"
+label = "auth.field.digest"
+input = "choice"
+options = ["off", "daily", "weekly"]
+option_prefix = "auth.digest."
+default = "off"
+value = "/figures/digest"
+
+[[components]]
+id = "what_goes"
+type = "Text"
+parent = "root"
+code = "auth.text.delete_account"
+
+[[components]]
+id = "delete"
+type = "Button"
+parent = "root"
+label = "auth.action.delete_account"
+action = "auth.delete_account"
+after = "screen:auth.sign-in"
+icon = "trash"
+
+[[components]]
+id = "sessions_card"
+type = "Card"
+parent = "root"
+title = "auth.title.sessions"
+
+[[components]]
+id = "end_others"
+type = "Button"
+parent = "sessions_card"
+label = "auth.action.end_other_sessions"
+action = "auth.end_other_sessions"
+when = "/sessions/1"
+confirm = true
+icon = "log-out"
+
+[[components]]
+id = "sessions"
+type = "Table"
+parent = "sessions_card"
+rows = "/sessions"
+row_action = "screen:auth.session"
+
+[[components.columns]]
+field = "browser"
+label = "auth.field.browser"
+enum_prefix = "auth.browser."
+grow = true
+
+[[components.columns]]
+field = "system"
+label = "auth.field.system"
+enum_prefix = "auth.system."
+
+[[components.columns]]
+field = "lastUsedAt"
+label = "auth.field.last_used"
+format = "datetime"
+
+[[components.columns]]
+field = "here"
+label = "auth.field.here"
+format = "flag"

@@ -1,0 +1,207 @@
+key = "partners"
+name = "Partners"
+group = "master_data"
+edition = "community"
+schema_version = 12
+depends_on = []
+
+# The nine extension points. Declared even where empty, so a reader never has
+# to wonder whether this module touches something or simply forgot to say.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["partners.create", "partners.update", "partners.archive", "partners.restore", "partners.list", "partners.suppliers", "partners.get", "partners.similar", "partners.tags", "partners.add_tag", "partners.update_tag", "partners.set_tags", "partners.add_place", "partners.places", "partners.add_bank", "partners.banks", "partners.archive_bank", "partners.duplicates", "partners.merge", "partners.geocode", "partners.fill_from_company", "partners.suggest_address", "partners.map", "partners.by_email", "partners.set_auto_post"]
+hooks = ["partners.similar_create", "partners.similar_update"]
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["partners.list", "partners.form", "partners.partner", "partners.map"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = ["partners.bank_account_policy"]
+i18n = ["en", "tr", "de"]
+permissions = ["partners.read", "partners.write"]
+
+[[extends.nav]]
+surface = "partners.list"
+label = "partners.nav.partners"
+group = "commercial"
+icon = "building"
+order = 10
+
+[[extends.nav]]
+surface = "partners.map"
+label = "partners.nav.map"
+group = "commercial"
+icon = "map-pin"
+order = 11
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check partners` reads this and refuses
+# a rule that is neither held, deferred nor refused: a rule cannot be lost by
+# being left out.
+
+# What the staff role does not see (spec 023): a partner's tax number, which
+# for a person is their national identity number (KVKK). Masked in every read
+# of partners, wherever it is asked from; a manager or an owner opening one
+# partner's card is in the chain, a list is not.
+[[read_policies]]
+name = "partners.tax_number"
+actions = ["partners.get", "partners.list", "partners.suppliers"]
+fields = ["taxNumber"]
+hidden_from = ["staff"]
+recorded_on = "partners.get"
+kind = "partner"
+id = "id"
+
+# What is a person's here (spec 030): a partner may be one, and its tax
+# number is then their national identity number. Erased, the name becomes
+# "Erased #n" and the rest is emptied; the code, the kind and what other
+# modules issued to it stay. Its years count from the last time it changed,
+# and from the last document another module keeps it for (`[[keeps]]`).
+[[personal]]
+table = "partner"
+fields = ["name", "email", "phone", "address", "city", "tax_number", "street", "street_number", "unit", "zip", "country", "province", "gln", "leitweg_id", "endpoint_scheme", "endpoint_id"]
+kept_from = "updated_at"
+
+[[personal]]
+table = "partner_bank"
+fields = ["iban", "holder", "bic"]
+of = "partner"
+
+# The sources a report may read (spec 148, part D). Nothing here is reachable
+# through `report.run` unless it is declared, and every name is checked against
+# the schema above when the build is read. A field is personal exactly when
+# `[[personal]]` names it.
+[[reportable]]
+name = "partners"
+table = "partner"
+date = "created_at"
+
+[[reportable.fields]]
+name = "name"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "code"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "kind"
+kind = "enum"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "city"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "email"
+kind = "text"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "phone"
+kind = "text"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "tax_number"
+kind = "text"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "archived"
+kind = "bool"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "created_at"
+kind = "datetime"
+filter = true
+sort = true
+show = true
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+# A customer's name is what every screen that names one shows: the laboratory's
+# analysis requests read it through the link rather than keeping a copy that
+# would drift the day somebody corrects a spelling. Nothing else of a partner
+# is anybody's business.
+# Its kind, so a quote is refused for a partner that is only a supplier, by the
+# quote's own schema, through the link (spec 013).
+fields = ["partner.name", "partner.address", "partner.city", "partner.kind", "partner.auto_post"]
+
+# What only a person may run here (spec 211 §3): a supplier's bank account is
+# where the company's money goes when it pays that supplier, so adding one or
+# putting one away is a money change. An agent under a
+# lending only proposes either, a script is never granted one, and the boot
+# test fails if one is left out. The seed puts both behind a manager's yes.
+[gates]
+money = ["partners.add_bank", "partners.archive_bank"]
+
+[invariants]
+legacy_tables = ["partners"]
+# Enforced here today. Each has a test that tries to break it, marked
+# `// invariant <n>`.
+held = [13, 14, 30, 184, 186, 188, 439]
+# Every number this crate stores. Nothing derivable is stored, said positively.
+quantities = ["partner.version", "partner_tag.version", "partner_bank.version", "partner_merge.documents", "partner.latitude", "partner.longitude", "credit_wallet.left", "credit_wallet.version", "credit_entry.credits", "credit_entry.left_after", "credit_purchase.credits", "credit_purchase.amount_kurus", "credit_purchase.version"]
+
+# Rule number to the phase, or to the module it really belongs to.
+[invariants.later]
+185 = "dealers"   # The check belongs to the dealer record's own schema; no dealers module exists and the roadmap lists dealers in year two.
+334 = "P4"   # supplier_evaluations is a procurement table (the private legacy data-model notes); the refusal to score a customer-only partner lives with the scorecard, spec 025.
+377 = "P4"   # Aging is a query over open issued invoices grouped by customer; neither invoices nor their state field exist yet.
+385 = "invoice"   # The frozen customer snapshot is columns on the invoice header, written once at creation by the invoice module.
+418 = "accounting"   # the partner statement's running balance is the ledger's (spec 027).
+421 = "P8"   # The payable posting from purchases is year two; partners only supplies the supplier tag.
+434 = "accounting"   # the statement's opening balance (spec 027).
+435 = "accounting"   # its closing balance is the partner's balance (spec 027).
+436 = "accounting"   # balances are sums over the ledger's lines (spec 027).
+438 = "P8"   # receivables are on the dashboard (spec 027); payables wait for purchase invoices, year two.
+834 = "documents"   # Contracts fold into the documents module in P4; the counterparty check belongs on the contract record.
+1071 = "P4"   # The owner dashboard counts purchase orders and quality checks as well as partners, and those open in P4; partners keeps no count column meanwhile.
+1113 = "P6"   # The dashboard's payables come from the ledger, so this row closes when the ledger does.
+
+# Rule number to why it does not apply. A reason, never a phase.
+[invariants.refuted]
+456 = "about one tenant asking for another tenant's partner statement through a shared table. Here a workspace is a database, so there is no other workspace's partner to ask about (the ledger refutes it too, spec 027)."
+420 = "about a delivery posting the receivable, revenue and VAT to accounts tagged with the partner. Here the issued invoice posts them (the ledger, spec 027), and partners only supplies the tag."
+29 = "The partner record carries no organization column at all: a tenant is a database (ADR 0007, Db::tenant), not a column repeated on every row, so there is no cell in an exported partner that could hold any organization id, this tenant's or another's. The rule was an artefact of the shared-database schema and its composite keys."
+
+# What a person may compare by meaning (spec 148, part E): a partner by its
+# name and the city it is in. These two fields are the whole of the text a
+# vector is made from, and the only ones the tool's table shows.
+[[similar]]
+table = "partner"
+display = "name"
+description = "city"
+
+# What an automation rule may name here (spec 178). Anything else is closed.
+[[automation]]
+table = "partner"
+shared = "a partner is every company's"

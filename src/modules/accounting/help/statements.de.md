@@ -1,0 +1,21 @@
++++
+id = "accounting.statements"
+module = "accounting"
+lang = "de"
+title = "Summen- und Saldenliste, Bilanz und Kontoauszug"
+screens = ["accounting.trial_balance", "accounting.balance_sheet", "accounting.income_statement", "accounting.partner_statement"]
+asks = ["GuV anzeigen", "Saldenliste für einen Zeitraum", "alle Buchungen eines Kunden mit Saldo"]
++++
+Summen- und Saldenliste, Bilanz, Gewinn- und Verlustrechnung und der Kontoauszug eines Geschäftspartners werden bei jedem Öffnen aus dem Journal berechnet. Nichts davon wird gespeichert, ein neuer Buchungssatz erscheint also sofort.
+
+## So geht es
+1. Öffnen Sie im Menü unter **Kaufmännisch** die **Summen- und Saldenliste**. Wählen Sie **Von** und **Bis** und klicken Sie auf **Anzeigen**. Jedes in diesem Zeitraum bewegte Konto erscheint mit Soll, Haben und Saldo.
+2. Öffnen Sie die **Bilanz**, wählen Sie einen **Stichtag** und klicken Sie auf **Anzeigen**. Aktiva, Verbindlichkeiten und Eigenkapital erscheinen zu diesem Tag, mit dem Jahresergebnis.
+3. In der **Gewinn- und Verlustrechnung** wählen Sie einen Zeitraum; Ertrag, Aufwand und Nettoergebnis werden aufgelistet.
+4. Im **Kontoauszug Geschäftspartner** wählen Sie den **Geschäftspartner** und einen Zeitraum und klicken auf **Anzeigen**. Er beginnt mit dem Anfangssaldo, zeigt den Saldo nach jeder Bewegung und endet mit dem Endsaldo.
+
+## Gut zu wissen
+- Die Summen stehen in den letzten Zeilen jeder Tabelle.
+- Der Anfangssaldo ergibt sich aus den Bewegungen vor dem ersten gewählten Tag.
+- Der Endsaldo des Kontoauszugs entspricht dem Saldo des Partners in der Buchhaltung, der auch auf der Seite des Partners steht.
+- Die Berichte enthalten nur gebuchte Belege. Eine neue Rechnung erscheint hier, sobald sie nachts gebucht ist; früher geht es mit **Jetzt buchen** auf der Seite **Buchungsprüfung**.

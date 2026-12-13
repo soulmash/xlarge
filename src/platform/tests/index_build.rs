@@ -1,0 +1,279 @@
+//! A schema file sent again rebuilds only the indexes that need it (spec 139).
+//!
+//! On SurrealDB 3.3.4 `DEFINE INDEX … OVERWRITE` over an index that is there
+//! rebuilds it from every row, the same definition included. `INFO FOR INDEX`
+//! says how many rows a build started over (`initial`), which is how these
+//! tests tell an index left alone from one built again: rows written after
+//! the first build are counted only by a second.
+
+use std::time::Duration;
+
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::error::Result;
+use xlarge_platform::{index_build, schema};
+
+async fn a_workspace() -> Result<Handle> {
+    let db = Db::in_memory().await?;
+    db.tenant(&TenantId::parse("acme")?).await
+}
+
+/// `building` from `INFO FOR INDEX`: its status and the rows it started over.
+/// An index not there yet, its background build still waiting its turn, is
+/// `none`.
+async fn building(handle: &Handle, index: &str, table: &str) -> Result<(String, Option<i64>)> {
+    let info: Vec<serde_json::Value> = handle
+        .conn()
+        .query(format!("INFO FOR INDEX {index} ON {table}"))
+        .await?
+        .take(0)
+        .unwrap_or_default();
+    let building = info
+        .first()
+        .and_then(|i| i.get("building"))
+        .cloned()
+        .unwrap_or_default();
+    Ok((
+        building
+            .get("status")
+            .and_then(|s| s.as_str())
+            .unwrap_or("none")
+            .to_string(),
+        building.get("initial").and_then(serde_json::Value::as_i64),
+    ))
+}
+
+/// Waits, ten seconds at most, for a background build to be `ready`.
+async fn ready(handle: &Handle, index: &str, table: &str) -> Result<Option<i64>> {
+    for _ in 0..200 {
+        let (status, initial) = building(handle, index, table).await?;
+        if status == "ready" {
+            return Ok(initial);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!(
+        "{index} is not ready after ten seconds: {:?}",
+        building(handle, index, table).await?
+    );
+}
+
+async fn rows(handle: &Handle, statement: &str) -> Result<()> {
+    handle.conn().query(statement.to_string()).await?.check()?;
+    Ok(())
+}
+
+const NOTES: &str = "DEFINE TABLE OVERWRITE ib_note SCHEMAFULL;
+DEFINE FIELD OVERWRITE text ON ib_note TYPE string;
+DEFINE FIELD OVERWRITE seen ON ib_note TYPE option<bool>;
+DEFINE INDEX OVERWRITE ib_note_text ON ib_note FIELDS text;
+DEFINE INDEX OVERWRITE ib_note_once ON ib_note FIELDS text UNIQUE;
+";
+
+const FIVE_NOTES: &str = "FOR $n IN 1..=5 { CREATE ib_note SET text = <string> $n };";
+
+#[tokio::test]
+async fn a_file_changed_elsewhere_rebuilds_none_of_its_indexes() -> Result<()> {
+    let handle = a_workspace().await?;
+    assert!(schema::apply(&handle, "ib_notes", 1, NOTES).await?);
+    rows(&handle, FIVE_NOTES).await?;
+    let before = (
+        building(&handle, "ib_note_text", "ib_note").await?,
+        building(&handle, "ib_note_once", "ib_note").await?,
+    );
+    assert_eq!(before.0.0, "ready");
+
+    // A field added, the indexes as they were, written with other spaces.
+    let changed = format!(
+        "{}DEFINE FIELD OVERWRITE kind ON ib_note TYPE option<string>;\n",
+        NOTES.replace("FIELDS text UNIQUE", "FIELDS   text\n    UNIQUE")
+    );
+    assert!(schema::apply(&handle, "ib_notes", 1, &changed).await?);
+    assert_eq!(
+        (
+            building(&handle, "ib_note_text", "ib_note").await?,
+            building(&handle, "ib_note_once", "ib_note").await?,
+        ),
+        before,
+        "an index whose definition did not change was built again"
+    );
+
+    // The ordinary index changed: built again, behind the apply, over all five.
+    let moved = changed.replace(
+        "ib_note_text ON ib_note FIELDS text;",
+        "ib_note_text ON ib_note FIELDS text, seen;",
+    );
+    assert!(schema::apply(&handle, "ib_notes", 1, &moved).await?);
+    // Until its turn comes the old index stands, `ready` over none of the five:
+    // the fingerprint, written once the new one is `ready`, is what says the
+    // new one was built. Ten seconds at most; another test's build may be
+    // ahead of it in the turn.
+    let mut rebuilt = false;
+    for _ in 0..200 {
+        let kept: Vec<serde_json::Value> = handle
+            .conn()
+            .query("SELECT VALUE shown FROM _index_fingerprint:['ib_note', 'ib_note_text']")
+            .await?
+            .take(0)?;
+        if kept
+            .first()
+            .and_then(|s| s.as_str())
+            .is_some_and(|s| s.contains("text, seen"))
+        {
+            rebuilt = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(rebuilt, "the changed index's fingerprint was never written");
+    assert_eq!(ready(&handle, "ib_note_text", "ib_note").await?, Some(5));
+    assert_eq!(
+        building(&handle, "ib_note_once", "ib_note").await?,
+        before.1,
+        "the UNIQUE index beside it was built again"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_lost_fingerprint_rebuilds_and_never_skips() -> Result<()> {
+    let handle = a_workspace().await?;
+    assert!(schema::apply(&handle, "ib_notes", 1, NOTES).await?);
+    rows(&handle, FIVE_NOTES).await?;
+    rows(
+        &handle,
+        "DELETE _index_fingerprint:['ib_note', 'ib_note_once'];",
+    )
+    .await?;
+    let changed = format!("{NOTES}DEFINE FIELD OVERWRITE kind ON ib_note TYPE option<string>;\n");
+    assert!(schema::apply(&handle, "ib_notes", 1, &changed).await?);
+    // A UNIQUE index is built before the apply returns.
+    assert_eq!(
+        building(&handle, "ib_note_once", "ib_note").await?,
+        ("ready".to_string(), Some(5))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_new_unique_index_over_a_duplicate_stops_the_apply_and_names_it() -> Result<()> {
+    let handle = a_workspace().await?;
+    let before = "DEFINE TABLE OVERWRITE ib_dup SCHEMAFULL;
+                  DEFINE FIELD OVERWRITE text ON ib_dup TYPE string;";
+    assert!(schema::apply(&handle, "ib_dups", 1, before).await?);
+    rows(
+        &handle,
+        "CREATE ib_dup:a SET text = 'same'; CREATE ib_dup:b SET text = 'same';",
+    )
+    .await?;
+    let after =
+        format!("{before}\nDEFINE INDEX OVERWRITE ib_dup_once ON ib_dup FIELDS text UNIQUE;");
+    let refused = schema::apply(&handle, "ib_dups", 1, &after)
+        .await
+        .expect_err("a UNIQUE index over a duplicate");
+    assert_eq!(
+        refused.params.get("index").map(String::as_str),
+        Some("ib_dup.ib_dup_once"),
+        "{refused:?}"
+    );
+    assert!(
+        index_build::in_error()
+            .iter()
+            .any(|i| i.ends_with("ib_dup.ib_dup_once"))
+    );
+    // Not recorded as applied: the next boot offers the file again, and with
+    // the duplicate gone it goes through.
+    rows(&handle, "DELETE ib_dup:b;").await?;
+    assert!(schema::apply(&handle, "ib_dups", 1, &after).await?);
+    assert_eq!(building(&handle, "ib_dup_once", "ib_dup").await?.0, "ready");
+    assert!(
+        !index_build::in_error()
+            .iter()
+            .any(|i| i.ends_with("ib_dup.ib_dup_once"))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_index_in_error_is_built_again_though_its_fingerprint_matches() -> Result<()> {
+    let handle = a_workspace().await?;
+    let file = "DEFINE TABLE OVERWRITE ib_err SCHEMAFULL;
+                DEFINE FIELD OVERWRITE text ON ib_err TYPE string;
+                DEFINE INDEX OVERWRITE ib_err_once ON ib_err FIELDS text UNIQUE;";
+    assert!(schema::apply(&handle, "ib_errs", 1, file).await?);
+    // The way 3.3.4 leaves a UNIQUE index in error: rebuilt CONCURRENTLY over
+    // a duplicate, which it lets in (spec 139, measured).
+    rows(
+        &handle,
+        "REMOVE INDEX ib_err_once ON ib_err;
+         CREATE ib_err:a SET text = 'same'; CREATE ib_err:b SET text = 'same';
+         DEFINE INDEX ib_err_once ON ib_err FIELDS text UNIQUE CONCURRENTLY;",
+    )
+    .await?;
+    for _ in 0..200 {
+        if building(&handle, "ib_err_once", "ib_err").await?.0 == "error" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(building(&handle, "ib_err_once", "ib_err").await?.0, "error");
+    let next = format!("{file}\nDEFINE FIELD OVERWRITE kind ON ib_err TYPE option<string>;");
+    // Its fingerprint matches, and it is still built again, and refused.
+    let refused = schema::apply(&handle, "ib_errs", 1, &next)
+        .await
+        .expect_err("rebuilt over the duplicate");
+    assert_eq!(
+        refused.params.get("index").map(String::as_str),
+        Some("ib_err.ib_err_once"),
+        "{refused}"
+    );
+    assert!(
+        index_build::in_error()
+            .iter()
+            .any(|i| i.ends_with("ib_err.ib_err_once"))
+    );
+    rows(&handle, "DELETE ib_err:b;").await?;
+    assert!(schema::apply(&handle, "ib_errs", 1, &next).await?);
+    assert_eq!(building(&handle, "ib_err_once", "ib_err").await?.0, "ready");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_file_whose_index_builds_behind_is_offered_again_until_it_is_built() -> Result<()> {
+    let handle = a_workspace().await?;
+    let file = "DEFINE TABLE OVERWRITE ib_late SCHEMAFULL;
+                DEFINE FIELD OVERWRITE text ON ib_late TYPE string;";
+    assert!(schema::apply(&handle, "ib_lates", 1, file).await?);
+    rows(
+        &handle,
+        "FOR $n IN 1..=5 { CREATE ib_late SET text = <string> $n };",
+    )
+    .await?;
+    let with_index = format!("{file}\nDEFINE INDEX OVERWRITE ib_late_text ON ib_late FIELDS text;");
+    assert!(schema::apply(&handle, "ib_lates", 1, &with_index).await?);
+    // Not recorded while it builds, or a build stopped half way with its
+    // database would never be looked at again.
+    let recorded: Vec<serde_json::Value> = handle
+        .conn()
+        .query("SELECT VALUE fingerprint FROM _schema_version:ib_lates")
+        .await?
+        .take(0)?;
+    let first = recorded.first().cloned();
+    assert_eq!(ready(&handle, "ib_late_text", "ib_late").await?, Some(5));
+    // The watch writes the index's fingerprint once it is ready; the next
+    // apply then finds it current and records the file.
+    for _ in 0..200 {
+        if schema::apply(&handle, "ib_lates", 1, &with_index).await? {
+            let now: Vec<serde_json::Value> = handle
+                .conn()
+                .query("SELECT VALUE fingerprint FROM _schema_version:ib_lates")
+                .await?
+                .take(0)?;
+            if now.first() != first.as_ref() {
+                assert!(!schema::apply(&handle, "ib_lates", 1, &with_index).await?);
+                return Ok(());
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the file was never recorded once its index was built");
+}

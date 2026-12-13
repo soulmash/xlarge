@@ -1,0 +1,22 @@
++++
+id = "stock.value"
+module = "stock"
+lang = "de"
+title = "Was der Bestand wert ist"
+screens = ["stock.value", "shell.overview"]
+asks = ["Was ist mein Lager wert?", "Bestandsbewertung an einem Tag", "FIFO-Wert des Lagers", "Warum hat ein Produkt keinen Preis?"]
++++
+Der Bildschirm **Lagerwert** listet jedes Produkt, das an einem Tag auf Lager ist, mit dem Bestand, seinem gleitenden gewogenen Durchschnitt, seinem Wert zu diesem Durchschnitt und daneben seinem Wert nach FIFO. Die Bücher verwenden den Durchschnitt; FIFO ist für den Steuerberater da, der danach fragt.
+
+## So geht es
+1. Öffnen Sie im Menü unter **Handel** den **Lagerwert**.
+2. Wählen Sie einen Zeitraum und klicken Sie auf **Anzeigen**. Gelesen wird der letzte Tag des Zeitraums, nie ein Tag nach heute.
+3. Oben stehen die Summen: der Wert zum Durchschnitt, der Wert nach FIFO und wie viele Produkte Bestand ohne Preis haben.
+
+## Gut zu wissen
+- Jeder Eingang mit Preis geht in den Durchschnitt des Bestands ein; was hinausgeht, geht zum Durchschnitt seines Augenblicks. Eine Umlagerung zwischen Ihren eigenen Regalen ändert nichts.
+- Ware, die ohne Preis kam, zählt mit null und wird so genannt, nie als kostenlos gezeigt.
+- Ein Lieferschein meldet den Büchern im selben Schritt, in dem er geschrieben wird, was er zum Durchschnitt seines Augenblicks gekostet hat (621 an 153). Ware, die von einem Kunden ins Regal zurückkommt, bringt ihre Kosten zurück.
+- Die Bücher führen das ab dem Tag, an dem diese Version Ihren Arbeitsbereich erreicht hat. Frühere Lieferungen und Eingänge werden nicht nachträglich gebucht: was damals in den Regalen lag, ist die Eröffnungsbuchung Ihres Steuerberaters.
+- Inventurdifferenzen, Ausschuss und ohne Lieferanten von Hand erfasste Eingänge erreichen die Bücher noch nicht; sie warten auf die Antwort des Steuerberaters.
+- Die Management-Übersicht zeigt den Wert am Ende ihres Zeitraums gegenüber dem Ende des Zeitraums davor.

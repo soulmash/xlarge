@@ -1,0 +1,52 @@
+[package]
+name = "xlarge-module-recall"
+description = "A recall freezes the results and certificates a lot touched, and tells each customer once (spec 108)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+# Two test binaries, named below, not one per file in tests/.
+autotests = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+# The pack is a zip of its page and its text (spec 108, decision 2). The pin
+# the platform already builds.
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
+surrealdb = { workspace = true }
+xlarge-platform = { workspace = true }
+# Results, samples and certificates are the wired `evidence`, not a vertical's
+# crate (spec 207 step 3.3).
+xlarge-module-partners = { path = "../partners" }
+xlarge-module-stock = { path = "../stock" }
+xlarge-module-manufacturing = { path = "../manufacturing" }
+# What is still on order, and which sales orders are confirmed (spec 108,
+# decision 2). Their tables are not read from here.
+xlarge-module-purchase = { path = "../purchase" }
+xlarge-module-sales = { path = "../sales" }
+
+[dev-dependencies]
+# The screen test parses the surfaces the way the catalog does.
+xlarge-catalog = { workspace = true }
+rust_decimal = { workspace = true }
+tokio = { workspace = true }
+xlarge-module-uom = { path = "../uom" }
+xlarge-module-products = { path = "../products" }
+
+# A lot traced with no evidence wired.
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+# A recall against a stand-in evidence: its own process, since a process
+# wires one evidence once.
+[[test]]
+name = "evidence"
+path = "tests/evidence.rs"
+
+[lints]
+workspace = true

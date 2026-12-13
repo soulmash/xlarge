@@ -1,0 +1,61 @@
+# The departments list, as data. The server turns this into A2UI messages; no
+# module ships components. A component named here must exist in the catalog.
+#
+# The open departments. An archived one is not gone: **Including closed** opens
+# `departments.closed`, whose query sets `includeArchived`, and the `archived`
+# column there says which is which (docs/invariants.md 557).
+
+surface = "departments.list"
+title = "departments.title.list"
+profile = "full"
+
+[query]
+action = "departments.list"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "departments.title.list"
+
+[[components]]
+id = "add"
+type = "Button"
+parent = "root"
+label = "departments.action.create"
+action = "screen:departments.form"
+
+[[components]]
+id = "closed"
+type = "Button"
+parent = "root"
+label = "departments.action.closed"
+action = "screen:departments.closed"
+icon = "history"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/departments"
+search = true
+# A row opens the department: its name corrected in place, its head and its
+# people (spec 009).
+row_action = "screen:departments.department"
+
+[[components.columns]]
+field = "code"
+label = "departments.field.code"
+
+[[components.columns]]
+field = "name"
+label = "departments.field.name"
+
+[[components.columns]]
+field = "description"
+label = "departments.field.description"
+grow = true
+
+[[components.columns]]
+field = "archived"
+label = "departments.field.archived"

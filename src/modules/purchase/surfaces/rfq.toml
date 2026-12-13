@@ -1,0 +1,254 @@
+# One request for quotation (spec 025): opened for offers, the suppliers'
+# offers written against it, the cheapest worked out, one picked on its own
+# screen, and the winner's draft purchase order raised once.
+
+surface = "purchase.rfq"
+title = "purchase.title.rfq"
+profile = "full"
+about = "id"
+
+[query]
+action = "purchase.rfq"
+key = "rfq"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.rfq"
+heading = "/rfq/code"
+subtitle = "/rfq/productName"
+
+[[components]]
+id = "open"
+type = "Button"
+parent = "root"
+label = "purchase.action.open_rfq"
+variant = "primary"
+action = "purchase.open_rfq"
+version = "/rfq/version"
+when = "/rfq/openable"
+after = "screen:purchase.rfq"
+icon = "check"
+
+[[components]]
+id = "order"
+type = "Button"
+parent = "root"
+label = "purchase.action.order_from_rfq"
+variant = "primary"
+action = "purchase.order_from_rfq"
+when = "/rfq/orderable"
+icon = "inbox"
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "purchase.action.close_rfq"
+action = "purchase.close_rfq"
+version = "/rfq/version"
+when = "/rfq/closable"
+after = "screen:purchase.rfq"
+icon = "x"
+
+[[components]]
+id = "send"
+type = "Form"
+parent = "root"
+title = "purchase.action.send_rfq"
+submit = "purchase.send_rfq"
+submit_label = "purchase.action.send_rfq"
+when = "/rfq/mailable"
+after = "screen:purchase.rfq"
+
+[[components]]
+id = "send_supplier"
+type = "Field"
+parent = "send"
+field = "partner"
+label = "purchase.field.supplier"
+input = "record"
+from = "partners.suppliers"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/rfq"
+rows = [
+  { field = "product", label = "purchase.field.product" },
+  { field = "qty", label = "purchase.field.qty", format = "decimal" },
+  { field = "unit", label = "purchase.field.unit" },
+  { field = "currency", label = "purchase.field.currency" },
+  { field = "needed_by", label = "purchase.field.needed_by", format = "date" },
+  { field = "state", label = "purchase.field.state", enum_prefix = "purchase.rfq_state." },
+  { field = "cheapest_name", label = "purchase.field.cheapest" },
+  { field = "cheapest_price", label = "purchase.field.cheapest_price", format = "decimal" },
+  { field = "winner_name", label = "purchase.field.winner" },
+  { field = "purchase_order_code", label = "purchase.field.order" },
+  { field = "note", label = "purchase.field.note" },
+]
+
+[[components]]
+id = "offer"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "purchase.action.add_quote"
+submit = "purchase.add_quote"
+submit_label = "purchase.action.add_quote"
+when = "/rfq/quotable"
+after = "screen:purchase.rfq"
+
+[[components]]
+id = "supplier"
+type = "Field"
+parent = "offer"
+field = "partner"
+label = "purchase.field.supplier"
+input = "record"
+from = "partners.suppliers"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "price"
+type = "Field"
+parent = "offer"
+field = "unitPrice"
+label = "purchase.field.unit_price"
+input = "decimal"
+example = "12.5"
+checks = ["required"]
+
+[[components]]
+id = "days"
+type = "Field"
+parent = "offer"
+field = "leadDays"
+label = "purchase.field.lead_days"
+input = "number"
+example = "7"
+
+[[components]]
+id = "remark"
+type = "Field"
+parent = "offer"
+field = "note"
+label = "purchase.field.note"
+input = "text"
+
+[[components]]
+id = "quotes"
+type = "Table"
+parent = "root"
+rows = "/rfq/quotes"
+row_action = "screen:purchase.rfq_quote"
+
+[[components.columns]]
+field = "partnerName"
+label = "purchase.field.supplier"
+grow = true
+
+[[components.columns]]
+field = "unitPrice"
+label = "purchase.field.unit_price"
+format = "decimal"
+
+[[components.columns]]
+field = "leadDays"
+label = "purchase.field.lead_days"
+
+[[components.columns]]
+field = "cheapest"
+label = "purchase.field.cheapest"
+format = "flag"
+
+[[components.columns]]
+field = "winner"
+label = "purchase.field.winner"
+format = "flag"
+
+[[components]]
+id = "compare"
+type = "Card"
+parent = "root"
+title = "purchase.title.rfq_comparison"
+
+[[components]]
+id = "add_line"
+type = "Form"
+parent = "compare"
+dialog = true
+icon = "plus"
+title = "purchase.action.add_rfq_line"
+submit = "purchase.add_rfq_line"
+submit_label = "purchase.action.add_rfq_line"
+when = "/rfq/openable"
+version = "/rfq/version"
+after = "screen:purchase.rfq"
+
+[[components]]
+id = "line_product"
+type = "Field"
+parent = "add_line"
+field = "product"
+label = "purchase.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "line_qty"
+type = "Field"
+parent = "add_line"
+field = "qty"
+label = "purchase.field.qty"
+input = "decimal"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "line_unit"
+type = "Field"
+parent = "add_line"
+field = "unit"
+label = "purchase.field.unit"
+input = "text"
+
+[[components]]
+id = "comparison"
+type = "Table"
+parent = "compare"
+rows = "/rfq/comparison"
+
+[[components.columns]]
+field = "productName"
+label = "purchase.field.product"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "purchase.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "partnerName"
+label = "purchase.field.supplier"
+
+[[components.columns]]
+field = "unitPrice"
+label = "purchase.field.unit_price"
+format = "decimal"
+
+[[components.columns]]
+field = "cheapest"
+label = "purchase.field.cheapest"
+format = "flag"

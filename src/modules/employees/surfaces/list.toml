@@ -1,0 +1,69 @@
+# Employees' cards, as an owner or a manager sees them: with the days somebody
+# was hired and left, and the account they sign in with.
+
+surface = "employees.list"
+title = "employees.title.list"
+profile = "full"
+
+[query]
+action = "employees.list"
+key = "employees"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "employees.title.list"
+
+[[components]]
+id = "add"
+type = "Button"
+parent = "root"
+label = "employees.action.create"
+action = "screen:employees.form"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/employees"
+search = true
+# A row opens the person's card, where each value is corrected by clicking it
+# and leaving, coming back and the account are done (spec 009).
+row_action = "screen:employees.card"
+
+[[components.columns]]
+field = "name"
+label = "employees.field.name"
+grow = true
+
+[[components.columns]]
+field = "positionName"
+label = "employees.field.position"
+
+[[components.columns]]
+field = "departmentName"
+label = "employees.field.department"
+
+[[components.columns]]
+field = "managerName"
+label = "employees.field.manager"
+
+[[components.columns]]
+field = "hiredAt"
+label = "employees.field.hired_at"
+format = "date"
+
+[[components.columns]]
+field = "leftAt"
+label = "employees.field.left_at"
+format = "date"
+
+[[components.columns]]
+field = "userEmail"
+label = "employees.field.user"
+
+[[components.columns]]
+field = "archived"
+label = "employees.field.archived"
+format = "flag"

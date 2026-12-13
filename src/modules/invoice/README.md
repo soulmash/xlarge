@@ -1,0 +1,238 @@
+# invoice
+
+What the laboratory bills its customers, and the workspace as its invoices
+name it (spec 020).
+
+## What it holds
+
+- **Invoices** (`invoice`, `invoice_line`): a draft written by hand for a
+  customer, once from a confirmed sales order, or, where the counter is on,
+  one e-Arşiv draft from a completed sale (`pos_sale`, spec 088), with its
+  currency, note and lines. The customer is copied onto the invoice as they are that day — name,
+  tax number, tax office, address, country — so a later change to the partner
+  changes no invoice. Payment terms in days give the due day from the day it
+  was written. A named term — net 30, 2/10 net 30, or installments by
+  percentage and days — sets that day to the latest installment and keeps
+  the schedule on the invoice. Each installment is a whole number of the
+  currency's minor units; the remainder is on the latest one. Each line copies the declaration tag of the rate it was written at. Issued lines that were written before the rate had a tag take it once, on the next start, and a second start leaves them. A report sums the VAT of issued invoices by that tag, from the net and VAT each line kept when it was issued, so a later change of the tax policy or a product does not move it. The tag is a label; KDV-1 boxes are enterprise filing. A line drafted from an
+  order keeps its source order-line link for cutoff previews (spec 203). Lines
+  are numbered from one; each one's net and VAT are worked out at the currency's places, half up, and the totals are the sums of the
+  rounded lines. The workspace can instead treat the unit price as already
+  including the percent taxes, and can round the document once so the last
+  line carries the kuruş that per-line rounding would have added twice. An
+  order's loyalty discount is carried onto the lines in whole minor units,
+  using sales' half-up allocation and preserving each line's VAT rule. The
+  invoice gross is therefore the discounted order gross, and the already
+  reduced down payment is deducted once (spec 200). An
+  empty choice keeps the line-by-line arithmetic. A fixed amount per unit is
+  added on top. A tax can be computed on earlier taxes. Withholding stays out
+  of the gross.
+- **Issuing** picks the profile — e-Fatura for a customer marked as an
+  e-invoice user (TEMELFATURA, or TICARIFATURA / KAMU when the partner's
+  e-Fatura profile says so, spec 178), export for a customer abroad, e-Arşiv
+  for anybody else — and takes the next number of that profile's series: three
+  letters, the year and nine digits, `EAR2026000000001`, gapless and starting
+  again each year. TICARI and KAMU share the e-Fatura series. A draft marked
+  registered export is type IHRACKAYITLI. A withheld return is type
+  TEVKIFATIADE. A
+  customer invoice brought from another program (spec 164) keeps the number
+  it arrived with, takes no series number, keeps no profile and writes no
+  UBL file. A payment recorded for what was already paid is not posted. An
+  invoice in another currency is issued only with the Central Bank's buying
+  rate of the day typed in (spec 023 fetches it), kept at six places with its
+  kind and its day. An export invoice carries no VAT. The export fiscal
+  position (spec 178) writes the zero rate and exemption 301 onto the lines
+  as they are added. A position the partner names wins; otherwise one for
+  the partner's country; otherwise the export position when the country is
+  not TR. Account maps on that position replace the posting profile's
+  accounts for that partner. Each line keeps its product's customs code.
+  Issued, nothing on the
+  invoice or its lines changes, and it is never deleted; it may be cancelled
+  before it is sent, keeping its number. A draft is thrown away with its
+  lines, and its order may be invoiced again. Once the order has that
+  invoice, a new sales line and a change of VAT on its lines are refused
+  (spec 178, A40). Every one of these rules is the
+  database's, so a write straight to the database meets it too.
+- **The UBL-TR 1.2 file** of an issued invoice — the seller and the customer,
+  the lines, VAT by rate and the totals, its UUID the invoice's own id — and
+  the printed PDF. A partner's GLN is written then, as a second
+  `cac:PartyIdentification` with `schemeID` GLN, after the tax number: the
+  customer's own, and a partner who carries the seller's tax number. It is
+  not stored on the invoice. Sending the file to the tax authority is the
+  enterprise sending module's (P5).
+- **A euro invoice's EPC QR** (spec 178, A45). When the invoice is in euro,
+  something is still open, the workspace has a legal name, and the invoice's
+  own company has exactly one live euro bank account (another company's
+  account never counts), the printed page and the mailed PDF carry a QR
+  of the EPC069-12 credit-transfer text: that account's IBAN, the amount still
+  open in whole cents, and the invoice number. The IBAN is read through the
+  port invoice owns; bank answers. Two euro accounts, or none, print no code.
+  A TR payment code is `emv::payload`: EMVCo merchant-presented, country TR,
+  currency 949, from the name, city, category, kuruş and bill number the
+  caller passes. No merchant-scheme id is stored. The product does not keep
+  a category; the page passes the four digits the pinned vector settled.
+  An issued TRY sale or down payment with something still open draws that
+  string as a QR, on the invoice page and on the PDF, with the same picture
+  a ticket draws. The amount is the open balance in whole kuruş. A euro
+  invoice keeps the EPC code instead.
+- **Files beside UBL-TR** (spec 191). An issued invoice is also Peppol BIS
+  Billing 3.0 (UBL), UN/CEFACT CII D16B, XRechnung 3.0 as UBL and as CII,
+  and Factur-X EN 16931. Each is written and read back. A GLN is the
+  electronic address, scheme 0088, when the partner has one. The tax number
+  is the VAT id. XRechnung's buyer reference is the partner's Leitweg-ID
+  when one is stored, otherwise the invoice note, otherwise the customer's
+  tax number. Payment means are code 58 with the company's IBAN, and code 1
+  when there is none. That IBAN is the one live bank account of the
+  invoice's company in its currency, which only `bank.admin` adds, copied
+  onto the invoice when it is issued (`seller_account`) and never moved
+  after: a file written later names the account the invoice was issued
+  with. Two live accounts in that currency name none. An account typed on a
+  partner is never the seller's. Factur-X is a
+  PDF/A-3b (typst 0.15.1,
+  `pdf.attach`, `PdfStandard::A_3b`) with `factur-x.xml` attached,
+  relationship Alternative, and the Factur-X XMP block. The ordinary printed
+  page is unchanged. The PDF is `invoice.facturx_pdf`; the download button
+  hands over the CII file, which is what the export route can pass through.
+- **The workspace's fiscal identity** (`invoice_identity`): its legal name,
+  tax number (checked by its check digits), tax office and address, and the
+  three letters each profile's series begins with (`EFT`, `EAR`, `EXP`). A
+  fourth series, `EIR`, numbers both the note's own file and the e-despatch
+  advice. The workspace switch ships off. A partner may be marked as an
+  e-despatch user, by hand, with the same warning as the e-invoice box. The
+  note's own file (stock) uses this product's names. The advice is a separate
+  UBL-TR 1.2 file written from the delivery and checked (edocument), trailer
+  plate included. This build does not send either file (spec 163, spec 184).
+- **Payments** (`invoice_payment`, spec 026): money received against an
+  issued invoice, in its currency, never more than is still open, never in
+  the future. Never deleted: a manager voids a mistake with a reason, and the
+  row stays; a refund from the payment module lowers what the row still holds,
+  and a full one voids it. An invoice something was paid or returned against
+  is not cancelled until that is voided.
+- **Price credit notes** (`invoice_note`, `invoice_note_line`, spec 178): a
+  discount or a price difference against an issued sale, linked to that
+  invoice. Each line is a net amount plus VAT at the original line's rate.
+  There is no quantity, so stock does not move. The note's total may not
+  pass the original invoice's rounded total less earlier credit notes. Issued,
+  it takes the next number of the original invoice's series. Nothing on it
+  changes and it is never deleted. Posting reverses the revenue (600, or
+  601 on an export) and the output VAT (391); the customer's open balance
+  falls by the same amount. The UBL-TR file is type IADE and names the
+  original invoice in BillingReference. The file writes quantity 1 because
+  UBL requires a quantity; the stored line has none.
+- **Price debit notes** (the same tables, `direction = debit`, spec 178): a
+  price difference or late interest that raises an issued sale. The lines
+  are amounts, as on a credit note, so stock does not move. There is no
+  cap, and a debit does not raise the credit cap. Posting adds the revenue
+  (600, or 601 on an export) and the output VAT (391); the customer's open
+  balance rises by the same amount. Turkey has no debit-note invoice type,
+  so the UBL-TR file is a SATIS invoice with a note that names the original.
+- **Cash rounding** (`invoice_rounding`, spec 178): off until a manager turns
+  it on, with a step of 0.01, 0.05, 0.10, 0.50 or 1.00 and an account. On,
+  a sale's total is rounded to the step, half up, in the invoice's own
+  currency, and the difference is stored on the invoice. Posting writes
+  that difference on its own, to the account copied at issue, and leaves
+  the revenue lines as the lines add up. It cannot be turned on without an
+  account. A draft may also carry one of the eleven Incoterms 2020 codes,
+  which the UBL file writes as DeliveryTerms.
+- **E-mail** (`invoice_sent`, spec 178): an issued invoice is handed to the
+  platform's outbox, with its PDF and its UBL file attached. The mark records
+  when, and the address. A customer with no e-mail is refused. Sending the
+  same invoice to the same address again returns the mark already written.
+  A product may also keep its own letter (`invoice_product_letter`). Issuing
+  an invoice that names that product queues the letter once, to the customer's
+  e-mail, and `invoice_product_sent` is the mark. No letter, or no e-mail,
+  leaves the issue as it is. `{number}` and `{product}` in the letter are the
+  invoice number and the product's code.
+- **Product margin** (spec 178): for a period, each product that was invoiced
+  or bought, what it sold (net, in the workspace's currency, returns below
+  nought), its cost and its margin, and what was bought: the quantity, the
+  purchase total and the average purchase price, in whole kuruş. The cost is
+  the unit cost sales asks for, times the quantity. Purchases are read through
+  the port invoice owns; purchase answers from its receipts and returns. No
+  cost, and no purchase port, is unknown, never zero. A price note moves what
+  was sold and not the quantity. A bought quantity of zero has no average.
+- **Returns** (`invoice_return`, `invoice_return_line`): goods a customer
+  returned against an issued invoice, with the document that carries them —
+  the customer's own return invoice, its number recorded once per customer, or
+  the workspace's expense voucher (`GP-2026-0001`) or return form
+  (`IAF-2026-0001`), which print as a PDF. Lines are added by their number on
+  the invoice, never more than was invoiced less what came back; a mistake is
+  voided with a reason. The seller never takes back its own sale with a return
+  invoice of its own (2026-10-02).
+- **Withholding** (`invoice_withholding`, spec 163): a line may name a code
+  from the table, and the fraction of that line's VAT the customer withholds.
+  The fraction is copied onto the line, so a later change to the table does
+  not move an issued invoice. The withheld amount is that fraction of the
+  line's VAT, half up at the currency's places — the same rounding as the
+  VAT, `fn::money_line_withheld`. The table ships with no rows of its own.
+  The Türkiye package copies GİB UBL-TR Kod Listeleri V1.43 (file date
+  2026-07-27) into it. There is no action for typing a code. The draft's
+  add-a-line form has no withholding box. The invoice still shows the
+  withheld amount and what stays open.
+  Posting waits until the posting profile's withheld line names an account.
+  This build names none.
+  An export line keeps exemption 301 and cannot also carry withholding. The
+  UBL file is type TEVKIFAT when a line withholds, and carries
+  `WithholdingTaxTotal` from the line's code and fraction. PayableAmount is
+  the gross less the withheld VAT.
+- **What is owed**, worked out and never stored: an invoice's `owed` is a
+  `COMPUTED` field — its lines' gross less the withheld VAT, less what was
+  paid, what came back net of the withholding on the returned quantity,
+  any price credit note, and any price debit note.
+  An issued invoice's lines keep what they came to when it was issued
+  (`issued_net`, `issued_vat`, `issued_withheld`): the screen's arithmetic,
+  with the tax policy (a price that includes the VAT, one rounding of the
+  document), a formula tax and a loyalty discount in it, and the withholding
+  a fraction of the VAT left after that discount. `owed`, `total`, the
+  receivables, the aging, the credits, the bank's suggestions and a
+  salesperson's month read those amounts, and a later change of the policy,
+  a rate or a product does not move an issued invoice. A return is that part
+  of the line it reverses; a price note on a formula line charges the line's
+  own share of VAT. A draft, or a line an older build issued before its
+  upgrade's one-time backfill, is worked out with the platform's
+  `fn::money_line_gross` and `fn::money_line_withheld`, as before.
+  A counter sale draft carries the sale line,
+  receipt and loyalty discounts, so its gross is what the customer paid. A
+  counter sale already collected that amount (the gross less any withholding),
+  so an invoice that names one (`pos_sale`) reads as paid and the posting run
+  posts nothing more for it.
+  It is open, partly paid or paid; what is open is never below nought, and a return
+  past it is the customer's credit, shown apart (the company,
+  2026-10-03). The overdue alert tells the managers about an invoice still
+  owed past its day, and after thirty days the owner, as danger — two rules a
+  manager changes on the alerts screen.
+- **A salesperson's invoiced month**: an invoice is the order's salesperson's,
+  or one named by hand, or its writer's; the sales performance screen carries
+  a card of each one's invoices issued this month, net of what came back,
+  against their target, with the commission.
+- **What it keeps on a partner** (`invoice_partner`, under the partner's own
+  id): whether it is an e-invoice user, its tax office and its country. The
+  box beside "e-invoice user" says to check the tax authority's list of
+  registered users first; who changed it and when is in the chain.
+
+## Screens
+
+Invoices (`invoice.invoices`: by state and by number or customer; a new one by
+hand, or a draft from a confirmed order nobody has invoiced), one invoice
+(`invoice.invoice`: a draft's customer, currency, terms and lines, issuing with
+the rate box, cancelling, throwing a draft away, the PDF and the UBL-TR file),
+the fiscal identity (`invoice.identity`, under system), the withholding
+codes (`invoice.withholding`: the empty table, and the notice that a code
+comes only from a dated list), and a card on the partner's screen
+(`invoice.partner_fiscal`). Receivables (`invoice.receivables`:
+open ones or every one, and what the workspace owes its customers), the aging
+(`invoice.aging`), one payment (`invoice.payment`) and one return
+(`invoice.return`) with their void forms, and a card on the sales performance
+screen (`invoice.invoiced`). A customer sees their issued invoices in the
+portal, with what is still open on each (`customer_portal.invoices`).
+
+## Not here yet
+
+- Paying back a customer's credit or setting it against a later invoice, an
+  exchange-difference invoice, advance payments and the partner statement:
+  P6, with the ledger.
+- The Central Bank's daily rates fetched, and reading an invoice through the
+  API with a key: spec 023.
+- A return invoice of the workspace's own, when it returns goods to a
+  supplier: spec 025.
+- Posting to the ledger: P6.

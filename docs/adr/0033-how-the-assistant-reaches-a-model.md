@@ -1,0 +1,73 @@
+# 0033 — How the assistant reaches a model
+
+**Status:** accepted
+**Date:** 2026-10-06
+**Relates to:** 0007 (three levels of what a model is shown; a model never
+reaches for data), 0013 (what an agent may do), 0015 (a model chooses a
+question), 0016 (no phone home; the egress rule), 0014 (write skew). Spec 033.
+Measured on rig 0.45.0 and surrealdb 3.3.0.
+
+## Context
+
+ADR 0007, 0013 and 0015 decided what an assistant may be shown, what it may
+do and how it asks. Spec 033 builds the first slice: a workspace's model, a
+person's lending, and one skill, a draft quote asked for in words. What was
+left to decide is how a request reaches a model and comes back without a
+word of it, a value of the workspace or a provider's key ending up anywhere
+it should not.
+
+## Decision
+
+- **The model is behind a trait of our own** (`agents::provider::Provider`).
+  rig 0.45.0 is behind it, with no default features: its Chat Completions
+  client for an OpenAI-compatible endpoint (a local Ollama or vLLM, and most
+  cloud providers) and its Anthropic client. Every test talks to a scripted
+  provider; a workspace with no model runs no model code.
+- **rig opens no connection of its own.** Its client trait is answered by
+  `agents::rig::Wire`: a cloud provider's calls go through the egress rule
+  (`https` only, the address checked at every call, 120 seconds for a model),
+  a local model's only to the address the server's operator named and under
+  it (`egress::call_inside`). An address is never typed on a screen for a
+  local model.
+- **Nothing a model is sent or answers is logged.** A provider call is logged
+  by its shape: how long, how many tokens each way, how it ended. rig writes
+  both sides pretty-printed at TRACE under `rig::completions` and
+  `rig::streaming`; the server's filter turns those targets off whatever
+  `RUST_LOG` says (`agents::NEVER_LOGGED`). A provider's refusal body is not
+  kept: it can quote what it was sent.
+- **At blind, the default, the model is told "done", a reference and a
+  count.** A reference (`@k3v9qa.1`) holds only in its run, is a counter and
+  never the id, is resolved again at every use with the person's authority
+  and the lending read again, and is in no log line and no chain entry. At
+  masked every field a read policy guards, whoever from, and every field the
+  action calls personal reach the model masked; at full the answer. A secret
+  reaches no model.
+- **A request in words is the door's, not the registry's** (`agents.ask`). It
+  is answered where the registry is, because every step of it is a call to the
+  registry as the person, holding the lending; no agent finds it among its
+  tools. The person is shown each step from the answer (the catalog's `Steps`),
+  a link to a record a step made, and an action that asks to be confirmed,
+  left for them to take.
+- **One lending of a set per person, guarded by a write to their slot for
+  it** (`lending_slot`), not by reading first (ADR 0014, amended).
+
+## Consequences
+
+**A self-hoster's model in the building is reached exactly as a cloud model
+is**, through rig and our wire, so the walks prove the whole path with a
+stand-in OpenAI-compatible server at the operator's address.
+
+**rig's minors will break us**, four in four months: the pin is exact, and
+the adapter is one file (`agents/rig.rs`) with its own tests against a
+stand-in network. Moving the pin is reading rig's source again and running
+those tests.
+
+**At blind, a request of several steps works only where a list can be
+narrowed to one record by what was typed** (`query`), because a reference to
+several records is refused rather than guessed. A model that cannot see
+values cannot choose among them; that is the price of blind, and the owner
+who wants more chooses masked or full.
+
+**The hosted service runs no cloud model** until XL's privacy page and
+agreement say what happens then (spec 033); a model in the building is a
+self-hoster's.

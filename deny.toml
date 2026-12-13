@@ -1,0 +1,255 @@
+# cargo-deny's licence and advisory checks: `just licences` and `just
+# advisories`, and CI on every pull request.
+#
+# The core is FSL-1.1-ALv2 (ADR 0029, 2026-12-13). Every crate in the build must be
+# under a licence on the allow list below, or named in an exception with the
+# reason it is there. The list is the internal licence scan of 2026-12-10,
+# section 5 item 4. Measured on cargo-deny 0.22.3.
+#
+# Only `[advisories]` and `[licenses]` are configured. Each recipe runs its own
+# check alone; bans and sources are not checked.
+
+[graph]
+# Every target: the server runs on Linux, Harbor on Linux, macOS and Windows.
+all-features = false
+
+# The RustSec advisories in today's build that do not reach this product.
+# docs/advisories.toml is the source: it holds the full reason, the version with
+# the fix and the day to look again. This list repeats its ids, and
+# src/platform/tests/advisories.rs fails when the two differ.
+[advisories]
+ignore = [
+    { id = "RUSTSEC-2023-0071", reason = "rsa 0.9 is only in surrealdb's WebAssembly JWT backend, which no build here compiles" },
+    { id = "RUSTSEC-2026-0194", reason = "quick-xml 0.38 and 0.39 read only typst's bibliography styles and S3 replies, neither from outside" },
+    { id = "RUSTSEC-2026-0195", reason = "quick-xml 0.38 and 0.39 read only typst's bibliography styles and S3 replies, neither from outside" },
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 is only in surrealdb's WebAssembly JWT backend, which no build here compiles" },
+    { id = "RUSTSEC-2026-0454", reason = "needs Rust code that calls reblessive itself, and none here does; fixed in surrealdb 4.0.0" },
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4 is only in surrealdb's WebAssembly JWT backend, and its AVX-512 code needs a nightly compiler" },
+]
+
+[licenses]
+allow = [
+    # Our own crates: the workspace and its fixtures. A third-party crate under
+    # FSL needs a decision first.
+    "FSL-1.1-ALv2",
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "CDLA-Permissive-2.0",
+    # File-level copyleft: webauthn-rs, cssparser, option-ext, smartstring and
+    # their kin, used unmodified from crates.io. No file of theirs is patched.
+    "MPL-2.0",
+    # No crate uses it today (cargo-deny warns that it is unmatched); the fonts
+    # the product carries are OFL-1.1, and a font crate would be too.
+    "OFL-1.1",
+]
+confidence-threshold = 0.8
+# SurrealDB is under the Business Source License 1.1, not an open-source
+# licence: no use as a Database Service, Apache-2.0 from its Change Date
+# (2030-01-01 for SurrealDB 3.0, 2029-09-17 for surrealdb-protocol's SurrealDB
+# 2.0). NOTICE says so, and the release and the image carry the full text
+# (SurrealDB-BUSL-1.1.txt). Each crate is named, so a new BUSL crate fails
+# here until somebody decides about it.
+exceptions = [
+    # Public-domain dedications and a zero-clause BSD: no condition to carry,
+    # named one by one rather than allowed for every crate.
+    { allow = ["Unlicense"], crate = "ext-sort" },
+    { allow = ["0BSD"], crate = "quoted_printable" },
+    { allow = ["0BSD", "CC0-1.0"], crate = "roman-numerals-rs" },
+    { allow = ["CC0-1.0"], crate = "tiny-keccak" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-catalog" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-cnf" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-collections" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-common" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-core" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-datastore" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-engine-api" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-engine-local" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-expr" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-iam" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-idx" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-keyspace-macro" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-kvs" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-kvs-any" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-kvs-mem" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-observe" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-parse-common" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-protocol" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-rpc" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-runtime" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-sql" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-strand" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-syn" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-types" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-types-derive" },
+]
+
+# The surrealdb crates give `license-file = "LICENSE"` and no SPDX expression.
+# Named here as BUSL-1.1, the licence their LICENSE file states.
+[[licenses.clarify]]
+crate = "surrealdb"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-catalog"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-cnf"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-collections"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-common"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-core"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-datastore"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-engine-api"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-engine-local"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-expr"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-iam"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-idx"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-keyspace-macro"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-kvs"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-kvs-any"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-kvs-mem"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-observe"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-parse-common"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-protocol"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-rpc"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-runtime"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-sql"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-strand"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-syn"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-types"
+expression = "BUSL-1.1"
+license-files = []
+
+[[licenses.clarify]]
+crate = "surrealdb-types-derive"
+expression = "BUSL-1.1"
+license-files = []
+
+# tokio-tungstenite-wasm gives only `license-file`; the file is the MIT licence.
+[[licenses.clarify]]
+crate = "tokio-tungstenite-wasm"
+expression = "MIT"
+license-files = []
+
+# Explicit choices among the licences a crate offers.
+# self_cell is "Apache-2.0 OR GPL-2.0-only": Apache-2.0.
+[[licenses.clarify]]
+crate = "self_cell"
+expression = "Apache-2.0"
+license-files = []
+
+# r-efi is "MIT OR Apache-2.0 OR LGPL-2.1-or-later": MIT or Apache-2.0, never
+# the LGPL.
+[[licenses.clarify]]
+crate = "r-efi"
+expression = "MIT OR Apache-2.0"
+license-files = []
+
+# ryu is "Apache-2.0 OR BSL-1.0" (the Boost licence, not the Business Source
+# one): Apache-2.0.
+[[licenses.clarify]]
+crate = "ryu"
+expression = "Apache-2.0"
+license-files = []
+
+[licenses.private]
+# Our own crates are checked too: a workspace package without
+# `license.workspace = true` has no licence and fails here.
+ignore = false

@@ -1,0 +1,37 @@
+# Dealers' card on a partner's screen (spec 086): its tier, territory and
+# credit limit, corrected where they are read, and the way to its own screen;
+# a partner that is not a dealer says so.
+
+surface = "dealers.partner_card"
+title = "dealers.title.partner_card"
+fills = "partners.partner#work"
+
+[[reads]]
+action = "dealers.partner_card"
+key = "dealer"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "none"
+type = "Text"
+parent = "root"
+code = "dealers.text.not_a_dealer"
+unless = "/dealer/dealer"
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/dealer/card"
+update = "dealers.update"
+when = "/dealer/dealer"
+rows = [
+  { field = "tier", label = "dealers.field.tier", enum_prefix = "dealers.tier.", edit = { input = "choice", options = ["standard", "silver", "gold", "platinum"], option_prefix = "dealers.tier." } },
+  { field = "territory", label = "dealers.field.territory", edit = { input = "text", example = "dealers.example.territory" } },
+  { field = "credit_limit", label = "dealers.field.credit_limit", format = "decimal", edit = { input = "decimal", field = "creditLimit", example = "50000" } },
+]

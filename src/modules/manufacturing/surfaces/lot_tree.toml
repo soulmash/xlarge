@@ -1,0 +1,55 @@
+# A batch's tree on its screen (spec 093): what it was made from, down as
+# far as its batches were made here, and what it went into, ten levels at
+# most, saying when a branch was cut.
+
+surface = "manufacturing.lot_tree"
+title = "manufacturing.title.lot_tree"
+fills = "stock.lot#making"
+
+[[reads]]
+action = "manufacturing.lot_tree"
+key = "tree"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.lot_tree"
+when = "/tree/any"
+
+[[components]]
+id = "cut"
+type = "Text"
+parent = "root"
+code = "manufacturing.text.tree_cut"
+when = "/tree/cut"
+
+[[components]]
+id = "made_from"
+type = "Table"
+parent = "root"
+rows = "/tree/madeFrom"
+
+[[components.columns]]
+field = "label"
+label = "manufacturing.field.made_from"
+grow = true
+
+[[components.columns]]
+field = "order"
+label = "manufacturing.field.order"
+
+[[components]]
+id = "went_into"
+type = "Table"
+parent = "root"
+rows = "/tree/wentInto"
+
+[[components.columns]]
+field = "label"
+label = "manufacturing.field.went_into"
+grow = true
+
+[[components.columns]]
+field = "order"
+label = "manufacturing.field.order"

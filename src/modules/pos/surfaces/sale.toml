@@ -1,0 +1,466 @@
+# One counter sale (spec 088, spec 178 A47): its lines added by a product's
+# code, as a scanner reads it, while it is a draft; its quick keys; a line or
+# receipt discount; completed in one step with what was paid in cash, by card
+# and by transfer; reversed with a reason by a manager or the owner.
+
+surface = "pos.sale"
+title = "pos.title.sale"
+profile = "full"
+about = "id"
+
+[query]
+action = "pos.sale"
+key = "sale"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "pos.title.sale"
+heading = "/sale/tillName"
+subtitle = "/sale/code"
+state = "/sale/state"
+slot = "loyalty"
+enum_prefix = "pos.state."
+tones = { draft = "info", completing = "warning", completed = "success", failed = "danger", reversed = "neutral" }
+
+[[components]]
+id = "receipt"
+type = "Button"
+parent = "root"
+label = "pos.action.receipt"
+action = "export:pos.receipt?shape=pdf&paper=roll"
+when = "/sale/reversible"
+icon = "printer"
+
+[[components]]
+id = "receipt_a4"
+type = "Button"
+parent = "root"
+label = "pos.action.receipt_a4"
+action = "export:pos.receipt?shape=pdf"
+when = "/sale/reversible"
+icon = "printer"
+
+[[components]]
+id = "invoice"
+type = "Button"
+parent = "root"
+label = "pos.action.invoice"
+action = "pos.invoice"
+when = "/sale/invoiceable"
+icon = "file-text"
+
+# The till's scale through the local device bridge (spec 192, group H).
+[[components]]
+id = "scale"
+type = "Button"
+parent = "root"
+label = "pos.action.scale"
+action = "pos.scale"
+when = "/sale/draft"
+icon = "scale"
+
+[[components]]
+id = "add_line"
+type = "Form"
+parent = "root"
+submit = "pos.add_line"
+submit_label = "pos.action.add_line"
+version = "/sale/version"
+when = "/sale/draft"
+after = "screen:pos.sale"
+# A product that varies is chosen here. The choices depend on the code just
+# typed, so a field of the screen cannot list them (spec 187). The client
+# asks this read and, when one is chosen, sends that variant's code.
+variant_choices = "pos.variant_choices"
+variant_field = "product"
+variant_label = "pos.field.variant"
+variant_prompt = "pos.pick_variant"
+variant_error = "pos.pick_variant"
+
+[[components]]
+id = "line_row"
+type = "Columns"
+parent = "add_line"
+widths = [6, 3, 3]
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "line_row"
+field = "product"
+label = "pos.field.product"
+input = "text"
+# Read with the phone's camera too (spec 131); typed as before.
+scan = true
+example = "pos.example.product"
+checks = ["required"]
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "line_row"
+field = "qty"
+label = "pos.field.qty"
+input = "decimal"
+example = "1"
+default = "1"
+checks = ["required"]
+
+[[components]]
+id = "price"
+type = "Field"
+parent = "line_row"
+field = "price"
+label = "pos.field.price"
+input = "decimal"
+example = "pos.example.price"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/sale/items"
+
+[[components.columns]]
+field = "position"
+label = "pos.field.position"
+
+[[components.columns]]
+field = "name"
+label = "pos.field.product"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "pos.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "price"
+label = "pos.field.price"
+format = "decimal"
+
+[[components.columns]]
+field = "discount"
+label = "pos.field.discount"
+format = "decimal"
+
+[[components.columns]]
+field = "gross"
+label = "pos.field.gross"
+format = "decimal"
+
+[[components]]
+id = "kitchen"
+type = "Button"
+parent = "root"
+label = "pos.action.send_to_kitchen"
+action = "pos.send_to_kitchen"
+icon = "clipboard-list"
+when = "/sale/draft"
+version = "/sale/version"
+after = "screen:pos.sale"
+
+[[components]]
+id = "remove_line"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "trash"
+title = "pos.action.remove_line"
+submit = "pos.remove_line"
+submit_label = "pos.action.remove_line"
+version = "/sale/version"
+when = "/sale/draft"
+after = "screen:pos.sale"
+
+[[components]]
+id = "position"
+type = "Field"
+parent = "remove_line"
+field = "position"
+label = "pos.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "totals"
+type = "Detail"
+parent = "root"
+record = "/sale"
+rows = [
+  { field = "net", label = "pos.field.net", format = "decimal" },
+  { field = "vat", label = "pos.field.vat", format = "decimal" },
+  { field = "gross", label = "pos.field.gross", format = "decimal" },
+  { field = "loyalty_discount", label = "pos.field.loyalty_discount", format = "kurus" },
+  { field = "tip", label = "pos.field.tip", format = "decimal" },
+  { field = "due", label = "pos.field.due", format = "decimal" },
+  { field = "table_name", label = "pos.field.table" },
+  { field = "currency", label = "pos.field.currency" },
+  { field = "discount", label = "pos.field.discount", format = "decimal" },
+  { field = "discount_product_name", label = "pos.field.discount_product" },
+  { field = "cash", label = "pos.field.cash", format = "decimal" },
+  { field = "card", label = "pos.field.card", format = "decimal" },
+  { field = "transfer", label = "pos.field.transfer", format = "decimal" },
+  { field = "change", label = "pos.field.change", format = "decimal" },
+  { field = "partner_name", label = "pos.field.partner" },
+  { field = "completed_at", label = "pos.field.completed_at", format = "datetime" },
+  { field = "reason", label = "pos.field.reason" },
+]
+
+[[components]]
+id = "complete"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "pos.action.complete"
+submit = "pos.complete"
+submit_label = "pos.action.complete"
+version = "/sale/version"
+when = "/sale/draft"
+after = "screen:pos.sale"
+
+[[components]]
+id = "cash"
+type = "Field"
+parent = "complete"
+field = "cash"
+label = "pos.field.cash"
+input = "decimal"
+example = "pos.example.cash"
+
+[[components]]
+id = "card"
+type = "Field"
+parent = "complete"
+field = "card"
+label = "pos.field.card"
+input = "decimal"
+example = "pos.example.card"
+
+[[components]]
+id = "transfer"
+type = "Field"
+parent = "complete"
+field = "transfer"
+label = "pos.field.transfer"
+input = "decimal"
+example = "0"
+
+[[components]]
+id = "tip"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "pos.action.tip"
+submit = "pos.tip"
+submit_label = "pos.action.tip"
+version = "/sale/version"
+when = "/sale/draft"
+after = "screen:pos.sale"
+
+[[components]]
+id = "tip_amount"
+type = "Field"
+parent = "tip"
+field = "tip"
+label = "pos.field.tip"
+input = "decimal"
+example = "0.00"
+checks = ["required"]
+
+[[components]]
+id = "split"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "scissors"
+title = "pos.action.split_bill"
+submit = "pos.split_bill"
+submit_label = "pos.action.split_bill"
+version = "/sale/version"
+when = "/sale/draft"
+after = "screen:pos.sale"
+
+[[components]]
+id = "positions"
+type = "Field"
+parent = "split"
+field = "positions"
+label = "pos.field.positions"
+input = "text"
+example = "pos.example.positions"
+checks = ["required"]
+
+[[components]]
+id = "reverse"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "ban"
+title = "pos.action.reverse"
+submit = "pos.reverse"
+submit_label = "pos.action.reverse"
+version = "/sale/version"
+when = "/sale/reversible"
+after = "screen:pos.sale"
+
+[[components]]
+id = "reason"
+type = "Field"
+parent = "reverse"
+field = "reason"
+label = "pos.field.reason"
+input = "note"
+checks = ["required"]
+
+[[components]]
+id = "quick"
+type = "Table"
+parent = "root"
+title = "pos.title.quick_keys"
+rows = "/sale/quick"
+
+[[components.columns]]
+field = "position"
+label = "pos.field.position"
+
+[[components.columns]]
+field = "sku"
+label = "pos.field.quick_key"
+
+[[components.columns]]
+field = "name"
+label = "pos.field.product"
+grow = true
+
+[[components]]
+id = "discount"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "pos.action.discount"
+submit = "pos.discount"
+submit_label = "pos.action.discount"
+version = "/sale/version"
+when = "/sale/draft"
+after = "screen:pos.sale"
+
+[[components]]
+id = "scope"
+type = "Field"
+parent = "discount"
+field = "scope"
+label = "pos.field.discount_scope"
+input = "choice"
+options = ["receipt", "line"]
+option_prefix = "pos.discount_scope."
+checks = ["required"]
+
+[[components]]
+id = "discount_position"
+type = "Field"
+parent = "discount"
+field = "position"
+label = "pos.field.position"
+input = "number"
+example = "1"
+
+[[components]]
+id = "percent"
+type = "Field"
+parent = "discount"
+field = "percent"
+label = "pos.field.discount"
+input = "decimal"
+example = "5"
+default = "/sale/defaultDiscount"
+checks = ["required"]
+
+[[components]]
+id = "sms"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "inbox"
+title = "pos.action.sms_receipt"
+submit = "pos.sms_receipt"
+submit_label = "pos.action.sms_receipt"
+when = "/sale/reversible"
+after = "screen:pos.sale"
+
+[[components]]
+id = "phone"
+type = "Field"
+parent = "sms"
+field = "phone"
+label = "pos.field.phone"
+input = "text"
+example = "pos.example.phone"
+checks = ["required"]
+
+# A pay link for the order total (spec 178). The QR is the payment module's
+# link. The sale closes only when that payment is paid.
+[[components]]
+id = "open_pay_link"
+type = "Button"
+parent = "root"
+label = "pos.action.open_pay_link"
+action = "pos.open_pay_link"
+icon = "link"
+when = "/sale/draft"
+version = "/sale/version"
+after = "screen:pos.sale"
+
+[[components]]
+id = "pay_qr"
+type = "QrCode"
+parent = "root"
+src = "/sale/payQr"
+label = "pos.field.pay_link"
+when = "/sale/payQr"
+
+[[components]]
+id = "pay_link"
+type = "Detail"
+parent = "root"
+record = "/sale"
+when = "/sale/payLink"
+rows = [
+  { field = "payLink", label = "pos.field.pay_link" },
+]
+
+[[components]]
+id = "settle_pay"
+type = "Button"
+parent = "root"
+label = "pos.action.settle_pay"
+action = "pos.settle_pay"
+icon = "check"
+when = "/sale/payOpen"
+version = "/sale/version"
+after = "screen:pos.sale"
+
+# The till's offline queue (spec 178). The client draws it from this button
+# while the door is unreachable. `when` is never set, so the button stays off
+# the page and the queue is the client's own.
+[[components]]
+id = "offline_queue"
+type = "Button"
+parent = "root"
+label = "pos.offline.waiting"
+action = "pos.flush_offline"
+icon = "inbox"
+when = "/offline/held"
+away = "pos.offline.away"
+queue = "pos.action.queue_sale"
+till = "pos.field.till"
+product = "pos.field.product"
+qty = "pos.field.qty"
+cash = "pos.field.cash"
+add = "pos.action.add_line"

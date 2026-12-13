@@ -1,0 +1,41 @@
+# A product's bills on its screen (spec 092): the ones that make it and the
+# ones that use it.
+
+surface = "manufacturing.of_product"
+title = "manufacturing.title.of_product"
+fills = "products.product#making"
+
+[[reads]]
+action = "manufacturing.of_product"
+key = "bills"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.of_product"
+when = "/bills/any"
+
+[[components]]
+id = "makes"
+type = "Table"
+parent = "root"
+rows = "/bills/makes"
+row_action = "screen:manufacturing.bill"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.makes"
+grow = true
+
+[[components]]
+id = "uses"
+type = "Table"
+parent = "root"
+rows = "/bills/uses"
+row_action = "screen:manufacturing.bill"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.uses"
+grow = true

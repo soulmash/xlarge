@@ -1,0 +1,180 @@
+# Planning (spec 117): what to make or buy now, each product below its
+# reorder point with the working, turned into a draft order or a material
+# request; and each product's safety stock, lot multiple and source.
+
+surface = "manufacturing.planning"
+title = "manufacturing.title.planning"
+profile = "full"
+
+[query]
+action = "manufacturing.suggestions"
+key = "suggestions"
+
+[[reads]]
+action = "manufacturing.plans"
+key = "plans"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.planning"
+
+[[components]]
+id = "convert"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "manufacturing.action.convert"
+submit = "manufacturing.convert"
+submit_label = "manufacturing.action.convert"
+after = "screen:manufacturing.planning"
+
+[[components]]
+id = "convert_product"
+type = "Field"
+parent = "convert"
+field = "id"
+label = "manufacturing.field.product"
+input = "record"
+from = "manufacturing.suggestions"
+show = "sku"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "suggestions"
+type = "Table"
+parent = "root"
+rows = "/suggestions"
+
+[[components.columns]]
+field = "sku"
+label = "manufacturing.field.sku"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.name"
+grow = true
+
+[[components.columns]]
+field = "source"
+label = "manufacturing.field.source"
+enum_prefix = "manufacturing.source."
+
+[[components.columns]]
+field = "onHand"
+label = "manufacturing.field.on_hand"
+format = "decimal"
+
+[[components.columns]]
+field = "onOrder"
+label = "manufacturing.field.on_order"
+format = "decimal"
+
+[[components.columns]]
+field = "point"
+label = "manufacturing.field.reorder_point"
+format = "decimal"
+
+[[components.columns]]
+field = "need"
+label = "manufacturing.field.need"
+format = "decimal"
+
+[[components.columns]]
+field = "suggested"
+label = "manufacturing.field.suggested"
+format = "decimal"
+
+[[components]]
+id = "plans_card"
+type = "Card"
+parent = "root"
+title = "manufacturing.title.plans"
+
+[[components]]
+id = "set"
+type = "Form"
+parent = "plans_card"
+dialog = true
+icon = "settings"
+title = "manufacturing.action.set_plan"
+submit = "manufacturing.set_plan"
+submit_label = "manufacturing.action.set_plan"
+after = "screen:manufacturing.planning"
+
+[[components]]
+id = "set_product"
+type = "Field"
+parent = "set"
+field = "id"
+label = "manufacturing.field.product"
+input = "record"
+from = "manufacturing.plans"
+show = "sku"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "set_safety"
+type = "Field"
+parent = "set"
+field = "safety"
+label = "manufacturing.field.safety"
+input = "decimal"
+example = "5"
+
+[[components]]
+id = "set_multiple"
+type = "Field"
+parent = "set"
+field = "multiple"
+label = "manufacturing.field.multiple"
+input = "decimal"
+example = "6"
+
+[[components]]
+id = "set_source"
+type = "Field"
+parent = "set"
+field = "source"
+label = "manufacturing.field.source"
+input = "choice"
+options = ["make", "buy"]
+option_prefix = "manufacturing.source."
+
+[[components]]
+id = "plans"
+type = "Table"
+parent = "plans_card"
+rows = "/plans"
+
+[[components.columns]]
+field = "sku"
+label = "manufacturing.field.sku"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.name"
+grow = true
+
+[[components.columns]]
+field = "reorderPoint"
+label = "manufacturing.field.reorder_point"
+format = "decimal"
+
+[[components.columns]]
+field = "safety"
+label = "manufacturing.field.safety"
+format = "decimal"
+
+[[components.columns]]
+field = "multiple"
+label = "manufacturing.field.multiple"
+format = "decimal"
+
+[[components.columns]]
+field = "source"
+label = "manufacturing.field.source"
+enum_prefix = "manufacturing.source."

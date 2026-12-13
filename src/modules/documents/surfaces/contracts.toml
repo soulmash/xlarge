@@ -1,0 +1,193 @@
+# Contracts (spec 021), newest first, found by number, title or counterparty
+# and narrowed by state, kind and the ones expiring soon — active and ending
+# within thirty days, worked out when asked. A new one starts as a draft and
+# its own screen opens next.
+
+surface = "documents.contracts"
+title = "documents.title.contracts"
+profile = "full"
+
+[query]
+action = "documents.contracts"
+key = "contracts"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.contracts"
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "documents.action.new_contract"
+submit = "documents.new_contract"
+submit_label = "documents.action.new_contract"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "new"
+field = "title"
+label = "documents.field.title"
+input = "text"
+example = "documents.example.contract_title"
+checks = ["required"]
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "new"
+field = "partner"
+label = "documents.field.counterparty"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "new"
+field = "kind"
+label = "documents.field.kind"
+input = "choice"
+options = ["customer", "supplier", "other"]
+option_prefix = "documents.contract_kind."
+default = "customer"
+
+[[components]]
+id = "starts_on"
+type = "Field"
+parent = "new"
+field = "startsOn"
+label = "documents.field.starts_on"
+input = "date"
+example = "2026-01-01"
+checks = ["required"]
+
+[[components]]
+id = "ends_on"
+type = "Field"
+parent = "new"
+field = "endsOn"
+label = "documents.field.ends_on"
+input = "date"
+example = "2027-12-31"
+
+[[components]]
+id = "value"
+type = "Field"
+parent = "new"
+field = "value"
+label = "documents.field.value"
+input = "decimal"
+example = "120000"
+
+[[components]]
+id = "currency"
+type = "Field"
+parent = "new"
+field = "currency"
+label = "documents.field.currency"
+input = "record"
+from = "currency.list"
+show = "code"
+value = "code"
+
+[[components]]
+id = "renewal"
+type = "Field"
+parent = "new"
+field = "renewal"
+label = "documents.field.renewal"
+input = "choice"
+options = ["none", "automatic", "notice"]
+option_prefix = "documents.renewal."
+default = "none"
+
+[[components]]
+id = "document"
+type = "Field"
+parent = "new"
+field = "document"
+label = "documents.field.wording"
+input = "record"
+from = "documents.documents"
+show = "number"
+value = "id"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "documents.action.filter"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "documents.field.state"
+input = "choice"
+options = ["all", "draft", "active", "expired", "terminated"]
+option_prefix = "documents.contract_state."
+default = "all"
+
+[[components]]
+id = "kind_filter"
+type = "Field"
+parent = "filter"
+field = "kind"
+label = "documents.field.kind"
+input = "choice"
+options = ["all", "customer", "supplier", "other"]
+option_prefix = "documents.contract_kind."
+default = "all"
+
+[[components]]
+id = "expiring"
+type = "Field"
+parent = "filter"
+field = "expiring"
+label = "documents.field.expiring"
+input = "choice"
+options = ["all", "yes"]
+option_prefix = "documents.expiring."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/contracts"
+search = true
+row_action = "screen:documents.contract"
+
+[[components.columns]]
+field = "number"
+label = "documents.field.number"
+
+[[components.columns]]
+field = "title"
+label = "documents.field.title"
+grow = true
+
+[[components.columns]]
+field = "partner_name"
+label = "documents.field.counterparty"
+
+[[components.columns]]
+field = "ends_on"
+label = "documents.field.ends_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "documents.field.state"
+enum_prefix = "documents.contract_state."

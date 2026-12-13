@@ -1,0 +1,122 @@
+# Lent approval authority (spec 025): a person lends theirs to another for a
+# range of days, with a reason; its lender or an owner ends it early. An owner
+# or a manager sees every one, anybody else the ones lent by or to them.
+
+surface = "approvals.delegations"
+title = "approvals.title.delegations"
+profile = "full"
+
+[query]
+action = "approvals.delegations"
+key = "delegations"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "approvals.title.delegations"
+
+[[components]]
+id = "lend"
+type = "Form"
+parent = "root"
+submit = "approvals.lend"
+submit_label = "approvals.action.lend"
+after = "screen:approvals.delegations"
+
+[[components]]
+id = "delegate"
+type = "Field"
+parent = "lend"
+field = "delegate"
+label = "approvals.field.delegate"
+input = "record"
+from = "approvals.candidates"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "starts"
+type = "Field"
+parent = "lend"
+field = "startsOn"
+label = "approvals.field.starts_on"
+input = "date"
+example = "approvals.example.starts_on"
+checks = ["required"]
+
+[[components]]
+id = "ends"
+type = "Field"
+parent = "lend"
+field = "endsOn"
+label = "approvals.field.ends_on"
+input = "date"
+example = "approvals.example.ends_on"
+checks = ["required"]
+
+[[components]]
+id = "reason"
+type = "Field"
+parent = "lend"
+field = "reason"
+label = "approvals.field.reason"
+input = "text"
+example = "approvals.example.reason"
+checks = ["required"]
+
+[[components]]
+id = "end"
+type = "Form"
+parent = "root"
+submit = "approvals.end_delegation"
+submit_label = "approvals.action.end_delegation"
+after = "screen:approvals.delegations"
+
+[[components]]
+id = "ended"
+type = "Field"
+parent = "end"
+field = "id"
+label = "approvals.field.delegation"
+input = "record"
+from = "approvals.delegations"
+show = "reason"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/delegations"
+search = true
+
+[[components.columns]]
+field = "lender"
+label = "approvals.field.lender"
+
+[[components.columns]]
+field = "delegate"
+label = "approvals.field.delegate"
+
+[[components.columns]]
+field = "startsOn"
+label = "approvals.field.starts_on"
+format = "date"
+
+[[components.columns]]
+field = "endsOn"
+label = "approvals.field.ends_on"
+format = "date"
+
+[[components.columns]]
+field = "reason"
+label = "approvals.field.reason"
+grow = true
+
+[[components.columns]]
+field = "running"
+label = "approvals.field.running"
+format = "flag"

@@ -1,0 +1,94 @@
+key = "stats"
+name = "Statistics"
+group = "quality"
+edition = "community"
+schema_version = 3
+# A gauge study is its own readings. It does not read another module's tables
+# (spec 109, decision 1).
+depends_on = []
+uses = []
+
+[extends]
+schema = []
+actions = [
+  "stats.studies",
+  "stats.study",
+  "stats.open",
+  "stats.capabilities",
+  "stats.capability",
+  "stats.open_capability",
+  "stats.experiments",
+  "stats.experiment",
+  "stats.open_experiment",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = [
+  "stats.studies",
+  "stats.msa",
+  "stats.capabilities",
+  "stats.capability",
+  "stats.experiments",
+  "stats.experiment",
+]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: a study and the figures read from it. write: open one.
+# There is no admin verb (spec 109, decision 3).
+permissions = ["stats.read", "stats.write"]
+
+# Measurement system analysis, capability and designed experiments are
+# quality's statistical tools (ISO 9001 7.1.5, 9.1.3). They sat under a
+# vertical's heading in the commercial tier until they joined the core (spec
+# 207 step 3.B).
+[[extends.nav]]
+surface = "stats.studies"
+label = "stats.nav.studies"
+group = "quality"
+icon = "gauge"
+order = 79
+
+[[extends.nav]]
+surface = "stats.capabilities"
+label = "stats.nav.capabilities"
+group = "quality"
+icon = "scale"
+order = 80
+
+[[extends.nav]]
+surface = "stats.experiments"
+label = "stats.nav.experiments"
+group = "quality"
+icon = "layers"
+order = 81
+
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = []
+held = []
+# What a study keeps: a reading's value and its repeat, a capability study's
+# limits, a reading's place and subgroup, an experiment's responses, the
+# order its runs were typed and are carried out in, a factor's place and a
+# level (−1 or +1). Every figure read from them is worked out, never stored.
+quantities = [
+  "msa_reading.trial",
+  "msa_reading.value",
+  "capability_study.lsl",
+  "capability_study.usl",
+  "capability_reading.n",
+  "capability_reading.subgroup",
+  "capability_reading.value",
+  "experiment_factor.position",
+  "experiment_run.n",
+  "experiment_run.run_order",
+  "experiment_run.response",
+  "experiment_level.level",
+]
+
+[invariants.later]
+
+[invariants.refuted]

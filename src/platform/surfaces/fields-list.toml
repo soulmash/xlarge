@@ -1,0 +1,146 @@
+# Fields of the workspace's own (spec 134): text, rich text, a number, a day or a choice
+# added to a kind of record — a partner, a product, a sample — and shown on
+# that record's screen, where it is corrected by clicking it. The owner adds,
+# changes and removes them; the managers see them.
+
+surface = "fields.list"
+title = "fields.title.list"
+profile = "full"
+
+[query]
+action = "fields.defined"
+key = "fields"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "fields.title.list"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "fields.title.form"
+submit = "fields.define"
+submit_label = "fields.action.add"
+after = "screen:fields.list"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "add"
+field = "kind"
+label = "fields.field.kind"
+input = "record"
+from = "fields.kinds"
+show = "kind"
+value = "kind"
+option_prefix = "audit.kind."
+checks = ["required"]
+
+[[components]]
+id = "label"
+type = "Field"
+parent = "add"
+field = "label"
+label = "fields.field.label"
+input = "text"
+example = "fields.example.label"
+checks = ["required"]
+
+[[components]]
+id = "key"
+type = "Field"
+parent = "add"
+field = "key"
+label = "fields.field.key"
+input = "text"
+example = "fields.example.key"
+checks = ["required"]
+
+[[components]]
+id = "type"
+type = "Field"
+parent = "add"
+field = "type"
+label = "fields.field.type"
+input = "choice"
+# Choice first: the box below names its options, and a form that fills every
+# box is a choice with those options. Text and rich text are still among them.
+options = ["choice", "text", "number", "day", "html"]
+option_prefix = "fields.type."
+default = "choice"
+checks = ["required"]
+
+[[components]]
+id = "choices"
+type = "Field"
+parent = "add"
+field = "choices"
+label = "fields.field.choices"
+input = "note"
+example = "fields.example.choices"
+
+[[components]]
+id = "searched"
+type = "Field"
+parent = "add"
+field = "searched"
+label = "fields.field.searched"
+input = "flag"
+default = false
+
+[[components]]
+id = "personal"
+type = "Field"
+parent = "add"
+field = "personal"
+label = "fields.field.personal"
+input = "flag"
+default = false
+
+[[components]]
+id = "rule"
+type = "Field"
+parent = "add"
+field = "rule"
+label = "fields.field.rule"
+input = "record"
+from = "rules.tables"
+show = "name"
+value = "key"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/fields"
+row_action = "screen:fields.one"
+
+[[components.columns]]
+field = "kind"
+label = "fields.field.kind"
+enum_prefix = "audit.kind."
+
+[[components.columns]]
+field = "label"
+label = "fields.field.label"
+grow = true
+
+[[components.columns]]
+field = "type"
+label = "fields.field.type"
+enum_prefix = "fields.type."
+
+[[components.columns]]
+field = "searched"
+label = "fields.field.searched"
+format = "flag"
+
+[[components.columns]]
+field = "personal"
+label = "fields.field.personal"
+format = "flag"

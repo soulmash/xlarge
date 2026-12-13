@@ -1,0 +1,50 @@
+[package]
+name = "xlarge-module-purchase"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[dependencies]
+# A number a module stores is a decimal, never a float
+# (docs/module-contract.md rule 13). Declared even before the first one, so
+# that reaching for a float is a decision rather than the path of least
+# resistance.
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# A module writes SurrealQL; pretending otherwise would be a fiction. The
+# platform owns the connection, the module owns its own statements.
+surrealdb = { workspace = true }
+xlarge-platform = { workspace = true }
+chrono = { workspace = true }
+# Suppliers, products, buying VAT rates and currencies are read through their
+# owners' doors, and a receipt is stock's own move (spec 019).
+xlarge-module-partners = { path = "../partners" }
+xlarge-module-products = { path = "../products" }
+xlarge-module-tax = { path = "../tax" }
+xlarge-module-currency = { path = "../currency" }
+xlarge-module-stock = { path = "../stock" }
+xlarge-module-invoice = { path = "../invoice" }
+# Whether a month is closed (spec 142). Called only where the workspace has
+# the ledger; purchase does not require it.
+xlarge-module-accounting = { path = "../accounting" }
+
+[dev-dependencies]
+tokio = { workspace = true }
+# The rest of a workspace a receipt reaches through: units, and the sales
+# module stock stands on.
+xlarge-module-uom = { path = "../uom" }
+xlarge-module-sales = { path = "../sales" }
+xlarge-catalog = { workspace = true }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

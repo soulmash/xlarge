@@ -1,0 +1,710 @@
+# One invoice (spec 020): a draft gathers lines and is issued — with the
+# Central Bank's buying rate typed in for another currency — then it changes
+# no more; issued, it prints as a PDF and downloads as its UBL-TR file, and it
+# may be cancelled before it is sent, keeping its number.
+
+surface = "invoice.invoice"
+title = "invoice.title.invoice"
+profile = "full"
+about = "id"
+
+[query]
+action = "invoice.invoice"
+key = "invoice"
+
+# Its conversation (spec 077): whoever may read this invoice's history talks
+# on it here, and the people they name are told.
+[[reads]]
+action = "talk.on"
+key = "talk"
+about = "id"
+with = { kind = "invoice" }
+page_size = 20
+
+[[reads]]
+action = "talk.about"
+key = "talk_about"
+about = "id"
+with = { kind = "invoice" }
+
+# What was sent by post about this invoice (spec 192, group E). The documents
+# module answers with this invoice's dispatch rows; without it the read is
+# refused and the card is simply absent.
+[[reads]]
+action = "documents.dispatches"
+key = "post"
+about = "id"
+
+# `slot = "sending"`: the enterprise e-invoice module hangs the authority's
+# card here when the workspace has it (ADR 0025, spec 160). This build
+# shows nothing in the slot.
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.invoice"
+heading = "/invoice/customerName"
+subtitle = "/invoice/number"
+slot = "sending"
+
+# The pay link (spec 185). The payment module hangs its own card here.
+[[components]]
+id = "pay_card"
+type = "Card"
+parent = "root"
+title = "invoice.title.pay"
+slot = "pay"
+
+# The analytic share of this invoice (spec 178). Accounting hangs its card here.
+[[components]]
+id = "analytic_card"
+type = "Card"
+parent = "root"
+title = "invoice.title.analytic"
+slot = "analytic"
+
+[[components]]
+id = "pdf"
+type = "Button"
+parent = "root"
+label = "invoice.action.download_pdf"
+action = "export:invoice.sheet?shape=pdf"
+icon = "download"
+when = "/invoice/issued"
+
+[[components]]
+id = "ubl"
+type = "Button"
+parent = "root"
+label = "invoice.action.download_ubl"
+action = "export:invoice.ubl?shape=xml"
+icon = "file-text"
+when = "/invoice/issued"
+
+[[components]]
+id = "peppol"
+type = "Button"
+parent = "root"
+label = "invoice.action.download_peppol"
+action = "export:invoice.peppol?shape=xml"
+icon = "file-text"
+when = "/invoice/issued"
+
+[[components]]
+id = "cii"
+type = "Button"
+parent = "root"
+label = "invoice.action.download_cii"
+action = "export:invoice.cii?shape=xml"
+icon = "file-text"
+when = "/invoice/issued"
+
+[[components]]
+id = "xrechnung_ubl"
+type = "Button"
+parent = "root"
+label = "invoice.action.download_xrechnung_ubl"
+action = "export:invoice.xrechnung_ubl?shape=xml"
+icon = "file-text"
+when = "/invoice/issued"
+
+[[components]]
+id = "xrechnung_cii"
+type = "Button"
+parent = "root"
+label = "invoice.action.download_xrechnung_cii"
+action = "export:invoice.xrechnung_cii?shape=xml"
+icon = "file-text"
+when = "/invoice/issued"
+
+[[components]]
+id = "facturx"
+type = "Button"
+parent = "root"
+label = "invoice.action.download_facturx"
+action = "export:invoice.facturx?shape=xml"
+icon = "file-text"
+when = "/invoice/issued"
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "invoice.action.cancel"
+action = "invoice.cancel"
+version = "/invoice/version"
+when = "/invoice/issued"
+after = "screen:invoice.invoice"
+icon = "x"
+
+# Send this issued invoice by post (spec 192, group E). The documents module's
+# postal port sends the PDF once and keeps the provider's reference and state;
+# the table below reads this invoice's dispatch rows back.
+[[components]]
+id = "send_by_post"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "upload"
+title = "invoice.action.send_by_post"
+submit = "documents.post_letter"
+submit_label = "invoice.action.send_by_post"
+when = "/invoice/issued"
+
+[[components]]
+id = "post_invoice"
+type = "Field"
+parent = "send_by_post"
+field = "invoice"
+input = "text"
+label = "documents.field.post_subject"
+default = "/invoice/id"
+checks = ["required"]
+
+[[components]]
+id = "post_file"
+type = "Field"
+parent = "send_by_post"
+field = "file"
+label = "documents.field.post_file"
+input = "file"
+accept = "application/pdf"
+retention = "ordinary"
+checks = ["required"]
+
+[[components]]
+id = "post_name"
+type = "Field"
+parent = "send_by_post"
+field = "name"
+label = "documents.field.post_name"
+input = "text"
+default = "/invoice/customerName"
+checks = ["required"]
+
+[[components]]
+id = "post_line1"
+type = "Field"
+parent = "send_by_post"
+field = "line1"
+label = "documents.field.post_line1"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "post_line2"
+type = "Field"
+parent = "send_by_post"
+field = "line2"
+label = "documents.field.post_line2"
+input = "text"
+
+[[components]]
+id = "post_city"
+type = "Field"
+parent = "send_by_post"
+field = "city"
+label = "documents.field.post_city"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "post_postcode"
+type = "Field"
+parent = "send_by_post"
+field = "postcode"
+label = "documents.field.post_postcode"
+input = "text"
+
+[[components]]
+id = "post_country"
+type = "Field"
+parent = "send_by_post"
+field = "country"
+label = "documents.field.post_country"
+input = "text"
+example = "documents.example.post_country"
+checks = ["required"]
+
+[[components]]
+id = "post_phone"
+type = "Field"
+parent = "send_by_post"
+field = "phone"
+label = "documents.field.post_phone"
+input = "text"
+
+[[components]]
+id = "post_service"
+type = "Field"
+parent = "send_by_post"
+field = "service"
+label = "documents.field.post_service"
+input = "choice"
+options = ["standard", "registered", "express"]
+option_prefix = "documents.post_service."
+
+[[components]]
+id = "dispatches"
+type = "Table"
+parent = "root"
+rows = "/post/dispatches"
+unless = "/invoice/draft"
+
+[[components.columns]]
+field = "reference"
+label = "documents.field.dispatch_reference"
+
+[[components.columns]]
+field = "state"
+label = "documents.field.dispatch_state"
+enum_prefix = "documents.dispatch_state."
+
+[[components.columns]]
+field = "service"
+label = "documents.field.post_service"
+
+[[components.columns]]
+field = "createdAt"
+label = "documents.field.dispatch_created"
+format = "datetime"
+
+[[components]]
+id = "delete"
+type = "Button"
+parent = "root"
+label = "invoice.action.delete_draft"
+action = "invoice.delete_draft"
+version = "/invoice/version"
+when = "/invoice/editable"
+after = "screen:invoice.invoices"
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/invoice"
+update = "invoice.update"
+when = "/invoice/editable"
+rows = [
+  { field = "customer_name", label = "invoice.field.customer", edit = { input = "record", field = "partner", from = "partners.list", show = "name", value = "id", checks = ["required"] } },
+  { field = "currency", label = "invoice.field.currency", edit = { input = "record", from = "currency.list", show = "code", value = "code", checks = ["required"] } },
+  { field = "payment_days", label = "invoice.field.payment_days", format = "number", edit = { input = "number", field = "paymentDays", example = "30" } },
+  { field = "salesperson", label = "invoice.field.salesperson", edit = { input = "record", from = "sales.salespeople", show = "email", value = "email" } },
+  { field = "due_on", label = "invoice.field.due_on", format = "date" },
+  { field = "net", label = "invoice.field.net", format = "money", currency_field = "currency" },
+  { field = "vat", label = "invoice.field.vat", format = "money", currency_field = "currency" },
+  { field = "withheld", label = "invoice.field.withheld", format = "money", currency_field = "currency" },
+  { field = "gross", label = "invoice.field.gross", format = "money", currency_field = "currency" },
+  { field = "note", label = "invoice.field.note", edit = { input = "note", example = "invoice.example.note" } },
+  { field = "registered_export", label = "invoice.field.registered_export", format = "flag", edit = { input = "flag", field = "registeredExport" } },
+]
+
+[[components]]
+id = "as_issued"
+type = "Detail"
+parent = "root"
+record = "/invoice"
+unless = "/invoice/editable"
+rows = [
+  { field = "number", label = "invoice.field.number" },
+  { field = "kind", label = "invoice.field.kind", enum_prefix = "invoice.kind." },
+  { field = "refers_to_number", label = "invoice.field.refers_to_number" },
+  { field = "refers_to_date", label = "invoice.field.refers_to_date", format = "date" },
+  { field = "profile", label = "invoice.field.profile", enum_prefix = "invoice.profile." },
+  { field = "registered_export", label = "invoice.field.registered_export", format = "flag" },
+  { field = "state", label = "invoice.field.state", enum_prefix = "invoice.state." },
+  { field = "issued_on", label = "invoice.field.issued_on", format = "date" },
+  { field = "due_on", label = "invoice.field.due_on", format = "date" },
+  { field = "currency", label = "invoice.field.currency" },
+  { field = "rate", label = "invoice.field.rate", format = "decimal" },
+  { field = "rate_day", label = "invoice.field.rate_day", format = "date" },
+  { field = "net", label = "invoice.field.net", format = "money", currency_field = "currency" },
+  { field = "vat", label = "invoice.field.vat", format = "money", currency_field = "currency" },
+  { field = "withheld", label = "invoice.field.withheld", format = "money", currency_field = "currency" },
+  { field = "gross", label = "invoice.field.gross", format = "money", currency_field = "currency" },
+  { field = "paid", label = "invoice.field.paid", format = "money", currency_field = "currency" },
+  { field = "returned", label = "invoice.field.returned", format = "money", currency_field = "currency" },
+  { field = "open", label = "invoice.field.open", format = "money", currency_field = "currency" },
+  { field = "credit", label = "invoice.field.credit", format = "money", currency_field = "currency" },
+  { field = "payment_state", label = "invoice.field.payment_state", enum_prefix = "invoice.payment_state." },
+  { field = "salesperson", label = "invoice.field.salesperson" },
+  { field = "customer_tax_number", label = "invoice.field.tax_number" },
+  { field = "cancelled_on", label = "invoice.field.cancelled_on", format = "date" },
+]
+
+# The TR payment code (spec 191), the same QR a ticket draws. Absent when
+# this invoice has nothing to draw, and the page is the one it was.
+[[components]]
+id = "emv_qr"
+type = "QrCode"
+parent = "root"
+src = "/invoice/emvQr"
+label = "invoice.qr.emv"
+when = "/invoice/emvQr"
+
+[[components]]
+id = "add_line"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "invoice.action.add_line"
+submit = "invoice.add_line"
+submit_label = "invoice.action.add_line"
+when = "/invoice/editable"
+after = "screen:invoice.invoice"
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "add_line"
+field = "product"
+label = "invoice.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "add_line"
+field = "qty"
+label = "invoice.field.qty"
+input = "decimal"
+example = "2"
+checks = ["required"]
+
+[[components]]
+id = "unit_price"
+type = "Field"
+parent = "add_line"
+field = "unitPrice"
+label = "invoice.field.unit_price"
+input = "decimal"
+example = "750"
+checks = ["required"]
+
+[[components]]
+id = "vat"
+type = "Field"
+parent = "add_line"
+field = "vatCode"
+label = "invoice.field.vat_code"
+input = "record"
+from = "tax.for_sale"
+show = "code"
+value = "code"
+checks = ["required"]
+
+# A draft with a future day posts on that day, once the partner has opted in
+# too (spec 196). Off until this form says at_date. It sits before issue: the
+# screen walk runs the forms in order, and an issued invoice is frozen.
+[[components]]
+id = "autopost"
+type = "Form"
+parent = "root"
+submit = "invoice.set_autopost"
+submit_label = "invoice.action.set_autopost"
+version = "/invoice/version"
+when = "/invoice/draft"
+after = "screen:invoice.invoice"
+
+[[components]]
+id = "autopost_mode"
+type = "Field"
+parent = "autopost"
+field = "autoPost"
+label = "invoice.field.auto_post"
+input = "choice"
+options = ["no", "at_date"]
+option_prefix = "invoice.autopost."
+default = "/invoice/autoPost"
+example = "invoice.example.autopost_at_date"
+checks = ["required"]
+
+[[components]]
+id = "autopost_day"
+type = "Field"
+parent = "autopost"
+field = "postOn"
+label = "invoice.field.post_on"
+input = "date"
+example = "2026-12-01"
+default = "/invoice/postOn"
+
+[[components]]
+id = "issue"
+type = "Form"
+parent = "root"
+title = "invoice.action.issue"
+submit = "invoice.issue"
+submit_label = "invoice.action.issue"
+version = "/invoice/version"
+when = "/invoice/draft"
+after = "screen:invoice.invoice"
+
+[[components]]
+id = "rate"
+type = "Field"
+parent = "issue"
+field = "rate"
+label = "invoice.field.central_bank_buying"
+input = "decimal"
+example = "40.1234"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/invoice/lines"
+
+[[components.columns]]
+field = "position"
+label = "invoice.field.position"
+
+[[components.columns]]
+field = "description"
+label = "invoice.field.description"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "invoice.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unit"
+label = "invoice.field.unit"
+
+[[components.columns]]
+field = "unit_price"
+label = "invoice.field.unit_price"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "vat_code"
+label = "invoice.field.vat_code"
+
+[[components.columns]]
+field = "withheld"
+label = "invoice.field.withheld"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "net"
+label = "invoice.field.net"
+format = "money"
+currency_field = "currency"
+
+# What was paid against it, and a payment recorded (spec 026): never more than
+# is open; a payment opens its own screen, where a mistake is voided.
+[[components]]
+id = "record_payment"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "invoice.action.record_payment"
+submit = "invoice.record_payment"
+submit_label = "invoice.action.record_payment"
+when = "/invoice/payable"
+after = "screen:invoice.invoice"
+
+[[components]]
+id = "paid_on"
+type = "Field"
+parent = "record_payment"
+field = "paidOn"
+label = "invoice.field.paid_on"
+input = "date"
+example = "2026-10-01"
+checks = ["required"]
+
+[[components]]
+id = "amount"
+type = "Field"
+parent = "record_payment"
+field = "amount"
+label = "invoice.field.amount"
+input = "decimal"
+example = "100"
+checks = ["required"]
+
+[[components]]
+id = "method"
+type = "Field"
+parent = "record_payment"
+field = "method"
+label = "invoice.field.method"
+input = "choice"
+options = ["transfer", "cash", "card", "cheque", "other"]
+option_prefix = "invoice.method."
+default = "transfer"
+
+[[components]]
+id = "reference"
+type = "Field"
+parent = "record_payment"
+field = "reference"
+label = "invoice.field.reference"
+input = "text"
+example = "invoice.example.reference"
+
+[[components]]
+id = "payments"
+type = "Table"
+parent = "root"
+rows = "/invoice/payments"
+row_action = "screen:invoice.payment"
+unless = "/invoice/draft"
+
+[[components.columns]]
+field = "paid_on"
+label = "invoice.field.paid_on"
+format = "date"
+
+[[components.columns]]
+field = "amount"
+label = "invoice.field.amount"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "method"
+label = "invoice.field.method"
+enum_prefix = "invoice.method."
+
+[[components.columns]]
+field = "reference"
+label = "invoice.field.reference"
+grow = true
+
+[[components.columns]]
+field = "voided_at"
+label = "invoice.field.voided_at"
+format = "datetime"
+
+# A debit note dated by the person, numbered on its own series. The lines are
+# the sale's (spec 196).
+[[components]]
+id = "debit_note"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "file-text"
+title = "invoice.action.debit_note"
+submit = "invoice.debit_note"
+submit_label = "invoice.action.debit_note"
+when = "/invoice/issued"
+after = "screen:invoice.invoice"
+
+[[components]]
+id = "debit_on"
+type = "Field"
+parent = "debit_note"
+field = "issuedOn"
+label = "invoice.field.debit_on"
+input = "date"
+example = "2026-12-15"
+checks = ["required"]
+
+[[components]]
+id = "debit_note_text"
+type = "Field"
+parent = "debit_note"
+field = "note"
+label = "invoice.field.note"
+input = "text"
+example = "invoice.example.note"
+
+# Goods the customer returned (spec 026), with the document that carries them:
+# their own return invoice, or the workspace's expense voucher or return form.
+# The return opens its own screen next, where its lines are added.
+[[components]]
+id = "start_return"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "history"
+title = "invoice.action.start_return"
+submit = "invoice.start_return"
+submit_label = "invoice.action.start_return"
+when = "/invoice/issued"
+
+[[components]]
+id = "document_kind"
+type = "Field"
+parent = "start_return"
+field = "documentKind"
+label = "invoice.field.document_kind"
+input = "choice"
+options = ["return_invoice", "expense_voucher", "return_form"]
+option_prefix = "invoice.document_kind."
+default = "return_invoice"
+
+[[components]]
+id = "document_number"
+type = "Field"
+parent = "start_return"
+field = "documentNumber"
+label = "invoice.field.their_document_number"
+input = "text"
+example = "ABC2026000000012"
+
+[[components]]
+id = "document_on"
+type = "Field"
+parent = "start_return"
+field = "documentOn"
+label = "invoice.field.document_on"
+input = "date"
+example = "2026-10-01"
+checks = ["required"]
+
+[[components]]
+id = "returns"
+type = "Table"
+parent = "root"
+rows = "/invoice/returns"
+row_action = "screen:invoice.return"
+unless = "/invoice/draft"
+
+[[components.columns]]
+field = "document_number"
+label = "invoice.field.document_number"
+grow = true
+
+[[components.columns]]
+field = "document_kind"
+label = "invoice.field.document_kind"
+enum_prefix = "invoice.document_kind."
+
+[[components.columns]]
+field = "document_on"
+label = "invoice.field.document_on"
+format = "date"
+
+[[components.columns]]
+field = "voided_at"
+label = "invoice.field.voided_at"
+format = "datetime"
+
+[[components]]
+id = "talk_card"
+type = "Card"
+parent = "root"
+title = "talk.title"
+
+[[components]]
+id = "talk"
+type = "Conversation"
+parent = "talk_card"
+rows = "/talk"
+around = "/talk_about"
+kind = "invoice"
+screen = "invoice.invoice"
+called = "/invoice/customerName"

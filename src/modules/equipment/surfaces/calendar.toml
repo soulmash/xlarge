@@ -1,0 +1,24 @@
+# The maintenance calendar (spec 178): one month, the preventive work on the
+# days it is due, each opening the work list. Read again for the month before
+# or after.
+
+surface = "equipment.calendar"
+title = "equipment.title.calendar"
+profile = "full"
+period = "this_month"
+
+[query]
+action = "equipment.calendar"
+key = "calendar"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "equipment.title.calendar"
+
+[[components]]
+id = "month"
+type = "Calendar"
+parent = "root"
+month = "/calendar"
+screen = "equipment.calendar"

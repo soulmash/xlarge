@@ -1,0 +1,533 @@
+//! Invoice files beside UBL-TR (spec 191). Each format is written from an
+//! issued invoice, read back, and checked against the sample pinned beside
+//! this file. No network.
+
+use rust_decimal::Decimal;
+use serde_json::json;
+use xlarge_module_invoice::files::{self, Kind};
+use xlarge_module_invoice::model::{IdentityChange, Issuing, NewInvoice, NewLine};
+use xlarge_module_invoice::{identity as fiscal, invoices};
+use xlarge_platform::error::Result;
+
+use super::rules::ready;
+
+fn d(text: &str) -> Decimal {
+    Decimal::from_str_exact(text).expect("a number")
+}
+
+/// The five files of one issued lira invoice match what was issued, and the
+/// Factur-X PDF carries that CII file under the Factur-X name.
+#[tokio::test]
+async fn the_invoice_files_round_trip_against_the_sample() -> Result<()> {
+    let world = ready().await?;
+    fiscal::set(
+        &world.ctx,
+        serde_json::from_value::<IdentityChange>(json!({
+            "legalName": "ACME", "taxNumber": "1234567890",
+            "address": "Ataturk Cad. 12", "city": "ANKARA",
+        }))
+        .expect("an identity"),
+    )
+    .await?;
+    let draft = invoices::create(
+        &world.ctx,
+        NewInvoice {
+            partner: world.customer.clone(),
+            currency: None,
+            payment_days: None,
+            note: None,
+        },
+    )
+    .await?;
+    invoices::add_line(
+        &world.ctx,
+        NewLine {
+            id: draft.row.id.clone(),
+            product: None,
+            description: Some("Analysis".into()),
+            qty: d("1"),
+            unit: None,
+            unit_price: d("100"),
+            discount: None,
+            vat_code: "KDV20".into(),
+            withholding_code: None,
+        },
+    )
+    .await?;
+    let draft = invoices::get(&world.handle, &draft.row.id).await?;
+    let invoice = invoices::issue(
+        &world.ctx,
+        Issuing {
+            id: draft.row.id,
+            version: draft.row.version,
+            rate: None,
+        },
+    )
+    .await?;
+    let seller = fiscal::get(&world.handle).await?;
+    assert_eq!(invoice.row.number.as_deref(), Some("EAR2026000000001"));
+    assert_eq!(invoice.gross - invoice.withheld, d("120.00"));
+
+    let peppol = files::written(&world.handle, &invoice, &seller, Kind::Peppol).await?;
+    let x_ubl = files::written(&world.handle, &invoice, &seller, Kind::XrechnungUbl).await?;
+    let cii = files::written(&world.handle, &invoice, &seller, Kind::Cii).await?;
+    let x_cii = files::written(&world.handle, &invoice, &seller, Kind::XrechnungCii).await?;
+    let factur = files::written(&world.handle, &invoice, &seller, Kind::FacturX).await?;
+
+    for (kind, xml) in [(Kind::Peppol, &peppol), (Kind::XrechnungUbl, &x_ubl)] {
+        let back = files::read_ubl(xml).unwrap_or_else(|| panic!("ubl {xml}"));
+        assert_eq!(back.number, "EAR2026000000001");
+        assert_eq!(back.currency, "TRY");
+        assert_eq!(back.payable, "120.00");
+        assert_eq!(back.seller, "ACME");
+        assert_eq!(back.buyer, "Deniz Su");
+        assert_eq!(back.marker, files::marker(kind));
+        assert_eq!(xml, &files::document(&invoice, &seller, None, None, kind));
+    }
+    for (kind, xml) in [
+        (Kind::Cii, &cii),
+        (Kind::XrechnungCii, &x_cii),
+        (Kind::FacturX, &factur),
+    ] {
+        let back = files::read_cii(xml).unwrap_or_else(|| panic!("cii {xml}"));
+        assert_eq!(back.number, "EAR2026000000001");
+        assert_eq!(back.currency, "TRY");
+        assert_eq!(back.payable, "120.00");
+        assert_eq!(back.seller, "ACME");
+        assert_eq!(back.buyer, "Deniz Su");
+        assert_eq!(back.marker, files::marker(kind));
+        assert_eq!(xml, &files::document(&invoice, &seller, None, None, kind));
+    }
+
+    assert!(peppol.contains(files::PEPPOL_CUSTOMIZATION));
+    assert!(peppol.contains(files::BILLING_PROFILE));
+    assert!(!peppol.contains("BuyerReference"));
+    assert!(x_ubl.contains("<cbc:BuyerReference>1234567890</cbc:BuyerReference>"));
+    assert!(x_ubl.contains(files::XRECHNUNG_CUSTOMIZATION));
+    assert!(cii.contains(files::CII_GUIDELINE));
+    assert!(!cii.contains("BuyerReference"));
+    assert!(x_cii.contains("<ram:BuyerReference>1234567890</ram:BuyerReference>"));
+    assert!(factur.contains(files::FACTURX_GUIDELINE));
+    assert!(factur.contains(r#"<ram:TypeCode>380</ram:TypeCode>"#));
+    assert!(peppol.contains("Analysis"));
+    assert!(peppol.contains("TR1234567890"));
+    assert!(peppol.contains(r#"<cbc:PaymentMeansCode>1</cbc:PaymentMeansCode>"#));
+
+    let with_gln = files::document(
+        &invoice,
+        &seller,
+        Some("8690000000017"),
+        Some("8690000000024"),
+        Kind::Peppol,
+    );
+    assert!(with_gln.contains(r#"<cbc:EndpointID schemeID="0088">8690000000017</cbc:EndpointID>"#));
+    assert!(with_gln.contains(r#"<cbc:EndpointID schemeID="0088">8690000000024</cbc:EndpointID>"#));
+    let mut named = seller.clone();
+    named.legal_name = Some("A&B".into());
+    assert!(
+        files::document(&invoice, &named, None, None, Kind::Cii)
+            .contains("<ram:Name>A&amp;B</ram:Name>")
+    );
+    let mut credit = invoice.clone();
+    credit.row.kind = "return".into();
+    credit.row.refers_to_number = Some("SUP-9".into());
+    credit.row.refers_to_date = Some("2026-09-01".into());
+    let credit_cii = files::document(&credit, &seller, None, None, Kind::Cii);
+    assert!(credit_cii.contains("<ram:TypeCode>381</ram:TypeCode>"));
+    assert!(credit_cii.contains("<ram:IssuerAssignedID>SUP-9</ram:IssuerAssignedID>"));
+
+    let pdf = files::facturx_pdf(&world.handle, &invoice, &seller).await?;
+    assert!(pdf.starts_with(b"%PDF-"), "a pdf");
+    // Set in the product's own fonts, and in no other (xlarge_platform::fonts).
+    let embedded = xlarge_platform::fonts::embedded_in(&pdf).expect("lopdf opens the pdf");
+    assert!(!embedded.is_empty(), "the page embeds no font at all");
+    assert_eq!(
+        xlarge_platform::fonts::outside_the_set(&pdf).expect("lopdf opens the pdf"),
+        Vec::<String>::new(),
+        "embedded: {embedded:?}"
+    );
+    let opened = files::read_facturx(&pdf).expect("the attachment opens");
+    assert_eq!(opened.relationship, "Alternative");
+    assert_eq!(opened.xml, factur);
+    assert!(
+        opened
+            .xmp
+            .contains("urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#")
+    );
+    assert!(
+        opened
+            .xmp
+            .contains("<fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>")
+    );
+    assert!(
+        opened
+            .xmp
+            .contains("<fx:DocumentType>INVOICE</fx:DocumentType>")
+    );
+    assert!(opened.xmp.contains("<fx:Version>1.0</fx:Version>"));
+    assert!(
+        opened
+            .xmp
+            .contains("<fx:ConformanceLevel>EN 16931</fx:ConformanceLevel>")
+    );
+    assert!(opened.xmp.contains("pdfaid"), "the pdf/a metadata stays");
+
+    let pinned = [
+        sample("peppol.xml", &peppol),
+        sample("cii.xml", &cii),
+        sample("xrechnung-ubl.xml", &x_ubl),
+        sample("xrechnung-cii.xml", &x_cii),
+        sample("factur-x.xml", &factur),
+    ];
+    assert!(
+        pinned.iter().all(|ready| *ready),
+        "a sample was written for review"
+    );
+    Ok(())
+}
+
+/// A Leitweg-ID, SEPA means 58, and each Peppol scheme, checked on the file.
+/// A partner's account is never the seller's, even one carrying the seller's
+/// tax number.
+#[tokio::test]
+async fn a_stored_address_a_leitweg_and_a_sepa_account_are_in_the_file() -> Result<()> {
+    let world = ready().await?;
+    fiscal::set(
+        &world.ctx,
+        serde_json::from_value::<IdentityChange>(json!({
+            "legalName": "ACME", "taxNumber": "1234567890",
+            "address": "Ataturk Cad. 12", "city": "ANKARA",
+        }))
+        .expect("an identity"),
+    )
+    .await?;
+    let partner = xlarge_module_partners::actions::get(&world.handle, &world.customer).await?;
+    xlarge_module_partners::actions::update(
+        &world.handle,
+        &partner.id,
+        xlarge_module_partners::model::PartnerEdit {
+            version: partner.version,
+            leitweg_id: Some(Some("04011000-12345-03".into())),
+            endpoint_scheme: Some(Some("0204".into())),
+            endpoint_id: Some(Some("04011000-12345-03".into())),
+            ..xlarge_module_partners::model::PartnerEdit::default()
+        },
+    )
+    .await?;
+    xlarge_module_partners::depth::add_bank(
+        &world.handle,
+        xlarge_module_partners::model::NewPartnerBank {
+            partner: partner.id,
+            iban: "DE89370400440532013000".into(),
+            holder: Some("ACME".into()),
+            bic: Some("COBADEFFXXX".into()),
+        },
+    )
+    .await?;
+    let draft = invoices::create(
+        &world.ctx,
+        NewInvoice {
+            partner: world.customer.clone(),
+            currency: None,
+            payment_days: None,
+            note: Some("a note that loses to the Leitweg-ID".into()),
+        },
+    )
+    .await?;
+    invoices::add_line(
+        &world.ctx,
+        NewLine {
+            id: draft.row.id.clone(),
+            product: None,
+            description: Some("Analysis".into()),
+            qty: d("1"),
+            unit: None,
+            unit_price: d("100"),
+            discount: None,
+            vat_code: "KDV20".into(),
+            withholding_code: None,
+        },
+    )
+    .await?;
+    let draft = invoices::get(&world.handle, &draft.row.id).await?;
+    let invoice = invoices::issue(
+        &world.ctx,
+        Issuing {
+            id: draft.row.id,
+            version: draft.row.version,
+            rate: None,
+        },
+    )
+    .await?;
+    let seller = fiscal::get(&world.handle).await?;
+    let ubl = files::written(&world.handle, &invoice, &seller, Kind::XrechnungUbl).await?;
+    assert!(
+        ubl.contains("<cbc:BuyerReference>04011000-12345-03</cbc:BuyerReference>"),
+        "{ubl}"
+    );
+    // The customer carries the seller's tax number and an account. That
+    // account is still not the seller's: the invoice
+    // was issued with no company account, so its file names none.
+    assert!(
+        ubl.contains("<cbc:PaymentMeansCode>1</cbc:PaymentMeansCode>"),
+        "{ubl}"
+    );
+    assert!(!ubl.contains("DE89370400440532013000"), "{ubl}");
+    assert!(!ubl.contains("COBADEFFXXX"), "{ubl}");
+    assert!(
+        ubl.contains(r#"<cbc:EndpointID schemeID="0204">04011000-12345-03</cbc:EndpointID>"#),
+        "{ubl}"
+    );
+    let cii = files::written(&world.handle, &invoice, &seller, Kind::XrechnungCii).await?;
+    assert!(
+        cii.contains("<ram:BuyerReference>04011000-12345-03</ram:BuyerReference>"),
+        "{cii}"
+    );
+    assert!(!cii.contains("<ram:TypeCode>58</ram:TypeCode>"), "{cii}");
+    assert!(!cii.contains("DE89370400440532013000"), "{cii}");
+    assert!(!cii.contains("COBADEFFXXX"), "{cii}");
+
+    // The account copied at issue is written as SEPA means 58.
+    let sepa = files::FileExtras {
+        supplier: None,
+        customer: None,
+        iban: Some("DE89370400440532013000"),
+        bic: Some("COBADEFFXXX"),
+        buyer_reference: None,
+    };
+    let sepa_ubl = files::with_parties(&invoice, &seller, &sepa, Kind::XrechnungUbl);
+    assert!(
+        sepa_ubl.contains("<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>"),
+        "{sepa_ubl}"
+    );
+    assert!(
+        sepa_ubl.contains("<cbc:ID>DE89370400440532013000</cbc:ID>"),
+        "{sepa_ubl}"
+    );
+    assert!(
+        sepa_ubl.contains("<cbc:ID>COBADEFFXXX</cbc:ID>"),
+        "{sepa_ubl}"
+    );
+    let sepa_cii = files::with_parties(&invoice, &seller, &sepa, Kind::XrechnungCii);
+    assert!(
+        sepa_cii.contains("<ram:TypeCode>58</ram:TypeCode>"),
+        "{sepa_cii}"
+    );
+    assert!(
+        sepa_cii.contains("<ram:IBANID>DE89370400440532013000</ram:IBANID>"),
+        "{sepa_cii}"
+    );
+    assert!(
+        sepa_cii.contains("<ram:BICID>COBADEFFXXX</ram:BICID>"),
+        "{sepa_cii}"
+    );
+    assert!(
+        cii.contains(r#"<ram:GlobalID schemeID="0204">04011000-12345-03</ram:GlobalID>"#),
+        "{cii}"
+    );
+
+    let samples = [
+        ("0088", "8690000000017"),
+        ("0106", "12345678"),
+        ("0208", "0123456749"),
+        ("9952", "1234567890"),
+    ];
+    for (scheme, id) in samples {
+        let xml = files::with_parties(
+            &invoice,
+            &seller,
+            &files::FileExtras {
+                supplier: Some(files::PartyAddress { scheme, id }),
+                customer: Some(files::PartyAddress { scheme, id }),
+                iban: None,
+                bic: None,
+                buyer_reference: None,
+            },
+            Kind::Peppol,
+        );
+        let endpoint = format!(r#"<cbc:EndpointID schemeID="{scheme}">{id}</cbc:EndpointID>"#);
+        assert!(xml.contains(&endpoint), "{xml}");
+        assert!(
+            xml.contains("<cbc:PaymentMeansCode>1</cbc:PaymentMeansCode>"),
+            "{xml}"
+        );
+        let cii = files::with_parties(
+            &invoice,
+            &seller,
+            &files::FileExtras {
+                supplier: Some(files::PartyAddress { scheme, id }),
+                customer: None,
+                iban: None,
+                bic: None,
+                buyer_reference: None,
+            },
+            Kind::Cii,
+        );
+        assert!(
+            cii.contains(&format!(
+                r#"<ram:GlobalID schemeID="{scheme}">{id}</ram:GlobalID>"#
+            )),
+            "{cii}"
+        );
+        assert!(!cii.contains("TypeCode>58"), "{cii}");
+    }
+    Ok(())
+}
+
+/// A pinned sample. Missing, it is written and this returns false, so the
+/// file is read before a later run treats it as the answer.
+fn sample(name: &str, xml: &str) -> bool {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/samples")
+        .join(name);
+    match std::fs::read_to_string(&path) {
+        Ok(expected) => {
+            assert_eq!(xml, expected, "{name}");
+            true
+        }
+        Err(_) => {
+            std::fs::create_dir_all(path.parent().expect("samples")).expect("samples");
+            std::fs::write(&path, xml).expect("sample");
+            false
+        }
+    }
+}
+
+/// An invoice issued before the seller account was copied keeps, once, the
+/// account its files printed then; after that copy no partner account and no
+/// direct write moves it.
+#[tokio::test]
+async fn an_invoice_issued_before_the_copy_keeps_the_account_it_printed() -> Result<()> {
+    let world = ready().await?;
+    fiscal::set(
+        &world.ctx,
+        serde_json::from_value::<IdentityChange>(json!({
+            "legalName": "ACME", "taxNumber": "1234567890",
+            "address": "Ataturk Cad. 12", "city": "ANKARA",
+        }))
+        .expect("an identity"),
+    )
+    .await?;
+    let bank = |iban: &str| xlarge_module_partners::model::NewPartnerBank {
+        partner: world.customer.clone(),
+        iban: iban.into(),
+        holder: Some("ACME".into()),
+        bic: Some("COBADEFFXXX".into()),
+    };
+    xlarge_module_partners::depth::add_bank(&world.handle, bank("DE89370400440532013000")).await?;
+    let draft = invoices::create(
+        &world.ctx,
+        NewInvoice {
+            partner: world.customer.clone(),
+            currency: None,
+            payment_days: None,
+            note: None,
+        },
+    )
+    .await?;
+    invoices::add_line(
+        &world.ctx,
+        NewLine {
+            id: draft.row.id.clone(),
+            product: None,
+            description: Some("Analysis".into()),
+            qty: d("1"),
+            unit: None,
+            unit_price: d("100"),
+            discount: None,
+            vat_code: "KDV20".into(),
+            withholding_code: None,
+        },
+    )
+    .await?;
+    let draft = invoices::get(&world.handle, &draft.row.id).await?;
+    let issued = invoices::issue(
+        &world.ctx,
+        Issuing {
+            id: draft.row.id,
+            version: draft.row.version,
+            rate: None,
+        },
+    )
+    .await?;
+    let id = issued.row.id.clone();
+
+    // As an invoice issued before the copy: no seller account stored. The
+    // guard is lifted for this one write and put back with the schema.
+    world
+        .handle
+        .conn()
+        .query(
+            "REMOVE EVENT invoice_is_frozen_once_issued ON TABLE invoice;
+             UPDATE type::record('invoice', $id) SET seller_account = NONE, version = version + 1;",
+        )
+        .bind(("id", id.clone()))
+        .await
+        .expect("the guard lifted")
+        .check()
+        .expect("the copy taken away");
+    world
+        .handle
+        .conn()
+        .query(xlarge_module_invoice::SCHEMA)
+        .await
+        .expect("the schema again")
+        .check()
+        .expect("the guard back");
+    let before = invoices::get(&world.handle, &id).await?;
+    assert_eq!(before.row.seller_iban, None);
+
+    // The upgrade copies what the file printed then, once.
+    assert_eq!(
+        xlarge_module_invoice::payee::backfill(&world.handle).await?,
+        1
+    );
+    let seller = fiscal::get(&world.handle).await?;
+    let kept = invoices::get(&world.handle, &id).await?;
+    assert_eq!(
+        kept.row.seller_iban.as_deref(),
+        Some("DE89370400440532013000")
+    );
+    assert_eq!(kept.row.seller_bic.as_deref(), Some("COBADEFFXXX"));
+    let ubl = files::written(&world.handle, &kept, &seller, Kind::Peppol).await?;
+    assert!(
+        ubl.contains("<cbc:ID>DE89370400440532013000</cbc:ID>"),
+        "{ubl}"
+    );
+
+    // A partner account that sorts first, typed after the upgrade, changes
+    // nothing, and the copy is not written twice.
+    xlarge_module_partners::depth::add_bank(&world.handle, bank("AL47212110090000000235698741"))
+        .await?;
+    assert_eq!(
+        xlarge_module_invoice::payee::backfill(&world.handle).await?,
+        0
+    );
+    let ubl = files::written(&world.handle, &kept, &seller, Kind::Peppol).await?;
+    assert!(
+        ubl.contains("<cbc:ID>DE89370400440532013000</cbc:ID>"),
+        "{ubl}"
+    );
+    assert!(!ubl.contains("AL47212110090000000235698741"), "{ubl}");
+
+    // The database keeps the copy: a direct write is refused.
+    let refused = world
+        .handle
+        .conn()
+        .query(
+            "UPDATE type::record('invoice', $id)
+             SET seller_account = { iban: 'AL47212110090000000235698741' }, version = version + 1;",
+        )
+        .bind(("id", id.clone()))
+        .await
+        .expect("a reply")
+        .check();
+    let refused = format!("{:?}", refused.expect_err("the copy moved"));
+    assert!(refused.contains("invoice.frozen"), "{refused}");
+    let still = invoices::get(&world.handle, &id).await?;
+    assert_eq!(
+        still.row.seller_iban.as_deref(),
+        Some("DE89370400440532013000")
+    );
+    Ok(())
+}

@@ -1,0 +1,126 @@
+# The workspace's recruitment stages (spec 119), in their order: renamed,
+# moved, added and put away; and how long an applicant is kept once their
+# opening closed, the owner's.
+
+surface = "recruitment.stages"
+title = "recruitment.title.stages"
+profile = "full"
+
+[query]
+action = "recruitment.stages"
+key = "stages"
+
+[[reads]]
+action = "recruitment.settings"
+key = "settings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "recruitment.title.stages"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "recruitment.action.add_stage"
+submit = "recruitment.add_stage"
+submit_label = "recruitment.action.add_stage"
+after = "screen:recruitment.stages"
+
+[[components]]
+id = "add_name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "recruitment.field.stage_name"
+input = "text"
+example = "recruitment.example.stage"
+checks = ["required"]
+
+[[components]]
+id = "change"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "recruitment.action.update_stage"
+submit = "recruitment.update_stage"
+submit_label = "recruitment.action.update_stage"
+after = "screen:recruitment.stages"
+
+[[components]]
+id = "change_stage"
+type = "Field"
+parent = "change"
+field = "id"
+label = "recruitment.field.stage"
+input = "record"
+from = "recruitment.stages"
+show = "label"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "change_name"
+type = "Field"
+parent = "change"
+field = "name"
+label = "recruitment.field.stage_name"
+input = "text"
+example = "recruitment.example.stage"
+
+[[components]]
+id = "change_position"
+type = "Field"
+parent = "change"
+field = "position"
+label = "recruitment.field.position_in_order"
+input = "number"
+example = "25"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/stages"
+
+[[components.columns]]
+field = "label"
+label = "recruitment.field.stage"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "kind"
+label = "recruitment.field.kind"
+enum_prefix = "recruitment.kind."
+
+[[components.columns]]
+field = "position"
+label = "recruitment.field.position_in_order"
+format = "number"
+
+[[components]]
+id = "keeping"
+type = "Card"
+parent = "root"
+title = "recruitment.title.keeping"
+
+[[components]]
+id = "keeping_text"
+type = "Text"
+parent = "keeping"
+code = "recruitment.text.keeping"
+
+[[components]]
+id = "keeping_details"
+type = "Detail"
+parent = "keeping"
+record = "/settings"
+update = "recruitment.set_settings"
+rows = [
+  { field = "keepDays", label = "recruitment.field.keep_days", format = "number", edit = { input = "number" } },
+]

@@ -1,0 +1,164 @@
+# One supplier's invoice (spec 142): what the paper asked, what is still open,
+# and a payment recorded against it. A mistake is voided on the payment's
+# own screen, with a reason, by a manager or the owner.
+
+surface = "purchase.supplier_invoice"
+title = "purchase.title.supplier_invoice"
+profile = "full"
+about = "id"
+
+[query]
+action = "purchase.supplier_invoice"
+key = "invoice"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.supplier_invoice"
+heading = "/invoice/number"
+subtitle = "/invoice/day"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/invoice"
+rows = [
+  { field = "number", label = "purchase.field.invoice_number" },
+  { field = "day", label = "purchase.field.invoice_day", format = "date" },
+  { field = "currency", label = "purchase.field.currency" },
+  { field = "net", label = "purchase.field.net", format = "decimal" },
+  { field = "vat", label = "purchase.field.vat", format = "decimal" },
+  { field = "open", label = "purchase.field.open", format = "decimal" },
+  { field = "credit", label = "purchase.field.credit", format = "decimal" },
+]
+
+[[components]]
+id = "record_payment"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "purchase.action.record_payment"
+submit = "purchase.record_payment"
+submit_label = "purchase.action.record_payment"
+when = "/invoice/payable"
+after = "screen:purchase.supplier_invoice"
+
+[[components]]
+id = "paid_on"
+type = "Field"
+parent = "record_payment"
+field = "paidOn"
+label = "purchase.field.paid_on"
+input = "date"
+example = "2026-10-01"
+checks = ["required"]
+
+[[components]]
+id = "amount"
+type = "Field"
+parent = "record_payment"
+field = "amount"
+label = "purchase.field.amount"
+input = "decimal"
+example = "100"
+checks = ["required"]
+
+[[components]]
+id = "method"
+type = "Field"
+parent = "record_payment"
+field = "method"
+label = "purchase.field.method"
+input = "choice"
+options = ["transfer", "cash", "card", "cheque", "other"]
+option_prefix = "purchase.method."
+default = "transfer"
+
+[[components]]
+id = "reference"
+type = "Field"
+parent = "record_payment"
+field = "reference"
+label = "purchase.field.reference"
+input = "text"
+example = "EFT 4512"
+
+# Extra net and VAT, dated by the person, numbered on the debit series
+# (spec 196).
+[[components]]
+id = "debit_note"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "file-text"
+title = "purchase.action.debit_note"
+submit = "purchase.debit_note"
+submit_label = "purchase.action.debit_note"
+after = "screen:purchase.supplier_invoice"
+
+[[components]]
+id = "debit_day"
+type = "Field"
+parent = "debit_note"
+field = "day"
+label = "purchase.field.invoice_day"
+input = "date"
+example = "2026-12-15"
+checks = ["required"]
+
+[[components]]
+id = "debit_net"
+type = "Field"
+parent = "debit_note"
+field = "net"
+label = "purchase.field.invoice_net"
+input = "decimal"
+example = "10"
+checks = ["required"]
+
+[[components]]
+id = "debit_vat"
+type = "Field"
+parent = "debit_note"
+field = "vat"
+label = "purchase.field.invoice_vat"
+input = "decimal"
+example = "2"
+checks = ["required"]
+
+[[components]]
+id = "debit_reason"
+type = "Field"
+parent = "debit_note"
+field = "reason"
+label = "purchase.field.reason"
+input = "text"
+
+[[components]]
+id = "payments"
+type = "Table"
+parent = "root"
+rows = "/invoice/payments"
+row_action = "screen:purchase.payment"
+
+[[components.columns]]
+field = "paid_on"
+label = "purchase.field.paid_on"
+format = "date"
+
+[[components.columns]]
+field = "amount"
+label = "purchase.field.amount"
+format = "decimal"
+
+[[components.columns]]
+field = "method"
+label = "purchase.field.method"
+enum_prefix = "purchase.method."
+
+[[components.columns]]
+field = "reference"
+label = "purchase.field.reference"
+grow = true

@@ -1,0 +1,65 @@
+# One annual quality report (spec 102), as it was frozen when it was signed.
+surface = "qms.annual_report"
+title = "qms.title.annual_report"
+profile = "full"
+about = "id"
+
+[query]
+action = "qms.annual_report"
+key = "report"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.annual_report"
+heading = "/report/year"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/report"
+rows = [
+  { field = "audits", label = "qms.field.audit_count" },
+  { field = "reviews", label = "qms.field.review_count" },
+  { field = "capas", label = "qms.field.capa_count" },
+  { field = "complaints", label = "qms.field.complaint_count" },
+  { field = "trainingsCompleted", label = "qms.field.trainings_completed" },
+  { field = "trainingsHours", label = "qms.field.trainings_hours" },
+  { field = "trainingsExpired", label = "qms.field.trainings_expired" },
+  { field = "madeBy", label = "qms.field.made_by" },
+]
+
+[[components]]
+id = "objectives"
+type = "Table"
+parent = "root"
+rows = "/report/objectives"
+
+[[components.columns]]
+field = "title"
+label = "qms.field.title"
+grow = true
+
+[[components.columns]]
+field = "target"
+label = "qms.field.target"
+
+[[components]]
+id = "months"
+type = "Table"
+parent = "root"
+rows = "/report/satisfaction"
+
+[[components.columns]]
+field = "period"
+label = "qms.field.period"
+grow = true
+
+[[components.columns]]
+field = "count"
+label = "qms.field.count"
+
+[[components.columns]]
+field = "average"
+label = "qms.field.average"

@@ -1,0 +1,139 @@
+# What stock is worth (spec 079): every product in stock on a day — the last
+# day of the period chosen, never after today — with what is on hand, the
+# moving weighted average the books use, its value, and FIFO beside it for the
+# accountant who asks. Stock that went onto a shelf with no price is counted
+# at nothing and said.
+
+surface = "stock.value"
+title = "stock.title.value"
+profile = "full"
+period = "today"
+
+[query]
+action = "stock.value"
+key = "worth"
+page_size = 100
+
+[[reads]]
+action = "stock.value_total"
+key = "total"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.value"
+
+[[components]]
+id = "when"
+type = "Form"
+parent = "root"
+submit = "screen:stock.value"
+submit_label = "period.action.show"
+row = true
+
+[[components]]
+id = "period"
+type = "Field"
+parent = "when"
+field = "period"
+label = "period.field.period"
+input = "choice"
+options = ["today", "last_month", "this_month", "this_quarter", "this_year", "between"]
+option_prefix = "period.preset."
+default = "/_period/preset"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "when"
+field = "from"
+label = "period.field.from"
+input = "date"
+default = "/_period/from"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "when"
+field = "to"
+label = "period.field.to"
+input = "date"
+default = "/_period/to"
+
+# What the books hold of it, said where the value is read (decided
+# 2026-10-10).
+[[components]]
+id = "books_from"
+type = "Text"
+parent = "root"
+code = "stock.value.books_from"
+
+[[components]]
+id = "value_total"
+type = "Metric"
+parent = "root"
+value = "/total/value"
+label = "stock.metric.value"
+format = "money"
+icon = "layers"
+accent = "teal"
+
+[[components]]
+id = "fifo_total"
+type = "Metric"
+parent = "root"
+value = "/total/fifo"
+label = "stock.metric.fifo"
+format = "money"
+icon = "layers"
+accent = "blue"
+
+[[components]]
+id = "unvalued_total"
+type = "Metric"
+parent = "root"
+value = "/total/unvaluedProducts"
+label = "stock.metric.unvalued"
+format = "number"
+icon = "circle"
+accent = "rose"
+
+[[components]]
+id = "worth"
+type = "Table"
+parent = "root"
+rows = "/worth"
+
+[[components.columns]]
+field = "sku"
+label = "stock.field.sku"
+
+[[components.columns]]
+field = "name"
+label = "stock.field.name"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "stock.field.on_hand"
+format = "decimal"
+
+[[components.columns]]
+field = "average"
+label = "stock.field.average"
+format = "decimal"
+
+[[components.columns]]
+field = "value"
+label = "stock.field.value"
+format = "money"
+
+[[components.columns]]
+field = "fifo"
+label = "stock.field.fifo"
+format = "money"
+
+[[components.columns]]
+field = "unvalued"
+label = "stock.field.unvalued"
+format = "decimal"

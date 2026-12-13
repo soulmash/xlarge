@@ -1,0 +1,199 @@
+# One campaign (spec 123): its recipients added while a draft, scheduled,
+# taken back or cancelled; who it went to, who waits and who was skipped and
+# why; what it cost and what it brought back.
+
+surface = "campaigns.campaign"
+title = "campaigns.title.campaign"
+profile = "full"
+about = "id"
+
+[query]
+action = "campaigns.get"
+key = "campaign"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "campaigns.title.campaign"
+heading = "/campaign/title"
+subtitle = "/campaign/subject"
+state = "/campaign/state"
+enum_prefix = "campaigns.state."
+tones = { draft = "info", scheduled = "warning", sending = "warning", sent = "success", cancelled = "neutral" }
+
+[[components]]
+id = "off"
+type = "Text"
+parent = "root"
+code = "campaigns.text.sending_off"
+when = "/campaign/sendingOff"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "campaigns.action.add_recipients"
+submit = "campaigns.add_recipients"
+submit_label = "campaigns.action.add_recipients"
+when = "/campaign/draft"
+after = "screen:campaigns.campaign"
+
+[[components]]
+id = "add_kind"
+type = "Field"
+parent = "add"
+field = "kind"
+label = "campaigns.field.partner_kind"
+input = "choice"
+options = ["none", "customer", "supplier"]
+option_prefix = "campaigns.partner_kind."
+default = "none"
+
+[[components]]
+id = "add_city"
+type = "Field"
+parent = "add"
+field = "city"
+label = "campaigns.field.city"
+input = "text"
+example = "campaigns.example.city"
+
+[[components]]
+id = "add_addresses"
+type = "Field"
+parent = "add"
+field = "addresses"
+label = "campaigns.field.addresses"
+input = "note"
+example = "campaigns.example.addresses"
+
+[[components]]
+id = "schedule"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "calendar-clock"
+title = "campaigns.action.schedule"
+submit = "campaigns.schedule"
+submit_label = "campaigns.action.schedule"
+version = "/campaign/version"
+when = "/campaign/draft"
+after = "screen:campaigns.campaign"
+
+[[components]]
+id = "send_at"
+type = "Field"
+parent = "schedule"
+field = "sendAt"
+label = "campaigns.field.send_at"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "unschedule"
+type = "Button"
+parent = "root"
+label = "campaigns.action.unschedule"
+action = "campaigns.unschedule"
+version = "/campaign/version"
+when = "/campaign/scheduled"
+after = "screen:campaigns.campaign"
+icon = "history"
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "campaigns.action.cancel"
+action = "campaigns.cancel"
+version = "/campaign/version"
+when = "/campaign/draft"
+after = "screen:campaigns.campaign"
+icon = "x"
+
+[[components]]
+id = "lead"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "link"
+title = "campaigns.action.brought_lead"
+submit = "campaigns.attribute"
+submit_label = "campaigns.action.brought_lead"
+after = "screen:campaigns.campaign"
+
+[[components]]
+id = "lead_kind"
+type = "Field"
+parent = "lead"
+field = "kind"
+label = "campaigns.field.brought"
+input = "choice"
+options = ["lead"]
+option_prefix = "campaigns.brought."
+default = "lead"
+
+[[components]]
+id = "lead_ref"
+type = "Field"
+parent = "lead"
+field = "ref"
+label = "campaigns.field.lead"
+input = "record"
+from = "crm.leads"
+show = "title"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/campaign"
+update = "campaigns.update"
+rows = [
+  { field = "sendAt", label = "campaigns.field.send_at", format = "datetime" },
+  { field = "purpose", label = "campaigns.field.purpose" },
+  { field = "retentionUntil", label = "campaigns.field.retention_until", format = "datetime" },
+  { field = "waiting", label = "campaigns.field.waiting", format = "number" },
+  { field = "queued", label = "campaigns.field.queued", format = "number" },
+  { field = "skipped", label = "campaigns.field.skipped", format = "number" },
+  { field = "cost", label = "campaigns.field.cost", format = "decimal", edit = { input = "decimal", example = "250" } },
+  { field = "value", label = "campaigns.field.value", format = "decimal" },
+  { field = "brought", label = "campaigns.field.brought_count", format = "number" },
+  { field = "roi", label = "campaigns.field.roi", format = "decimal" },
+]
+
+[[components]]
+id = "recipients_card"
+type = "Card"
+parent = "root"
+title = "campaigns.title.recipients"
+
+[[components]]
+id = "recipients"
+type = "Table"
+parent = "recipients_card"
+rows = "/campaign/items"
+
+[[components.columns]]
+field = "address"
+label = "campaigns.field.address"
+grow = true
+
+[[components.columns]]
+field = "name"
+label = "campaigns.field.name"
+
+[[components.columns]]
+field = "state"
+label = "campaigns.field.recipient_state"
+enum_prefix = "campaigns.recipient."
+tones = { waiting = "info", queued = "success", skipped = "neutral" }
+
+[[components.columns]]
+field = "reason"
+label = "campaigns.field.reason"
+enum_prefix = "campaigns.reason."

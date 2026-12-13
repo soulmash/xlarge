@@ -1,0 +1,67 @@
+# The workspace's own scripts (spec 135): drafts until the owner approves
+# a version; only an approved version runs.
+
+surface = "scripts.list"
+title = "scripts.title.list"
+profile = "full"
+
+[query]
+action = "scripts.defined"
+key = "scripts"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "scripts.title.list"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "scripts.title.form"
+submit = "scripts.create"
+submit_label = "scripts.action.create"
+after = "screen:scripts.list"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "scripts.field.name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "text"
+type = "Field"
+parent = "add"
+field = "text"
+label = "scripts.field.text"
+input = "note"
+example = "scripts.example.text"
+checks = ["required"]
+
+[[components]]
+id = "grants"
+type = "Field"
+parent = "add"
+field = "grants"
+label = "scripts.field.grants"
+input = "note"
+example = "scripts.example.grants"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/scripts"
+row_action = "screen:scripts.script"
+
+[[components.columns]]
+field = "name"
+label = "scripts.field.name"
+grow = true

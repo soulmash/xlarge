@@ -1,0 +1,125 @@
+# The campaigns (spec 123): newest first, by state, searched; one written
+# here, one opened.
+
+surface = "campaigns.list"
+title = "campaigns.title.list"
+profile = "full"
+
+[query]
+action = "campaigns.list"
+key = "campaigns"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "campaigns.title.list"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "campaigns.action.create"
+submit = "campaigns.create"
+submit_label = "campaigns.action.create"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "campaigns.field.title"
+input = "text"
+example = "campaigns.example.title"
+checks = ["required"]
+
+[[components]]
+id = "subject"
+type = "Field"
+parent = "create"
+field = "subject"
+label = "campaigns.field.subject"
+input = "text"
+example = "campaigns.example.subject"
+checks = ["required"]
+
+[[components]]
+id = "body"
+type = "Field"
+parent = "create"
+field = "body"
+label = "campaigns.field.body"
+input = "note"
+example = "campaigns.example.body"
+checks = ["required"]
+
+[[components]]
+id = "cost"
+type = "Field"
+parent = "create"
+field = "cost"
+label = "campaigns.field.cost"
+input = "decimal"
+example = "250"
+
+[[components]]
+id = "purpose"
+type = "Field"
+parent = "create"
+field = "purpose"
+label = "campaigns.field.purpose"
+input = "text"
+example = "campaigns.example.purpose"
+checks = ["required"]
+
+[[components]]
+id = "retention_until"
+type = "Field"
+parent = "create"
+field = "retentionUntil"
+label = "campaigns.field.retention_until"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "campaigns.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "campaigns.field.state"
+input = "choice"
+options = ["all", "draft", "scheduled", "sending", "sent", "cancelled"]
+option_prefix = "campaigns.state."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/campaigns"
+search = true
+row_action = "screen:campaigns.campaign"
+
+[[components.columns]]
+field = "title"
+label = "campaigns.field.title"
+grow = true
+
+[[components.columns]]
+field = "sendAt"
+label = "campaigns.field.send_at"
+format = "datetime"
+
+[[components.columns]]
+field = "state"
+label = "campaigns.field.state"
+enum_prefix = "campaigns.state."
+tones = { draft = "info", scheduled = "warning", sending = "warning", sent = "success", cancelled = "neutral" }

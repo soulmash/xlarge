@@ -1,0 +1,153 @@
+key = "quality"
+name = "Quality"
+group = "quality"
+edition = "community"
+schema_version = 4
+# A complaint may name the partner it came from.
+depends_on = ["partners"]
+# A laboratory result out of specification opens a nonconformity through
+# lab_results' event, where the laboratory is on (spec 081); a workshop keeps
+# its checks and complaints without one.
+uses = ["lab_results"]
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+  "quality.points", "quality.point", "quality.add_point", "quality.update_point",
+  "quality.record_check",
+  "quality.nonconformities", "quality.nonconformity", "quality.open_nonconformity",
+  "quality.update_nonconformity", "quality.investigate", "quality.close_nonconformity",
+  "quality.people",
+  "quality.incidents", "quality.incident", "quality.report_incident", "quality.close_incident",
+  "quality.escalate",
+  "quality.complaints", "quality.complaint", "quality.receive_complaint",
+  "quality.update_complaint", "quality.advance_complaint", "quality.reject_complaint",
+  "quality.log_message",
+  "quality.templates", "quality.template", "quality.add_template", "quality.update_template",
+  "quality.add_item", "quality.start_run", "quality.run", "quality.tick", "quality.complete_run",
+  "quality.overview",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = ["quality.opens_a_nonconformity_for_a_result"]
+approvals = []    # this module's actions that wait on somebody else's yes
+surfaces = [
+  "quality.points", "quality.point", "quality.nonconformities", "quality.nonconformity",
+  "quality.incidents", "quality.incident", "quality.complaints", "quality.complaint",
+  "quality.templates", "quality.template", "quality.run", "quality.overview_card",
+]
+slots = ["quality.overview_card"]        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = []
+i18n = ["en", "tr", "de"]
+permissions = ["quality.read", "quality.write", "quality.admin"]
+
+[[extends.nav]]
+surface = "quality.nonconformities"
+label = "quality.nav.nonconformities"
+group = "quality"
+icon = "shield-check"
+order = 10
+
+[[extends.nav]]
+surface = "quality.incidents"
+label = "quality.nav.incidents"
+group = "quality"
+icon = "alarm-clock"
+order = 11
+
+[[extends.nav]]
+surface = "quality.complaints"
+label = "quality.nav.complaints"
+group = "quality"
+icon = "inbox"
+order = 12
+
+[[extends.nav]]
+surface = "quality.points"
+label = "quality.nav.points"
+group = "quality"
+icon = "gauge"
+order = 13
+
+[[extends.nav]]
+surface = "quality.templates"
+label = "quality.nav.templates"
+group = "quality"
+icon = "list-checks"
+order = 14
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check quality` reads this and
+# refuses a rule that is neither held, deferred nor refused — a rule cannot be
+# lost by being left out of the list below.
+
+[[personal]]
+table = "complaint"
+fields = ["customer_name"]
+
+[[personal]]
+table = "complaint_message"
+fields = ["text"]
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table names this module is the home of. The check works
+# from these rather than from the rules you thought to mention.
+legacy_tables = [
+  "quality_check_points", "quality_checks", "nonconformities", "incidents", "complaints",
+  "checklist_templates", "checklist_template_items", "checklist_instances",
+  "checklist_instance_items",
+]
+# Rule numbers enforced here today. Each needs a test that tries to break it,
+# marked `// invariant <n>` in tests/.
+held = [
+  # Check points and checks.
+  731, 753,
+  # Nonconformities and incidents.
+  732, 734, 735, 754,
+  # Complaints.
+  713, 722, 733, 737,
+  # Checklists.
+  1079, 1082, 1083, 1094,
+]
+# Every number this module stores, as table.column — the positive form of
+# "nothing derivable is stored", so a new numeric column cannot appear without
+# somebody saying what kind of number it is. `version` is the counter the
+# database moves on every write; it is listed because a counter is a number and
+# a list with exceptions is a list nobody keeps.
+quantities = [
+  # A check point's tolerance, a check's value and the tolerance it kept, and
+  # the counters every write moves.
+  "check_point.min_value", "check_point.max_value", "check_point.version",
+  "quality_check.value", "quality_check.min_value", "quality_check.max_value",
+  "nonconformity.version", "incident.version", "complaint.version",
+  # A checklist item's place, and the counters.
+  "checklist_template.version", "checklist_item.position", "checklist_run.version",
+  "checklist_run_item.position",
+]
+
+# Rule number to the phase that will hold it, or to the module it really
+# belongs to: 108 = "P4"
+[invariants.later]
+590 = "lab-samples"   # a panel's tests per point: the laboratory's own.
+637 = "lab-results"   # a measured result's verdict from its limits.
+653 = "lab-results"   # a result out of specification is never verified by itself.
+654 = "lab-results"   # a result in specification is, when the method says so.
+717 = "P8"   # the crisis dashboard's failed checks, as placed.
+1102 = "P8"  # the crisis dashboard's summary, as placed.
+
+# Rule number to why it does not apply here. A reason, never a phase — a rule
+# that is merely early belongs in [invariants.later].
+[invariants.refuted]
+684 = "about a quality point's auto-verify flag. Here a check point verifies nothing — a check's verdict is the server's (753) and nothing waits on a second person; the flag the rule meant is the laboratory test method's, off until a laboratory turns it on, measured by lab_methods' a_method_verifies_nothing_by_itself_until_told_to."
+745 = "about another organisation's complaints through shared tables. Here a workspace is a database: there is no shared table to see through, measured by tenant_boundary.rs."
+747 = "the same, for checklists with no tenant set: there is no session variable to leave unset."
+750 = "the same, for check points and checks."
+1107 = "the same, for checklist templates and runs."
+1069 = "about a run's template name read through a join. Here a run keeps the template's name as it was when it started, beside its items (1079), so a renamed template renames no run made from it; who filled it is read through the account, as the rule says."

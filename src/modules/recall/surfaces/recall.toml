@@ -1,0 +1,85 @@
+# One recall (spec 108). What it froze stays as it stood when it was opened.
+surface = "recall.recall"
+title = "recall.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "recall.recall"
+key = "recall"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "recall.title.one"
+heading = "/recall/code"
+subtitle = "/recall/sourceCode"
+
+[[components]]
+id = "frozen"
+type = "Text"
+parent = "root"
+code = "recall.text.frozen"
+
+[[components]]
+id = "tell"
+type = "Button"
+parent = "root"
+label = "recall.action.tell"
+action = "recall.tell"
+after = "screen:recall.recall"
+
+[[components]]
+id = "facts"
+type = "Detail"
+parent = "root"
+record = "/recall"
+rows = [
+  { field = "code", label = "recall.field.code" },
+  { field = "sourceCode", label = "recall.field.source" },
+  { field = "sourceKind", label = "recall.field.kind", enum_prefix = "recall.kind." },
+  { field = "state", label = "recall.field.state", enum_prefix = "recall.state." },
+]
+
+[[components]]
+id = "findings"
+type = "Table"
+parent = "root"
+rows = "/recall/findings"
+
+[[components.columns]]
+field = "kind"
+label = "recall.field.kind"
+enum_prefix = "recall.kind."
+
+[[components.columns]]
+field = "sampleCode"
+label = "recall.field.sample"
+
+[[components.columns]]
+field = "parameter"
+label = "recall.field.parameter"
+
+[[components.columns]]
+field = "valueText"
+label = "recall.field.value"
+grow = true
+
+[[components.columns]]
+field = "number"
+label = "recall.field.certificate"
+
+[[components]]
+id = "notices"
+type = "Table"
+parent = "root"
+rows = "/recall/notices"
+
+[[components.columns]]
+field = "partnerName"
+label = "recall.field.customer"
+grow = true
+
+[[components.columns]]
+field = "address"
+label = "recall.field.address"

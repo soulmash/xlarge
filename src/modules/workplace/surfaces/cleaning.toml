@@ -1,0 +1,157 @@
+# The cleaning board (spec 129): what is overdue and due today, or every task;
+# an area and a task made here, one opened.
+surface = "workplace.cleaning"
+title = "workplace.title.cleaning"
+profile = "full"
+
+[query]
+action = "workplace.cleaning"
+key = "cleaning"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workplace.title.cleaning"
+
+[[components]]
+id = "create_area"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "workplace.action.create_area"
+submit = "workplace.create_area"
+submit_label = "workplace.action.create_area"
+after = "screen:workplace.cleaning"
+
+[[components]]
+id = "area_name"
+type = "Field"
+parent = "create_area"
+field = "name"
+label = "workplace.field.area_name"
+input = "text"
+example = "workplace.example.area"
+checks = ["required"]
+
+[[components]]
+id = "create_task"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "workplace.action.create_task"
+submit = "workplace.create_task"
+submit_label = "workplace.action.create_task"
+
+[[components]]
+id = "task_area"
+type = "Field"
+parent = "create_task"
+field = "area"
+label = "workplace.field.area"
+input = "record"
+from = "workplace.areas"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "task_title"
+type = "Field"
+parent = "create_task"
+field = "title"
+label = "workplace.field.title"
+input = "text"
+example = "workplace.example.task"
+checks = ["required"]
+
+[[components]]
+id = "task_every"
+type = "Field"
+parent = "create_task"
+field = "every"
+label = "workplace.field.every"
+input = "choice"
+options = ["weekly", "daily", "monthly", "once"]
+option_prefix = "workplace.every."
+default = "weekly"
+
+[[components]]
+id = "task_assignee"
+type = "Field"
+parent = "create_task"
+field = "assignee"
+label = "workplace.field.assignee"
+input = "record"
+from = "employees.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "overdue"
+type = "Metric"
+parent = "root"
+label = "workplace.field.overdue"
+value = "/cleaning/overdue"
+
+[[components]]
+id = "due_today"
+type = "Metric"
+parent = "root"
+label = "workplace.field.due_today"
+value = "/cleaning/dueToday"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "workplace.action.show"
+
+[[components]]
+id = "show"
+type = "Field"
+parent = "filter"
+field = "show"
+label = "workplace.field.show"
+input = "choice"
+options = ["due", "all"]
+option_prefix = "workplace.show."
+default = "due"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/cleaning/items"
+row_action = "screen:workplace.task"
+
+[[components.columns]]
+field = "areaName"
+label = "workplace.field.area"
+
+[[components.columns]]
+field = "title"
+label = "workplace.field.title"
+grow = true
+
+[[components.columns]]
+field = "every"
+label = "workplace.field.every"
+enum_prefix = "workplace.every."
+
+[[components.columns]]
+field = "assigneeName"
+label = "workplace.field.assignee"
+
+[[components.columns]]
+field = "due"
+label = "workplace.field.due"
+format = "date"
+
+[[components.columns]]
+field = "standing"
+label = "workplace.field.standing"
+enum_prefix = "workplace.standing."
+tones = { overdue = "danger", today = "warning", later = "neutral", done = "success" }

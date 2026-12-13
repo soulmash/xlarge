@@ -1,0 +1,86 @@
+# Adding a product.
+#
+# The unit is a record picker: the rows come from `uom.list`, the module that
+# owns units, because a module never reads another module's tables and never
+# keeps a copy of them. The server runs that action before this screen goes out,
+# so the dropdown is filled when somebody opens it rather than after.
+
+surface = "products.form"
+title = "products.title.form"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "products.create"
+# Offered for a file: a spreadsheet can be loaded through this form, each
+# row through its action as the person loading it (src/platform/src/import.rs).
+import = true
+submit_label = "action.save"
+# Where a successful save leads. The screen says it; the client only obeys.
+after = "screen:products.list"
+
+[[components]]
+id = "sku"
+type = "Field"
+parent = "root"
+field = "sku"
+label = "products.field.sku"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "root"
+field = "name"
+label = "products.field.name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "unit"
+type = "Field"
+parent = "root"
+field = "unit"
+label = "products.field.unit"
+input = "record"
+from = "uom.list"
+show = "code"
+# The action takes the unit's code, which is also what a person reads: one
+# value, so nobody has to know an id to name a kilogram.
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "barcode"
+type = "Field"
+parent = "root"
+field = "barcode"
+label = "products.field.barcode"
+input = "text"
+example = "8690000000017"
+
+[[components]]
+id = "customs"
+type = "Field"
+parent = "root"
+field = "customsCode"
+label = "products.field.customs_code"
+input = "text"
+# Twelve digits, and the schema refuses anything else. Shown to a person as a
+# placeholder, so the rule is on the screen rather than only in the refusal.
+example = "123456789012"
+
+# Stocked, consumable or a service (spec 015): a service never touches a
+# shelf, and only a stocked product is reserved for an order.
+[[components]]
+id = "kind"
+type = "Field"
+parent = "root"
+field = "kind"
+label = "products.field.kind"
+input = "choice"
+options = ["stocked", "consumable", "service"]
+option_prefix = "products.kind."
+default = "stocked"

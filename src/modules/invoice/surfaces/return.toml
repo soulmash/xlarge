@@ -1,0 +1,173 @@
+# One return against an invoice (spec 026): the document that carries it, the
+# invoice's lines with how much of each may still come back, and what came
+# back. A line is added by its number on the invoice; nothing is changed, and
+# a mistake is voided with a reason. The workspace's own documents — an
+# expense voucher, a return form — print as a PDF.
+
+surface = "invoice.return"
+title = "invoice.title.return"
+profile = "full"
+about = "id"
+
+[query]
+action = "invoice.return"
+key = "return"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.return"
+heading = "/return/documentNumber"
+subtitle = "/return/customerName"
+
+[[components]]
+id = "pdf"
+type = "Button"
+parent = "root"
+label = "invoice.action.download_pdf"
+action = "export:invoice.return_sheet?shape=pdf"
+icon = "download"
+when = "/return/printable"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/return"
+rows = [
+  { field = "document_kind", label = "invoice.field.document_kind", enum_prefix = "invoice.document_kind." },
+  { field = "document_number", label = "invoice.field.document_number" },
+  { field = "document_on", label = "invoice.field.document_on", format = "date" },
+  { field = "invoice_number", label = "invoice.field.number" },
+  { field = "net", label = "invoice.field.net", format = "money", currency_field = "currency" },
+  { field = "vat", label = "invoice.field.vat", format = "money", currency_field = "currency" },
+  { field = "gross", label = "invoice.field.gross", format = "money", currency_field = "currency" },
+  { field = "currency", label = "invoice.field.currency" },
+  { field = "recorded_by", label = "invoice.field.recorded_by" },
+  { field = "voided_at", label = "invoice.field.voided_at", format = "datetime" },
+  { field = "voided_by", label = "invoice.field.voided_by" },
+  { field = "void_reason", label = "invoice.field.void_reason" },
+]
+
+[[components]]
+id = "invoice_lines"
+type = "Table"
+parent = "root"
+rows = "/return/invoiceLines"
+
+[[components.columns]]
+field = "position"
+label = "invoice.field.position"
+
+[[components.columns]]
+field = "description"
+label = "invoice.field.description"
+grow = true
+
+[[components.columns]]
+field = "invoiced"
+label = "invoice.field.invoiced"
+format = "decimal"
+
+[[components.columns]]
+field = "returned"
+label = "invoice.field.returned_qty"
+format = "decimal"
+
+[[components.columns]]
+field = "left"
+label = "invoice.field.left"
+format = "decimal"
+
+[[components.columns]]
+field = "unit"
+label = "invoice.field.unit"
+
+[[components]]
+id = "add_line"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "invoice.action.add_return_line"
+submit = "invoice.add_return_line"
+submit_label = "invoice.action.add_return_line"
+when = "/return/live"
+after = "screen:invoice.return"
+
+[[components]]
+id = "position"
+type = "Field"
+parent = "add_line"
+field = "position"
+label = "invoice.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "add_line"
+field = "qty"
+label = "invoice.field.qty"
+input = "decimal"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/return/lines"
+
+[[components.columns]]
+field = "position"
+label = "invoice.field.position"
+
+[[components.columns]]
+field = "description"
+label = "invoice.field.description"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "invoice.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unit_price"
+label = "invoice.field.unit_price"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "vat_code"
+label = "invoice.field.vat_code"
+
+[[components.columns]]
+field = "gross"
+label = "invoice.field.gross"
+format = "money"
+currency_field = "currency"
+
+[[components]]
+id = "void"
+type = "Form"
+parent = "root"
+title = "invoice.action.void_return"
+submit = "invoice.void_return"
+submit_label = "invoice.action.void_return"
+version = "/return/version"
+when = "/return/live"
+after = "screen:invoice.return"
+
+[[components]]
+id = "void_reason"
+type = "Field"
+parent = "void"
+field = "voidReason"
+label = "invoice.field.void_reason"
+input = "note"
+example = "invoice.example.void_reason"
+checks = ["required"]

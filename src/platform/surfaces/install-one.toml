@@ -1,0 +1,35 @@
+# One request (spec 178). Grant turns the module on. Refuse leaves it off.
+# The person who asked is told either way. The decider is the session.
+
+surface = "install.one"
+title = "install.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "install.one"
+key = "request"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "install.title.one"
+heading = "/request/module"
+
+[[components]]
+id = "grant"
+type = "Button"
+parent = "root"
+label = "install.action.grant"
+action = "install.grant"
+after = "screen:install.open"
+icon = "list-checks"
+
+[[components]]
+id = "refuse"
+type = "Button"
+parent = "root"
+label = "install.action.refuse"
+action = "install.refuse"
+after = "screen:install.open"
+icon = "trash"

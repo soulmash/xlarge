@@ -1,0 +1,143 @@
+# Reporting an incident or a near miss (spec 115): anybody who signs in, and
+# the reports they made, newest first.
+
+surface = "ohs.mine"
+title = "ohs.title.mine"
+profile = "full"
+
+[query]
+action = "ohs.mine"
+key = "incidents"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "ohs.title.mine"
+
+[[components]]
+id = "report"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "ohs.action.report"
+submit = "ohs.report"
+submit_label = "ohs.action.report"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "report"
+field = "kind"
+label = "ohs.field.kind"
+input = "choice"
+options = ["near_miss", "injury", "damage"]
+option_prefix = "ohs.kind."
+default = "near_miss"
+checks = ["required"]
+
+[[components]]
+id = "occurred"
+type = "Field"
+parent = "report"
+field = "occurredAt"
+label = "ohs.field.occurred_at"
+input = "datetime"
+example = "2026-01-14T10:30"
+checks = ["required"]
+
+[[components]]
+id = "department"
+type = "Field"
+parent = "report"
+field = "department"
+label = "ohs.field.department"
+input = "record"
+from = "departments.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "place"
+type = "Field"
+parent = "report"
+field = "place"
+label = "ohs.field.place"
+input = "text"
+example = "ohs.example.place"
+
+[[components]]
+id = "what"
+type = "Field"
+parent = "report"
+field = "what"
+label = "ohs.field.what"
+input = "note"
+example = "ohs.example.what"
+checks = ["required"]
+
+[[components]]
+id = "hurt_other"
+type = "Field"
+parent = "report"
+field = "hurtOther"
+label = "ohs.field.hurt"
+input = "text"
+example = "ohs.example.hurt"
+
+[[components]]
+id = "injury"
+type = "Field"
+parent = "report"
+field = "injury"
+label = "ohs.field.injury"
+input = "text"
+example = "ohs.example.injury"
+
+[[components]]
+id = "photo"
+type = "Field"
+parent = "report"
+field = "photo"
+label = "ohs.field.photo"
+input = "file"
+accept = "image/*"
+retention = "ordinary"
+
+[[components]]
+id = "said"
+type = "Text"
+parent = "root"
+code = "ohs.text.health_kept"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/incidents"
+row_action = "screen:ohs.incident"
+
+[[components.columns]]
+field = "code"
+label = "ohs.field.code"
+
+[[components.columns]]
+field = "when"
+label = "ohs.field.occurred_at"
+
+[[components.columns]]
+field = "kind"
+label = "ohs.field.kind"
+enum_prefix = "ohs.kind."
+
+[[components.columns]]
+field = "what"
+label = "ohs.field.what"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "ohs.field.state"
+enum_prefix = "ohs.state."
+tones = { reported = "info", investigating = "warning", actions = "warning", closed = "success" }

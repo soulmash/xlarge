@@ -1,0 +1,29 @@
++++
+id = "manufacturing.about"
+module = "manufacturing"
+lang = "en"
+title = "Bills of materials and manufacturing orders"
+screens = ["manufacturing.bills", "manufacturing.bill", "manufacturing.orders", "manufacturing.order", "manufacturing.centres", "manufacturing.procedures", "manufacturing.procedure", "manufacturing.batches", "manufacturing.batch"]
+asks = ["how do I set up what a product is made of", "how do I make goods from components", "what does a manufacturing order cost", "why can I not complete an order"]
++++
+A bill of materials says what a product is made of and how: its components for a run that makes so many, and its operations, each at a work centre for so many minutes. A manufacturing order makes so many of the product by its bill.
+
+## Setting it up
+1. In the menu, under **Daily work**, open **Work centres** and add each one with what an hour there costs.
+2. Open **Bills of materials**, click **New bill**, and give the product's code, a name and how many **A run makes**.
+3. On the bill's screen, **Add a component** with its code and how many **A run uses**, and **Add an operation** at a work centre for so many minutes.
+
+## Making goods
+1. On the bill, click **Make an order** with the quantity. The order is a draft.
+2. **Confirm** copies the bill onto the order, scaled to the quantity. Changing the bill later changes no confirmed order.
+3. **Start**, then **Complete**. For a component kept by batch, write the batch it comes from as CODE=BATCH; the batches on the shelf are shown, the earliest to expire first. Write the **Scrap** if any.
+
+## Good to know
+- Completing takes the components off the order's stock place and puts the goods made onto it, in a batch of their own where the product is kept by batch, at what they cost: the components at their average plus the operations' minutes at their centres' cost.
+- The books are told what the operations added. A component the shelf has not got refuses the completion, and nothing moves.
+- A finished order can be **taken apart**. The goods leave the shelf and the components return in the batches they were used from. The operations' books entry is reversed once, for the same amount. The component moves carry no value. By-products stay where they are.
+- A draft can be **split** into two drafts whose quantities add up, or two drafts of the same bill on the same shelf can be **merged** and the other cancelled. A confirmed order is refused, because its copy is frozen. The order shows each component against what the shelf holds.
+- The product's screen shows the bills that make it and the ones that use it.
+
+## The batch record
+A batch procedure is a numbered list of steps. Release it, and it takes no further step. On **Batch records**, open a record against a manufacturing order's code: the steps are copied, and the procedure's code and version stay on the record. Record each required step's number. Somebody else verifies a step, and a verified step is kept. The record finishes only when every required step has a number, and it is not deleted.

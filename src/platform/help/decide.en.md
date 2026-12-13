@@ -1,0 +1,21 @@
++++
+id = "approvals.decide"
+module = "approvals"
+lang = "en"
+title = "Approving, and handing it over"
+screens = ["approvals.waiting", "approvals.decide_form", "approvals.delegations"]
+asks = ["where do I sign off pending requests", "on holiday, who approves for me", "turn down an order waiting for my OK"]
++++
+Some work waits for somebody else's yes: an order above an amount, a stocktake difference. The **Approvals** screen shows what is waiting for your decision.
+
+## How to do it
+1. Open **Approvals** in the **Daily work** group of the menu.
+2. The list shows **What** is asked, who it was **Asked by** and the role it **Needs**. Open a row.
+3. Approve or reject it in **Decision** and press **Decide**.
+4. Going on leave? On **Delegations**, **Lend my approval authority** gives your authority to somebody else for chosen days; **End now** ends it early.
+
+## Good to know
+- The person who asked can never approve their own request.
+- From which amount a yes is needed is set by the owner on **Approval tiers**. A tier may also name any write of the build as its subject, and take its first step from a **rule table**.
+- Every approval and rejection stays in the audit log with who decided it.
+- Stock given out can wait for a yes too: on **Approval tiers**, give **Stock given out** a tier from the quantity that needs one. Below it, and with no tier, stock goes out at once.

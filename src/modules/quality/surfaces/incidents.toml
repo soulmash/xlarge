@@ -1,0 +1,115 @@
+# Incidents (spec 022), newest first, found by number or title; the open ones
+# unless asked. One reported opens its own screen.
+
+surface = "quality.incidents"
+title = "quality.title.incidents"
+profile = "full"
+
+[query]
+action = "quality.incidents"
+key = "incidents"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "quality.title.incidents"
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "quality.action.report_incident"
+submit = "quality.report_incident"
+submit_label = "quality.action.report_incident"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "new"
+field = "title"
+label = "quality.field.title"
+input = "text"
+example = "quality.example.incident_title"
+checks = ["required"]
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "new"
+field = "description"
+label = "quality.field.description"
+input = "note"
+example = "quality.example.description"
+
+[[components]]
+id = "severity"
+type = "Field"
+parent = "new"
+field = "severity"
+label = "quality.field.severity"
+input = "choice"
+options = ["minor", "major", "critical"]
+option_prefix = "quality.severity."
+default = "minor"
+
+[[components]]
+id = "happened_on"
+type = "Field"
+parent = "new"
+field = "happenedOn"
+label = "quality.field.happened_on"
+input = "date"
+example = "2026-10-01"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "quality.action.filter"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "quality.field.state"
+input = "choice"
+options = ["open", "closed", "escalated", "all"]
+option_prefix = "quality.incident_state."
+default = "open"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/incidents"
+search = true
+row_action = "screen:quality.incident"
+
+[[components.columns]]
+field = "number"
+label = "quality.field.number"
+
+[[components.columns]]
+field = "title"
+label = "quality.field.title"
+grow = true
+
+[[components.columns]]
+field = "happened_on"
+label = "quality.field.happened_on"
+format = "date"
+
+[[components.columns]]
+field = "severity"
+label = "quality.field.severity"
+enum_prefix = "quality.severity."
+
+[[components.columns]]
+field = "state"
+label = "quality.field.state"
+enum_prefix = "quality.incident_state."

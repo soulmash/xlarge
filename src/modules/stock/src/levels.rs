@@ -1,0 +1,544 @@
+//! What is on hand, per product (spec 016): how much the internal shelves
+//! hold, how much of it is held for orders, how much is free, and whether it
+//! has fallen to the product's reorder point. Counted from the ledger's
+//! balances and the reservations every time it is read.
+
+use std::collections::BTreeMap;
+
+use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
+use surrealdb::types::SurrealValue;
+use xlarge_platform::company;
+use xlarge_platform::db::Handle;
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::registry::{ActionDef, ActionKind};
+
+use crate::{ORDER_AND, SHELF_AND};
+
+/// One product's level.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Level {
+    /// The product's id.
+    pub id: String,
+    pub sku: String,
+    pub name: String,
+    pub on_hand: Decimal,
+    pub held: Decimal,
+    pub free: Decimal,
+    /// On its way between two shelves (spec 017): on no shelf, so not free.
+    pub in_transit: Decimal,
+    pub reorder_point: Option<Decimal>,
+    /// At or below its reorder point.
+    pub low: bool,
+    /// `low`, `enough`, or `none` when it has no reorder point: a word a
+    /// screen can show.
+    pub state: String,
+    /// The version of what stock keeps for it, for a change on its card.
+    pub version: i64,
+    /// Its chemical identity (spec 016): the CAS registry number, the GHS
+    /// hazard statements, how it is kept, and its default shelf life in days.
+    pub cas: Option<String>,
+    pub hazards: Vec<String>,
+    /// The statements as one line, which the card shows and is edited as.
+    pub hazards_text: String,
+    pub storage: Option<String>,
+    pub shelf_life_days: Option<i64>,
+    /// Days before the expiry day: when to use it, when to take it off the
+    /// shelf, and when to warn (spec 178). Nought is the expiry day itself.
+    pub use_days: Option<i64>,
+    pub removal_days: Option<i64>,
+    pub alert_days: Option<i64>,
+    /// How much one unit weighs, in kilograms (gap list C, task 15).
+    pub weight_kg: Option<Decimal>,
+}
+
+#[derive(Debug, Clone, Deserialize, SurrealValue)]
+struct Summed {
+    product: String,
+    sku: String,
+    name: String,
+    qty: Decimal,
+}
+
+#[derive(Debug, Clone, Deserialize, SurrealValue)]
+struct Kept {
+    product: String,
+    sku: String,
+    name: String,
+    reorder_point: Option<Decimal>,
+    version: i64,
+    cas: Option<String>,
+    hazards: Option<Vec<String>>,
+    storage: Option<String>,
+    shelf_life_days: Option<i64>,
+    use_days: Option<i64>,
+    removal_days: Option<i64>,
+    alert_days: Option<i64>,
+    weight_kg: Option<Decimal>,
+}
+
+/// Every product with something on a shelf, held, or a reorder point, by SKU;
+/// one product's when `product` is given.
+pub async fn levels(handle: &Handle, product: Option<&str>) -> Result<Vec<Level>> {
+    let (open, companies) = company::bound(handle);
+    let timeout = xlarge_platform::db::read_timeout_clause();
+    let mut response = handle
+        .conn()
+        .query(format!(
+            "LET $one = IF $product = NONE THEN NONE ELSE type::record('product', $product) END;
+             SELECT record::id(product) AS product, product.sku AS sku, product.name AS name,
+                    math::sum(qty) AS qty
+                 FROM stock_on_hand
+                 WHERE location.kind = 'internal' AND owner = NONE
+                   AND ($one = NONE OR product = $one){SHELF_AND}
+                 GROUP BY product, sku, name {timeout};
+             SELECT record::id(product) AS product, product.sku AS sku, product.name AS name,
+                    math::sum(qty) AS qty
+                 FROM stock_reservation
+                 WHERE ($one = NONE OR product = $one){ORDER_AND}
+                 GROUP BY product, sku, name {timeout};
+             SELECT record::id(product) AS product, product.sku AS sku, product.name AS name,
+                    reorder_point, version, cas, hazards, storage, shelf_life_days,
+                    use_days, removal_days, alert_days, weight_kg
+                 FROM stock_item
+                 WHERE $one = NONE OR product = $one {timeout};
+             SELECT record::id(product) AS product, product.sku AS sku, product.name AS name,
+                    math::sum(qty) AS qty
+                 FROM stock_on_hand
+                 WHERE location.kind = 'transit' AND ($one = NONE OR product = $one){SHELF_AND}
+                 GROUP BY product, sku, name {timeout};",
+        ))
+        .bind(("product", product.map(str::to_string)))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies))
+        .await
+        .map_err(AppError::from)?;
+    let there: Vec<Summed> = response.take(1).map_err(AppError::from)?;
+    let held: Vec<Summed> = response.take(2).map_err(AppError::from)?;
+    let kept: Vec<Kept> = response.take(3).map_err(AppError::from)?;
+    let travelling: Vec<Summed> = response.take(4).map_err(AppError::from)?;
+    let mut levels: BTreeMap<String, Level> = BTreeMap::new();
+    let mut entry = |product: &str, sku: &str, name: &str| -> String {
+        levels.entry(product.to_string()).or_insert_with(|| Level {
+            id: product.to_string(),
+            sku: sku.to_string(),
+            name: name.to_string(),
+            on_hand: Decimal::ZERO,
+            held: Decimal::ZERO,
+            free: Decimal::ZERO,
+            in_transit: Decimal::ZERO,
+            reorder_point: None,
+            low: false,
+            state: String::new(),
+            version: 0,
+            cas: None,
+            hazards: Vec::new(),
+            hazards_text: String::new(),
+            storage: None,
+            shelf_life_days: None,
+            use_days: None,
+            removal_days: None,
+            alert_days: None,
+            weight_kg: None,
+        });
+        product.to_string()
+    };
+    let mut on_hand = BTreeMap::new();
+    let mut holds = BTreeMap::new();
+    let mut points = BTreeMap::new();
+    for row in there {
+        on_hand.insert(entry(&row.product, &row.sku, &row.name), row.qty);
+    }
+    for row in held {
+        holds.insert(entry(&row.product, &row.sku, &row.name), row.qty);
+    }
+    for row in kept {
+        let key = entry(&row.product, &row.sku, &row.name);
+        points.insert(key, row);
+    }
+    let mut on_the_way = BTreeMap::new();
+    for row in travelling {
+        on_the_way.insert(entry(&row.product, &row.sku, &row.name), row.qty);
+    }
+    let mut rows: Vec<Level> = levels
+        .into_values()
+        .map(|mut level| {
+            level.on_hand = on_hand.get(&level.id).copied().unwrap_or_default();
+            level.held = holds.get(&level.id).copied().unwrap_or_default();
+            level.free = level.on_hand - level.held;
+            level.in_transit = on_the_way.get(&level.id).copied().unwrap_or_default();
+            if let Some(kept) = points.get(&level.id) {
+                level.reorder_point = kept.reorder_point;
+                level.version = kept.version;
+                level.cas = kept.cas.clone();
+                level.hazards = kept.hazards.clone().unwrap_or_default();
+                level.hazards_text = level.hazards.join(", ");
+                level.storage = kept.storage.clone();
+                level.shelf_life_days = kept.shelf_life_days;
+                level.use_days = kept.use_days;
+                level.removal_days = kept.removal_days;
+                level.alert_days = kept.alert_days;
+                level.weight_kg = kept.weight_kg;
+            }
+            level.low = level
+                .reorder_point
+                .is_some_and(|point| level.on_hand <= point);
+            level.state = match (level.reorder_point, level.low) {
+                (None, _) => "none",
+                (Some(_), true) => "low",
+                (Some(_), false) => "enough",
+            }
+            .to_string();
+            level
+        })
+        .filter(|level| {
+            product.is_some()
+                || !level.on_hand.is_zero()
+                || !level.held.is_zero()
+                || !level.in_transit.is_zero()
+                || level.reorder_point.is_some()
+        })
+        .collect();
+    rows.sort_by(|a, b| a.sku.cmp(&b.sku));
+    Ok(rows)
+}
+
+/// One product's level, as stock's card on the product's screen shows it.
+pub async fn of_product(handle: &Handle, product: &str) -> Result<Level> {
+    if let Some(level) = levels(handle, Some(product)).await?.into_iter().next() {
+        return Ok(level);
+    }
+    let found = xlarge_module_products::published::by_id(handle, product)
+        .await?
+        .ok_or_else(|| AppError::not_found("stock.no_such_product").on_field("id"))?;
+    Ok(Level {
+        id: found.id,
+        sku: found.sku,
+        name: found.name,
+        on_hand: Decimal::ZERO,
+        held: Decimal::ZERO,
+        free: Decimal::ZERO,
+        in_transit: Decimal::ZERO,
+        reorder_point: None,
+        low: false,
+        state: "none".into(),
+        version: 0,
+        cas: None,
+        hazards: Vec::new(),
+        hazards_text: String::new(),
+        storage: None,
+        shelf_life_days: None,
+        use_days: None,
+        removal_days: None,
+        alert_days: None,
+        weight_kg: None,
+    })
+}
+
+/// A product's reorder point set, or taken away with `null`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingItem {
+    pub id: String,
+    #[serde(default)]
+    pub version: Option<i64>,
+    #[serde(default, deserialize_with = "xlarge_platform::wire::mentioned")]
+    pub reorder_point: Option<Option<Decimal>>,
+    #[serde(default, deserialize_with = "xlarge_platform::wire::mentioned")]
+    pub cas: Option<Option<String>>,
+    /// The statements as typed, separated by commas or spaces: `H290, H314`.
+    #[serde(default, deserialize_with = "xlarge_platform::wire::mentioned")]
+    pub hazards: Option<Option<String>>,
+    #[serde(default, deserialize_with = "xlarge_platform::wire::mentioned")]
+    pub storage: Option<Option<String>>,
+    #[serde(default, deserialize_with = "xlarge_platform::wire::mentioned")]
+    pub shelf_life_days: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "xlarge_platform::wire::mentioned")]
+    pub use_days: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "xlarge_platform::wire::mentioned")]
+    pub removal_days: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "xlarge_platform::wire::mentioned")]
+    pub alert_days: Option<Option<i64>>,
+    /// How much one unit weighs, in kilograms (gap list C, task 15).
+    #[serde(default, deserialize_with = "xlarge_platform::wire::mentioned")]
+    pub weight_kg: Option<Option<Decimal>>,
+}
+
+/// A CAS registry number with a right check digit: the last digit is the sum
+/// of the others, each times its place counted from the right, modulo ten.
+pub fn a_cas(text: &str) -> Result<String> {
+    let text = text.trim();
+    let refused = || AppError::new("stock.not_a_cas_number").on_field("cas");
+    let parts: Vec<&str> = text.split('-').collect();
+    let [first, second, check] = parts.as_slice() else {
+        return Err(refused());
+    };
+    if !(2..=7).contains(&first.len())
+        || second.len() != 2
+        || check.len() != 1
+        || !text.chars().all(|c| c.is_ascii_digit() || c == '-')
+    {
+        return Err(refused());
+    }
+    let digits: String = [*first, *second].concat();
+    let sum: u32 = digits
+        .chars()
+        .rev()
+        .zip(1u32..)
+        .map(|(c, place)| c.to_digit(10).unwrap_or(0) * place)
+        .sum();
+    if Some(sum % 10) != check.chars().next().and_then(|c| c.to_digit(10)) {
+        return Err(refused());
+    }
+    Ok(text.to_string())
+}
+
+/// GHS hazard statements, as typed: `H290, H314 EUH066`. Each is H or EUH,
+/// three digits and up to three letters (`H360FD`); upper-cased, in order,
+/// once each.
+pub fn hazards_named(text: &str) -> Result<Vec<String>> {
+    let mut found: Vec<String> = Vec::new();
+    for word in text.split(|c: char| c == ',' || c == ';' || c.is_whitespace()) {
+        let word = word.trim().to_uppercase();
+        if word.is_empty() {
+            continue;
+        }
+        let rest = word
+            .strip_prefix("EUH")
+            .or_else(|| word.strip_prefix('H'))
+            .unwrap_or("");
+        let ok = rest.len() >= 3
+            && rest.len() <= 6
+            && rest[..3].chars().all(|c| c.is_ascii_digit())
+            && rest[3..].chars().all(|c| c.is_ascii_alphabetic());
+        if !ok {
+            return Err(AppError::new("stock.not_a_hazard_statement")
+                .with("statement", &word)
+                .on_field("hazards"));
+        }
+        if !found.contains(&word) {
+            found.push(word);
+        }
+    }
+    Ok(found)
+}
+
+pub async fn set_item(handle: &Handle, input: SettingItem) -> Result<Level> {
+    if let Some(Some(point)) = input.reorder_point
+        && point < Decimal::ZERO
+    {
+        return Err(AppError::new("stock.reorder_point_negative").on_field("reorderPoint"));
+    }
+    let cas = match &input.cas {
+        Some(Some(text)) if !text.trim().is_empty() => Some(Some(a_cas(text)?)),
+        Some(_) => Some(None),
+        None => None,
+    };
+    let hazards = match &input.hazards {
+        Some(Some(text)) => {
+            let named = hazards_named(text)?;
+            Some((!named.is_empty()).then_some(named))
+        }
+        Some(None) => Some(None),
+        None => None,
+    };
+    let storage = input.storage.clone().map(|text| {
+        text.map(|text| text.trim().to_string())
+            .filter(|text| !text.is_empty())
+    });
+    if let Some(Some(days)) = input.shelf_life_days
+        && !(1..=36_500).contains(&days)
+    {
+        return Err(AppError::new("stock.shelf_life_out_of_range").on_field("shelfLifeDays"));
+    }
+    for (days, field) in [
+        (input.use_days, "useDays"),
+        (input.removal_days, "removalDays"),
+        (input.alert_days, "alertDays"),
+    ] {
+        if let Some(Some(days)) = days
+            && !(0..=36_500).contains(&days)
+        {
+            return Err(AppError::new("stock.expiry_days_out_of_range").on_field(field));
+        }
+    }
+    if let Some(Some(weight)) = input.weight_kg
+        && weight < Decimal::ZERO
+    {
+        return Err(AppError::new("stock.weight_negative").on_field("weightKg"));
+    }
+    xlarge_module_products::published::by_id(handle, &input.id)
+        .await?
+        .ok_or_else(|| AppError::not_found("stock.no_such_product").on_field("id"))?;
+    handle
+        .guarded(
+            "UPSERT type::record('stock_item', $product) SET
+                 product = type::record('product', $product),
+                 reorder_point = IF $set_point THEN
+                     (IF ($point ?? NONE) = NONE THEN NONE ELSE type::decimal($point) END)
+                     ELSE reorder_point END,
+                 cas = IF $set_cas THEN $cas ELSE cas END,
+                 hazards = IF $set_hazards THEN $hazards ELSE hazards END,
+                 storage = IF $set_storage THEN $storage ELSE storage END,
+                 shelf_life_days = IF $set_shelf THEN $shelf ELSE shelf_life_days END,
+                 use_days = IF $set_use THEN $use_for ELSE use_days END,
+                 removal_days = IF $set_removal THEN $removal ELSE removal_days END,
+                 alert_days = IF $set_alert THEN $alert ELSE alert_days END,
+                 weight_kg = IF $set_weight THEN
+                     (IF ($weight ?? NONE) = NONE THEN NONE ELSE type::decimal($weight) END)
+                     ELSE weight_kg END,
+                 version = (version ?? 0) + 1;",
+        )
+        .bind("product", input.id.clone())
+        .bind("set_point", input.reorder_point.is_some())
+        .bind(
+            "point",
+            input.reorder_point.flatten().map(|point| point.to_string()),
+        )
+        .bind("set_cas", cas.is_some())
+        .bind("cas", cas.flatten())
+        .bind("set_hazards", hazards.is_some())
+        .bind("hazards", hazards.flatten())
+        .bind("set_storage", storage.is_some())
+        .bind("storage", storage.flatten())
+        .bind("set_shelf", input.shelf_life_days.is_some())
+        .bind("shelf", input.shelf_life_days.flatten())
+        .bind("set_use", input.use_days.is_some())
+        .bind("use_for", input.use_days.flatten())
+        .bind("set_removal", input.removal_days.is_some())
+        .bind("removal", input.removal_days.flatten())
+        .bind("set_alert", input.alert_days.is_some())
+        .bind("alert", input.alert_days.flatten())
+        .bind("set_weight", input.weight_kg.is_some())
+        .bind(
+            "weight",
+            input.weight_kg.flatten().map(|weight| weight.to_string()),
+        )
+        .run()
+        .await?;
+    of_product(handle, &input.id).await
+}
+
+/// Tell the managers of every product at or below its reorder point: what the
+/// daily job runs (spec 016). Once a fall (spec 117): the day it fell is kept
+/// on its item while it stays low, and the bell is about that day, so it rings
+/// once; risen above, the day is cleared, and falling again rings again.
+/// Answers how many are low.
+pub async fn tell_low(handle: &Handle, today: &str) -> Result<usize> {
+    let levels = levels(handle, None).await?;
+    let mut low = 0;
+    for level in &levels {
+        if !level.low {
+            if level.reorder_point.is_some() {
+                handle
+                    .guarded(
+                        "UPDATE type::record('stock_item', $product) SET low_since = NONE
+                             WHERE low_since != NONE;",
+                    )
+                    .bind("product", &level.id)
+                    .run()
+                    .await?;
+            }
+            continue;
+        }
+        low += 1;
+        let mut found = handle
+            .conn()
+            .query(
+                "UPDATE type::record('stock_item', $product) SET low_since = low_since ?? $today
+                     RETURN VALUE low_since",
+            )
+            .bind(("product", level.id.clone()))
+            .bind(("today", today.to_string()))
+            .await
+            .map_err(AppError::from)?;
+        let since: Option<String> = found.take(0).map_err(AppError::from)?;
+        let since = since.unwrap_or_else(|| today.to_string());
+        let message = xlarge_platform::notify::Message::to(
+            xlarge_platform::notify::To::Role(xlarge_platform::identity::Role::Manager),
+            "stock.alert.below_reorder_point",
+        )
+        .with(serde_json::json!({
+            "sku": level.sku,
+            "have": level.on_hand.to_string(),
+            "point": level.reorder_point.map(|point| point.to_string()),
+        }))
+        .pointing_at("stock.on_hand")
+        .once_about(format!("stock.low@{since}"), level.id.clone());
+        xlarge_platform::notify::raise(handle, message).await?;
+    }
+    Ok(low)
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ById {
+    id: String,
+}
+
+fn out<T: Serialize>(value: &T) -> Result<serde_json::Value> {
+    serde_json::to_value(value).map_err(|_| AppError::internal("action.bad_output"))
+}
+
+pub fn definitions() -> Vec<ActionDef> {
+    vec![
+        ActionDef {
+            name: "stock.levels",
+            permission: "stock.read",
+            kind: ActionKind::Read,
+            confirm: false,
+            script_safe: true,
+            summary: "Per product: on hand, held for orders, free, and its reorder point. For low stock (qty below 5), ask report.run over the stock source with filter qty lt 5",
+            personal: &[],
+            handler: |ctx, _input| Box::pin(async move { out(&levels(ctx.handle(), None).await?) }),
+        },
+        ActionDef {
+            name: "stock.product_stock",
+            permission: "stock.read",
+            kind: ActionKind::Read,
+            confirm: false,
+            script_safe: true,
+            summary: "One product's level and what stock keeps for it",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let at: ById = xlarge_platform::wire::read(input)?;
+                    out(&of_product(ctx.handle(), &at.id).await?)
+                })
+            },
+        },
+        ActionDef {
+            name: "stock.tell_low",
+            permission: "stock.write",
+            kind: ActionKind::Write,
+            confirm: false,
+            script_safe: false,
+            summary: "Tell the managers of every product at or below its reorder point",
+            personal: &[],
+            handler: |ctx, _input| {
+                Box::pin(async move {
+                    out(&serde_json::json!({
+                        "told": tell_low(ctx.handle(), &ctx.today().date.format("%Y-%m-%d").to_string()).await?
+                    }))
+                })
+            },
+        },
+        ActionDef {
+            name: "stock.set_product_stock",
+            permission: "stock.write",
+            kind: ActionKind::Write,
+            confirm: false,
+            script_safe: false,
+            summary: "Set what stock keeps for a product: its reorder point and chemical identity",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let input: SettingItem = xlarge_platform::wire::read(input)?;
+                    ctx.remember(&of_product(ctx.handle(), &input.id).await?);
+                    out(&set_item(ctx.handle(), input).await?)
+                })
+            },
+        },
+    ]
+}

@@ -1,0 +1,40 @@
+# Sales teams (spec 178): a name, a leader and members. Naming one on a
+# quote, an order, a lead or a deal is the document's own act.
+
+surface = "sales.teams"
+title = "sales.title.teams"
+profile = "full"
+
+[query]
+action = "sales.teams"
+key = "teams"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "sales.title.teams"
+
+[[components]]
+id = "notice"
+type = "Text"
+parent = "root"
+code = "sales.teams_hint"
+
+[[components]]
+id = "teams"
+type = "Table"
+parent = "root"
+rows = "/teams"
+
+[[components.columns]]
+field = "name"
+label = "sales.field.team"
+grow = true
+
+[[components.columns]]
+field = "leader"
+label = "sales.field.team_leader"
+
+[[components.columns]]
+field = "people"
+label = "sales.field.team_members"

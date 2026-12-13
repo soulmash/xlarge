@@ -1,0 +1,75 @@
+# The action items (spec 124): one's own by default, or everybody's;
+# open, overdue or closed; soonest due first.
+surface = "meetings.actions"
+title = "meetings.title.my_actions"
+profile = "full"
+
+[query]
+action = "meetings.actions"
+key = "actions"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "meetings.title.my_actions"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "meetings.action.show"
+
+[[components]]
+id = "standing"
+type = "Field"
+parent = "filter"
+field = "standing"
+label = "meetings.field.standing"
+input = "choice"
+options = ["open", "overdue", "closed", "all"]
+option_prefix = "meetings.standing."
+default = "open"
+
+[[components]]
+id = "whose"
+type = "Field"
+parent = "filter"
+field = "whose"
+label = "meetings.field.whose"
+input = "choice"
+options = ["mine", "everybody"]
+option_prefix = "meetings.whose."
+default = "mine"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/actions"
+search = true
+row_action = "screen:meetings.action"
+
+[[components.columns]]
+field = "text"
+label = "meetings.field.text"
+grow = true
+
+[[components.columns]]
+field = "meetingCode"
+label = "meetings.field.meeting"
+
+[[components.columns]]
+field = "email"
+label = "meetings.field.responsible"
+
+[[components.columns]]
+field = "dueOn"
+label = "meetings.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "standing"
+label = "meetings.field.standing"
+enum_prefix = "meetings.standing."
+tones = { open = "info", overdue = "danger", closed = "success" }

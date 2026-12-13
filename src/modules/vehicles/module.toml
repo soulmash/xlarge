@@ -1,0 +1,80 @@
+key = "vehicles"
+name = "Vehicles"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "organisation"
+edition = "community"
+schema_version = 5
+# A driver is a staff card.
+depends_on = ["employees"]
+# The fixed asset a vehicle is, where the workspace keeps assets (spec 081).
+uses = ["assets"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["vehicles.list", "vehicles.get", "vehicles.create", "vehicles.update", "vehicles.to_service", "vehicles.back", "vehicles.retire", "vehicles.set_driver", "vehicles.clear_driver", "vehicles.add_log", "vehicles.people", "vehicles.calendar", "vehicles.models", "vehicles.add_model", "vehicles.archive_model", "vehicles.service_types", "vehicles.add_service_type", "vehicles.archive_service_type", "vehicles.contracts", "vehicles.add_contract", "vehicles.update_contract", "vehicles.end_contract", "vehicles.costs"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["vehicles.list", "vehicles.vehicle", "vehicles.catalogue", "vehicles.costs"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = ["vehicles.catalogue"]
+i18n = ["en", "tr", "de"]
+# read: the fleet. write: a vehicle added and changed, its driver, its
+# service, its logbook. admin: retiring — managers and the owner.
+permissions = ["vehicles.read", "vehicles.write", "vehicles.admin"]
+
+# The inspections due, on the month (spec 111).
+[[calendar]]
+action = "vehicles.calendar"
+label = "vehicles.calendar.inspection"
+
+[[extends.nav]]
+surface = "vehicles.list"
+label = "vehicles.nav.vehicles"
+group = "organisation"
+icon = "map-pin"
+order = 40
+
+[[extends.nav]]
+surface = "vehicles.catalogue"
+label = "vehicles.nav.catalogue"
+group = "organisation"
+icon = "package"
+order = 41
+
+[[extends.nav]]
+surface = "vehicles.costs"
+label = "vehicles.nav.costs"
+group = "organisation"
+icon = "gauge"
+order = 42
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's tables: the fleet and its logbook. (Its
+# `vehicle_services`, the logbook by another name, carried no rule.)
+legacy_tables = ["vehicles", "vehicle_logs"]
+held = [
+  # One workspace's vehicles are another's never.
+  997,
+]
+quantities = [
+  "vehicle.year", "vehicle.odometer", "vehicle.version",
+  "vehicle.seats", "vehicle.doors",
+  "vehicle.capacity_kg", "vehicle.capacity_m3",
+  "vehicle_log.odometer", "vehicle_log.litres", "vehicle_log.amount",
+  "vehicle_model.version",
+  "vehicle_service_type.version", "vehicle_service_type.interval_km",
+  "vehicle_contract.version", "vehicle_contract.amount",
+]
+
+[invariants.later]
+
+[invariants.refuted]

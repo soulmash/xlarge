@@ -1,0 +1,745 @@
+//! A pay link at the till (spec 178). The payment module's Demo is scripted.
+//! Nothing here opens a socket. The double below is kept in step with
+//! `src/apps/server/src/pos_pay_port.rs`: both open the provider the workspace
+//! has on. Demo only while a trial is open.
+
+use std::future::Future;
+use std::pin::Pin;
+
+use surrealdb::types::SurrealValue;
+use xlarge_module_payment::engine::{self, Step};
+use xlarge_module_payment::model::Save;
+use xlarge_module_payment::published::{self, Opened};
+use xlarge_module_payment::settings;
+use xlarge_module_pos::model::PayAsk;
+use xlarge_module_pos::pay::{self, OnlinePay, PayAnswer};
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::Handle;
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::files::Store;
+use xlarge_platform::identity;
+use xlarge_platform::plan::{self, Draft};
+
+use crate::rules::{World, a_sale_of, code, d, on_the_shelf, ready};
+
+fn trial() -> Draft {
+    Draft {
+        plan: "standart".into(),
+        paid_until: None,
+        kept_app: None,
+        grandfathered: false,
+        trial_started: Some("2026-01-01".into()),
+        trial_ends: Some("2099-01-01".into()),
+        language: Some("en".into()),
+        readonly_until: None,
+        warned_23: false,
+        warned_28: false,
+    }
+}
+
+fn answer(opened: Opened) -> PayAnswer {
+    PayAnswer {
+        payment: opened.id,
+        link: opened.link,
+        state: opened.state,
+        amount_kurus: opened.amount_kurus,
+    }
+}
+
+/// The provider the workspace has turned on. Kept in step with `pos_pay_port`.
+async fn provider_on(ctx: &Ctx) -> Result<&'static str> {
+    if plan::trial_is_open(ctx).await? && turned_on(ctx, "demo").await? {
+        return Ok("demo");
+    }
+    if turned_on(ctx, "iyzico").await? {
+        return Ok("iyzico");
+    }
+    if turned_on(ctx, "transfer").await? {
+        return Ok("transfer");
+    }
+    Err(AppError::new("payment.provider_off").on_field("kind"))
+}
+
+async fn turned_on(ctx: &Ctx, kind: &str) -> Result<bool> {
+    Ok(settings::provider(ctx.handle(), kind)
+        .await?
+        .is_some_and(|row| row.enabled))
+}
+
+/// Kept in step with `pos_pay_port.rs`.
+struct DemoLink;
+
+impl OnlinePay for DemoLink {
+    fn open<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        sale: &'a str,
+        amount_kurus: i64,
+        currency: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<PayAnswer>> + Send + 'a>> {
+        Box::pin(async move {
+            let kind = provider_on(ctx).await?;
+            let begun = published::begin(
+                ctx,
+                kind,
+                pay::PAYMENT_KIND,
+                &pay::document_ref(sale),
+                amount_kurus,
+                currency,
+            )
+            .await?;
+            let mut seen = published::opened(ctx, &begun.id).await?;
+            if seen.state == "failed" {
+                let _ = published::release_failed(ctx, &seen.id).await;
+                let begun = published::begin(
+                    ctx,
+                    kind,
+                    pay::PAYMENT_KIND,
+                    &pay::document_ref(sale),
+                    amount_kurus,
+                    currency,
+                )
+                .await?;
+                seen = published::opened(ctx, &begun.id).await?;
+            }
+            Ok(answer(seen))
+        })
+    }
+
+    fn read<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        payment: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<PayAnswer>> + Send + 'a>> {
+        Box::pin(async move { Ok(answer(published::opened(ctx, payment).await?)) })
+    }
+
+    fn pull<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        payment: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<PayAnswer>> + Send + 'a>> {
+        Box::pin(async move {
+            let current = published::opened(ctx, payment).await?;
+            if current.provider == "demo" && current.state == "pending" {
+                published::collect(ctx, payment).await?;
+            }
+            Ok(answer(published::opened(ctx, payment).await?))
+        })
+    }
+}
+
+static DEMO: DemoLink = DemoLink;
+
+struct ClearScript;
+
+impl Drop for ClearScript {
+    fn drop(&mut self) {
+        engine::clear_script();
+    }
+}
+
+/// One scripted Demo test at a time: the answer queue is one for the whole
+/// process, so a test clearing it would take another's answer. The gate is
+/// held outside the runtime, never across an `.await`.
+fn one_script_at_a_time(test: impl Future<Output = Result<()>>) -> Result<()> {
+    static GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _hold = GATE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    engine::clear_script();
+    let ran = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("a runtime")
+        .block_on(test);
+    engine::clear_script();
+    ran
+}
+
+#[derive(Debug, SurrealValue)]
+struct Attempt {
+    payment: String,
+    state: String,
+    amount_kurus: i64,
+    link: String,
+    document_kind: String,
+    document_id: String,
+}
+
+async fn attempt(handle: &Handle, sale: &str) -> Result<Attempt> {
+    let mut response = handle
+        .conn()
+        .query(
+            "SELECT record::id(id) AS payment, state, amount_kurus, link,
+                    document_kind, document_id
+             FROM payment_transaction WHERE document_id = $document",
+        )
+        .bind(("document", pay::document_ref(sale)))
+        .await
+        .map_err(AppError::from)?;
+    let rows: Vec<Attempt> = response.take(0).map_err(AppError::from)?;
+    rows.into_iter()
+        .next()
+        .ok_or_else(|| AppError::new("pos.pay_none"))
+}
+
+async fn clerk(world: &World) -> Result<Ctx> {
+    let grant =
+        identity::sign_in(&world.handle, "clerk@example.com", "a long enough password").await?;
+    Ctx::open(&world.db, &Store::in_memory(), "acme", &grant.token).await
+}
+
+async fn owner(world: &World) -> Result<Ctx> {
+    let grant =
+        identity::sign_in(&world.handle, "owner@example.com", "a long enough password").await?;
+    Ctx::open(&world.db, &Store::in_memory(), "acme", &grant.token).await
+}
+
+#[test]
+fn a_pay_link_closes_the_sale_only_when_paid() -> Result<()> {
+    one_script_at_a_time(a_pay_link_closes_the_sale_only_when_paid_run())
+}
+
+async fn a_pay_link_closes_the_sale_only_when_paid_run() -> Result<()> {
+    engine::clear_script();
+    let _cleared = ClearScript;
+    let world = ready().await?;
+    xlarge_platform::entitlement::grant(
+        &world.db,
+        "acme",
+        "payment",
+        Some("for a test".into()),
+        None,
+    )
+    .await?;
+    xlarge_module_payment::migrate(&world.handle).await?;
+    let owner = owner(&world).await?;
+    let clerk = clerk(&world).await?;
+    plan::keep(&world.db, "acme", trial()).await?;
+    settings::save(
+        &owner,
+        Save {
+            kind: "demo".into(),
+            enabled: true,
+            live: false,
+            api_key: None,
+            secret: None,
+            fee_profile: None,
+            iban: None,
+            currency: None,
+            version: 0,
+        },
+    )
+    .await?;
+    pay::wire(&DEMO);
+
+    let draft = a_sale_of(&world, "1").await?;
+    assert_eq!(draft.due, d("120.00"));
+    let opened = pay::open(&clerk, &draft.row.id).await?;
+    assert!(opened.draft);
+    assert!(opened.pay_open);
+    assert!(!opened.pay_link.is_empty());
+    assert!(opened.pay_qr.contains("<svg"));
+    let tx = attempt(&world.handle, &draft.row.id).await?;
+    assert_eq!(tx.state, "pending");
+    assert_eq!(tx.amount_kurus, 12_000);
+    assert_eq!(tx.link, opened.pay_link);
+    assert_eq!(tx.document_kind, "cart");
+    assert_eq!(tx.document_id, pay::document_ref(&draft.row.id));
+    assert_eq!(on_the_shelf(&world.handle).await?, d("5"));
+
+    engine::script(Step {
+        paid: false,
+        fee_kurus: 0,
+    });
+    let cancelled = pay::settle(
+        &clerk,
+        PayAsk {
+            id: draft.row.id.clone(),
+            version: opened.row.version,
+        },
+    )
+    .await
+    .expect_err("a failed link");
+    assert_eq!(code(&cancelled), "pos.pay_cancelled");
+    let still = xlarge_module_pos::counter::sale(&clerk, &draft.row.id).await?;
+    assert!(still.draft);
+    assert!(!still.pay_open);
+    assert!(still.pay_link.is_empty());
+    assert_eq!(on_the_shelf(&world.handle).await?, d("5"));
+
+    engine::clear_script();
+    engine::script(Step {
+        paid: true,
+        fee_kurus: 0,
+    });
+    let again = pay::open(&clerk, &draft.row.id).await?;
+    assert!(again.draft);
+    let paid = pay::settle(
+        &clerk,
+        PayAsk {
+            id: draft.row.id.clone(),
+            version: again.row.version,
+        },
+    )
+    .await?;
+    assert_eq!(paid.row.state, "completed");
+    assert!(!paid.pay_open);
+    assert_eq!(paid.row.card, Some(d("120.00")));
+    assert_eq!(on_the_shelf(&world.handle).await?, d("4"));
+    let repeated = pay::settle(
+        &clerk,
+        PayAsk {
+            id: paid.row.id.clone(),
+            version: paid.row.version,
+        },
+    )
+    .await?;
+    assert_eq!(repeated.row.state, "completed");
+    assert_eq!(on_the_shelf(&world.handle).await?, d("4"));
+
+    let second = a_sale_of(&world, "1").await?;
+    engine::clear_script();
+    let waiting = pay::open(&clerk, &second.row.id).await?;
+    assert!(waiting.draft);
+    engine::clear_script();
+    engine::script(Step {
+        paid: true,
+        fee_kurus: 0,
+    });
+    world
+        .handle
+        .guarded(
+            "UPDATE pos_pay_link SET expires_at = <datetime>'2026-10-13T08:00:00Z'
+             WHERE sale = type::record('pos_sale', $sale);",
+        )
+        .bind("sale", second.row.id.clone())
+        .run()
+        .await?;
+    let expired = pay::settle(
+        &clerk,
+        PayAsk {
+            id: second.row.id.clone(),
+            version: waiting.row.version,
+        },
+    )
+    .await
+    .expect_err("an expired link");
+    assert_eq!(code(&expired), "pos.pay_expired");
+    let left = xlarge_module_pos::counter::sale(&clerk, &second.row.id).await?;
+    assert!(left.draft);
+    assert!(!left.pay_open);
+    assert_eq!(engine::scripted(), 1);
+    assert_eq!(on_the_shelf(&world.handle).await?, d("4"));
+    engine::clear_script();
+    Ok(())
+}
+
+/// A kiosk guest pays by the same pay link the till uses. The order still
+/// waits for staff. Accepting it hangs that link on the sale.
+#[test]
+fn a_kiosk_pay_link_waits_for_staff() -> Result<()> {
+    one_script_at_a_time(a_kiosk_pay_link_waits_for_staff_run())
+}
+
+async fn a_kiosk_pay_link_waits_for_staff_run() -> Result<()> {
+    use xlarge_module_pos::model::{GuestDecide, GuestLine, KioskAsk};
+    use xlarge_module_pos::{published, restaurant};
+
+    engine::clear_script();
+    let _cleared = ClearScript;
+    let world = ready().await?;
+    xlarge_platform::entitlement::grant(
+        &world.db,
+        "acme",
+        "payment",
+        Some("for a test".into()),
+        None,
+    )
+    .await?;
+    xlarge_module_payment::migrate(&world.handle).await?;
+    let owner = owner(&world).await?;
+    plan::keep(&world.db, "acme", trial()).await?;
+    settings::save(
+        &owner,
+        Save {
+            kind: "demo".into(),
+            enabled: true,
+            live: false,
+            api_key: None,
+            secret: None,
+            fee_profile: None,
+            iban: None,
+            currency: None,
+            version: 0,
+        },
+    )
+    .await?;
+    pay::wire(&DEMO);
+
+    let kiosk = restaurant::open_kiosk(&world.handle, &world.till).await?;
+    let ticket = published::kiosk_order(
+        &owner,
+        &kiosk.code,
+        KioskAsk {
+            lines: vec![GuestLine {
+                sku: "PAPER".into(),
+                qty: d("1"),
+                course: None,
+            }],
+            note: None,
+            service: "take_away".into(),
+            pay: "link".into(),
+        },
+    )
+    .await?;
+    assert_eq!(ticket.order.order_number.as_deref(), Some("1"));
+    assert_eq!(ticket.order.pay_how.as_deref(), Some("link"));
+    assert_eq!(ticket.order.amount_kurus, Some(12_000));
+    let link = ticket.order.link.clone().expect("a pay link");
+    assert!(!link.is_empty());
+    assert!(ticket.qr.contains("<svg"), "the guest is shown the QR");
+    assert!(ticket.order.table.is_empty());
+    let tx = attempt(&world.handle, &ticket.order.id).await?;
+    assert_eq!(tx.state, "pending");
+    assert_eq!(tx.amount_kurus, 12_000);
+    assert_eq!(tx.link, link);
+    assert_eq!(tx.document_id, pay::document_ref(&ticket.order.id));
+    assert_eq!(on_the_shelf(&world.handle).await?, d("5"));
+
+    let sale = restaurant::accept_guest_order(
+        &owner,
+        GuestDecide {
+            id: ticket.order.id.clone(),
+            version: ticket.order.version,
+        },
+    )
+    .await?;
+    assert!(sale.row.table.is_none());
+    let mut response = world
+        .handle
+        .conn()
+        .query(
+            "SELECT link, amount_kurus, state, payment FROM pos_pay_link
+             WHERE sale = type::record('pos_sale', $sale)",
+        )
+        .bind(("sale", sale.row.id.clone()))
+        .await
+        .map_err(AppError::from)?;
+    let rows: Vec<HeldLink> = response.take(0).map_err(AppError::from)?;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].link, link);
+    assert_eq!(rows[0].amount_kurus, 12_000);
+    assert_eq!(rows[0].state, "open");
+    assert_eq!(rows[0].payment, tx.payment);
+    Ok(())
+}
+
+#[derive(Debug, SurrealValue)]
+struct HeldLink {
+    link: String,
+    amount_kurus: i64,
+    state: String,
+    payment: String,
+}
+
+/// A draft with an open or expired pay link is held: the guest is paying the
+/// amount the link was opened for. Adding or removing a line, a discount, a
+/// tip and a split bill each answer `pos.pay_open`; nothing on the sale moves.
+/// Once the link is cancelled they work again.
+#[test]
+fn a_draft_under_an_open_pay_link_is_not_changed() -> Result<()> {
+    one_script_at_a_time(a_draft_under_an_open_pay_link_is_not_changed_run())
+}
+
+async fn a_draft_under_an_open_pay_link_is_not_changed_run() -> Result<()> {
+    use xlarge_module_pos::counter;
+    use xlarge_module_pos::model::{
+        Discounting, LineGone, NewLine, Splitting, TillChange, Tipping,
+    };
+    use xlarge_module_pos::restaurant;
+
+    engine::clear_script();
+    let _cleared = ClearScript;
+    let world = ready().await?;
+    xlarge_platform::entitlement::grant(
+        &world.db,
+        "acme",
+        "payment",
+        Some("for a test".into()),
+        None,
+    )
+    .await?;
+    xlarge_module_payment::migrate(&world.handle).await?;
+    let owner = owner(&world).await?;
+    let clerk = clerk(&world).await?;
+    plan::keep(&world.db, "acme", trial()).await?;
+    settings::save(
+        &owner,
+        Save {
+            kind: "demo".into(),
+            enabled: true,
+            live: false,
+            api_key: None,
+            secret: None,
+            fee_profile: None,
+            iban: None,
+            currency: None,
+            version: 0,
+        },
+    )
+    .await?;
+    pay::wire(&DEMO);
+    // The cashier may give ten per cent at once, so the discount is written,
+    // not asked of a manager.
+    let till = counter::till(&world.handle, &world.till).await?;
+    counter::change_till(
+        &world.handle,
+        TillChange {
+            id: till.id.clone(),
+            version: Some(till.version),
+            name: None,
+            active: None,
+            discount_limit: Some(d("100")),
+            discount_percent: None,
+            discount_product: None,
+            sms_template: None,
+        },
+    )
+    .await?;
+
+    let one = a_sale_of(&world, "1").await?;
+    let draft = counter::add_line(
+        &clerk,
+        NewLine {
+            id: one.row.id.clone(),
+            version: one.row.version,
+            product: "PAPER".into(),
+            qty: d("1"),
+            price: None,
+        },
+    )
+    .await?;
+    assert_eq!(draft.row.lines.len(), 2);
+    assert_eq!(draft.due, d("240.00"));
+    let opened = pay::open(&clerk, &draft.row.id).await?;
+    assert!(opened.pay_open);
+    let id = opened.row.id.clone();
+    let version = opened.row.version;
+
+    let refusals = held_changes(&clerk, &id, version).await;
+    assert_eq!(
+        refusals,
+        vec![
+            ("add_line", "pos.pay_open".to_string()),
+            ("remove_line", "pos.pay_open".to_string()),
+            ("discount", "pos.pay_open".to_string()),
+            ("tip", "pos.pay_open".to_string()),
+            ("split_bill", "pos.pay_open".to_string()),
+        ]
+    );
+    let kept = counter::sale(&clerk, &id).await?;
+    assert_eq!(kept.row.version, version);
+    assert_eq!(kept.row.lines.len(), 2);
+    assert_eq!(kept.due, d("240.00"));
+    assert_eq!(sales_on_the_till(&world.handle).await?, 1, "no second bill");
+
+    // An expired link is still the guest's: the provider's attempt stays
+    // pending, so the draft stays held.
+    world
+        .handle
+        .guarded(
+            "UPDATE pos_pay_link SET expires_at = <datetime>'2026-10-13T08:00:00Z'
+             WHERE sale = type::record('pos_sale', $sale);",
+        )
+        .bind("sale", id.clone())
+        .run()
+        .await?;
+    let expired = pay::settle(
+        &clerk,
+        PayAsk {
+            id: id.clone(),
+            version,
+        },
+    )
+    .await
+    .expect_err("an expired link");
+    assert_eq!(code(&expired), "pos.pay_expired");
+    let refused = counter::add_line(
+        &clerk,
+        NewLine {
+            id: id.clone(),
+            version,
+            product: "PAPER".into(),
+            qty: d("1"),
+            price: None,
+        },
+    )
+    .await
+    .expect_err("held by the expired link");
+    assert_eq!(code(&refused), "pos.pay_open");
+
+    // The link is shown again, the payment fails, and the link is cancelled.
+    let again = pay::open(&clerk, &id).await?;
+    assert!(again.pay_open);
+    engine::script(Step {
+        paid: false,
+        fee_kurus: 0,
+    });
+    let cancelled = pay::settle(
+        &clerk,
+        PayAsk {
+            id: id.clone(),
+            version: again.row.version,
+        },
+    )
+    .await
+    .expect_err("a failed link");
+    assert_eq!(code(&cancelled), "pos.pay_cancelled");
+    engine::clear_script();
+
+    let free = counter::sale(&clerk, &id).await?;
+    assert!(!free.pay_open);
+    let added = counter::add_line(
+        &clerk,
+        NewLine {
+            id: id.clone(),
+            version: free.row.version,
+            product: "PAPER".into(),
+            qty: d("1"),
+            price: None,
+        },
+    )
+    .await?;
+    assert_eq!(added.row.lines.len(), 3);
+    let removed = counter::remove_line(
+        &clerk,
+        LineGone {
+            id: id.clone(),
+            version: added.row.version,
+            position: 3,
+        },
+    )
+    .await?;
+    assert_eq!(removed.row.lines.len(), 2);
+    counter::discount(
+        &clerk,
+        Discounting {
+            id: id.clone(),
+            version: removed.row.version,
+            scope: "receipt".into(),
+            position: None,
+            percent: Some(d("10")),
+        },
+    )
+    .await?;
+    let discounted = counter::sale(&clerk, &id).await?;
+    assert_eq!(discounted.row.discount, Some(d("10")));
+    let tipped = restaurant::tip(
+        &clerk,
+        Tipping {
+            id: id.clone(),
+            version: discounted.row.version,
+            tip: d("5"),
+        },
+    )
+    .await?;
+    assert_eq!(tipped.row.tip, d("5"));
+    let split = restaurant::split(
+        &clerk,
+        Splitting {
+            id: id.clone(),
+            version: tipped.row.version,
+            positions: vec![2],
+        },
+    )
+    .await?;
+    assert_eq!(split.original.row.lines.len(), 1);
+    assert_eq!(split.split.row.lines.len(), 1);
+    Ok(())
+}
+
+/// Each change the till can make to a draft's money, tried at the version the
+/// link was opened at. What each answered, by the action that calls it.
+async fn held_changes(clerk: &Ctx, id: &str, version: i64) -> Vec<(&'static str, String)> {
+    use xlarge_module_pos::counter;
+    use xlarge_module_pos::model::{Discounting, LineGone, NewLine, Splitting, Tipping};
+    use xlarge_module_pos::restaurant;
+
+    let said = |answer: Result<()>| match answer {
+        Ok(()) => "changed".to_string(),
+        Err(err) => err.code,
+    };
+    let mut answers = Vec::new();
+    let added = counter::add_line(
+        clerk,
+        NewLine {
+            id: id.to_string(),
+            version,
+            product: "PAPER".into(),
+            qty: d("1"),
+            price: None,
+        },
+    )
+    .await
+    .map(|_| ());
+    answers.push(("add_line", said(added)));
+    let removed = counter::remove_line(
+        clerk,
+        LineGone {
+            id: id.to_string(),
+            version,
+            position: 2,
+        },
+    )
+    .await
+    .map(|_| ());
+    answers.push(("remove_line", said(removed)));
+    let discounted = counter::discount(
+        clerk,
+        Discounting {
+            id: id.to_string(),
+            version,
+            scope: "receipt".into(),
+            position: None,
+            percent: Some(d("10")),
+        },
+    )
+    .await
+    .map(|_| ());
+    answers.push(("discount", said(discounted)));
+    let tipped = restaurant::tip(
+        clerk,
+        Tipping {
+            id: id.to_string(),
+            version,
+            tip: d("5"),
+        },
+    )
+    .await
+    .map(|_| ());
+    answers.push(("tip", said(tipped)));
+    let split = restaurant::split(
+        clerk,
+        Splitting {
+            id: id.to_string(),
+            version,
+            positions: vec![2],
+        },
+    )
+    .await
+    .map(|_| ());
+    answers.push(("split_bill", said(split)));
+    answers
+}
+
+async fn sales_on_the_till(handle: &Handle) -> Result<i64> {
+    let mut response = handle
+        .conn()
+        .query("RETURN count(SELECT id FROM pos_sale)")
+        .await
+        .map_err(AppError::from)?;
+    Ok(response
+        .take::<Option<i64>>(0)
+        .map_err(AppError::from)?
+        .unwrap_or(0))
+}

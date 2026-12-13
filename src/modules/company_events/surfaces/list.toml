@@ -1,0 +1,154 @@
+# The company's events (spec 111): the latest first, searched by title and
+# place; a new one written here, and one opened.
+
+surface = "company_events.list"
+title = "company_events.title.list"
+profile = "full"
+
+[query]
+action = "company_events.list"
+key = "events"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "company_events.title.list"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "company_events.action.create"
+submit = "company_events.create"
+submit_label = "company_events.action.create"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "company_events.field.title"
+input = "text"
+example = "company_events.example.title"
+checks = ["required"]
+
+[[components]]
+id = "starts"
+type = "Field"
+parent = "create"
+field = "startsAt"
+label = "company_events.field.starts_at"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "ends"
+type = "Field"
+parent = "create"
+field = "endsAt"
+label = "company_events.field.ends_at"
+input = "datetime"
+
+[[components]]
+id = "place"
+type = "Field"
+parent = "create"
+field = "place"
+label = "company_events.field.place"
+input = "text"
+example = "company_events.example.place"
+
+[[components]]
+id = "audience"
+type = "Field"
+parent = "create"
+field = "audience"
+label = "company_events.field.audience"
+input = "choice"
+options = ["everybody", "team", "department"]
+option_prefix = "company_events.audience."
+default = "everybody"
+
+[[components]]
+id = "team"
+type = "Field"
+parent = "create"
+field = "team"
+label = "company_events.field.team"
+input = "record"
+from = "teams.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "department"
+type = "Field"
+parent = "create"
+field = "department"
+label = "company_events.field.department"
+input = "record"
+from = "departments.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "create"
+field = "note"
+label = "company_events.field.note"
+input = "note"
+draft = true
+
+[[components]]
+id = "event_type"
+type = "Field"
+parent = "create"
+field = "eventType"
+label = "company_events.field.event_type"
+input = "record"
+from = "company_events.list_types"
+show = "name"
+value = "id"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/events"
+search = true
+row_action = "screen:company_events.event"
+group = "state"
+group_options = ["new", "booked", "announced", "done", "cancelled"]
+group_prefix = "company_events.state."
+move = "company_events.update"
+move_field = "state"
+card = "title"
+
+[[components.columns]]
+field = "day"
+label = "company_events.field.day"
+format = "date"
+
+[[components.columns]]
+field = "title"
+label = "company_events.field.title"
+grow = true
+
+[[components.columns]]
+field = "place"
+label = "company_events.field.place"
+
+[[components.columns]]
+field = "coming"
+label = "company_events.field.coming"
+format = "number"
+
+[[components.columns]]
+field = "state"
+label = "company_events.field.state"
+enum_prefix = "company_events.state."
+tones = { new = "info", booked = "info", announced = "success", done = "success", cancelled = "neutral" }

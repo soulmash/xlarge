@@ -1,0 +1,99 @@
+# Check points (spec 022): what is measured on the way in or on the floor,
+# with its tolerance; a new one, and its own screen opens next.
+
+surface = "quality.points"
+title = "quality.title.points"
+profile = "full"
+
+[query]
+action = "quality.points"
+key = "points"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "quality.title.points"
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "quality.action.add_point"
+submit = "quality.add_point"
+submit_label = "quality.action.add_point"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "new"
+field = "name"
+label = "quality.field.point_name"
+input = "text"
+example = "quality.example.point_name"
+checks = ["required"]
+
+[[components]]
+id = "unit"
+type = "Field"
+parent = "new"
+field = "unit"
+label = "quality.field.unit"
+input = "text"
+example = "quality.example.unit"
+
+[[components]]
+id = "min_value"
+type = "Field"
+parent = "new"
+field = "minValue"
+label = "quality.field.min_value"
+input = "decimal"
+example = "6.5"
+
+[[components]]
+id = "max_value"
+type = "Field"
+parent = "new"
+field = "maxValue"
+label = "quality.field.max_value"
+input = "decimal"
+example = "7.5"
+
+[[components]]
+id = "scope"
+type = "Field"
+parent = "new"
+field = "scope"
+label = "quality.field.scope"
+input = "text"
+example = "quality.example.scope"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/points"
+search = true
+row_action = "screen:quality.point"
+
+[[components.columns]]
+field = "name"
+label = "quality.field.point_name"
+grow = true
+
+[[components.columns]]
+field = "min_value"
+label = "quality.field.min_value"
+format = "decimal"
+
+[[components.columns]]
+field = "max_value"
+label = "quality.field.max_value"
+format = "decimal"
+
+[[components.columns]]
+field = "unit"
+label = "quality.field.unit"

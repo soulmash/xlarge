@@ -1,0 +1,63 @@
+# A new quote (spec 013): who it is for, in which currency — the workspace's
+# own when left empty — how long it stands and a note. Its lines are added on
+# the quote itself, which the answer opens.
+
+surface = "sales.quote_form"
+title = "sales.title.new_quote"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "sales.create_quote"
+submit_label = "action.save"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "root"
+field = "partner"
+label = "sales.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "currency"
+type = "Field"
+parent = "root"
+field = "currency"
+label = "sales.field.currency"
+input = "record"
+from = "currency.list"
+show = "code"
+value = "code"
+
+[[components]]
+id = "valid_until"
+type = "Field"
+parent = "root"
+field = "validUntil"
+label = "sales.field.valid_until"
+input = "date"
+example = "2099-12-31"
+
+[[components]]
+id = "prepayment_percent"
+type = "Field"
+parent = "root"
+field = "prepaymentPercent"
+label = "sales.field.prepayment_percent"
+input = "number"
+example = "30"
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "root"
+field = "note"
+label = "sales.field.note"
+input = "note"
+example = "sales.example.note"

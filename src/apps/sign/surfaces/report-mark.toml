@@ -1,0 +1,33 @@
+# A fill for the report's marks slot. The report does not name this module.
+surface = "qualified.report_mark"
+title = "qualified.title"
+fills = "lab_reports.report#marks"
+
+[query]
+action = "qualified.row"
+key = "mark"
+
+[[components]]
+id = "meaning"
+type = "Text"
+code = "qualified.meaning"
+
+[[components]]
+id = "signed"
+type = "Detail"
+record = "/mark"
+when = "/mark/present"
+rows = [
+  { field = "signer", label = "qualified.field.signer" },
+  { field = "issuer", label = "qualified.field.issuer" },
+  { field = "serial", label = "qualified.field.serial" },
+  { field = "digest", label = "qualified.field.digest" },
+]
+
+[[components]]
+id = "sign"
+type = "Button"
+label = "qualified.action.sign"
+action = "screen:qualified.sign"
+icon = "stamp"
+variant = "primary"

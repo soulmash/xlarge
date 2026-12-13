@@ -1,0 +1,62 @@
+# A kind of business or a bundle (spec 081): the modules it would add here,
+# those already on, and those still to come, given when a build brings them.
+# Applying it only adds; nothing is switched off.
+
+surface = "workspace.preset"
+title = "workspace.title.preset"
+profile = "full"
+about = "id"
+
+[query]
+action = "workspace.preset"
+key = "one"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workspace.title.preset"
+
+[[components]]
+id = "apply"
+type = "Button"
+parent = "root"
+label = "workspace.action.apply"
+variant = "primary"
+action = "workspace.apply"
+after = "screen:workspace.preset"
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/one/preset"
+# A kind has no sentence of its own, and only the hosted service has paid
+# modules to count.
+skip_empty = true
+rows = [
+  { field = "name", label = "workspace.field.name", enum_prefix = "" },
+  { field = "about", label = "workspace.field.about", enum_prefix = "" },
+  { field = "applied", label = "workspace.field.applied", format = "flag" },
+  { field = "adds", label = "workspace.field.adds", format = "number" },
+  { field = "paid", label = "workspace.field.paid", format = "number" },
+]
+
+[[components]]
+id = "modules"
+type = "Table"
+parent = "root"
+rows = "/one/modules"
+row_action = "screen:workspace.module"
+
+[[components.columns]]
+field = "name"
+label = "workspace.field.module"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "workspace.field.state"
+enum_prefix = "workspace.preset_state."
+tones = { on = "success", added = "info", paid = "warning", coming = "neutral" }

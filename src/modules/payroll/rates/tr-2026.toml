@@ -1,0 +1,243 @@
+# Turkey's payroll rates for 2026, private sector, employees under 4/a
+# (spec 130, decision 8). Offered to a workspace's owner, who accepts them for
+# a period before a run of that period works out; nothing here is used until
+# then. Read from primary sources on 2026-10-14, every
+# row with the address it was read at. A row marked `secondary` rests on a
+# secondary source only: check it first. Check every row with your
+# accountant before a real payroll.
+#
+# Not rows, because they are worked out: the net minimum wage, the minimum
+# wage's income and stamp tax exemptions, and the employer's cost.
+
+file = "tr-2026"
+version = 1
+read_on = "2026-10-14"
+
+[[rows]]
+rate = "min_wage_monthly"
+value = "33030.00"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251226-6.pdf"
+note = "The Minimum Wage Commission's decision 2025/1: 1101.00 a day, 30 days."
+
+[[rows]]
+rate = "sgk_employee_rate"
+value = "0.14"
+first_day = "2026-01-01"
+kind = "by_law"
+source = "https://www.sgk.gov.tr/Content/Post/c7812ea8-5087-413f-aeb5-d3c1d153e11a/Isveren-Prim-Oranlari-2026-01-13-04-52-38"
+note = "Disability, old age and death 9%, general health 5%."
+
+[[rows]]
+rate = "unemployment_employee_rate"
+value = "0.01"
+first_day = "2026-01-01"
+kind = "by_law"
+source = "https://www.sgk.gov.tr/Content/Post/c7812ea8-5087-413f-aeb5-d3c1d153e11a/Isveren-Prim-Oranlari-2026-01-13-04-52-38"
+
+[[rows]]
+rate = "sgk_employer_rate"
+value = "0.2175"
+first_day = "2026-01-01"
+kind = "by_law"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251219-1.htm"
+note = "Law 7566: disability, old age and death 12% (11% in 2025), general health 7.5%, short-term branches 2.25%; before the treasury's discount."
+
+[[rows]]
+rate = "unemployment_employer_rate"
+value = "0.02"
+first_day = "2026-01-01"
+kind = "by_law"
+source = "https://www.sgk.gov.tr/Content/Post/c7812ea8-5087-413f-aeb5-d3c1d153e11a/Isveren-Prim-Oranlari-2026-01-13-04-52-38"
+
+[[rows]]
+rate = "treasury_discount_rate"
+value = "0.02"
+first_day = "2026-01-01"
+kind = "by_law"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251219-1.htm"
+note = "Law 5510 art. 81/1-i as law 7566 changed it (4 points in 2025): for an employer who files and pays on time and owes nothing."
+
+[[rows]]
+rate = "treasury_discount_manufacturing_rate"
+value = "0.05"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "by_law"
+source = "https://www.mevzuat.gov.tr/MevzuatMetin/1.5.5510.pdf"
+note = "Law 5510 provisional art. 108 (law 7566 art. 27): manufacturing, until 31 December 2026 unless the President extends it."
+
+[[rows]]
+rate = "base_ceiling_multiple"
+value = "9"
+first_day = "2026-01-01"
+kind = "by_law"
+source = "https://www.sgk.gov.tr/Content/Post/2e0c9e1a-2cfe-4456-af10-49d3de0c58ba/Prime-Esas-Kazanc-Miktarlari-2026-01-14-10-35-39"
+note = "Law 5510 art. 82 as law 7566 art. 24 changed it (7.5 until 2025)."
+
+[[rows]]
+rate = "tax_bracket_1_upto"
+value = "190000"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+note = "Income Tax General Communique 332."
+
+[[rows]]
+rate = "tax_bracket_1_rate"
+value = "0.15"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+
+[[rows]]
+rate = "tax_bracket_2_upto"
+value = "400000"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+
+[[rows]]
+rate = "tax_bracket_2_rate"
+value = "0.20"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+
+[[rows]]
+rate = "tax_bracket_3_upto"
+value = "1500000"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+note = "For wages; 1000000 for other income."
+
+[[rows]]
+rate = "tax_bracket_3_rate"
+value = "0.27"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+
+[[rows]]
+rate = "tax_bracket_4_upto"
+value = "5300000"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+
+[[rows]]
+rate = "tax_bracket_4_rate"
+value = "0.35"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+
+[[rows]]
+rate = "tax_bracket_5_rate"
+value = "0.40"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+
+[[rows]]
+rate = "stamp_tax_rate"
+value = "0.00759"
+first_day = "2026-01-01"
+kind = "by_law"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-25.pdf"
+note = "Stamp Tax General Communique 71, table (1) IV-1/b: 7.59 per thousand of the gross."
+
+[[rows]]
+rate = "meal_tax_exempt_daily"
+value = "300"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+note = "Income Tax General Communique 332 art. 3/2-c: meal paid in cash, a working day, where the workplace serves none."
+
+[[rows]]
+rate = "travel_tax_exempt_daily"
+value = "158"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+note = "Income Tax General Communique 332 art. 3/2-c-c: travel, a working day."
+
+[[rows]]
+rate = "meal_sgk_exempt_daily"
+value = "253.23"
+first_day = "2026-01-01"
+last_day = "2026-04-16"
+kind = "yearly"
+secondary = true
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251226-6.pdf"
+note = "The regulation's 23% of the daily gross minimum wage (1101.00); its own text was not read at a primary source."
+
+[[rows]]
+rate = "meal_sgk_exempt_daily"
+value = "300"
+first_day = "2026-04-17"
+last_day = "2026-12-31"
+kind = "yearly"
+secondary = true
+source = "https://www.resmigazete.gov.tr/eskiler/2026/04/20260417-21.htm"
+note = "Law 7577 art. 10 (law 5510 art. 80/b-9), from its day of publication; the institution's circular 2026/12 was found at secondary sources only."
+
+[[rows]]
+rate = "disability_1_monthly"
+value = "12000"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+note = "First degree, at least 80%."
+
+[[rows]]
+rate = "disability_2_monthly"
+value = "7000"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+note = "Second degree, at least 60%."
+
+[[rows]]
+rate = "disability_3_monthly"
+value = "3000"
+first_day = "2026-01-01"
+last_day = "2026-12-31"
+kind = "yearly"
+source = "https://www.resmigazete.gov.tr/eskiler/2025/12/20251231M5-30.pdf"
+note = "Third degree, at least 40%."
+
+[[rows]]
+rate = "severance_ceiling"
+value = "64948.77"
+first_day = "2026-01-01"
+last_day = "2026-06-30"
+kind = "half_yearly"
+source = "https://csgb.gov.tr/yayinlar/calisma-hayati-istatistikleri-e-bulteni/eylul-2026/ucret-ve-sendikal-istatistikler.html"
+
+[[rows]]
+rate = "severance_ceiling"
+value = "73729.87"
+first_day = "2026-07-01"
+last_day = "2026-12-31"
+kind = "half_yearly"
+secondary = true
+source = "https://csgb.gov.tr/yayinlar/calisma-hayati-istatistikleri-e-bulteni/eylul-2026/ucret-ve-sendikal-istatistikler.html"
+note = "Some secondary sources write 73729.84; the Treasury's circular was not read."

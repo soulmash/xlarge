@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The Outlook add-in (spec 192, group E). A person reading a mail looks its
+  sender up as a partner and logs the mail on that partner's card.
+
+  Every call is a POST to the workspace's own door, `/api/v1/action`, with the
+  session token the add-in was given. The two actions are
+  `partners.by_email` (the sender's address, and the partner it belongs to) and
+  `communication.log_mail` (the subject, the sender and the partner to keep it
+  on). No provider is called and no mail body leaves this workspace.
+
+  Replace `https://erp.example` with the workspace's own address. This file is
+  a starting point for Outlook's "Add-in from file"; Gmail's version is the
+  same two calls from an Apps Script card (see README.md beside this file).
+-->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:type="MailApp">
+  <Id>4b0e1f0e-1920-4a5e-9f2e-6f8a2c0d192e</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Yerly</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="Yerly partner"/>
+  <Description DefaultValue="Look a sender up as a partner and log the mail on it."/>
+  <IconUrl DefaultValue="https://erp.example/addin/icon-64.png"/>
+  <SupportUrl DefaultValue="https://erp.example/"/>
+  <AppDomains>
+    <AppDomain>https://erp.example</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Mailbox"/>
+  </Hosts>
+  <Requirements>
+    <Sets>
+      <Set Name="Mailbox" MinVersion="1.1"/>
+    </Sets>
+  </Requirements>
+  <FormSettings>
+    <Form xsi:type="ItemRead">
+      <DesktopSettings>
+        <SourceLocation DefaultValue="https://erp.example/addin/taskpane.html"/>
+        <RequestedHeight>250</RequestedHeight>
+      </DesktopSettings>
+    </Form>
+  </FormSettings>
+  <Permissions>ReadItem</Permissions>
+  <Rule xsi:type="ItemIs" ItemType="Message" FormType="Read"/>
+  <DisableEntityHighlighting>false</DisableEntityHighlighting>
+</OfficeApp>

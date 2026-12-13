@@ -1,0 +1,505 @@
+# One person's card, as an owner or a manager sees it (spec 009).
+#
+# Opened **about** a card — a row of the employees list or the directory sends
+# its id — so everything here is that person's: who they are at work, each
+# value corrected by clicking it; the way out and the way back; the account
+# they sign in with; who reports to them; and what the chain says was done to
+# the card, which is also who made it and when.
+
+surface = "employees.card"
+title = "employees.title.card"
+profile = "full"
+about = "id"
+
+# The card, which `employees.get` reads by `id`.
+[query]
+action = "employees.get"
+key = "employee"
+
+# The reporting line below them: the cards that name this one as manager.
+[[reads]]
+action = "employees.list"
+key = "reports"
+about = "reportsTo"
+page_size = 50
+
+# Everything the chain says was done to the card, newest first (spec 008).
+[[reads]]
+action = "audit.history"
+key = "history"
+about = "id"
+with = { kind = "employees" }
+page_size = 20
+
+# Their skills and the lines of their résumé (spec 178).
+[[reads]]
+action = "employees.skill_card"
+key = "skills_card"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "employees.title.card"
+heading = "/employee/name"
+subtitle = "/employee/positionName"
+state = "/employee/archived"
+enum_prefix = "employees.archived."
+tones = { true = "neutral", false = "success" }
+
+# Where they work. A workplace is an office, a branch or a home. Before leaving,
+# so a card that is still open can name one.
+[[components]]
+id = "place"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "briefcase"
+title = "employees.action.set_workplace"
+submit = "employees.set_workplace"
+submit_label = "employees.action.set_workplace"
+version = "/employee/version"
+unless = "/employee/archived"
+after = "screen:employees.card"
+
+[[components]]
+id = "workplace"
+type = "Field"
+parent = "place"
+field = "workplace"
+label = "employees.field.workplace"
+input = "record"
+from = "employees.workplaces"
+show = "name"
+value = "id"
+
+# Leaving: the day, and then the card is archived and the work phone cleared
+# in one write. Offered to somebody who is here.
+[[components]]
+id = "leave"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-x"
+title = "employees.action.leave"
+submit = "employees.leave"
+submit_label = "employees.action.leave"
+version = "/employee/version"
+unless = "/employee/archived"
+after = "screen:employees.card"
+
+[[components]]
+id = "left_at"
+type = "Field"
+parent = "leave"
+field = "left_at"
+label = "employees.field.left_at"
+input = "date"
+example = "2026-09-01"
+checks = ["required"]
+
+[[components]]
+id = "leave_reason"
+type = "Field"
+parent = "leave"
+field = "leaving_reason"
+label = "employees.field.leaving_reason"
+input = "record"
+from = "employees.leaving_reasons"
+show = "name"
+value = "id"
+
+# Coming back: the same card reopens on a new hiring day. Offered to somebody
+# who has left.
+[[components]]
+id = "rehire"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "employees.action.rehire"
+submit = "employees.rehire"
+submit_label = "employees.action.rehire"
+version = "/employee/version"
+when = "/employee/archived"
+after = "screen:employees.card"
+
+[[components]]
+id = "hired_again"
+type = "Field"
+parent = "rehire"
+field = "hired_at"
+label = "employees.field.hired_at"
+input = "date"
+example = "2026-09-20"
+checks = ["required"]
+
+# Which account is this person's. The owner's alone, so the form is not on
+# anybody else's screen; an account already on a card is refused by name.
+[[components]]
+id = "link"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "key"
+title = "employees.action.link_user"
+submit = "employees.link_user"
+submit_label = "employees.action.link_user"
+version = "/employee/version"
+after = "screen:employees.card"
+
+[[components]]
+id = "account"
+type = "Field"
+parent = "link"
+field = "user"
+label = "employees.field.user"
+input = "record"
+from = "employees.unlinked_accounts"
+show = "email"
+value = "id"
+
+# Erasing this person's personal data (spec 030): the owner asks, with the
+# reason, and a second person decides in the approvals inbox. Only the owner
+# sees it; the screen it leads to lists the request.
+[[components]]
+id = "erase"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-x"
+title = "erasure.action.ask"
+submit = "erasure.ask"
+submit_label = "erasure.action.ask"
+after = "screen:erasure.page"
+
+[[components]]
+id = "erase_who_decides"
+type = "Text"
+parent = "erase"
+code = "erasure.text.who_decides"
+
+[[components]]
+id = "erase_reason"
+type = "Field"
+parent = "erase"
+field = "reason"
+label = "erasure.field.reason"
+input = "choice"
+options = ["asked", "retention"]
+option_prefix = "erasure.reason."
+checks = ["required"]
+
+[[components]]
+id = "sides"
+type = "Columns"
+parent = "root"
+widths = [7, 5]
+
+[[components]]
+id = "card_box"
+type = "Card"
+parent = "sides"
+title = "employees.title.details"
+
+# The card itself. A value is corrected by clicking it, one field at a time at
+# the version this screen read (spec 009); the department they head, the
+# leaving day, the account and who made the card are each somebody's act and
+# are only read here.
+[[components]]
+id = "card"
+type = "Detail"
+parent = "card_box"
+record = "/employee"
+update = "employees.update"
+rows = [
+  { field = "name", label = "employees.field.name", edit = { input = "text", checks = ["required"] } },
+  { field = "phone", label = "employees.field.phone", edit = { input = "text", example = "+90 532 000 00 00" } },
+  { field = "position_name", label = "employees.field.position", edit = { field = "position", input = "record", from = "employees.positions", show = "name", value = "code" } },
+  { field = "department_name", label = "employees.field.department", edit = { field = "department", input = "record", from = "departments.list", show = "name", value = "code" } },
+  { field = "manager_name", label = "employees.field.manager", edit = { field = "manager", input = "record", from = "employees.list", show = "name", value = "id" } },
+  { field = "heads_name", label = "employees.field.heads" },
+  { field = "hired_at", label = "employees.field.hired_at", format = "date", edit = { input = "date" } },
+  { field = "workplace_name", label = "employees.field.workplace" },
+  { field = "left_at", label = "employees.field.left_at", format = "date" },
+  { field = "leaving_reason_name", label = "employees.field.leaving_reason" },
+  { field = "user_email", label = "employees.field.user" },
+  { field = "created_by_email", label = "employees.field.created_by" },
+]
+
+[[components]]
+id = "reports_box"
+type = "Card"
+parent = "sides"
+title = "employees.title.reports"
+
+# Who reports to them, each a card of their own.
+[[components]]
+id = "reports"
+type = "Table"
+parent = "reports_box"
+rows = "/reports"
+row_action = "screen:employees.card"
+
+[[components.columns]]
+field = "name"
+label = "employees.field.name"
+grow = true
+
+[[components.columns]]
+field = "positionName"
+label = "employees.field.position"
+
+# Their skills (spec 178): one added or its level moved, at the card's
+# version so the form sends the card's id.
+[[components]]
+id = "add_skill"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "star"
+title = "employees.action.set_skill"
+submit = "employees.set_skill"
+submit_label = "employees.action.set_skill"
+version = "/employee/version"
+
+[[components]]
+id = "skill"
+type = "Field"
+parent = "add_skill"
+field = "skillCode"
+label = "employees.field.skill"
+input = "text"
+example = "employees.example.skill_code"
+checks = ["required"]
+
+[[components]]
+id = "skill_level"
+type = "Field"
+parent = "add_skill"
+field = "level"
+label = "employees.field.level"
+input = "number"
+example = "3"
+checks = ["required"]
+
+[[components]]
+id = "skill_years"
+type = "Field"
+parent = "add_skill"
+field = "years"
+label = "employees.field.years"
+input = "decimal"
+example = "4.5"
+
+[[components]]
+id = "skill_note"
+type = "Field"
+parent = "add_skill"
+field = "note"
+label = "employees.field.note"
+input = "note"
+
+[[components]]
+id = "skill_assessed"
+type = "Field"
+parent = "add_skill"
+field = "assessedOn"
+label = "employees.field.assessed_on"
+input = "date"
+example = "2026-09-01"
+
+[[components]]
+id = "skills_box"
+type = "Card"
+parent = "root"
+title = "employees.title.skills"
+
+[[components]]
+id = "skills"
+type = "Table"
+parent = "skills_box"
+rows = "/skills_card/skills"
+
+[[components.columns]]
+field = "skillName"
+label = "employees.field.skill"
+grow = true
+
+[[components.columns]]
+field = "level"
+label = "employees.field.level"
+format = "number"
+
+[[components.columns]]
+field = "years"
+label = "employees.field.years"
+format = "number"
+
+[[components]]
+id = "add_resume"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "file-text"
+title = "employees.action.add_resume"
+submit = "employees.add_resume"
+submit_label = "employees.action.add_resume"
+version = "/employee/version"
+
+[[components]]
+id = "resume_kind"
+type = "Field"
+parent = "add_resume"
+field = "kind"
+label = "employees.field.kind"
+input = "choice"
+options = ["experience", "education", "training", "certificate", "skill"]
+option_prefix = "employees.resume_kind."
+default = "experience"
+checks = ["required"]
+
+[[components]]
+id = "resume_title"
+type = "Field"
+parent = "add_resume"
+field = "title"
+label = "employees.field.title"
+input = "text"
+example = "employees.example.resume_title"
+checks = ["required"]
+
+[[components]]
+id = "resume_organization"
+type = "Field"
+parent = "add_resume"
+field = "organization"
+label = "employees.field.organization"
+input = "text"
+example = "employees.example.organization"
+
+[[components]]
+id = "resume_from"
+type = "Field"
+parent = "add_resume"
+field = "fromDay"
+label = "employees.field.from_day"
+input = "date"
+example = "2020-09-01"
+
+[[components]]
+id = "resume_to"
+type = "Field"
+parent = "add_resume"
+field = "toDay"
+label = "employees.field.to_day"
+input = "date"
+example = "2024-06-30"
+
+[[components]]
+id = "resume_detail"
+type = "Field"
+parent = "add_resume"
+field = "detail"
+label = "employees.field.detail"
+input = "note"
+
+[[components]]
+id = "resume_box"
+type = "Card"
+parent = "root"
+title = "employees.title.resume"
+
+[[components]]
+id = "resume"
+type = "Table"
+parent = "resume_box"
+rows = "/skills_card/resume"
+
+[[components.columns]]
+field = "kind"
+label = "employees.field.kind"
+enum_prefix = "employees.resume_kind."
+
+[[components.columns]]
+field = "title"
+label = "employees.field.title"
+grow = true
+
+[[components.columns]]
+field = "fromDay"
+label = "employees.field.from_day"
+format = "date"
+
+[[components.columns]]
+field = "toDay"
+label = "employees.field.to_day"
+format = "date"
+
+# Their jobs still to be done: `work_orders`' own, hung here (ADR 0025,
+# spec 110) where the workspace has work orders.
+[[components]]
+id = "work_orders_card"
+type = "Card"
+parent = "root"
+title = "employees.title.work_orders"
+slot = "work_orders"
+
+# The trainings, certificates and badges (`trainings`', spec 120), the
+# personnel card (`personnel`'s, shown to HR) and the health card
+# (`ohs`'s, shown to the health readers alone), hung here where the
+# workspace has them (spec 118).
+[[components]]
+id = "trainings_card"
+type = "Card"
+parent = "root"
+slot = "trainings"
+
+[[components]]
+id = "personnel_card"
+type = "Card"
+parent = "root"
+slot = "personnel"
+
+[[components]]
+id = "health_card"
+type = "Card"
+parent = "root"
+slot = "health"
+
+# Its history: who did what to the card and when, and which of its fields
+# changed — never what a phone number was or became, which the chain does not
+# keep (contract rule 19).
+[[components]]
+id = "history_card"
+type = "Card"
+parent = "root"
+title = "audit.title.history"
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "history_card"
+rows = "/history"
+
+[[components.columns]]
+field = "at"
+label = "audit.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "actor"
+label = "audit.field.actor"
+enum_prefix = ""
+
+[[components.columns]]
+field = "what"
+label = "audit.field.what"
+enum_prefix = ""
+
+[[components.columns]]
+field = "changed"
+label = "audit.field.changed"
+format = "list"
+enum_prefix = ""
+grow = true

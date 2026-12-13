@@ -1,0 +1,27 @@
+# The __KEY__ list, as data. The server turns this into A2UI messages; no module
+# ships components. A component named here must exist in the catalog.
+
+surface = "__KEY__.list"
+title = "__KEY__.title.list"
+profile = "full"
+
+[query]
+action = "__KEY__.list"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "__KEY__.title.list"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/__KEY__"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "__KEY__.field.name"
+grow = true

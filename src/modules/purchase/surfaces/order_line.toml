@@ -1,0 +1,109 @@
+# One line of a purchase order (spec 019): what was ordered, at what price,
+# and what arrived; its quantity and price change while the order is open, and
+# goods are received for it onto a shelf, into the supplier's batch, while it
+# is approved.
+
+surface = "purchase.order_line"
+title = "purchase.title.order_line"
+profile = "full"
+about = "id"
+
+[query]
+action = "purchase.order_line"
+key = "line"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.order_line"
+heading = "/line/description"
+subtitle = "/line/orderCode"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/line"
+update = "purchase.update_line"
+when = "/line/open"
+rows = [
+  { field = "product", label = "purchase.field.product" },
+  { field = "variant", label = "purchase.field.variant" },
+  { field = "qty", label = "purchase.field.qty", format = "decimal", edit = { input = "decimal", example = "10", checks = ["required"] } },
+  { field = "unit", label = "purchase.field.unit" },
+  { field = "unit_price", label = "purchase.field.unit_price", format = "decimal", edit = { input = "decimal", example = "120", checks = ["required"] } },
+  { field = "discount", label = "purchase.field.discount", format = "decimal", edit = { input = "decimal", example = "10" } },
+  { field = "expected_on", label = "purchase.field.expected_on", edit = { input = "date", example = "2026-11-11" } },
+  { field = "vat_code", label = "purchase.field.vat" },
+  { field = "net", label = "purchase.field.net", format = "decimal" },
+  { field = "received", label = "purchase.field.received", format = "decimal" },
+  { field = "left", label = "purchase.field.left", format = "decimal" },
+]
+
+[[components]]
+id = "as_ordered"
+type = "Detail"
+parent = "root"
+record = "/line"
+unless = "/line/open"
+rows = [
+  { field = "product", label = "purchase.field.product" },
+  { field = "variant", label = "purchase.field.variant" },
+  { field = "qty", label = "purchase.field.qty", format = "decimal" },
+  { field = "unit", label = "purchase.field.unit" },
+  { field = "unit_price", label = "purchase.field.unit_price", format = "decimal" },
+  { field = "discount", label = "purchase.field.discount", format = "decimal" },
+  { field = "expected_on", label = "purchase.field.expected_on" },
+  { field = "received", label = "purchase.field.received", format = "decimal" },
+  { field = "left", label = "purchase.field.left", format = "decimal" },
+]
+
+[[components]]
+id = "receive"
+type = "Form"
+parent = "root"
+title = "purchase.action.receive"
+submit = "purchase.receive"
+submit_label = "purchase.action.receive"
+when = "/line/receivable"
+after = "screen:purchase.order_line"
+
+[[components]]
+id = "receive_qty"
+type = "Field"
+parent = "receive"
+field = "qty"
+label = "purchase.field.qty"
+input = "decimal"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "place"
+type = "Field"
+parent = "receive"
+field = "place"
+label = "purchase.field.place"
+input = "record"
+from = "stock.shelves"
+show = "path"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "lot"
+type = "Field"
+parent = "receive"
+field = "lot"
+label = "purchase.field.lot"
+input = "text"
+example = "L-2026-001"
+
+[[components]]
+id = "expires_on"
+type = "Field"
+parent = "receive"
+field = "expiresOn"
+label = "purchase.field.expires_on"
+input = "date"
+example = "2027-12-31"

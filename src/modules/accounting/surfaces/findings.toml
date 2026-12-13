@@ -1,0 +1,63 @@
+# The consistency check (spec 027): documents and the journal compared — not
+# posted yet, posted at another amount, undone and not reversed, or waiting on
+# a closed month — errors first. Worked out when it is read; a job runs it
+# twice a day and tells the owner and the accountant of errors.
+
+surface = "accounting.findings"
+title = "accounting.title.findings"
+profile = "full"
+
+[query]
+action = "accounting.findings"
+key = "findings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.findings"
+
+[[components]]
+id = "post"
+type = "Button"
+parent = "root"
+label = "accounting.action.post"
+variant = "primary"
+action = "accounting.post"
+after = "screen:accounting.findings"
+icon = "check"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/findings"
+
+[[components.columns]]
+field = "severity"
+label = "accounting.field.severity"
+enum_prefix = "accounting.severity."
+
+[[components.columns]]
+field = "kind"
+label = "accounting.field.finding"
+enum_prefix = "accounting.finding."
+grow = true
+
+[[components.columns]]
+field = "reference"
+label = "accounting.field.reference"
+
+[[components.columns]]
+field = "day"
+label = "accounting.field.day"
+format = "date"
+
+[[components.columns]]
+field = "amount"
+label = "accounting.field.amount"
+format = "money"
+
+[[components.columns]]
+field = "posted"
+label = "accounting.field.posted_amount"
+format = "money"

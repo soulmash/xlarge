@@ -1,0 +1,80 @@
+/* Buttons, the tour's outline and icon buttons. Moved out of index.css (spec 213, 1D); the tokens stay there. */
+
+@layer components {
+  /* A button. The primary one is the screen's main thing to do; there is one
+     primary colour, so there is at most one or two of them on a screen. */
+  .xl-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.25rem;
+    padding: 0 0.875rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-xl-stroke);
+    background: var(--color-xl-card);
+    color: var(--color-xl-navy);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: var(--shadow-xs);
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+  .xl-button:hover {
+    background: var(--color-xl-field);
+  }
+  .xl-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .xl-button-primary {
+    background: var(--color-xl-blue);
+    border-color: var(--color-xl-blue);
+    color: var(--color-xl-on-blue);
+  }
+  .xl-button-primary:hover {
+    background: var(--color-xl-blue-deep);
+    border-color: var(--color-xl-blue-deep);
+  }
+  /* Red only for a state, and "this cannot be undone" is one. */
+  .xl-button-danger {
+    background: var(--color-xl-danger);
+    border-color: var(--color-xl-danger);
+    color: var(--color-xl-on-blue);
+  }
+  .xl-button-danger:hover {
+    background: var(--color-xl-danger);
+    opacity: 0.9;
+  }
+  .xl-button:focus-visible,
+  .xl-icon-button:focus-visible {
+    outline: 2px solid var(--color-xl-blue);
+    outline-offset: 2px;
+  }
+
+  /* The short tour's current step (spec 153). The same outline a focused
+     button already uses, so it is one colour and one weight. */
+  [data-tour-current] {
+    outline: 2px solid var(--color-xl-blue);
+    outline-offset: 2px;
+  }
+
+  /* A button that is only an icon, with its name for whoever cannot see it. */
+  .xl-icon-button {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.5rem;
+    color: var(--color-xl-muted);
+    cursor: pointer;
+  }
+  .xl-icon-button:hover {
+    background: var(--color-xl-field);
+    color: var(--color-xl-navy);
+  }
+}

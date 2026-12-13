@@ -1,0 +1,83 @@
+key = "payment"
+name = "Payment"
+# Commercial, so a workspace whose kind names it is given it. The laboratory
+# names every community module (spec 081).
+group = "commercial"
+edition = "community"
+schema_version = 10
+depends_on = ["bank", "invoice", "sales", "partners"]
+# The fee is posted only where the workspace has the ledger (spec 081, spec 185).
+uses = ["accounting"]
+
+[extends]
+schema = []
+actions = ["payment.settings", "payment.save", "payment.iyzico_webhook", "payment.for_document", "payment.open_link", "payment.confirm", "payment.refund", "payment.cards", "payment.store_card", "payment.charge_card", "payment.delete_card", "payment.terminal_start", "payment.terminal_read", "payment.terminal_reverse", "payment.credits", "payment.buy_credits"]
+hooks = []
+events = []
+approvals = ["payment.save"]  # a change of a transfer IBAN already named waits for a yes
+surfaces = ["payment.settings", "payment.quote_link", "payment.invoice_link", "payment.cards", "payment.credits"]
+slots = ["payment.quote_link", "payment.invoice_link"]
+seeds = []
+i18n = ["en", "tr", "de"]
+permissions = ["payment.read", "payment.write"]
+
+[[extends.nav]]
+surface = "payment.settings"
+label = "payment.nav.payment"
+group = "commercial"
+icon = "link"
+order = 65
+
+[[extends.nav]]
+surface = "payment.cards"
+label = "payment.nav.cards"
+group = "commercial"
+icon = "key"
+order = 66
+
+[[extends.nav]]
+surface = "payment.credits"
+label = "payment.nav.credits"
+group = "commercial"
+icon = "key"
+order = 67
+
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = []
+held = []
+quantities = [
+  "payment_provider.version",
+  "stored_card.version",
+  "card_charge.amount_kurus",
+  "payment_iban.version",
+  "payment_transaction.amount_kurus",
+  "payment_transaction.fee_kurus",
+  "payment_transaction.refunded_kurus",
+  "payment_transaction.version",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): every write moves money or
+# keeps the key that does. An agent under a lending is refused each with
+# `agent.needs_the_person`, a script is never granted one, and the boot test
+# fails if a write of this module is left out.
+[gates]
+money = [
+  "payment.save",
+  "payment.iyzico_webhook",
+  "payment.open_link",
+  "payment.confirm",
+  "payment.refund",
+  "payment.store_card",
+  "payment.charge_card",
+  "payment.delete_card",
+  "payment.terminal_start",
+  "payment.terminal_reverse",
+  "payment.buy_credits",
+]

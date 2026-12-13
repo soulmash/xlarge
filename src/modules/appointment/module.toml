@@ -1,0 +1,181 @@
+key = "appointment"
+name = "Appointments"
+group = "commercial"
+edition = "community"
+schema_version = 1
+# An appointment is a customer's, a partner of the workspace's.
+depends_on = ["partners"]
+# The working days a type is offered on when it names none (spec 112).
+uses = ["attendance"]
+
+[extends]
+schema = []
+actions = [
+  "appointment.types", "appointment.type", "appointment.create_type", "appointment.update_type",
+  "appointment.slots", "appointment.list", "appointment.get", "appointment.create",
+  "appointment.done", "appointment.no_show", "appointment.cancel", "appointment.assign",
+  "appointment.people", "appointment.calendar", "appointment.settings",
+  "appointment.set_settings", "appointment.portal_appointments",
+  "appointment.portal_appointment", "appointment.portal_types", "appointment.portal_slots",
+  "appointment.portal_slot", "appointment.portal_book", "appointment.portal_cancel",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = [
+  "appointment.list", "appointment.appointment", "appointment.types", "appointment.type",
+  "appointment.portal_appointments", "appointment.portal_appointment", "appointment.portal_book",
+  "appointment.portal_slot",
+]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the appointments and their types. write: booking and what became of
+# one. admin: the types, and the settings (the owner's alone, which the code
+# asks). portal: a customer's own appointments and booking, through their
+# link.
+permissions = ["appointment.read", "appointment.write", "appointment.admin", "appointment.portal"]
+
+# The appointments, on the month (spec 111).
+[[calendar]]
+action = "appointment.calendar"
+label = "appointment.calendar.appointment"
+
+[[extends.nav]]
+surface = "appointment.list"
+label = "appointment.nav.appointments"
+group = "commercial"
+icon = "calendar-clock"
+order = 45
+
+[[extends.nav]]
+surface = "appointment.types"
+label = "appointment.nav.types"
+group = "system"
+icon = "settings"
+order = 76
+
+[[extends.nav]]
+surface = "appointment.portal_appointments"
+label = "appointment.nav.portal_appointments"
+group = "portal"
+icon = "calendar"
+order = 7
+
+[[extends.nav]]
+surface = "appointment.portal_book"
+label = "appointment.nav.portal_book"
+group = "portal"
+icon = "calendar-clock"
+order = 8
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's appointment types and appointments.
+legacy_tables = ["appointment_types", "appointments"]
+held = [
+  # One workspace's types and appointments are another's never, and one
+  # customer's are another customer's never in the portal.
+  866, 1110,
+  # A customer holds a slot once; the portal books only a bookable type, on
+  # its grid, within its capacity, a cancellation giving the place back.
+  867, 868, 869, 870, 874,
+  # Whoever takes it is not double booked, a cancelled one not counted, the
+  # one being changed left out of the question.
+  1061, 1062,
+  # A type there is; booked first; done or cancelled from booked only.
+  1089, 1097, 1116,
+]
+quantities = [
+  "appointment_type.minutes", "appointment_type.capacity",
+  "appointment_type.version", "appointment.version", "appointment_slot.taken",
+  "appointment_taker_day.touched", "appointment_settings.cancel_hours",
+  "appointment_settings.version",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What a report may read here (spec 148, part D): the day's bookings.
+[[reportable]]
+name = "appointment"
+table = "appointment"
+date = "day"
+
+[[reportable.fields]]
+name = "day"
+kind = "date"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "starts_at"
+kind = "datetime"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "ends_at"
+kind = "datetime"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "state"
+kind = "enum"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "kind"
+kind = "ref:appointment_type"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "partner"
+kind = "text"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "taker"
+kind = "ref:app_user"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "note"
+kind = "text"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "from_portal"
+kind = "bool"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "created_at"
+kind = "datetime"
+filter = true
+sort = true
+show = true

@@ -1,0 +1,108 @@
+# One checklist run (spec 022): its items as they were when it started; each
+# ticked by its number, with a note, and the run completed once every
+# required item is ticked.
+
+surface = "quality.run"
+title = "quality.title.run"
+profile = "full"
+about = "id"
+
+[query]
+action = "quality.run"
+key = "run"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "quality.title.run"
+heading = "/run/templateName"
+subtitle = "/run/startedAt"
+
+[[components]]
+id = "complete"
+type = "Button"
+parent = "root"
+label = "quality.action.complete_run"
+variant = "primary"
+action = "quality.complete_run"
+version = "/run/version"
+when = "/run/open"
+after = "screen:quality.run"
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/run"
+rows = [
+  { field = "state", label = "quality.field.state", enum_prefix = "quality.run_state." },
+  { field = "started_by", label = "quality.field.started_by" },
+  { field = "started_at", label = "quality.field.started_at", format = "datetime" },
+  { field = "completed_by", label = "quality.field.completed_by" },
+  { field = "completed_at", label = "quality.field.completed_at", format = "datetime" },
+]
+
+[[components]]
+id = "tick"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "quality.action.tick"
+submit = "quality.tick"
+submit_label = "quality.action.tick"
+when = "/run/open"
+after = "screen:quality.run"
+
+[[components]]
+id = "position"
+type = "Field"
+parent = "tick"
+field = "position"
+label = "quality.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "tick"
+field = "note"
+label = "quality.field.note"
+input = "text"
+example = "quality.example.note"
+
+[[components]]
+id = "items"
+type = "Table"
+parent = "root"
+rows = "/run/items"
+
+[[components.columns]]
+field = "position"
+label = "quality.field.position"
+
+[[components.columns]]
+field = "text"
+label = "quality.field.item"
+grow = true
+
+[[components.columns]]
+field = "required"
+label = "quality.field.required"
+format = "flag"
+
+[[components.columns]]
+field = "ticked"
+label = "quality.field.ticked"
+format = "flag"
+
+[[components.columns]]
+field = "note"
+label = "quality.field.note"
+
+[[components.columns]]
+field = "ticked_by"
+label = "quality.field.ticked_by"

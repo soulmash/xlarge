@@ -1,0 +1,79 @@
+# The payroll runs (spec 130): each month's, a new one made here; the rates,
+# the pay cards and the warning beside every run.
+surface = "payroll.runs"
+title = "payroll.title.runs"
+profile = "full"
+
+[query]
+action = "payroll.runs"
+key = "runs"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "payroll.title.runs"
+
+[[components]]
+id = "warning"
+type = "Text"
+parent = "root"
+code = "payroll.text.check_with_accountant"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "payroll.action.create_run"
+submit = "payroll.create_run"
+submit_label = "payroll.action.create_run"
+
+[[components]]
+id = "create_month"
+type = "Field"
+parent = "create"
+field = "month"
+label = "payroll.field.month"
+input = "text"
+example = "payroll.example.month"
+checks = ["required"]
+
+[[components]]
+id = "cards"
+type = "Button"
+parent = "root"
+label = "payroll.action.cards"
+action = "screen:payroll.cards"
+icon = "users"
+
+[[components]]
+id = "rates"
+type = "Button"
+parent = "root"
+label = "payroll.action.rates"
+action = "screen:payroll.rates"
+icon = "scale"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/runs"
+row_action = "screen:payroll.run"
+
+[[components.columns]]
+field = "month"
+label = "payroll.field.month"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "payroll.field.state"
+enum_prefix = "payroll.state."
+tones = { draft = "info", reviewed = "warning", closed = "success", cancelled = "neutral" }
+
+[[components.columns]]
+field = "closedOn"
+label = "payroll.field.closed_on"
+format = "date"

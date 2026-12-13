@@ -1,0 +1,43 @@
+key = "qualified"
+name = "qualified"
+group = "laboratory"
+edition = "enterprise"
+schema_version = 1
+depends_on = ["lab_reports"]
+uses = []
+
+# The screen is not in the menu. It is about one report, so the way in is the
+# button on that report. A menu item would open it with no subject.
+[extends]
+schema = []
+actions = ["qualified.open", "qualified.row", "qualified.digest", "qualified.finish", "qualified.name"]
+hooks = []
+events = []
+approvals = []
+surfaces = ["qualified.sign", "qualified.report_mark"]
+slots = ["qualified.report_mark"]
+seeds = []
+i18n = ["en", "tr", "de"]
+permissions = ["qualified.read", "qualified.sign", "qualified.define"]
+
+# The national id is the person's. Erasure clears it. The key and the PIN are
+# not fields: they never arrive.
+[[personal]]
+table = "qualified_signature"
+fields = ["signer"]
+
+[[personal]]
+table = "qualified_signer"
+fields = ["person", "national_id"]
+
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = []
+held = []
+quantities = ["qualified_signature.version", "qualified_signer.version"]
+
+[invariants.later]
+
+[invariants.refuted]

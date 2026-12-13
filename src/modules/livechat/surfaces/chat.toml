@@ -1,0 +1,113 @@
+# One site chat (spec 178, B42): the words both sides wrote, an answer, a
+# close, and the transcript mailed to the visitor who asked for one.
+
+surface = "livechat.chat"
+title = "livechat.title.chat"
+profile = "full"
+about = "id"
+
+[query]
+action = "livechat.get"
+key = "livechat"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "livechat.title.chat"
+heading = "/livechat/name"
+state = "/livechat/state"
+enum_prefix = "livechat.state."
+tones = { open = "success", offline = "warning", closed = "neutral" }
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/livechat"
+rows = [
+  { field = "email", label = "livechat.field.email" },
+  { field = "queuedAt", label = "livechat.field.queued_at", format = "datetime" },
+  { field = "openedAt", label = "livechat.field.opened_at", format = "datetime" },
+  { field = "lastAt", label = "livechat.field.last_at", format = "datetime" },
+  { field = "rating", label = "livechat.field.rating" },
+  { field = "ratingNote", label = "livechat.field.rating_note" },
+  { field = "tagLine", label = "livechat.field.tags" },
+]
+
+[[components]]
+id = "tag"
+type = "Form"
+parent = "root"
+submit = "livechat.tag_chat"
+submit_label = "livechat.action.tag_chat"
+after = "screen:livechat.chat"
+
+[[components]]
+id = "tag_name"
+type = "Field"
+parent = "tag"
+field = "name"
+label = "livechat.field.tag"
+input = "text"
+example = "livechat.example.tag"
+checks = ["required"]
+
+[[components]]
+id = "reply"
+type = "Form"
+parent = "root"
+title = "livechat.action.reply"
+submit = "livechat.reply"
+submit_label = "livechat.action.reply"
+after = "screen:livechat.chat"
+when = "/livechat/open"
+
+[[components]]
+id = "reply_text"
+type = "Field"
+parent = "reply"
+field = "text"
+label = "livechat.field.message"
+input = "note"
+checks = ["required"]
+
+[[components]]
+id = "words"
+type = "Table"
+parent = "root"
+rows = "/livechat/items"
+
+[[components.columns]]
+field = "from"
+label = "livechat.field.from"
+enum_prefix = "livechat.from."
+
+[[components.columns]]
+field = "text"
+label = "livechat.field.message"
+grow = true
+
+[[components.columns]]
+field = "at"
+label = "livechat.field.at"
+format = "datetime"
+
+[[components]]
+id = "transcript"
+type = "Button"
+parent = "root"
+label = "livechat.action.transcript"
+action = "livechat.transcript"
+when = "/livechat/open"
+icon = "inbox"
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "livechat.action.close"
+action = "livechat.close"
+version = "/livechat/version"
+when = "/livechat/open"
+after = "screen:livechat.chat"
+icon = "x"

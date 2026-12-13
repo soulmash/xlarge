@@ -1,0 +1,35 @@
+# My inspections today (spec 158), at a phone's width: the inspections given
+# to the person reading, for today; each opens its own screen.
+
+surface = "inspection.today"
+title = "inspection.title.today"
+profile = "full"
+
+[query]
+action = "inspection.today"
+key = "today"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "inspection.title.today"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/today"
+row_action = "screen:inspection.one"
+
+[[components.columns]]
+field = "item"
+label = "inspection.field.item"
+grow = true
+# The number, under what was inspected. A column for the number, the item
+# and the state cut the state off at the edge of a phone.
+below = "code"
+
+[[components.columns]]
+field = "state"
+label = "inspection.field.state"
+enum_prefix = "inspection.state."

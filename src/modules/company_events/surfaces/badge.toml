@@ -1,0 +1,66 @@
+# One attendee's badge (spec 190). The same columns as the print-all page,
+# so this one page carries the name, the company, the ticket and the QR.
+
+surface = "company_events.badge"
+title = "company_events.title.badge"
+profile = "full"
+about = "id"
+
+[query]
+action = "company_events.badge"
+key = "badge"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "company_events.title.badge"
+
+[[components]]
+id = "print"
+type = "Button"
+parent = "root"
+label = "company_events.action.print_badge"
+action = "export:company_events.badge?shape=label"
+variant = "primary"
+icon = "printer"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/badge"
+
+[[components.columns]]
+field = "code"
+label = "company_events.field.ticket_code"
+
+[[components.columns]]
+field = "name"
+label = "company_events.field.person"
+grow = true
+
+[[components.columns]]
+field = "company"
+label = "company_events.field.company"
+
+[[components.columns]]
+field = "ticket"
+label = "company_events.field.ticket"
+
+[[components]]
+id = "company"
+type = "Form"
+parent = "root"
+submit = "company_events.set_company"
+submit_label = "company_events.action.set_company"
+after = "screen:company_events.badge"
+
+[[components]]
+id = "company_name"
+type = "Field"
+parent = "company"
+field = "company"
+label = "company_events.field.company"
+input = "text"
+example = "company_events.example.company"
+checks = ["required"]

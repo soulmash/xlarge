@@ -1,0 +1,46 @@
+# The work centres' load (spec 093): for each centre and each of the next
+# fourteen days, the minutes the open orders plan there beside the minutes the
+# centre has; a day past them is over. One under another on a phone.
+
+surface = "manufacturing.load"
+title = "manufacturing.title.load"
+profile = "full"
+
+[query]
+action = "manufacturing.load"
+key = "load"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.load"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/load"
+
+[[components.columns]]
+field = "centre_name"
+label = "manufacturing.field.centre"
+grow = true
+
+[[components.columns]]
+field = "day"
+label = "manufacturing.field.day"
+format = "date"
+
+[[components.columns]]
+field = "minutes"
+label = "manufacturing.field.planned_minutes"
+format = "decimal"
+
+[[components.columns]]
+field = "capacity"
+label = "manufacturing.field.minutes_a_day"
+
+[[components.columns]]
+field = "over"
+label = "manufacturing.field.over"
+format = "flag"

@@ -1,0 +1,513 @@
+use super::*;
+
+/// The free list is read at boot and refused there when it names
+/// something this build lacks, or a module without one it needs (spec
+/// 084); empty is none, and a name twice is once.
+#[test]
+fn the_free_list_is_refused_at_boot_when_it_could_not_be_switched_on() {
+    let manifests = modules::manifests().expect("manifests");
+    for given in [None, Some(""), Some(" , ")] {
+        assert_eq!(free_list(&manifests, given).expect("none"), None);
+    }
+    assert_eq!(
+        free_list(&manifests, Some("partners, uom,products,uom")).expect("a list"),
+        Some(vec!["partners".into(), "uom".into(), "products".into()])
+    );
+    let refused = free_list(&manifests, Some("partners,telepathy")).expect_err("unknown");
+    assert_eq!(refused.code, "server.free_unknown");
+    let refused = free_list(&manifests, Some("workspace")).expect_err("the platform's");
+    assert_eq!(refused.code, "server.free_unknown");
+    let refused = free_list(&manifests, Some("products")).expect_err("needs uom");
+    assert_eq!(refused.code, "server.free_needs");
+    assert_eq!(refused.params["needs"], "uom");
+}
+
+/// Plans replace the free list on a hosted server (spec 145, spec 146):
+/// it is started with plans on and no price file, and prices are the
+/// database list. A server of one's own still reads a free list, or none:
+/// the self-host stack runs no plans and no price file.
+#[test]
+fn plans_replace_the_free_list_and_a_server_of_ones_own_runs_none() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let own = std::fs::read_to_string(root.join("deploy/docker-compose.yml"))
+        .expect("the self-host stack");
+    assert!(
+        !own.contains("XLARGE_PLANS")
+            && !own.contains("XLARGE_PRICES")
+            && !own.contains("prices.toml"),
+        "the self-host stack does not run plans"
+    );
+    assert!(!plans_or_free(None, None).expect("off"));
+    assert!(!plans_or_free(Some("off"), Some("partners")).expect("off"));
+    assert!(plans_or_free(Some("on"), None).expect("on"));
+    assert!(!plans_or_free(Some(""), Some("")).expect("off"));
+    assert_eq!(
+        plans_or_free(Some("on"), Some("partners"))
+            .expect_err("both")
+            .code,
+        "server.plans_replace_the_free_list"
+    );
+    assert_eq!(
+        plans_or_free(Some("maybe"), None)
+            .expect_err("neither")
+            .code,
+        "server.bad_plans"
+    );
+}
+
+/// Every kind, the laboratory's included, and every bundle names a module
+/// this build carries or one still to come; a module the build carries is
+/// not in the list of those to come, so the line goes the day it arrives.
+#[test]
+fn every_kind_and_bundle_names_a_module_here_or_to_come() {
+    let manifests = modules::manifests().expect("manifests");
+    let here: BTreeSet<String> = manifests.iter().map(|m| m.key.clone()).collect();
+    let coming: BTreeSet<String> = xlarge_vertical_presets::coming()
+        .expect("coming")
+        .into_iter()
+        .map(|c| c.key)
+        .collect();
+    let mut wrong = Vec::new();
+    for key in &coming {
+        if here.contains(key) {
+            wrong.push(format!("{key} is in this build and still listed as coming"));
+        }
+    }
+    let presets = kinds()
+        .expect("kinds")
+        .into_iter()
+        .chain(bundles().expect("bundles"));
+    let mut named = BTreeSet::new();
+    for preset in presets {
+        for module in &preset.modules {
+            named.insert(module.clone());
+            if !here.contains(module) && !coming.contains(module) {
+                wrong.push(format!(
+                    "{} names {module}, neither here nor coming",
+                    preset.key
+                ));
+            }
+        }
+    }
+    for key in &coming {
+        if !named.contains(key) {
+            wrong.push(format!("{key} is coming and no kind or bundle names it"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// No kind but a vertical's own is given a module of that vertical's
+/// group (spec 081), with everything its modules depend on. The
+/// laboratory, which was given every community module, left the build
+/// with its kind (spec 207 step 2.5); a vertical's build holds its own.
+#[test]
+fn no_kind_but_a_vertical_s_own_is_given_its_module() {
+    let manifests = modules::manifests().expect("manifests");
+    let mut wrong = Vec::new();
+    for kind in kinds().expect("kinds") {
+        let given = given(&manifests, &kind.modules);
+        assert!(!given.is_empty(), "{} is given nothing", kind.key);
+        if crate::kinds::own(&kind.key).is_some() {
+            continue;
+        }
+        for key in given {
+            let manifest = manifests.iter().find(|m| m.key == key).expect("a module");
+            if a_vertical_s(manifest) {
+                wrong.push(format!("{} is given {key}", kind.key));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Every kind, and a workspace made as no kind, is given exactly the
+/// modules pinned in `tests/fixtures/kind-grants.toml`, written down
+/// before `customer_portal` stopped being filed under the laboratory's
+/// group (spec 207 step 2.1): what decides a vertical's own modules reads
+/// the kind registry's group, so moving a label kept every grant. The
+/// laboratory's line, and its four modules, left with it (step 2.5); no
+/// other kind's grant moved. A change here is a change to what a
+/// workspace is given; the failure prints the whole list to pin in its
+/// place.
+#[test]
+fn every_kind_is_given_the_modules_it_was_given_before_the_portal_left_the_laboratory() {
+    let manifests = modules::manifests().expect("manifests");
+    let mut now = String::from(
+        "# The modules each kind is given, and a workspace made as no kind\n\
+         # (`none`), in the build's order (spec 207 step 2.1).\n",
+    );
+    let mut lists: Vec<(String, Vec<String>)> = kinds()
+        .expect("kinds")
+        .into_iter()
+        .map(|kind| {
+            let granted = given(&manifests, &kind.modules);
+            (kind.key, granted)
+        })
+        .collect();
+    lists.push(("none".into(), given_to_no_kind(&manifests)));
+    for (key, granted) in &lists {
+        now.push_str(&format!("\n{key} = [\n"));
+        for module in granted {
+            now.push_str(&format!("    \"{module}\",\n"));
+        }
+        now.push_str("]\n");
+    }
+    let pinned: toml::Table =
+        toml::from_str(include_str!("../../tests/fixtures/kind-grants.toml")).expect("pinned");
+    let read: toml::Table = toml::from_str(&now).expect("now");
+    assert_eq!(pinned, read, "pin this instead:\n{now}");
+    let given_to = |key: &str| {
+        lists
+            .iter()
+            .find(|(kind, _)| kind == key)
+            .map(|(_, granted)| granted.clone())
+            .unwrap_or_default()
+    };
+    assert!(
+        given_to("none").iter().any(|m| m == "customer_portal"),
+        "a workspace made as no kind keeps the portal"
+    );
+}
+
+/// Every bundle gives exactly the modules pinned in
+/// `tests/fixtures/bundle-grants.toml`, written down while the core's
+/// `bundles.toml` still named the laboratory's modules (spec 207 step
+/// 2.2): with the laboratory in the build, its `lims` bundle and what it
+/// adds to `ebr` and `elogs` came from its own declaration and gave the
+/// same. Since it left (step 2.5) `lims` is a vertical's build's, and
+/// `ebr` and `elogs` give their core modules alone. The failure prints
+/// the whole list to pin in its place.
+#[test]
+fn every_bundle_gives_the_modules_it_gave_before_the_laboratory_declared_its_own() {
+    let manifests = modules::manifests().expect("manifests");
+    let mut now = String::new();
+    for bundle in bundles().expect("bundles") {
+        now.push_str(&format!("\n{} = [\n", bundle.key));
+        for module in given(&manifests, &bundle.modules) {
+            now.push_str(&format!("    \"{module}\",\n"));
+        }
+        now.push_str("]\n");
+    }
+    let pinned: toml::Table =
+        toml::from_str(include_str!("../../tests/fixtures/bundle-grants.toml")).expect("pinned");
+    let read: toml::Table = toml::from_str(&now).expect("now");
+    assert_eq!(pinned, read, "pin this instead:\n{now}");
+}
+
+/// A kind's modules come with what they depend on, in the order a
+/// workspace takes them: a café's stock brings products, units and sales.
+/// Every module says its own name and what it is for, in every
+/// language, on the owner's Modules screen.
+#[test]
+fn every_module_has_a_name_and_says_what_it_is_for_in_every_language() {
+    let manifests = modules::manifests().expect("manifests");
+    for language in xlarge_platform::i18n::LANGUAGES {
+        let words = modules::dictionary(language).expect("a dictionary");
+        let missing: Vec<String> = manifests
+            .iter()
+            .flat_map(|m| {
+                [
+                    format!("{}.module_name", m.key),
+                    format!("{}.module_about", m.key),
+                ]
+            })
+            .filter(|code| words.get(code).is_none())
+            .collect();
+        assert!(missing.is_empty(), "{language}: {missing:?}");
+    }
+}
+
+#[test]
+fn a_kind_is_given_what_its_modules_depend_on_in_the_build_s_order() {
+    let manifests = modules::manifests().expect("manifests");
+    let cafe = kinds()
+        .expect("kinds")
+        .into_iter()
+        .find(|k| k.key == "cafe")
+        .expect("a café");
+    let given = given(&manifests, &cafe.modules);
+    for needed in [
+        "partners", "stock", "purchase", "products", "uom", "sales", "invoice", "pos",
+    ] {
+        assert!(
+            given.iter().any(|k| k == needed),
+            "a café without {needed}: {given:?}"
+        );
+    }
+    let order: Vec<&String> = manifests.iter().map(|m| &m.key).collect();
+    let at = |key: &String| order.iter().position(|k| *k == key).expect("in the build");
+    assert!(given.windows(2).all(|w| at(&w[0]) < at(&w[1])), "{given:?}");
+}
+
+/// The front page's list and button for every kind come from here: the
+/// kind's apps, each by its own name and an icon the client draws, the
+/// kind's own app first, and a button whose words exist. Nothing on the
+/// list is still to come (the company's decision). The five kinds the demo
+/// seeds (spec 148) each have their sentence in the three languages.
+#[test]
+fn every_kind_offers_its_own_apps_and_button() {
+    let manifests = modules::manifests().expect("manifests");
+    let present: BTreeSet<&str> = manifests
+        .iter()
+        .filter(|m| m.edition == Edition::Community)
+        .map(|m| m.key.as_str())
+        .collect();
+    let coming: BTreeSet<String> = xlarge_vertical_presets::coming()
+        .expect("coming")
+        .into_iter()
+        .map(|row| row.key)
+        .collect();
+    let offers = front_offers().expect("offers");
+    let presets = kinds().expect("kinds");
+    // The words the client is served: the shell's, the kinds' own (spec
+    // 207 step 2.1) and every module's, not the platform's alone.
+    let dictionaries: Vec<(&str, serde_json::Value)> = xlarge_platform::i18n::LANGUAGES
+        .iter()
+        .map(|language| {
+            (
+                *language,
+                modules::dictionary(language).expect("a dictionary"),
+            )
+        })
+        .collect();
+    let said = |language: &str, code: &str| -> String {
+        dictionaries
+            .iter()
+            .find(|(known, _)| *known == language)
+            .and_then(|(_, words)| words.get(code))
+            .and_then(|value| value.as_str())
+            .unwrap_or(code)
+            .to_string()
+    };
+    assert_eq!(offers.len(), presets.len());
+    // The build's own kinds first; the community build brings none since
+    // the laboratory left (spec 207 step 2.5), so the presets' order.
+    assert_eq!(
+        offers.first().map(|offer| offer.key.as_str()),
+        presets.first().map(|preset| preset.key.as_str())
+    );
+    // turkish-on-purpose: the button's own words, in the three languages, are what is measured.
+    let buttons = [
+        ("cafe", "Kafemi aç", "Open my café", "Mein Café öffnen"),
+        (
+            "workshop",
+            "Atölyemi aç",
+            "Open my workshop",
+            "Meine Werkstatt öffnen",
+        ),
+        (
+            "restaurant",
+            "Restoranımı aç",
+            "Open my restaurant",
+            "Mein Restaurant öffnen",
+        ),
+        (
+            "retail",
+            "Mağazamı aç",
+            "Open my shop",
+            "Mein Geschäft öffnen",
+        ),
+        (
+            "grocery",
+            "Marketimi aç",
+            "Open my grocery",
+            "Mein Markt öffnen",
+        ),
+        (
+            "pharmacy",
+            "Eczanemi aç",
+            "Open my pharmacy",
+            "Meine Apotheke öffnen",
+        ),
+        (
+            "hairdresser",
+            "Kuaförümü aç",
+            "Open my salon",
+            "Mein Salon öffnen",
+        ),
+        (
+            "general",
+            "İşletmemi aç",
+            "Open my business",
+            "Mein Betrieb öffnen",
+        ),
+        (
+            "manufacturing",
+            "Demomu aç",
+            "Open my demo",
+            "Meine Demo öffnen",
+        ),
+        (
+            "wholesale",
+            "Demomu aç",
+            "Open my demo",
+            "Meine Demo öffnen",
+        ),
+        ("services", "Demomu aç", "Open my demo", "Meine Demo öffnen"),
+        (
+            "field_service",
+            "Demomu aç",
+            "Open my demo",
+            "Meine Demo öffnen",
+        ),
+        (
+            "construction",
+            "Demomu aç",
+            "Open my demo",
+            "Meine Demo öffnen",
+        ),
+        (
+            "consulting",
+            "Demomu aç",
+            "Open my demo",
+            "Meine Demo öffnen",
+        ),
+        ("software", "Demomu aç", "Open my demo", "Meine Demo öffnen"),
+    ];
+    assert_eq!(buttons.len(), offers.len());
+    for (preset, offer) in presets.iter().zip(&offers) {
+        assert_eq!(offer.key, preset.key);
+        let got: Vec<&str> = offer.apps.iter().map(|row| row.key.as_str()).collect();
+        assert!(!got.is_empty(), "{}", preset.key);
+        let mut seen_apps = BTreeSet::new();
+        for key in &preset.modules {
+            if !present.contains(key.as_str()) {
+                continue;
+            }
+            let Some(app) = xlarge_catalog::apps::app_of(key) else {
+                continue;
+            };
+            assert!(
+                got.contains(&app),
+                "{} names {key} and does not offer {app}",
+                preset.key
+            );
+            seen_apps.insert(app);
+        }
+        assert_eq!(
+            got.len(),
+            seen_apps.len(),
+            "{} lists an app twice",
+            preset.key
+        );
+        let core: BTreeSet<&str> = xlarge_catalog::apps::catalog()
+            .core
+            .iter()
+            .map(String::as_str)
+            .collect();
+        for row in &offer.apps {
+            assert!(
+                !coming.contains(&row.key) && !core.contains(row.key.as_str()),
+                "{} lists {}",
+                preset.key,
+                row.key
+            );
+            assert_eq!(row.name, format!("app.{}.name", row.key));
+            assert!(
+                xlarge_catalog::icon::ALL.contains(&row.icon.as_str()),
+                "{} icon {}",
+                row.key,
+                row.icon
+            );
+            assert_eq!(
+                xlarge_catalog::apps::catalog()
+                    .apps
+                    .iter()
+                    .find(|app| app.key == row.key)
+                    .map(|app| app.edition.as_str()),
+                Some("community"),
+                "{}",
+                row.key
+            );
+        }
+        let (tr, en, de) = buttons
+            .iter()
+            .find(|(key, ..)| *key == preset.key.as_str())
+            .map(|(_, tr, en, de)| (*tr, *en, *de))
+            .expect("a button");
+        assert_eq!(said("tr", &offer.button), tr);
+        assert_eq!(said("en", &offer.button), en);
+        assert_eq!(said("de", &offer.button), de);
+        assert_eq!(offer.highlights.len(), 4, "{}", preset.key);
+        for card in &offer.highlights {
+            assert!(
+                xlarge_catalog::icon::ALL.contains(&card.icon.as_str()),
+                "{} icon {}",
+                preset.key,
+                card.icon
+            );
+        }
+        for code in offer
+            .highlights
+            .iter()
+            .flat_map(|card| [card.title.as_str(), card.sub.as_str()])
+            .chain([offer.lead.as_str()])
+        {
+            for language in xlarge_platform::i18n::LANGUAGES {
+                let said = said(language, code);
+                assert_ne!(said, code, "{language} has no words for {code}");
+                let lower = said.to_lowercase();
+                // turkish-on-purpose: "later" is refused in the three languages the page speaks.
+                assert!(
+                    !lower.contains("yakında")
+                        && !lower.contains("coming soon")
+                        && !lower.contains("demnächst"),
+                    "{code} promises later: {said}"
+                );
+            }
+        }
+    }
+    for language in xlarge_platform::i18n::LANGUAGES {
+        let words = modules::dictionary(language).expect("a dictionary");
+        for offer in &offers {
+            for row in &offer.apps {
+                let name = words.get(&row.name).and_then(|value| value.as_str());
+                assert!(
+                    name.is_some_and(|text| !text.is_empty()),
+                    "{language} {}",
+                    row.name
+                );
+            }
+        }
+    }
+    let list = |key: &str| -> Vec<String> {
+        offers
+            .iter()
+            .find(|offer| offer.key == key)
+            .expect(key)
+            .apps
+            .iter()
+            .map(|row| row.key.clone())
+            .collect()
+    };
+    assert_ne!(list("workshop"), list("cafe"));
+    assert_ne!(list("general"), list("workshop"));
+    // The five kinds the demo seeds. The kind's own app leads; a general
+    // business keeps the order its modules were written in.
+    assert_eq!(list("cafe"), vec!["pos", "stock", "purchase"]);
+    assert_eq!(list("retail").first().map(String::as_str), Some("pos"));
+    assert_eq!(
+        list("manufacturing").first().map(String::as_str),
+        Some("manufacturing")
+    );
+    assert_eq!(
+        list("services").first().map(String::as_str),
+        Some("service")
+    );
+    assert_eq!(list("general"), vec!["stock", "sales", "purchase"]);
+    for kind in xlarge_platform::agents::drafts::DEMO_KINDS {
+        let offer = offers.iter().find(|offer| offer.key == kind).expect(kind);
+        for language in xlarge_platform::i18n::LANGUAGES {
+            for code in offer
+                .highlights
+                .iter()
+                .flat_map(|card| [card.title.as_str(), card.sub.as_str()])
+                .chain([offer.lead.as_str(), offer.button.as_str()])
+            {
+                let said = said(language, code);
+                assert_ne!(said, code, "{language} has no words for {kind}'s {code}");
+            }
+        }
+    }
+}

@@ -1,0 +1,80 @@
+# One gauge study (spec 109). %GRR and ndc are read, never stored.
+surface = "stats.msa"
+title = "stats.title.msa"
+profile = "full"
+about = "id"
+
+[query]
+action = "stats.study"
+key = "study"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stats.title.msa"
+heading = "/study/name"
+subtitle = "/study/characteristic"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "stats.text.figures"
+
+[[components]]
+id = "gauge"
+type = "Detail"
+parent = "root"
+record = "/study/gauge"
+rows = [
+  { field = "percent_grr", label = "stats.field.percent_grr" },
+  { field = "ndc", label = "stats.field.ndc", format = "number" },
+  { field = "band", label = "stats.field.band", enum_prefix = "stats.band." },
+  { field = "repeatability", label = "stats.field.repeatability" },
+  { field = "reproducibility", label = "stats.field.reproducibility" },
+]
+
+[[components]]
+id = "anova"
+type = "Table"
+parent = "root"
+rows = "/study/gauge/anova"
+
+[[components.columns]]
+field = "source"
+label = "stats.field.source"
+enum_prefix = "stats.source."
+grow = true
+
+[[components.columns]]
+field = "df"
+label = "stats.field.df"
+format = "number"
+
+[[components.columns]]
+field = "ss"
+label = "stats.field.ss"
+
+[[components]]
+id = "readings"
+type = "Table"
+parent = "root"
+rows = "/study/readings"
+
+[[components.columns]]
+field = "operator"
+label = "stats.field.operator"
+
+[[components.columns]]
+field = "part"
+label = "stats.field.part"
+
+[[components.columns]]
+field = "trial"
+label = "stats.field.trial"
+format = "number"
+
+[[components.columns]]
+field = "value"
+label = "stats.field.value"
+grow = true

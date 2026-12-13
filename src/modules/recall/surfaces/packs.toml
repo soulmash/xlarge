@@ -1,0 +1,58 @@
+# Traceability packs (spec 108). Asking leaves one waiting; the job makes it.
+surface = "recall.packs"
+title = "recall.title.packs"
+profile = "full"
+
+[query]
+action = "recall.packs"
+key = "packs"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "recall.title.packs"
+
+[[components]]
+id = "ask"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "recall.action.ask"
+submit = "recall.ask_pack"
+submit_label = "recall.action.ask"
+
+[[components]]
+id = "lot"
+type = "Field"
+parent = "ask"
+field = "lot"
+label = "recall.field.lot"
+input = "record"
+from = "stock.list"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/packs"
+search = true
+row_action = "screen:recall.pack"
+
+[[components.columns]]
+field = "code"
+label = "recall.field.code"
+
+[[components.columns]]
+field = "lotCode"
+label = "recall.field.lot"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "recall.field.state"
+enum_prefix = "recall.state."

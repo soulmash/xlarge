@@ -1,0 +1,323 @@
+key = "purchase"
+name = "Purchase"
+group = "commercial"
+edition = "community"
+schema_version = 24
+# Suppliers are partners, lines are products at a buying VAT rate in a
+# currency the workspace offers, and receipts are stock's moves (stock turns
+# the unit ordered into its own); a return to a supplier writes the invoice
+# its returner issues (spec 025).
+depends_on = ["partners", "products", "tax", "currency", "stock", "invoice"]
+# A closed month is the ledger's to say (spec 142). Asked only where the
+# workspace has accounting; a payment still records where it does not.
+uses = ["accounting"]
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+  "purchase.orders", "purchase.late", "purchase.order", "purchase.order_line", "purchase.create_order",
+  "purchase.update_order", "purchase.set_billing", "purchase.lock_order", "purchase.unlock_order",
+  "purchase.send_order",
+  "purchase.add_line", "purchase.update_line", "purchase.remove_line",
+  "purchase.order_matrix", "purchase.apply_matrix",
+  "purchase.submit", "purchase.withdraw", "purchase.cancel", "purchase.approve", "purchase.receive",
+  "purchase.requests", "purchase.request", "purchase.raise_request", "purchase.approve_request",
+  "purchase.reject_request", "purchase.advance_request", "purchase.order_from_request",
+  "purchase.rfqs", "purchase.rfq", "purchase.rfq_quote", "purchase.add_rfq", "purchase.add_rfq_line", "purchase.open_rfq",
+  "purchase.send_rfq",
+  "purchase.close_rfq", "purchase.add_quote", "purchase.award", "purchase.order_from_rfq",
+  "purchase.scorecard", "purchase.evaluations", "purchase.evaluate", "purchase.analysis",
+  "purchase.blankets", "purchase.blanket", "purchase.add_blanket", "purchase.add_blanket_line",
+  "purchase.open_blanket", "purchase.close_blanket",
+  "purchase.returns", "purchase.receipts", "purchase.return_to_supplier",
+  "purchase.enter_invoice", "purchase.hold_bill", "purchase.debit_note", "purchase.apply_payment_term", "purchase.note_waybill",
+  "purchase.record_payment", "purchase.payment", "purchase.void_payment",
+  "purchase.supplier_invoice",
+  "purchase.supplier_prices", "purchase.set_supplier_price",
+  "purchase.post_intercompany",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = ["purchase.approve"]  # an order waits for the yes its tier asks for
+surfaces = ["purchase.orders", "purchase.order", "purchase.order_line", "purchase.requests", "purchase.request", "purchase.rfqs", "purchase.rfq", "purchase.rfq_quote", "purchase.scorecard", "purchase.analysis", "purchase.returns", "purchase.supplier_invoice", "purchase.payment", "purchase.supplier_prices", "purchase.blankets", "purchase.blanket"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = ["purchase.order_policy"]
+i18n = ["en", "tr", "de"]
+permissions = ["purchase.read", "purchase.write", "purchase.approve", "purchase.own", "purchase.admin"]
+
+[[extends.nav]]
+surface = "purchase.orders"
+label = "purchase.nav.orders"
+group = "commercial"
+icon = "inbox"
+order = 40
+
+[[extends.nav]]
+surface = "purchase.requests"
+label = "purchase.nav.requests"
+group = "commercial"
+icon = "clipboard-list"
+order = 41
+
+# Asking several suppliers, and how they did (spec 025).
+[[extends.nav]]
+surface = "purchase.rfqs"
+label = "purchase.nav.rfqs"
+group = "commercial"
+icon = "scale"
+order = 42
+
+[[extends.nav]]
+surface = "purchase.scorecard"
+label = "purchase.nav.scorecard"
+group = "commercial"
+icon = "star"
+order = 43
+
+[[extends.nav]]
+surface = "purchase.analysis"
+label = "purchase.nav.analysis"
+group = "commercial"
+icon = "gauge"
+order = 46
+
+[[extends.nav]]
+surface = "purchase.returns"
+label = "purchase.nav.returns"
+group = "commercial"
+icon = "package-minus"
+order = 44
+
+# What a supplier charges for a product, by quantity (spec 178).
+[[extends.nav]]
+surface = "purchase.supplier_prices"
+label = "purchase.nav.supplier_prices"
+group = "commercial"
+icon = "list-checks"
+order = 45
+
+# A period and a price a purchase line draws down (spec 178).
+[[extends.nav]]
+surface = "purchase.blankets"
+label = "purchase.nav.blankets"
+group = "commercial"
+icon = "calendar"
+order = 47
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check purchase` reads this and
+# refuses a rule that is neither held, deferred nor refused — a rule cannot be
+# lost by being left out of the list below.
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table names this module is the home of. The check works
+# from these rather than from the rules you thought to mention.
+legacy_tables = ["purchase_orders", "purchase_order_lines", "material_requests", "rfqs", "rfq_quotes", "supplier_evaluations"]
+# Rule numbers enforced here today. Each needs a test that tries to break it,
+# marked `// invariant <n>` in tests/.
+held = [
+  # Orders and their approval.
+  162, 323, 324, 325, 326, 328, 329, 335,
+  # Receipts: once received never again, one move per item, the unit kept,
+  # the value net of VAT moving the average.
+  218, 221, 222, 242, 327, 337,
+  # Material requests.
+  475, 522, 553,
+  # An order a delegate approves names the delegate; a waiting order is a
+  # pool a delegate may take (spec 025).
+  126, 161,
+  # Requests for quotation and their offers, and supplier scorecards (spec 025).
+  319, 320, 322, 331, 332, 333, 334,
+]
+# Every number this module stores, as table.column — the positive form of
+# "nothing derivable is stored", so a new numeric column cannot appear without
+# somebody saying what kind of number it is. `version` is the counter the
+# database moves on every write; it is listed because a counter is a number and
+# a list with exceptions is a list nobody keeps.
+quantities = [
+  "purchase_order.version",
+  # What a line was ordered at: its place, how much, at what price and VAT.
+  "purchase_order_line.position", "purchase_order_line.qty", "purchase_order_line.unit_price",
+  # A percent taken off the line, from 0 to 100. Nought is no discount.
+  "purchase_order_line.discount",
+  "purchase_order_line.vat_rate", "purchase_order_line.version",
+  # What arrived: how much, what it cost in the workspace's currency, and the
+  # rate it was turned at.
+  "purchase_receipt.qty", "purchase_receipt.value", "purchase_receipt.rate",
+  # What somebody asked for.
+  "material_request.qty", "material_request.version",
+  # What was asked for, and what each supplier offered: a price and how many
+  # days to deliver, as they gave them.
+  "rfq.qty", "rfq.lines.*.qty", "rfq.version", "rfq_quote.unit_price",
+  "rfq_quote.line_prices.*", "rfq_quote.lead_days",
+  # A supplier's scores for a period, as somebody gave them; the averages are
+  # worked out (docs/invariants.md 320).
+  "supplier_evaluation.quality", "supplier_evaluation.delivery", "supplier_evaluation.price",
+  # The percent of a period's dated receipts that arrived on time, written
+  # with the score. The card's average of it is worked out.
+  "supplier_evaluation.on_time",
+  # What went back to a supplier, and the cost it left the shelf at: the
+  # receipt's, prorated when it is written, and kept as it was.
+  "purchase_return.qty", "purchase_return.value",
+  # A supplier's invoice as its paper says it, in the order's currency and in
+  # the workspace's at the rate of its day, and what the receipts it billed
+  # were worth when they arrived (spec 079).
+  "purchase_invoice.net", "purchase_invoice.vat", "purchase_invoice.rate",
+  "purchase_invoice.net_base", "purchase_invoice.vat_base", "purchase_invoice.received",
+  # Moved when a payment is recorded or voided, so two of them meet (spec 142).
+  "purchase_invoice.version",
+  # The early discount copied onto a supplier's invoice with its term, and
+  # the installments. The amounts are worked out (spec 178).
+  "purchase_invoice_term.discount_percent", "purchase_invoice_term.discount_days",
+  "purchase_invoice_term_line.position", "purchase_invoice_term_line.percent",
+  "purchase_invoice_term_line.days",
+  # What left against the invoice, in its currency. `version` counts the void.
+  "purchase_payment.amount", "purchase_payment.version",
+  # A supplier's price for a product: the break, the price, how many days,
+  # and the counter a correction moves.
+  "supplier_price.min_qty", "supplier_price.unit_price", "supplier_price.lead_days",
+  "supplier_price.version",
+  # A blanket order's counter, and a line's price, the quantity it promises,
+  # how much of that purchase lines have taken, and the counter those moves.
+  "purchase_blanket.version",
+  "purchase_blanket_line.unit_price", "purchase_blanket_line.qty",
+  "purchase_blanket_line.taken", "purchase_blanket_line.version",
+  # What one purchase line drew from a blanket line.
+  "purchase_blanket_draw.qty",
+  # Company B's bill of company A's invoice (spec 189). The counter moves
+  # when the draft is posted or cancelled. A line copies the invoice: its
+  # place, how much, the price, the VAT rate and the discount.
+  "intercompany_bill.version",
+  "intercompany_bill_line.position", "intercompany_bill_line.qty",
+  "intercompany_bill_line.unit_price", "intercompany_bill_line.vat_rate",
+  "intercompany_bill_line.discount",
+  # What company A paid of company B's supplier invoice, in that invoice's
+  # currency (spec 189). The books pair is unique on the payment. The row
+  # does not move, so it has no counter.
+  "intercompany_payment.amount",
+  # A debit note on a supplier invoice, and a bill held until its day
+  # (spec 196). Net and VAT are the paper's amounts. `version` moves when
+  # the job enters the held bill.
+  "purchase_debit_note.net", "purchase_debit_note.vat",
+  "supplier_bill_draft.net", "supplier_bill_draft.vat", "supplier_bill_draft.version",
+]
+
+# Rule number to the phase that will hold it, or to the module it really
+# belongs to: 108 = "P4"
+[invariants.later]
+226 = "P8"    # the crisis dashboard's overdue material requests: the legacy emergency module, year two.
+321 = "P8"    # the crisis dashboard's pending purchase orders: the same.
+336 = "P6"    # a receipt's journal entry: the ledger.
+421 = "P6"    # a receipt's VAT and payable in the ledger: the ledger.
+1071 = "P4"   # the owner dashboard's purchase order counts, as partners and products defer it.
+1102 = "P8"   # the crisis-center summary: year two, as the platform says.
+1113 = "P6"   # the dashboard's figures from the ledger.
+
+# Rule number to why it does not apply here. A reason, never a phase — a rule
+# that is merely early belongs in [invariants.later].
+[invariants.refuted]
+40 = "about rows of a legacy-guarded table returned without a tenant context. Here a workspace is a database, so there is no shared table to guard and no context to forget: the seam is measured by tenant_boundary.rs on every run."
+537 = "about another organisation reading material requests through a shared table. Here a workspace is a database, as for 40."
+330 = "about another organisation seeing requests for quotation and their offers through a shared table. Here a workspace is a database, as for 40."
+514 = "about a material request naming an employee of another organisation. A request names the person who signed in to this workspace's database, who cannot be anybody else's."
+
+# What a report may read here (spec 148, part D): the orders to suppliers.
+[[reportable]]
+name = "purchase"
+table = "purchase_order"
+date = "created_at"
+
+[[reportable.fields]]
+name = "code"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "partner"
+kind = "ref:partner"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "currency"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "state"
+kind = "enum"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "note"
+kind = "text"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "submitted_at"
+kind = "datetime"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "approved_at"
+kind = "datetime"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "cancelled_on"
+kind = "date"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "created_at"
+kind = "datetime"
+filter = true
+sort = true
+show = true
+
+# What only a person may run here (spec 211 §3): an order or a request for
+# quotation mailed to a supplier leaves the workspace, and an order approved,
+# a supplier's invoice or debit note entered, held for a day or posted
+# between companies, a payment recorded or voided and goods returned on a
+# return invoice are money the books will post. An
+# agent's call to one is kept as a proposal a person approves, and a script
+# is never granted one.
+[gates]
+outgoing = ["purchase.send_order", "purchase.send_rfq"]
+money = [
+  "purchase.approve", "purchase.enter_invoice", "purchase.debit_note", "purchase.hold_bill",
+  "purchase.post_intercompany", "purchase.record_payment", "purchase.void_payment",
+  "purchase.return_to_supplier",
+]
+
+# What an automation rule may name here (spec 178). Anything else is closed.
+[[automation]]
+table = "purchase_order"
+company = "company"

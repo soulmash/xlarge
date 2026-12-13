@@ -1,0 +1,127 @@
+//! A write sent twice lands once (spec 032).
+//!
+//! A phone that lost its answer on a bad connection sends the same write
+//! again: a dish ordered twice, a stock issue booked twice. A write may carry
+//! an `Idempotency-Key`. The same key from the same caller within a day is
+//! answered with what the first call wrote, and writes nothing.
+//!
+//! What is kept for a key is the key (as a digest, with the caller), the
+//! action, when, and the id the first call wrote — never the request, nor
+//! anything worked out from it, nor the answer: nothing a person typed stays a
+//! day longer because of a key. A digest of the request would have let a key
+//! sent with another request be told apart, and would also have let anybody
+//! with the table and a guess at a phone number confirm the guess. So the line
+//! drawn is the action: the same key for another action is refused.
+
+use crate::context::Ctx;
+use crate::error::{AppError, Result};
+use crate::registry::{ActionKind, Registry};
+
+/// The longest key taken. A UUID is 36; room for a client's own scheme.
+pub const LONGEST_KEY: usize = 200;
+
+/// `registry.call`, but a write that carries a key runs once per caller and
+/// key in a day; a repeat is answered `{ "id": <what the first wrote>,
+/// "repeated": true }`. A read, or a write with no key, is simply called.
+///
+/// A key is taken before the write and given back if the write is refused, so
+/// a write that failed may be sent again with the same key. One sent again
+/// while the first is still running is told so (`once.in_flight`).
+pub async fn call(
+    registry: &Registry,
+    ctx: &Ctx,
+    name: &str,
+    input: serde_json::Value,
+    key: Option<&str>,
+) -> Result<serde_json::Value> {
+    let Some(key) = key else {
+        return registry.call(ctx, name, input).await;
+    };
+    if registry.get(name)?.kind != ActionKind::Write {
+        return registry.call(ctx, name, input).await;
+    }
+    // Before the retry key is written. A write during an update is refused
+    // with nothing recorded (ADR 0049).
+    if ctx.files().maintenance() {
+        return Err(AppError::busy("updating"));
+    }
+    if key.is_empty() || key.len() > LONGEST_KEY || !key.chars().all(|c| c.is_ascii_graphic()) {
+        return Err(AppError::new("once.bad_key").with("most", LONGEST_KEY));
+    }
+    // Authorised first, so a key is never taken for a call that would be
+    // refused at the door.
+    registry.authorize(ctx, name)?;
+    let id = crate::identity::digest_of(&format!("{}\0{key}", ctx.actor()));
+
+    // A key older than a day is no key: it is not cleared here, where two
+    // keyed writes at once would collide on the clearing (Yerly, 2026-10-06),
+    // but ignored and written over; the door's sweeper clears it.
+    crate::door::counted_in(ctx.handle());
+    let mut taken = ctx
+        .handle()
+        .guarded(
+            "LET $was = type::record('retry_key', $id).{ action, done, written, at };
+             LET $found = IF $was.at != NONE AND $was.at >= time::now() - 1d THEN $was ELSE NONE END;
+             IF $found = NONE {
+                 UPSERT type::record('retry_key', $id)
+                     SET action = $action, at = time::now(), done = false, written = NONE
+             };
+             RETURN $found",
+        )
+        .bind("id", &id)
+        .bind("action", name)
+        .run()
+        .await?;
+    let found: Option<serde_json::Value> = taken.answer()?;
+    if let Some(found) = found.filter(|found| !found["action"].is_null()) {
+        if found["action"].as_str() != Some(name) {
+            return Err(AppError::conflict("once.other_action").with("action", name));
+        }
+        if found["done"].as_bool() != Some(true) {
+            return Err(AppError::conflict("once.in_flight"));
+        }
+        return Ok(serde_json::json!({ "id": found["written"], "repeated": true }));
+    }
+
+    match registry.call(ctx, name, input).await {
+        Ok(answer) => {
+            let written = answer
+                .get("id")
+                .and_then(|id| id.as_str())
+                .map(str::to_string);
+            let kept = ctx
+                .handle()
+                .guarded(
+                    // `?? NONE`: an answer that names no record binds as
+                    // null, which the field refuses, and the key was then
+                    // left "running" and its repeat answered `once.in_flight`
+                    // for a day (found by spec 036's console reply test).
+                    "UPDATE type::record('retry_key', $id)
+                     SET done = true, written = $written ?? NONE",
+                )
+                .bind("id", &id)
+                .bind("written", written)
+                .run()
+                .await;
+            if let Err(err) = kept {
+                // The write happened; a key that still says "running" answers
+                // its repeat `once.in_flight` for a day rather than writing
+                // twice, which is the side to be wrong on.
+                tracing::error!(code = %err.code, action = name, "a retry key was not marked done");
+            }
+            Ok(answer)
+        }
+        Err(refused) => {
+            let given_back = ctx
+                .handle()
+                .guarded("DELETE type::record('retry_key', $id)")
+                .bind("id", &id)
+                .run()
+                .await;
+            if let Err(err) = given_back {
+                tracing::error!(code = %err.code, action = name, "a retry key was not given back");
+            }
+            Err(refused)
+        }
+    }
+}

@@ -1,0 +1,131 @@
+# One currency (spec 013), opened from the list: whether a document may be
+# written in it, switched by an owner or a manager; and what one of it was
+# worth in the workspace's own, day by day, typed in by hand. The workspace's
+# own currency has no rate: it is worth one of itself.
+
+surface = "currency.currency"
+title = "currency.title.currency"
+profile = "full"
+about = "id"
+
+[query]
+action = "currency.get"
+key = "currency"
+
+[[reads]]
+action = "currency.rates"
+key = "rates"
+about = "id"
+page_size = 30
+
+[[components]]
+id = "root"
+type = "Card"
+title = "currency.title.currency"
+heading = "/currency/code"
+subtitle = "/currency/name"
+state = "/currency/inUse"
+enum_prefix = "currency.in_use."
+tones = { true = "success", false = "neutral" }
+
+[[components]]
+id = "switch_on"
+type = "Button"
+parent = "root"
+label = "currency.action.switch_on"
+action = "currency.switch_on"
+version = "/currency/version"
+unless = "/currency/inUse"
+after = "screen:currency.currency"
+icon = "check"
+
+[[components]]
+id = "switch_off"
+type = "Button"
+parent = "root"
+label = "currency.action.switch_off"
+action = "currency.switch_off"
+version = "/currency/version"
+when = "/currency/inUse"
+unless = "/currency/base"
+after = "screen:currency.currency"
+icon = "ban"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/currency"
+rows = [
+  { field = "code", label = "currency.field.code" },
+  { field = "name", label = "currency.field.name" },
+  { field = "places", label = "currency.field.places" },
+  { field = "base", label = "currency.field.base", enum_prefix = "currency.base." },
+]
+
+[[components]]
+id = "rates_card"
+type = "Card"
+parent = "root"
+title = "currency.title.rates"
+
+# A day's rate, for a currency that is switched on and is not the workspace's
+# own; a second one for the same day replaces the first.
+[[components]]
+id = "set_rate"
+type = "Form"
+parent = "rates_card"
+dialog = true
+icon = "plus"
+title = "currency.action.set_rate"
+submit = "currency.set_rate"
+submit_label = "action.save"
+when = "/currency/inUse"
+unless = "/currency/base"
+after = "screen:currency.currency"
+
+[[components]]
+id = "day"
+type = "Field"
+parent = "set_rate"
+field = "day"
+label = "currency.field.day"
+input = "date"
+# Left empty, the workspace's today.
+example = "2026-09-30"
+
+[[components]]
+id = "rate"
+type = "Field"
+parent = "set_rate"
+field = "rate"
+label = "currency.field.rate"
+input = "decimal"
+example = "38.4217"
+checks = ["required"]
+
+[[components]]
+id = "rates"
+type = "Table"
+parent = "rates_card"
+rows = "/rates"
+
+[[components.columns]]
+field = "day"
+label = "currency.field.day"
+format = "date"
+
+[[components.columns]]
+field = "rate"
+label = "currency.field.rate"
+format = "decimal"
+
+[[components.columns]]
+field = "source"
+label = "currency.field.source"
+enum_prefix = "currency.source."
+
+[[components.columns]]
+field = "entered_by"
+label = "currency.field.entered_by"
+grow = true

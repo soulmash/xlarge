@@ -1,0 +1,50 @@
+key = "weighbridge"
+name = "Weighbridge"
+group = "daily_work"
+edition = "community"
+schema_version = 4
+# A ticket names a partner where it is one's.
+depends_on = ["partners"]
+# And a product, where the workspace has them.
+uses = ["products"]
+
+[extends]
+schema = []
+actions = ["weighbridge.list", "weighbridge.get", "weighbridge.create", "weighbridge.second", "weighbridge.delete", "weighbridge.scale"]
+hooks = []
+events = []
+approvals = []
+surfaces = ["weighbridge.list", "weighbridge.ticket"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the tickets. write: weighing. admin: deleting one, with the reason.
+permissions = ["weighbridge.read", "weighbridge.write", "weighbridge.admin"]
+
+[[extends.nav]]
+surface = "weighbridge.list"
+label = "weighbridge.nav.tickets"
+group = "daily_work"
+icon = "scale"
+order = 60
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's weighing tickets. None of their rules is this
+# edition's to owe; tests/rules.rs tries 917, 1020 and 1047.
+legacy_tables = ["weighings"]
+held = []
+quantities = [
+  "weighing.first_g",
+  "weighing.second_g",
+  "weighing.version",
+  # A ticket from before grams, until the boot converts it.
+  "weighing.first_kg",
+  "weighing.second_kg",
+]
+
+[invariants.later]
+
+[invariants.refuted]

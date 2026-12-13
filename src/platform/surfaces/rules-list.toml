@@ -1,0 +1,95 @@
+# The workspace's rule tables (spec 134): each answers a value from
+# conditions on the inputs it names — a customer's group and an amount give a
+# discount, an amount gives who approves. Read by an approval tier's first
+# step and by a field of the workspace's own. The owner adds them; the
+# managers see them.
+
+surface = "rules.list"
+title = "rules.title.list"
+profile = "full"
+
+[query]
+action = "rules.tables"
+key = "rules"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "rules.title.list"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "rules.title.form"
+submit = "rules.add_table"
+submit_label = "rules.action.add_table"
+after = "screen:rules.list"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "rules.field.name"
+input = "text"
+example = "rules.example.name"
+checks = ["required"]
+
+[[components]]
+id = "key"
+type = "Field"
+parent = "add"
+field = "key"
+label = "rules.field.key"
+input = "text"
+example = "rules.example.key"
+checks = ["required"]
+
+[[components]]
+id = "inputs"
+type = "Field"
+parent = "add"
+field = "inputs"
+label = "rules.field.inputs"
+input = "text"
+example = "rules.example.inputs"
+checks = ["required"]
+
+[[components]]
+id = "default"
+type = "Field"
+parent = "add"
+field = "default"
+label = "rules.field.default"
+input = "text"
+example = "rules.example.default"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rules"
+row_action = "screen:rules.one"
+
+[[components.columns]]
+field = "name"
+label = "rules.field.name"
+grow = true
+
+[[components.columns]]
+field = "key"
+label = "rules.field.key"
+
+[[components.columns]]
+field = "inputs"
+label = "rules.field.inputs"
+format = "list"
+enum_prefix = ""
+
+[[components.columns]]
+field = "default"
+label = "rules.field.default"

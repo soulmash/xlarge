@@ -1,0 +1,399 @@
+key = "stock"
+name = "Stock"
+group = "master_data"
+edition = "community"
+schema_version = 45
+# uom as well as products: a move counted in another unit carries the unit it
+# was counted in, and its write compares that unit with the product's.
+depends_on = ["products", "uom", "sales", "partners"]
+# The note's file reads the fiscal identity where the workspace has invoices
+# (spec 163). Without them the seller stays empty: nothing is substituted.
+uses = ["invoice"]
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = ["product", "product_category"]  # `stock_lot_tracked`; `stock_removal` on a category
+actions = [
+  "stock.add_location", "stock.locations", "stock.move_locations", "stock.keep_in_batches", "stock.keep_by_serial",
+  "stock.find_or_create_lot", "stock.list", "stock.lot_status",
+  "stock.receive", "stock.issue", "stock.transfer", "stock.scrap",
+  "stock.moves", "stock.trace", "stock.on_hand", "stock.cost", "stock.value", "stock.value_total", "stock.overview",
+  "stock.record_lot_event", "stock.lot_events",
+  "stock.ask_to_adjust", "stock.adjust",
+  "stock.order_delivery", "stock.reserve_order", "stock.ship_order", "stock.ship_line",
+  "stock.delivery", "stock.delivery_sheet", "stock.delivery_file", "stock.deliveries",
+  "stock.location", "stock.update_location", "stock.shelves",
+  "stock.levels", "stock.product_stock", "stock.set_product_stock", "stock.tell_low",
+  "stock.lot", "stock.lot_label", "stock.expiring",
+  "stock.counts", "stock.count", "stock.open_count", "stock.count_line", "stock.close_count",
+  "stock.cancel_count",
+  "stock.transfers", "stock.transfer_document", "stock.new_transfer", "stock.transfer_line",
+  "stock.send_transfer", "stock.receive_transfer", "stock.cancel_transfer",
+  "stock.warehouses", "stock.add_warehouse", "stock.operation_types",
+  "stock.set_warehouse_flow", "stock.routes", "stock.set_supply",
+  "stock.pickings", "stock.validate_picking",
+  "stock.procurements", "stock.procurement", "stock.fulfil_procurement",
+  "stock.add_storage_category", "stock.set_storage", "stock.set_allow_new", "stock.add_putaway_rule",
+  "stock.set_removal", "stock.set_category_removal",
+  "stock.add_package_type", "stock.pack", "stock.nest", "stock.move_package",
+  "stock.package", "stock.package_label",
+  "stock.set_reorder_rule", "stock.replenishment",
+  "stock.open_pick_batch", "stock.pick_batches", "stock.pick_list", "stock.scan_pick",
+  "stock.plan_dispatch",
+  "stock.carriers", "stock.save_carrier", "stock.charge_shipping", "stock.set_carrier_rule",
+  "stock.landed_costs", "stock.landed_cost", "stock.add_landed_cost", "stock.post_landed_cost",
+]
+hooks = ["stock.a_product_with_stock_is_no_service", "stock.reserves_a_confirmed_order", "stock.a_shipped_order_stays", "stock.releases_a_cancelled_order"]        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = ["stock.adjust", "stock.issue"]  # posted only once a second person says yes
+surfaces = ["stock.adjust_form", "stock.list", "stock.issue", "stock.receive", "stock.batches_form", "stock.order_delivery", "stock.delivery", "stock.delivery_sheet", "stock.delivery_file", "stock.deliveries", "stock.places", "stock.place", "stock.on_hand", "stock.product_stock", "stock.lot", "stock.lot_label", "stock.counts", "stock.count", "stock.transfers", "stock.transfer_document", "stock.value", "stock.overview_card", "stock.pick_batches", "stock.pick_phone", "stock.carriers", "stock.routes", "stock.procurements", "stock.procurement"]
+slots = ["stock.order_delivery", "stock.product_stock", "stock.overview_card"]        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = ["stock.default_places", "stock.adjustment_policy", "stock.lot_expired_alert"]
+i18n = ["en", "tr", "de"]
+permissions = ["stock.read", "stock.write", "stock.approve_adjustment"]
+
+[[extends.nav]]
+surface = "stock.list"
+label = "stock.nav.stock"
+group = "commercial"
+icon = "warehouse"
+order = 30
+
+[[extends.nav]]
+surface = "stock.receive"
+label = "stock.nav.receive"
+group = "commercial"
+icon = "package"
+order = 27
+
+[[extends.nav]]
+surface = "stock.issue"
+label = "stock.nav.issue"
+group = "commercial"
+icon = "package-minus"
+order = 31
+
+[[extends.nav]]
+surface = "stock.adjust_form"
+label = "stock.nav.adjust"
+group = "commercial"
+icon = "scale"
+order = 32
+
+[[extends.nav]]
+surface = "stock.on_hand"
+label = "stock.nav.on_hand"
+group = "commercial"
+icon = "layers"
+order = 29
+
+# What stock is worth on a day (spec 079).
+[[extends.nav]]
+surface = "stock.value"
+label = "stock.nav.value"
+group = "commercial"
+icon = "layers"
+order = 33
+
+[[extends.nav]]
+surface = "stock.places"
+label = "stock.nav.places"
+group = "commercial"
+icon = "map-pin"
+order = 33
+
+[[extends.nav]]
+surface = "stock.counts"
+label = "stock.nav.counts"
+group = "commercial"
+icon = "list-checks"
+order = 35
+
+[[extends.nav]]
+surface = "stock.transfers"
+label = "stock.nav.transfers"
+group = "commercial"
+icon = "move"
+order = 36
+
+[[extends.nav]]
+surface = "stock.deliveries"
+label = "stock.nav.deliveries"
+group = "commercial"
+icon = "upload"
+order = 34
+
+[[extends.nav]]
+surface = "stock.pick_batches"
+label = "stock.nav.pick_batches"
+group = "commercial"
+icon = "list-checks"
+order = 37
+
+[[extends.nav]]
+surface = "stock.carriers"
+label = "stock.nav.carriers"
+group = "commercial"
+icon = "package"
+order = 38
+
+[[extends.nav]]
+surface = "stock.routes"
+label = "stock.nav.routes"
+group = "commercial"
+icon = "move"
+order = 39
+
+# What a make-to-order sale asked for, and the way it is handed on (spec 178,
+# C18): a purchase or a manufacturing order, as the product's supply says.
+[[extends.nav]]
+surface = "stock.procurements"
+label = "stock.nav.procurements"
+group = "commercial"
+icon = "package"
+order = 40
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check stock` reads this and
+# refuses a rule that is neither held, deferred nor refused — a rule cannot be
+# lost by being left out of the list below.
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+# A lot's code and its expiry day: what the laboratory reads through the link
+# from a reagent it used, inside its own write, to refuse an expired lot at the
+# moment it is attached rather than a moment before.
+fields = ["stock_lot.code", "stock_lot.expires_on", "stock_lot.product"]
+
+[invariants]
+# The previous system's table names this module is the home of. The check works
+# from these rather than from the rules you thought to mention.
+legacy_tables = [
+  "stock_moves",
+  "lots",
+  "stock_locations",
+  "product_costs",
+  "lot_lifecycle_events",
+]
+# Rule numbers enforced here today. Each needs a test that tries to break it,
+# marked `// invariant <n>` in tests/.
+held = [
+  193, 194, 198, 211, 214, 216, 218, 219, 222, 229,
+  232, 233, 234, 235, 238, 239, 243, 244, 249, 251,
+  255, 256, 260, 264, 265, 266, 267, 268, 269, 271,
+  273, 274, 1125, 1126, 1127, 1128,
+  # Stocktakes and transfers (spec 017).
+  212, 213, 224, 246, 252, 254, 257, 258,
+  # A receipt's value is its cost, net of VAT: nothing is added to it here
+  # (spec 019).
+  220,
+]
+# Every number this module stores, as table.column — the positive form of
+# "nothing derivable is stored", so a new numeric column cannot appear without
+# somebody saying what kind of number it is. `version` is the counter the
+# database moves on every write; it is listed because a counter is a number and
+# a list with exceptions is a list nobody keeps.
+quantities = [
+  # How many units of a serial are on the shelves, nought or one (spec 093).
+  "stock_serial.units",
+  # Optimistic concurrency, not a quantity anybody counts.
+  "stock_location.version",
+  "stock_lot.version",
+  # How much moved, signed. The ledger itself: every other figure in this module
+  # is counted from these, which is why they are the only ones that could not be
+  # derived from something else.
+  "stock_move.qty",
+  # What was paid for what arrived, net of VAT — a **value**, never a unit cost.
+  # A value is a fact of the receipt, like the quantity; a unit cost is a
+  # derivation, and the previous system stored the derivation, could not correct
+  # it after a reversing move, and watched it drift (ADR 0019).
+  "stock_move.value",
+  # Derived, and stored anyway — the one exception in this module, with its
+  # reason: it is the single key every move for one product, lot and place must
+  # touch, and that is what makes two writers collide. Without it, two people
+  # issuing the last drum at the same moment both pass. Measured: twenty rounds
+  # out of twenty (ADR 0014).
+  "stock_on_hand.qty",
+  # What a thing in stock is worth (spec 079): the running quantity, value and
+  # unpriced quantity of a product, the one row its every move touches (the
+  # same reason as above), and what each line at a shelf cost at its moment,
+  # frozen for the books. Derived from the moves, which are never backdated
+  # nor changed, so a moment's cost never moves after it.
+  "stock_cost.qty", "stock_cost.value", "stock_cost.unvalued",
+  "stock_move_cost.qty", "stock_move_cost.value", "stock_move_cost.on_hand_qty",
+  "stock_move_cost.on_hand_value", "stock_move_cost.average", "stock_move_cost.unvalued",
+  # What is held for one sales order line (spec 015). Stored, not derivable: a
+  # promise made to a customer is a fact of its own, not a sum of moves.
+  "stock_reservation.qty",
+  # What left the shelf on one delivery note's line: the note's own record of
+  # what it said, beside the moves it wrote.
+  "stock_delivery_line.qty",
+  "stock_delivery_line.position",
+  # The level a product is reordered at (spec 016), and its version.
+  "stock_item.reorder_point", "stock_item.version",
+  # How many days a batch lasts when it says nothing (spec 016).
+  "stock_item.shelf_life_days",
+  # Days before the expiry day: use, take off the shelf, and warn (spec 178).
+  "stock_item.use_days", "stock_item.removal_days", "stock_item.alert_days",
+  # A stocktake's line (spec 017): its place on the sheet, what the books held
+  # when it was written, what was counted, and what the books held when it
+  # was counted. Each is a fact of that moment; the difference is derived.
+  "stock_count_line.position", "stock_count_line.expected",
+  "stock_count_line.counted", "stock_count_line.book",
+  # A transfer's line: its place on the document and how much it moves.
+  "stock_transfer_line.position", "stock_transfer_line.qty",
+  # The rate a value in another currency was turned at (spec 019): a fact of
+  # the receipt's day, written beside the value it turned.
+  "stock_move.value_rate",
+  # How many steps a warehouse's receipt and delivery take (spec 181). A
+  # setting of the warehouse, stored because the routes are built from it.
+  "stock_warehouse.receipt_steps", "stock_warehouse.delivery_steps",
+  # Where a route's rule sits, and where a picking sits in its chain (spec 181).
+  "stock_route.sequence", "stock_rule.sequence", "stock_picking.sequence",
+  # What a procurement asks for, and what a picking line still owes.
+  "stock_procurement.qty", "stock_picking_line.qty", "stock_picking_line.done",
+  # How much a storage category holds, and where a putaway rule sits (spec 181).
+  "stock_storage_category.max_qty", "stock_putaway_rule.sequence",
+  # A package type's size in millimetres and the most it may weigh, in grams,
+  # the workspace serial an SSCC is built from, and what a package holds.
+  "stock_package_type.length_mm", "stock_package_type.width_mm",
+  "stock_package_type.height_mm", "stock_package_type.max_weight_g",
+  "stock_package.serial", "stock_package.version",
+  "stock_package_line.qty",
+  # The least and the most a product is replenished between (gap list C).
+  "stock_reorder_rule.min_qty", "stock_reorder_rule.max_qty", "stock_reorder_rule.version",
+  # How many of a component one kit uses, and how many kits a delivery line stands for.
+  "stock_kit.qty", "stock_delivery_line.counts",
+  # Where a batch or a wave sits, and how much of each row is picked.
+  "stock_pick_batch.version",
+  # The vehicle's capacity and this list's load, as planned. The fill is derived.
+  "stock_pick_batch.capacity_kg", "stock_pick_batch.capacity_m3",
+  "stock_pick_batch.load_kg", "stock_pick_batch.load_m3",
+  # The weight and the number of parcels written on a delivery note.
+  "stock_delivery.weight_kg", "stock_delivery.parcels",
+  # A carrier's delivery rule (spec 178, A35): where the band starts, in grams
+  # or whole minor currency units, and the fee in whole minor currency units.
+  "stock_carrier_band.position", "stock_carrier_band.from_value", "stock_carrier_band.fee_kurus",
+  "stock_pick_batch_line.position", "stock_pick_batch_line.qty", "stock_pick_batch_line.picked",
+  # What one unit weighs, and what a landed cost spread over the receipt lines
+  # it names: the document's amount, each line's share, and the facts it spreads
+  # by. Money is whole minor currency units.
+  "stock_item.weight_kg",
+  "stock_landed_cost.amount", "stock_landed_cost.version",
+  "stock_landed_cost_line.position", "stock_landed_cost_line.qty",
+  "stock_landed_cost_line.weight_kg", "stock_landed_cost_line.base_value",
+  "stock_landed_cost_line.amount",
+]
+
+# Rule number to the phase that will hold it, or to the module it really
+# belongs to: 108 = "P4"
+[invariants.later]
+215 = "P5"   # completing a repair consumes spare parts; repair orders open with equipment's second pass.
+221 = "purchase"   # receiving a purchase order values the stock at the receipt's net value; purchase orders are P4.
+223 = "P4"   # available equals on hand minus reserved, computed, and a hold does not move on hand. A hold now counts only the company the order belongs to (spec 189). The levels screen still adds every company a person belongs to, and that sum is not this rule.
+227 = "P4"   # the low-stock dashboard is a screen over a threshold nobody configures yet.
+228 = "P6"   # total valuation across components and finished goods, tying to a balance.
+230 = "P6"   # valuation derived at the current average rather than a stored counter — the derivation is built here; what it ties to is the ledger.
+231 = "P6"   # valuation as a live org-wide query.
+237 = "P4"   # reserving for a sales order, idempotently; sales orders are P4.
+242 = "purchase"   # a purchase order line keeps the unit it was ordered in; purchase order lines are P4. The receipt half is built: a move counted in another unit is converted to the stock unit before it is written (two_tonnes_ordered_are_two_thousand_kilograms_on_hand).
+261 = "P5"   # backward genealogy resolves the manufacturing order that produced a lot.
+262 = "P5"   # forward genealogy lists what a manufacturing order consumed.
+263 = "P5"   # a produced lot's upstream trace is derived from its order's consumption moves.
+270 = "lab-results"   # attaching a reagent lot to a result; results are the laboratory.
+275 = "lab-results"   # attaching an expired lot to a result is blocked — the laboratory's side of the expiry gate. `stock.lot_status` is what it will ask, and it is built and read inside a caller's transaction here.
+276 = "P5"   # completing an order appends a 'produced' lifecycle event.
+277 = "P5"   # completing an order conserves total valuation.
+278 = "P5"   # a consumed lot-tracked component is charged to the named lot.
+279 = "P5"   # both sides of a completion post in one atomic action.
+282 = "P5"   # conversion cost from work-centre rates.
+283 = "P5"   # the finished product's unit cost from the components consumed.
+291 = "P5"   # scrap on a completion is informational and creates no move.
+305 = "P5"   # an order can be completed only while in progress.
+318 = "P5"   # completion marks the order done and links the produced lot.
+327 = "purchase"   # a received purchase order cannot be received again; purchase orders are P4.
+337 = "purchase"   # receiving books an inbound move per receipt item; purchase orders are P4.
+338 = "P4"   # the cost of goods sold at the time of delivery — ADR 0019 names this as the rule a live derivation cannot answer after the fact, and the frozen close that answers it lands with accounting.
+372 = "P4"   # delivering a sales order books an outbound move; sales orders are P4.
+413 = "P6"   # valuation equals the balance of account 153.
+414 = "P6"   # the same, including conversion cost.
+416 = "P6"   # the same, because every stock-affecting operation posts.
+419 = "P6"   # after a receipt, valuation equals the account balance.
+420 = "P6"   # a delivery posts gross, net and VAT to three accounts.
+423 = "P6"   # the stock ledger and the journal ledger agree.
+424 = "P6"   # the same, after purchases and sales.
+425 = "P6"   # the sub-ledger and the general ledger agree.
+438 = "P6"   # payables and receivables from partner balances in the journal.
+581 = "lab-results"   # a consumption record freezes the lot code and its date as they were; consumption records are the laboratory's.
+1076 = "P5"   # completing a repair is one-shot.
+1113 = "P4"   # the dashboard reports figures from modules that are not open yet.
+
+# Rule number to why it does not apply here. A reason, never a phase — a rule
+# that is merely early belongs in [invariants.later].
+[invariants.refuted]
+250 = "about another organisation reaching a stock count through shared tables. Here a workspace is a database: there is no shared table a count could be read through, and the seam is measured by tenant_boundary.rs on every run, as for 272."
+272 = "about the previous system's row-level security under a non-privileged database role. Here a workspace is a database, so there is no shared table to be scoped and no role to be non-privileged under: the isolation this row asks for is the seam itself, measured by tenant_boundary.rs on every run."
+875 = "about an assistant writing only to its own tables. This product has no assistant tables, and what stops any caller writing where it should not is the action registry: there is one door, and a module's actions reach that module's tables."
+
+# What a report may read here (spec 148, part D): what is on hand, where and
+# in which batch. A move is stock's own history, not a question a report asks.
+[[reportable]]
+name = "stock"
+table = "stock_on_hand"
+date = "at"
+
+[[reportable.fields]]
+name = "product"
+kind = "ref:product"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "variant"
+kind = "ref:product_variant"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "lot"
+kind = "ref:stock_lot"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "location"
+kind = "ref:stock_location"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "qty"
+kind = "number"
+filter = true
+sort = true
+show = true
+sum = true
+
+[[reportable.fields]]
+name = "at"
+kind = "datetime"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "key"
+kind = "text"
+filter = true
+sort = true

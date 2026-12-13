@@ -1,0 +1,82 @@
+# Sales orders (spec 015): what customers asked to be delivered, newest first,
+# each with what it comes to. An order is written here by hand, or from an
+# accepted quote on the quote's own screen.
+
+surface = "sales.orders"
+title = "sales.title.orders"
+profile = "full"
+
+[query]
+action = "sales.orders"
+key = "orders"
+page_size = 50
+
+# A YerlyBot open may set this filter. The id is bound on the server's open
+# path, and the list is the screen's own confirmed. The menu opens the list
+# about nothing. A posted partner id is not this field (spec 150).
+[[open]]
+field = "partner"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "sales.title.orders"
+
+[[components]]
+id = "add"
+type = "Button"
+parent = "root"
+label = "sales.action.create_order"
+variant = "primary"
+icon = "plus"
+action = "screen:sales.order_form"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "sales.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "sales.field.state"
+input = "choice"
+options = ["all", "draft", "confirmed", "cancelled"]
+option_prefix = "sales.order_state."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/orders"
+search = true
+row_action = "screen:sales.order"
+
+[[components.columns]]
+field = "code"
+label = "sales.field.order_code"
+
+[[components.columns]]
+field = "partner_name"
+label = "sales.field.partner"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "sales.field.state"
+enum_prefix = "sales.order_state."
+tones = { draft = "neutral", confirmed = "success", cancelled = "danger" }
+
+[[components.columns]]
+field = "gross"
+label = "sales.field.gross"
+format = "decimal"
+
+[[components.columns]]
+field = "currency"
+label = "sales.field.currency"

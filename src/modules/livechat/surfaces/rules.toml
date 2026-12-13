@@ -1,0 +1,144 @@
+# Chat rules, expertise and the button on a page (spec 197).
+
+surface = "livechat.rules"
+title = "livechat.title.rules"
+profile = "full"
+
+[query]
+action = "livechat.rules"
+key = "rules"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "livechat.title.rules"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rules"
+search = true
+
+[[components.columns]]
+field = "path"
+label = "livechat.field.path"
+grow = true
+
+[[components.columns]]
+field = "country"
+label = "livechat.field.country"
+
+[[components.columns]]
+field = "action"
+label = "livechat.field.action"
+enum_prefix = "livechat.button."
+
+[[components.columns]]
+field = "position"
+label = "livechat.field.position"
+format = "number"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+submit = "livechat.add_rule"
+submit_label = "livechat.action.add_rule"
+after = "screen:livechat.rules"
+
+[[components]]
+id = "path"
+type = "Field"
+parent = "add"
+field = "path"
+label = "livechat.field.path"
+input = "text"
+example = "/SHOP"
+checks = ["required"]
+
+[[components]]
+id = "country"
+type = "Field"
+parent = "add"
+field = "country"
+label = "livechat.field.country"
+input = "text"
+example = "TR"
+
+[[components]]
+id = "action"
+type = "Field"
+parent = "add"
+field = "action"
+label = "livechat.field.action"
+input = "choice"
+options = ["show", "notify", "open", "hide"]
+option_prefix = "livechat.button."
+default = "show"
+
+[[components]]
+id = "expertise_card"
+type = "Card"
+parent = "root"
+title = "livechat.field.expertise"
+
+[[reads]]
+action = "livechat.expertises"
+key = "expertises"
+
+[[components]]
+id = "expertises"
+type = "Table"
+parent = "expertise_card"
+rows = "/expertises"
+
+[[components.columns]]
+field = "name"
+label = "livechat.field.expertise"
+grow = true
+
+[[components]]
+id = "add_expertise"
+type = "Form"
+parent = "expertise_card"
+submit = "livechat.add_expertise"
+submit_label = "livechat.action.add_expertise"
+after = "screen:livechat.rules"
+
+[[components]]
+id = "expertise_name"
+type = "Field"
+parent = "add_expertise"
+field = "name"
+label = "livechat.field.expertise"
+input = "text"
+example = "livechat.example.expertise"
+checks = ["required"]
+
+[[components]]
+id = "grant"
+type = "Form"
+parent = "expertise_card"
+submit = "livechat.grant_expertise"
+submit_label = "livechat.action.grant_expertise"
+after = "screen:livechat.rules"
+
+[[components]]
+id = "operator"
+type = "Field"
+parent = "grant"
+field = "operator"
+label = "livechat.field.operator"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "grant_expertise"
+type = "Field"
+parent = "grant"
+field = "expertise"
+label = "livechat.field.expertise"
+input = "text"
+example = "livechat.example.expertise"
+checks = ["required"]

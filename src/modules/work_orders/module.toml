@@ -1,0 +1,82 @@
+key = "work_orders"
+name = "Work orders"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "organisation"
+edition = "community"
+schema_version = 2
+# Jobs are given to the people who sign in, and need nothing else.
+depends_on = []
+# Where the workspace has them (spec 081; docs/module-contract.md, rule 10):
+# a person's open jobs on their employee card, an instrument a job names, and
+# the nonconformities, complaints and incidents that name a job.
+uses = ["employees", "equipment", "quality"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["work_orders.list", "work_orders.get", "work_orders.create", "work_orders.update", "work_orders.give", "work_orders.take_off", "work_orders.start", "work_orders.ask_close", "work_orders.approve", "work_orders.send_back", "work_orders.cancel", "work_orders.link", "work_orders.of_card", "work_orders.people", "work_orders.figures", "work_orders.calendar"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["work_orders.list", "work_orders.order", "work_orders.of_card", "work_orders.figures_card"]
+# A person's open jobs on their employee card; the overdue ones on the first
+# screen (spec 110).
+slots = ["work_orders.of_card", "work_orders.figures_card"]
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: everybody's list. write: a new job, and the moves of one's own jobs.
+# admin: anybody's jobs, approving a close, sending one back, cancelling —
+# managers and the owner.
+permissions = ["work_orders.read", "work_orders.write", "work_orders.admin"]
+
+# The jobs due, on the month (spec 111).
+[[calendar]]
+action = "work_orders.calendar"
+label = "work_orders.calendar.due"
+
+[[extends.nav]]
+surface = "work_orders.list"
+label = "work_orders.nav.work_orders"
+group = "daily_work"
+icon = "list-checks"
+order = 30
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table names this module is the home of; its
+# assignees are a list on the job.
+legacy_tables = ["work_orders", "work_order_assignees"]
+held = [
+  # One workspace's jobs are invisible to another, and a person of another
+  # workspace cannot be given one.
+  37, 768, 777,
+  # Overdue: due before today and not closed or cancelled.
+  290,
+  # A change of fields leaves the state and the people; a move only from the
+  # state it names; the people emptied leave the state; new is open.
+  763, 771, 788, 789,
+]
+quantities = ["work_order.version"]
+
+[invariants.later]
+1102 = "P8"   # the crisis-center summary: year two, as the platform says.
+
+[invariants.refuted]
+38 = "there is no tenant context to set: a workspace is its own database (ADR 0008), so no string, empty or not, chooses whose rows a query sees"
+39 = "a request that names no workspace opens no database (ADR 0008): there is no query that runs with no tenant and could return rows"
+586 = "a quote's accepted work opens the laboratory's request (sales, 586 = lab-samples), not a job; a job is written by a person"
+599 = "no sample is linked to a job: the laboratory's work is its analysis requests (lab_samples, 599), and a job names an instrument at most"
+764 = "a job is not a task: projects keep their own tasks (spec 089) in their own module, and this module writes its own table alone (contract rule 10), so there is no shared task table to write"
+765 = "a job's people are a list of accounts with no primary among them (spec 110, decision 2): giving it to one person writes that person, and nothing is named first"
+770 = "a closed job is final (spec 110, decision 2): what the previous system did by reopening a done one is the manager sending it back from waiting, with a reason the people are told"
+
+# What an automation rule may name here (spec 178). Anything else is closed.
+[[automation]]
+table = "work_order"
+company = "company"

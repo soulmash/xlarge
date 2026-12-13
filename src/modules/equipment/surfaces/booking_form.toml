@@ -1,0 +1,62 @@
+# Booking an instrument (spec 034): which one, from when and until when as
+# typed where the workspace is, and what for. Who booked it is the session.
+
+surface = "equipment.booking_form"
+title = "equipment.title.booking_form"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+title = "equipment.title.booking_form"
+submit = "equipment.book"
+submit_label = "equipment.action.book"
+after = "screen:equipment.bookings"
+
+[[components]]
+id = "equipment"
+type = "Field"
+parent = "root"
+field = "equipment"
+label = "equipment.field.equipment"
+input = "record"
+from = "equipment.list"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "starts_at"
+type = "Field"
+parent = "root"
+field = "starts_at"
+label = "equipment.field.starts_at"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "ends_at"
+type = "Field"
+parent = "root"
+field = "ends_at"
+label = "equipment.field.ends_at"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "purpose"
+type = "Field"
+parent = "root"
+field = "purpose"
+label = "equipment.field.purpose"
+input = "text"
+example = "equipment.example.purpose"
+checks = ["required"]
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "root"
+field = "note"
+label = "equipment.field.note"
+input = "note"

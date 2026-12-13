@@ -1,0 +1,123 @@
+# Written by xlarge for Yerly XL 0.1.0. `docker compose up -d` in
+# this folder starts the database, the server and Caddy; the secrets are in
+# secrets/ beside this file and are readable only by their owner.
+
+name: yerly-xl
+
+services:
+  database:
+    image: surrealdb/surrealdb@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    entrypoint:
+      - /surreal
+      - start
+      - --bind
+      - 0.0.0.0:8000
+      - --import-file
+      - /run/secrets/namespace.surql
+      - surrealkv:///home/nonroot/xlarge.db
+    env_file:
+      - ./secrets/database.env
+    environment:
+      SURREAL_SURREALKV_BLOCK_CACHE_CAPACITY: "134217728"
+      SURREAL_SURREALKV_MAX_MEMTABLE_SIZE: "134217728"
+    secrets:
+      - source: namespace_surql
+        target: namespace.surql
+    volumes:
+      - database:/home
+    healthcheck:
+      test: ["CMD", "/surreal", "is-ready", "--endpoint", "http://localhost:8000"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    # Time to close before the SIGKILL that can lose a commit in surrealkv
+    # 0.21 (its issue 428; the company's SurrealDB rule 16).
+    stop_grace_period: 60s
+    mem_limit: 1g
+    cpu_shares: 1024
+    pids_limit: 512
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [inside]
+
+  server:
+    image: ghcr.io/example/xlarge-server@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      XLARGE_DB: ws://database:8000
+      XLARGE_NS: yerly
+      XLARGE_DB_USER: xlarge
+      XLARGE_DB_PASS_FILE: /run/secrets/namespace_password
+      XLARGE_DB_LEVEL: namespace
+      XLARGE_FILES: /srv/xlarge/files
+      XLARGE_TENANT: acme
+      XLARGE_PUBLIC_URL: https://xl.example.com
+      XLARGE_CLIENT_ADDRESS_HEADER: X-Forwarded-For
+      XLARGE_TRUSTED_PROXY: caddy
+      XLARGE_CLOUD_MODELS: closed
+      RUST_LOG: info
+    secrets: [namespace_password, admin_password]
+    volumes:
+      - files:/srv/xlarge/files
+    healthcheck:
+      test: ["CMD", "xlarge-server", "health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 2m
+    restart: unless-stopped
+    mem_limit: 1280m
+    cpu_shares: 1024
+    pids_limit: 512
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [inside]
+
+  caddy:
+    image: caddy@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    depends_on:
+      server:
+        condition: service_healthy
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "caddy", "validate", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    mem_limit: 128m
+    cpu_shares: 256
+    pids_limit: 512
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # Binding 80 and 443 is the one privilege Caddy needs, and the only one
+    # it is given.
+    cap_add: [NET_BIND_SERVICE]
+    networks: [inside]
+
+networks:
+  inside: {}
+
+secrets:
+  namespace_password:
+    file: ./secrets/namespace_password
+  admin_password:
+    file: ./secrets/admin_password
+  namespace_surql:
+    file: ./secrets/namespace.surql
+
+volumes:
+  database:
+  files:
+  caddy_data:
+  caddy_config:

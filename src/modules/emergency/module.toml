@@ -1,0 +1,91 @@
+key = "emergency"
+name = "Emergencies"
+group = "quality"
+edition = "community"
+schema_version = 1
+depends_on = []
+# The crisis centre's figures, where the workspace has them.
+uses = ["ohs", "calibration", "stock"]
+
+[extends]
+schema = []
+actions = [
+  "emergency.plans", "emergency.plan", "emergency.create", "emergency.update",
+  "emergency.add_drill", "emergency.contacts", "emergency.add_contact",
+  "emergency.update_contact", "emergency.people", "emergency.calendar", "emergency.board",
+  "emergency.set_thresholds", "emergency.watch",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = ["emergency.plans", "emergency.plan", "emergency.contacts", "emergency.board"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the plans, the contact book and the crisis centre. write: plans,
+# drills and contacts. admin: the thresholds (the owner's alone, which the
+# code asks) and the minute's job.
+permissions = ["emergency.read", "emergency.write", "emergency.admin"]
+
+# The drills due, on the month (spec 111).
+[[calendar]]
+action = "emergency.calendar"
+label = "emergency.calendar.drill_due"
+
+# The crisis centre's one row, rewritten by the minute's job when its
+# figures change, followed through the board's read (spec 032).
+[[follows]]
+table = "crisis_board"
+reads = ["emergency.board"]
+
+[[extends.nav]]
+surface = "emergency.board"
+label = "emergency.nav.board"
+group = "quality"
+icon = "bell"
+order = 40
+
+[[extends.nav]]
+surface = "emergency.plans"
+label = "emergency.nav.plans"
+group = "quality"
+icon = "shield-check"
+order = 41
+
+[[extends.nav]]
+surface = "emergency.contacts"
+label = "emergency.nav.contacts"
+group = "quality"
+icon = "book-user"
+order = 42
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's plans, drills, contacts and crisis thresholds.
+legacy_tables = ["emergency_plans", "emergency_drills", "emergency_contacts", "crisis_thresholds"]
+held = [
+  # One workspace's plans, drills, contacts, thresholds and figures are
+  # another's never; an empty workspace's board is all zeros.
+  37, 985, 1102,
+  # A figure's thresholds are one row, set again in place; none set read as
+  # zero.
+  1074, 1080,
+  # The low-stock count counts only the products at or below their threshold,
+  # which here is each product's own reorder point (spec 016); the owner's
+  # thresholds colour the count.
+  227,
+]
+quantities = [
+  "emergency_plan.interval_months", "emergency_plan.version", "emergency_drill.participants",
+  "emergency_contact.version", "crisis_threshold.amber", "crisis_threshold.red",
+  "crisis_threshold.version",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+38 = "there is no tenant context to set: a workspace is its own database (ADR 0008), so no string, empty or not, chooses whose rows a query sees"
+39 = "a request that names no workspace opens no database (ADR 0008): there is no query that runs with no tenant and could return rows"
+1101 = "there is no restricted database role nor a tenant context (ADR 0008): a workspace is its own database, and another workspace's thresholds are 37's"

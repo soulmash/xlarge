@@ -1,0 +1,90 @@
+# ── OS ───────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# ── Maintainers' local folders, never committed ──────────────
+# Private notes, and clones of other projects kept for reading.
+brain/
+.references/
+
+# ── Enterprise checkout (ADR 0029) ───────────────────────────
+# The private repository is checked out at src/enterprise/. This repository
+# tracks only the README that says so. The crates are not community source.
+src/enterprise/*
+!src/enterprise/README.md
+
+# ── Local snapshots ──────────────────────────────────────────
+.snapshots/
+
+# ── Secrets ──────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+.envrc
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+
+# ── Code map — machine output, never committed ─────────
+graphify-out/*
+
+# ── Agent local state ────────────────────────────────────────
+.claude/settings.local.json
+CLAUDE.local.md
+.gemini/
+.aider*
+.windsurf/
+
+# ── Editor ───────────────────────────────────────────────────
+.idea/
+*.iml
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# ── Rust ─────────────────────────────────────────────────────
+target/
+*.rs.bk
+
+# ── Node / web ───────────────────────────────────────────────
+node_modules
+dist/
+.vite/
+test-results/
+playwright-report/
+
+# ── Development server ───────────────────────────────────────
+# The SurrealQL shell drops its command history wherever it is run.
+history.txt
+
+# Files a development server keeps. A real one is told where to put them.
+files/
+
+# Copies of workspaces. They hold everything those workspaces have.
+backups/
+
+# ── Python bytecode ──────────────────────────────────────────
+# A Python helper run from the tree leaves a __pycache__/ beside itself.
+__pycache__/
+*.pyc
+
+# ── Secrets a container or an install writes ─────────────────
+# Harbor and the community Compose file keep the database and mail
+# credentials under secrets/ beside themselves. They are never source.
+secrets/
+*.token
+*.secret
+*.crt
+*.der
+*.csr
+*.p7b
+*.cer
+*.ovpn
+*.asc

@@ -1,0 +1,54 @@
+key = "hello"
+name = "Hello"
+group = "master_data"
+edition = "community"
+schema_version = 1
+depends_on = ["partners"]
+
+# All nine extension points, every one of them used. That is the whole purpose
+# of this module: it is the fixture that says the nine are real, so a change
+# that quietly stops dispatching one fails a test somebody can read.
+[extends]
+# A field on somebody else's table, in extends.surql, applied in a second pass.
+schema = ["partner"]
+actions = ["hello.create", "hello.list", "hello.greet"]
+# Runs around another module's action. Before, because it refuses.
+hooks = ["hello.no_spaces_in_partner_codes", "hello.a_greeting_is_never_rejected"]
+# Listens for something that happened elsewhere, from the outbox.
+events = ["hello.notices_a_partner"]
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["hello.list", "hello.form", "hello.partner_mark"]
+# A mark on another module's screen: the partner card's `work` slot.
+slots = ["hello.partner_mark"]
+seeds = ["hello.first_greeting"]
+i18n = ["en", "tr"]
+permissions = ["hello.read", "hello.write"]
+
+[[extends.nav]]
+surface = "hello.list"
+label = "hello.nav.hello"
+# One of the shell's seven groups, which have words already, and an icon the
+# client draws (xlarge_catalog::icon::ALL): the module tests refuse an entry
+# without one (spec 007).
+group = "system"
+icon = "star"
+order = 900
+
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system had no such table. An empty list is a real answer, and it
+# is measured rather than trusted: a legacy table named after this module would
+# still have to be accounted for.
+legacy_tables = []
+held = []
+quantities = ["greeting.version"]
+
+[invariants.later]
+
+[invariants.refuted]

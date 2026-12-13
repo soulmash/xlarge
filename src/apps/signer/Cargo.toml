@@ -1,0 +1,52 @@
+[package]
+name = "xlsigner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+# Every test binary is named below, as it is in every crate here.
+autotests = false
+license.workspace = true
+
+[lib]
+name = "xlsigner"
+path = "src/lib.rs"
+
+[[bin]]
+name = "xlsigner"
+path = "src/main.rs"
+
+[dependencies]
+axum = { workspace = true }
+clap = { workspace = true }
+crossterm = { workspace = true }
+cryptoki = { workspace = true }
+getrandom = { workspace = true }
+hex = { workspace = true }
+ratatui = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+reqwest = { workspace = true }
+# The SoftHSM test drives the helper, then the PDF check. These are already
+# in the workspace. The binary links none of them. An integration test is
+# its own crate, so it cannot see the library's own dependencies either.
+tokio = { workspace = true }
+serde_json = { workspace = true }
+hex = { workspace = true }
+rcgen = { workspace = true }
+aws-lc-rs = { workspace = true }
+x509-parser = { workspace = true }
+xlarge-qualified = { path = "../../qualified" }
+
+# Its own process: it sets SOFTHSM2_CONF and loads SoftHSM for that process.
+[[test]]
+name = "softhsm"
+path = "tests/softhsm.rs"
+
+[lints]
+workspace = true

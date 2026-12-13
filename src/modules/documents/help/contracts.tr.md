@@ -1,0 +1,24 @@
++++
+id = "documents.contracts"
+module = "documents"
+lang = "tr"
+title = "Sözleşme kaydetmek ve takip etmek"
+screens = ["documents.contracts", "documents.contract", "documents.partner_contracts"]
+asks = ["müşteri sözleşmesinin bitiş tarihini takip etmek", "anlaşma süresi dolanları görmek", "sözleşmeyi erken bitirmek"]
++++
+Müşteri ve tedarikçi sözleşmeleri tarihleri, tutarı ve yenileme biçimiyle burada tutulur; metni bir dokümana bağlanabilir. Sözleşmeyi ticari işlerden sorumlu kişi kaydeder.
+
+## Nasıl yapılır
+1. Menüde **Ticari** altında **Sözleşmeler**'i açın ve **Yeni sözleşme**'ye basın.
+2. **Başlık**, **Karşı taraf**, **Tür** ve **Başlangıç**'ı girin; gerekirse **Bitiş**, **Tutar**, **Para birimi**, **Yenileme** ve **Metni içeren doküman**'ı seçip kaydedin. Sözleşme **Taslak** olarak açılır.
+3. İmzalanınca sözleşmenin ekranında **Yürürlüğe koy**'a basın.
+4. Süresi bitince **Süresi doldu olarak işaretle**'ye, uzatılırsa **Yenile**'ye basın. Erken sona ererse **Feshet**'e basın.
+5. Otuz gün içinde bitecekleri görmek için listede **Yakında bitenler** kutusundan **30 gün içinde bitenler**'i seçip **Göster**'e basın.
+
+## Bilmeniz gerekenler
+- Bir sözleşme Taslak, Yürürlükte, Süresi doldu ya da Feshedildi durumundadır. Durum adımı tarihleri ya da tutarı kendiliğinden değiştirmez.
+- Şartlar, feshedilene kadar değerin üstüne tıklanarak düzeltilir. Taslaktan sonra her değişiklikte eski şartlar sözleşmenin altında saklanır.
+- Yalnız taslak silinebilir; bunun için **Taslağı sil**'e basın.
+- Feshetmeyi yalnız Sahip ya da Yönetici yapar.
+- Bir carinin sözleşmeleri, carinin kendi ekranında da listelenir.
+- Bitişe otuz gün kala yöneticilere uyarı düşer.

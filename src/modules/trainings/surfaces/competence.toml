@@ -1,0 +1,148 @@
+# Competence evidence (spec 168): by person or method, with its standard and
+# where it stands. Recording a method or a free title, and correcting an
+# earlier row, is a write. The list can be empty, so the walk opens it
+# with nothing recorded. A pass never authorises the method.
+
+surface = "trainings.competence"
+title = "trainings.title.competence"
+profile = "full"
+
+[query]
+action = "trainings.competence"
+key = "competence"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "trainings.title.competence"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "shield-check"
+title = "trainings.action.add_competence"
+submit = "trainings.add_competence"
+submit_label = "trainings.action.add_competence"
+after = "screen:trainings.competence"
+
+[[components]]
+id = "employee"
+type = "Field"
+parent = "add"
+field = "employee"
+label = "trainings.field.employee"
+input = "record"
+from = "employees.directory"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "add"
+field = "title"
+label = "trainings.field.title"
+input = "text"
+example = "trainings.example.competence_title"
+
+[[components]]
+id = "method"
+type = "Field"
+parent = "add"
+field = "method"
+label = "trainings.field.method"
+input = "record"
+from = "lab_methods.list"
+show = "code"
+value = "id"
+
+[[components]]
+id = "assessed"
+type = "Field"
+parent = "add"
+field = "assessedOn"
+label = "trainings.field.assessed_on"
+input = "date"
+example = "2026-01-15"
+checks = ["required"]
+
+[[components]]
+id = "expires"
+type = "Field"
+parent = "add"
+field = "expiresOn"
+label = "trainings.field.expires_on"
+input = "date"
+example = "2027-01-15"
+
+[[components]]
+id = "iso"
+type = "Field"
+parent = "add"
+field = "iso"
+label = "trainings.field.iso"
+input = "choice"
+options = ["iso-iec-17025", "iso-15189"]
+option_prefix = "trainings.iso."
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "add"
+field = "note"
+label = "trainings.field.note"
+input = "note"
+example = "trainings.example.note"
+
+[[components]]
+id = "corrects"
+type = "Field"
+parent = "add"
+field = "corrects"
+label = "trainings.field.competence"
+input = "record"
+from = "trainings.competence"
+show = "label"
+value = "id"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/competence"
+search = true
+# The row is the competence record, so the click opens that record's history.
+row_action = "screen:trainings.competence_history"
+
+[[components.columns]]
+field = "employeeName"
+label = "trainings.field.employee"
+grow = true
+
+[[components.columns]]
+field = "label"
+label = "trainings.field.competence"
+
+[[components.columns]]
+field = "iso"
+label = "trainings.field.iso"
+enum_prefix = "trainings.iso."
+
+[[components.columns]]
+field = "assessedOn"
+label = "trainings.field.assessed_on"
+format = "date"
+
+[[components.columns]]
+field = "expiresOn"
+label = "trainings.field.expires_on"
+format = "date"
+
+[[components.columns]]
+field = "standing"
+label = "trainings.field.standing"
+enum_prefix = "trainings.standing."
+tones = { expired = "danger", due = "warning", valid = "success", lasting = "neutral" }

@@ -1,0 +1,47 @@
+key = "hives"
+name = "Hives"
+# The vertical's own menu group. Its words are the kind's, not this module's:
+# a module's `shell.group.*` does not travel in the shell's answer, the kind's
+# dictionary does (`OwnKind::dictionary`, spec 207 step 2.1).
+group = "apiary"
+edition = "community"
+schema_version = 1
+depends_on = []
+uses = []
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["hives.list", "hives.weigh"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["hives.list"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = ["hives.first_hive"]
+i18n = ["en", "tr", "de"]
+permissions = ["hives.read", "hives.write"]
+
+[[extends.nav]]
+surface = "hives.list"
+label = "hives.nav.hives"
+group = "apiary"
+icon = "layers"
+order = 10
+# The apiary's home screen and its tour step (spec 207 step 1.3): the shell
+# names neither. The step's words are the kind's, beside its group's.
+home = true
+tour = "shell.tour.hive"
+
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = []
+held = []
+quantities = ["hive.version", "hive_weight.kilograms"]
+
+[invariants.later]
+
+[invariants.refuted]

@@ -1,0 +1,147 @@
+# The risk register (spec 101). Not the closed ones, unless a state is asked for.
+# The score and the band are read.
+
+surface = "qms.risks"
+title = "qms.title.risks"
+profile = "full"
+
+[query]
+action = "qms.risks"
+key = "risks"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.risks"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.add_risk"
+submit = "qms.add_risk"
+submit_label = "qms.action.add_risk"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "add"
+field = "title"
+label = "qms.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "add"
+field = "kind"
+label = "qms.field.kind"
+input = "choice"
+options = ["risk", "opportunity"]
+option_prefix = "qms.kind."
+default = "risk"
+checks = ["required"]
+
+[[components]]
+id = "likelihood"
+type = "Field"
+parent = "add"
+field = "likelihood"
+label = "qms.field.likelihood"
+input = "number"
+example = "2"
+checks = ["required"]
+
+[[components]]
+id = "impact"
+type = "Field"
+parent = "add"
+field = "impact"
+label = "qms.field.impact"
+input = "number"
+example = "3"
+checks = ["required"]
+
+[[components]]
+id = "review_on"
+type = "Field"
+parent = "add"
+field = "reviewOn"
+label = "qms.field.review_on"
+input = "date"
+example = "2026-12-01"
+checks = ["required"]
+
+[[components]]
+id = "treatment"
+type = "Field"
+parent = "add"
+field = "treatment"
+label = "qms.field.treatment"
+input = "note"
+
+[[components]]
+id = "bands"
+type = "Form"
+parent = "root"
+dialog = true
+title = "qms.action.set_bands"
+submit = "qms.set_bands"
+submit_label = "qms.action.set_bands"
+after = "screen:qms.risks"
+
+[[components]]
+id = "medium"
+type = "Field"
+parent = "bands"
+field = "mediumFrom"
+label = "qms.field.medium_from"
+input = "number"
+example = "5"
+checks = ["required"]
+
+[[components]]
+id = "high"
+type = "Field"
+parent = "bands"
+field = "highFrom"
+label = "qms.field.high_from"
+input = "number"
+example = "10"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/risks"
+search = true
+row_action = "screen:qms.risk"
+
+[[components.columns]]
+field = "title"
+label = "qms.field.title"
+grow = true
+
+[[components.columns]]
+field = "score"
+label = "qms.field.score"
+
+[[components.columns]]
+field = "band"
+label = "qms.field.band"
+enum_prefix = "qms.band."
+
+[[components.columns]]
+field = "reviewOn"
+label = "qms.field.review_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "qms.field.state"
+enum_prefix = "qms.state."

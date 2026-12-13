@@ -1,0 +1,11 @@
+//! What another module may ask of this one (contract rule 10).
+//!
+//! A shop cart or a public course opens one attempt, reads it, and collects
+//! a demo. The statements that write `payment_transaction` stay in this
+//! module. Quote and invoice pay links stay on this module's own screens.
+
+pub use crate::engine::{
+    Opened, Payer, begin, checkout, collect, notice, opened, release_failed, take_order,
+    take_order_keyed, webhook,
+};
+pub use crate::model::NoticeIn;

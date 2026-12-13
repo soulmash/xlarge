@@ -1,0 +1,206 @@
+# Die Namen, die ein Käufer sieht. Der Aufbau einer App steht in apps.toml.
+
+[category.operasyon]
+name = "Betrieb"
+
+[category.uretim]
+name = "Fertigung"
+
+[category.laboratuvar]
+name = "Labor"
+
+[category.finans]
+name = "Finanzen"
+
+[category.iliski]
+name = "Beziehungen"
+
+[category.insan]
+name = "Menschen"
+
+[category.hizmet]
+name = "Dienste"
+
+[app.sales]
+name = "Verkauf"
+sentence = "Angebote, Aufträge und Abonnements: was einem Kunden angeboten und was angenommen wurde."
+
+[app.purchase]
+name = "Einkauf"
+sentence = "Materialanforderungen, Bestellungen an Lieferanten, Wareneingänge und die Lieferantenrechnung."
+
+[app.stock]
+name = "Lager"
+sentence = "Was wo liegt: Orte, Chargen, Bewegungen, Inventuren und was der Bestand wert ist."
+
+[app.pos]
+name = "Kasse"
+sentence = "Ein Verkauf an der Kasse in einem Schritt: die Ware verlässt das Regal und die Zahlung wird genommen."
+
+[app.quality]
+name = "Qualität"
+sentence = "Tägliche Qualität: Prüfungen, Abweichungen, Reklamationen und die Checklisten, die Menschen abarbeiten."
+
+[app.vehicles]
+name = "Fuhrpark"
+sentence = "Der Fuhrpark: das Fahrzeug, sein Fahrer und das Buch für Kraftstoff, Wartung und Prüfung."
+
+[app.visitors]
+name = "Besucher"
+sentence = "Besucher an der Rezeption: wer erwartet wird, wer im Haus ist und wer gegangen ist."
+
+[app.weighbridge]
+name = "Fahrzeugwaage"
+sentence = "Wiegescheine: die zwei Wägungen eines Fahrzeugs und das Netto."
+
+[app.emergency]
+name = "Notfall"
+sentence = "Notfallpläne, die durchgeführten Übungen und die Krisenzentrale, solange sie offen ist."
+
+[app.manufacturing]
+name = "Fertigung"
+sentence = "Stücklisten, die Aufträge, die Ware herstellen, und Arbeit, die an einen Lohnfertiger geht."
+
+[app.instruments]
+name = "Geräte und Kalibrierung"
+sentence = "Geräte und Anlagegüter, ihre Wartung und ob die Kalibrierung aktuell ist."
+
+[app.laboratory]
+name = "Labor"
+sentence = "Der Tag im Labor: Proben, Methoden, Ergebnisse und Berichte."
+
+[app.portal]
+name = "Kundenportal"
+sentence = "Der Link, über den ein Kunde die eigenen Proben und Berichte sieht."
+
+[app.esign]
+name = "Elektronische Signatur"
+sentence = "Der Signaturschlüssel des Arbeitsbereichs und die Signaturen auf seinen Dokumenten."
+
+[app.accreditation]
+name = "Akkreditierung und Zeugnisse"
+sentence = "Der Akkreditierungsumfang des Labors und das Analysenzeugnis einer Charge, eingefroren und signiert."
+
+[app.eln]
+name = "Laborjournal"
+sentence = "Die Seiten eines Versuchs, signiert während sie geschrieben werden, und die Logbücher daneben."
+
+[app.qc]
+name = "Qualitätskontrolle"
+sentence = "Regelkarten, die Regel, die einen Lauf ablehnt, und Eignungsprüfungen."
+
+[app.qms]
+name = "Qualitätsmanagement"
+sentence = "Korrekturmaßnahmen, interne Audits, Risiken und Managementbewertungen."
+
+[app.procedures]
+name = "Verfahren"
+sentence = "Versionierte Verfahren, ihre Ausführungen und die Freigabe durch eine andere Person."
+
+[app.readiness]
+name = "Auditbereitschaft"
+sentence = "Was ein Auditor bereits findet, zusammengestellt aus den Zeilen, die das Labor führt."
+
+[app.standards]
+name = "Normen und Übergänge"
+sentence = "Die Dokumente, an die dieses Labor gebunden ist, und der Übergang, den eine neuere Ausgabe öffnet."
+
+[app.stats]
+name = "Statistik"
+sentence = "Messsystemanalysen, Prozessfähigkeit und Versuche, aus den Daten gelesen."
+
+[app.stability]
+name = "Stabilität"
+sentence = "Die Chargen eines Produkts im Lager, die Zeitpunkte und die aus den Ergebnissen gelesene Haltbarkeit."
+
+[app.refstd]
+name = "Referenzstandards"
+sentence = "Die Referenzstandards, auf die eine Kalibrierung zurückgeht, und die Warnung, bevor einer abläuft."
+
+[app.recall]
+name = "Rückruf"
+sentence = "Ein Rückruf friert die Ergebnisse und Zeugnisse ein, die eine Charge berührt hat, und benachrichtigt jeden Kunden einmal."
+
+[app.invoice]
+name = "Rechnung"
+sentence = "Verkaufsrechnungen, ihre Nummern, die E-Rechnungsdatei und die Zahlungen darauf."
+
+[app.einvoice]
+name = "E-Rechnungsversand"
+sentence = "Sendet eine ausgestellte Rechnung an die Steuerbehörde und zeigt, was die Behörde damit getan hat."
+
+[app.edocument]
+name = "E-Dokumente"
+sentence = "Prüft die E-Rechnungsdatei, hält einen eingehenden Entwurf und zeigt die Rechnungs- und Lieferschein-PDFs. Der Versand bleibt bei der bezahlten Verbindung."
+
+[app.accounting]
+name = "Buchhaltung"
+sentence = "Die Bücher und die Bank: Kontenplan, Journal, Auswertungen und Schecks, die zu Rechnungen passen."
+
+[app.odoo]
+name = "Import aus Odoo"
+sentence = "Partner, Produkte, der Kontenplan und offene Ausgangsrechnungen aus einem Odoo-Export."
+
+[app.expense]
+name = "Spesen"
+sentence = "Was jemand für das Unternehmen gezahlt hat, eingereicht, genehmigt und erstattet."
+
+[app.payment]
+name = "Zahlung"
+sentence = "Die eigene Art eines Arbeitsbereichs, ein Angebot oder eine Rechnung zu kassieren: Demo in der Probe, Überweisung oder iyzico. Die Karte bleibt auf der Seite des Anbieters."
+
+[app.crm]
+name = "CRM"
+sentence = "Interessenten vor dem Angebot, ihre Aktivitäten und eine E-Mail an viele, die zugestimmt haben."
+
+[app.dealers]
+name = "Händler"
+sentence = "Ein Partner, der Ihre Produkte verkauft: seine Preisstufe und die Aufträge, die er erteilt."
+
+[app.hr]
+name = "Personal"
+sentence = "Personalkarte, Anwesenheit, Lohn, Einstellung, Schulung, Ziele, Teams und der Vorschlagskasten."
+
+[app.ohs]
+name = "Arbeitsschutz"
+sentence = "Unfälle und Beinaheunfälle, ihre Ursachen und die daraus geöffneten Maßnahmen."
+
+[app.calendar]
+name = "Besprechungen und Veranstaltungen"
+sentence = "Besprechungen mit Tagesordnung und Protokoll und die Veranstaltungen des Unternehmens im selben Monat."
+
+[app.content]
+name = "Inhalte und Ankündigungen"
+sentence = "Fertige Texte, die ein Vorgang nutzen kann, und Ankündigungen am Brett."
+
+[app.workplace]
+name = "Arbeitsplatz"
+sentence = "Der Speiseplan der Kantine, die Bewirtung und die Reinigung nach Plan."
+
+[app.project]
+name = "Projekte"
+sentence = "Das Projekt eines Kunden: die Aufgabentafel, die erfassten Stunden und die noch nicht berechneten."
+
+[app.service]
+name = "Service"
+sentence = "Arbeit beim Kunden, Reparatur an der Werkbank und die im Haus vergebenen Arbeitsaufträge."
+
+[app.inspection]
+name = "Prüfung"
+sentence = "Eine Prüfung planen, einer befugten Person geben und die kopierte Liste, das Foto und den eingefrorenen Bericht behalten."
+
+[app.impartiality]
+name = "Unparteilichkeit"
+sentence = "Hält die Art der Inspektionsstelle, die Schutzmaßnahme einer Prüfung und jede geprüfte Bedrohung mit ihrem Tag fest."
+
+[app.helpdesk]
+name = "Support"
+sentence = "Die Tickets eines Kunden, wem sie gegeben wurden und wann sie geschlossen wurden."
+
+[app.appointment]
+name = "Termine"
+sentence = "Die angebotenen Terminarten, die offenen Zeiten und was gebucht wurde."
+
+[app.website]
+name = "Webseite"
+sentence = "Die öffentliche Seite: ihre Seiten, ihr Menü, ihre Weiterleitungen und die Adresse, die ein Besucher öffnet."

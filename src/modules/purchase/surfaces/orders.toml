@@ -1,0 +1,94 @@
+# Purchase orders (spec 019), newest first, found by number or supplier and
+# narrowed by state; a new one starts as a draft with a supplier, and its own
+# screen opens next.
+
+surface = "purchase.orders"
+title = "purchase.title.orders"
+profile = "full"
+
+[query]
+action = "purchase.orders"
+key = "orders"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.orders"
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "purchase.action.new_order"
+submit = "purchase.create_order"
+submit_label = "purchase.action.new_order"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "new"
+field = "partner"
+label = "purchase.field.supplier"
+input = "record"
+from = "partners.suppliers"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "currency"
+type = "Field"
+parent = "new"
+field = "currency"
+label = "purchase.field.currency"
+input = "record"
+from = "currency.list"
+show = "code"
+value = "code"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "purchase.action.filter"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "purchase.field.state"
+input = "choice"
+options = ["all", "draft", "waiting", "approved", "partly_received", "received", "cancelled"]
+option_prefix = "purchase.order_state."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/orders"
+search = true
+row_action = "screen:purchase.order"
+
+[[components.columns]]
+field = "code"
+label = "purchase.field.code"
+
+[[components.columns]]
+field = "partner_name"
+label = "purchase.field.supplier"
+grow = true
+
+[[components.columns]]
+field = "currency"
+label = "purchase.field.currency"
+
+[[components.columns]]
+field = "state"
+label = "purchase.field.state"
+enum_prefix = "purchase.order_state."

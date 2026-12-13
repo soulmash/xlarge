@@ -1,0 +1,178 @@
+# The risk register (spec 115): hazards by place or task, scored before and
+# after their controls and banded, those due for review marked; one added
+# here, and one opened.
+
+surface = "ohs.risks"
+title = "ohs.title.risks"
+profile = "full"
+
+[query]
+action = "ohs.risks"
+key = "risks"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "ohs.title.risks"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "ohs.action.add_risk"
+submit = "ohs.add_risk"
+submit_label = "ohs.action.add_risk"
+
+[[components]]
+id = "hazard"
+type = "Field"
+parent = "add"
+field = "hazard"
+label = "ohs.field.hazard"
+input = "text"
+example = "ohs.example.hazard"
+checks = ["required"]
+
+[[components]]
+id = "place"
+type = "Field"
+parent = "add"
+field = "place"
+label = "ohs.field.risk_place"
+input = "text"
+example = "ohs.example.risk_place"
+checks = ["required"]
+
+[[components]]
+id = "lb"
+type = "Field"
+parent = "add"
+field = "likelihoodBefore"
+label = "ohs.field.likelihood_before"
+input = "number"
+example = "4"
+checks = ["required"]
+
+[[components]]
+id = "sb"
+type = "Field"
+parent = "add"
+field = "severityBefore"
+label = "ohs.field.severity_before"
+input = "number"
+example = "4"
+checks = ["required"]
+
+[[components]]
+id = "la"
+type = "Field"
+parent = "add"
+field = "likelihoodAfter"
+label = "ohs.field.likelihood_after"
+input = "number"
+example = "2"
+checks = ["required"]
+
+[[components]]
+id = "sa"
+type = "Field"
+parent = "add"
+field = "severityAfter"
+label = "ohs.field.severity_after"
+input = "number"
+example = "2"
+checks = ["required"]
+
+[[components]]
+id = "controls"
+type = "Field"
+parent = "add"
+field = "controls"
+label = "ohs.field.controls"
+input = "note"
+example = "ohs.example.controls"
+
+[[components]]
+id = "owner"
+type = "Field"
+parent = "add"
+field = "owner"
+label = "ohs.field.owner"
+input = "record"
+from = "ohs.people"
+show = "email"
+value = "email"
+
+[[components]]
+id = "cycle"
+type = "Field"
+parent = "add"
+field = "cycleMonths"
+label = "ohs.field.cycle_months"
+input = "number"
+example = "12"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "ohs.action.show"
+
+[[components]]
+id = "review"
+type = "Field"
+parent = "filter"
+field = "review"
+label = "ohs.field.review"
+input = "choice"
+options = ["live", "due", "archived", "all"]
+option_prefix = "ohs.review."
+default = "live"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/risks"
+search = true
+row_action = "screen:ohs.risk"
+
+[[components.columns]]
+field = "code"
+label = "ohs.field.code"
+
+[[components.columns]]
+field = "hazard"
+label = "ohs.field.hazard"
+grow = true
+
+[[components.columns]]
+field = "place"
+label = "ohs.field.risk_place"
+
+[[components.columns]]
+field = "band_before"
+label = "ohs.field.before"
+enum_prefix = "ohs.band."
+tones = { low = "success", medium = "warning", high = "danger" }
+
+[[components.columns]]
+field = "band_after"
+label = "ohs.field.after"
+enum_prefix = "ohs.band."
+tones = { low = "success", medium = "warning", high = "danger" }
+
+[[components.columns]]
+field = "next_review"
+label = "ohs.field.next_review"
+format = "date"
+
+[[components.columns]]
+field = "review"
+label = "ohs.field.review"
+enum_prefix = "ohs.review."
+tones = { fine = "neutral", due = "warning", overdue = "danger" }

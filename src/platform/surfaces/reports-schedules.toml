@@ -1,0 +1,165 @@
+# Reports sent on a schedule (spec 133): a screen's PDF and, with rows, its
+# CSV, mailed at its time to the addresses named, as its person sees it.
+surface = "reports.schedules"
+title = "reports.title.schedules"
+profile = "full"
+
+[query]
+action = "reports.schedules"
+key = "schedules"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "reports.title.schedules"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "reports.text.schedules"
+
+[[components]]
+id = "new"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "reports.action.new_schedule"
+submit = "reports.write_schedule"
+submit_label = "reports.action.new_schedule"
+after = "screen:reports.schedules"
+
+[[components]]
+id = "new_title"
+type = "Field"
+parent = "new"
+field = "title"
+label = "reports.field.schedule_title"
+input = "text"
+example = "reports.example.schedule_title"
+checks = ["required"]
+
+[[components]]
+id = "new_surface"
+type = "Field"
+parent = "new"
+field = "surface"
+label = "reports.field.screen"
+input = "record"
+from = "reports.sendable"
+show = "name"
+value = "key"
+option_prefix = ""
+checks = ["required"]
+
+[[components]]
+id = "new_period"
+type = "Field"
+parent = "new"
+field = "period"
+label = "reports.field.period"
+input = "choice"
+options = ["own", "today", "this_week", "this_month", "last_month", "this_quarter", "this_year"]
+option_prefix = "reports.period."
+default = "own"
+
+[[components]]
+id = "new_language"
+type = "Field"
+parent = "new"
+field = "language"
+label = "reports.field.language"
+input = "choice"
+options = ["tr", "en", "de"]
+option_prefix = "reports.language."
+default = "tr"
+
+[[components]]
+id = "new_recipients"
+type = "Field"
+parent = "new"
+field = "recipients"
+label = "reports.field.addresses"
+input = "note"
+example = "reports.example.addresses"
+checks = ["required"]
+
+[[components]]
+id = "new_every"
+type = "Field"
+parent = "new"
+field = "every"
+label = "reports.field.every"
+input = "choice"
+options = ["day", "week", "month"]
+option_prefix = "reports.every."
+default = "week"
+
+[[components]]
+id = "new_hour"
+type = "Field"
+parent = "new"
+field = "hour"
+label = "reports.field.hour"
+input = "number"
+example = "reports.example.hour"
+default = "8"
+checks = ["required"]
+
+[[components]]
+id = "new_weekday"
+type = "Field"
+parent = "new"
+field = "weekday"
+label = "reports.field.weekday"
+input = "choice"
+options = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+option_prefix = "reports.weekday."
+default = "monday"
+
+[[components]]
+id = "new_day"
+type = "Field"
+parent = "new"
+field = "day"
+label = "reports.field.day"
+input = "number"
+example = "reports.example.day"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/schedules"
+row_action = "screen:reports.schedule"
+
+[[components.columns]]
+field = "title"
+label = "reports.field.schedule_title"
+grow = true
+
+[[components.columns]]
+field = "screen"
+label = "reports.field.screen"
+enum_prefix = ""
+
+[[components.columns]]
+field = "every"
+label = "reports.field.every"
+enum_prefix = "reports.every."
+
+[[components.columns]]
+field = "nextAt"
+label = "reports.field.next_at"
+format = "datetime"
+
+[[components.columns]]
+field = "active"
+label = "reports.field.active"
+format = "flag"
+
+[[components.columns]]
+field = "lastState"
+label = "reports.field.last_state"
+enum_prefix = "reports.run."

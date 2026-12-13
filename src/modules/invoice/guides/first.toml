@@ -1,0 +1,35 @@
+# The first invoice (spec 150, part D). Five steps, no submit. The words are
+# dictionary codes, in tr, en and de. The walk stops on the issue button and
+# does not press it.
+
+id = "invoice.first"
+title = "invoice.guide.first"
+
+[[steps]]
+screen = "invoice.invoices"
+dialog = "new"
+highlight = "new"
+sentence = "invoice.guide.first.1"
+
+[[steps]]
+screen = "invoice.invoices"
+highlight = "partner"
+sentence = "invoice.guide.first.2"
+
+[[steps]]
+screen = "invoice.invoice"
+highlight = "add_line"
+needs_draft = true
+sentence = "invoice.guide.first.3"
+
+[[steps]]
+screen = "invoice.invoice"
+highlight = "unit_price"
+needs_draft = true
+sentence = "invoice.guide.first.4"
+
+[[steps]]
+screen = "invoice.invoice"
+highlight = "issue"
+needs_draft = true
+sentence = "invoice.guide.first.5"

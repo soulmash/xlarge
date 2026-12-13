@@ -1,0 +1,84 @@
+# One load: what did not go in, and what to do next.
+#
+# The screen is opened **about** a job — a row of `imports.jobs` sends its id —
+# and `imports.problems` is asked about that same job. Loading and giving up
+# act on it without the person naming it again.
+
+surface = "imports.job"
+title = "imports.title.job"
+profile = "full"
+# This screen is about one load, and `imports.problems` reads it as `job`.
+about = "job"
+
+[query]
+action = "imports.problems"
+key = "problems"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "imports.title.job"
+
+[[components]]
+id = "load"
+type = "Button"
+parent = "root"
+label = "imports.action.load"
+action = "imports.commit"
+after = "screen:imports.jobs"
+variant = "primary"
+
+# The rows that did not go in, as a file with their reasons, when the load
+# was asked to hand them back (spec 133).
+[[components]]
+id = "rejected"
+type = "Button"
+parent = "root"
+label = "imports.action.rejected"
+action = "export:imports.rejected?shape=file"
+icon = "download"
+when = "/problems/rejectedFile"
+
+[[components]]
+id = "give_up"
+type = "Confirm"
+parent = "root"
+question = "imports.question.give_up"
+action = "imports.cancel"
+confirm_label = "imports.action.give_up"
+after = "screen:imports.jobs"
+cancel = "screen:imports.jobs"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/problems"
+
+[[components.columns]]
+field = "n"
+label = "imports.field.row"
+format = "number"
+
+[[components.columns]]
+field = "state"
+label = "imports.field.state"
+enum_prefix = "imports.state."
+tones = { waiting = "info", sent = "info", done = "success", failed = "danger", unknown = "neutral", dropped = "neutral" }
+
+[[components.columns]]
+field = "code"
+label = "imports.field.why"
+# The refusal's own code, read through the dictionary: a person is told what
+# was wrong with the row in their own language, not `field.required`. What it
+# said besides — the cell — is not kept on the row, so the sentence says "…"
+# where the file said it, and the row number says where to look.
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+# The box as the form labels it, not the name it travels under.
+field = "fieldLabel"
+label = "imports.field.which_box"
+enum_prefix = ""

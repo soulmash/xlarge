@@ -1,0 +1,125 @@
+# One material request (spec 019): approved or rejected by a manager, never
+# the person who asked; then prepared, ready and delivered; an approved one is
+# written as a draft purchase order with a supplier, once.
+
+surface = "purchase.request"
+title = "purchase.title.request"
+profile = "full"
+about = "id"
+
+[query]
+action = "purchase.request"
+key = "request"
+
+# Its conversation (spec 077): whoever may read this request's history talks
+# on it here, and the people they name are told.
+[[reads]]
+action = "talk.on"
+key = "talk"
+about = "id"
+with = { kind = "material_request" }
+page_size = 20
+
+[[reads]]
+action = "talk.about"
+key = "talk_about"
+about = "id"
+with = { kind = "material_request" }
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.request"
+heading = "/request/code"
+subtitle = "/request/productName"
+
+[[components]]
+id = "approve"
+type = "Button"
+parent = "root"
+label = "purchase.action.approve_request"
+variant = "primary"
+action = "purchase.approve_request"
+version = "/request/version"
+when = "/request/pending"
+after = "screen:purchase.request"
+icon = "check"
+
+[[components]]
+id = "reject"
+type = "Button"
+parent = "root"
+label = "purchase.action.reject_request"
+action = "purchase.reject_request"
+version = "/request/version"
+when = "/request/pending"
+after = "screen:purchase.request"
+icon = "x"
+
+[[components]]
+id = "advance"
+type = "Button"
+parent = "root"
+label = "purchase.action.advance_request"
+action = "purchase.advance_request"
+version = "/request/version"
+when = "/request/advanceable"
+after = "screen:purchase.request"
+icon = "chevron-right"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/request"
+rows = [
+  { field = "product", label = "purchase.field.product" },
+  { field = "qty", label = "purchase.field.qty", format = "decimal" },
+  { field = "unit", label = "purchase.field.unit" },
+  { field = "requester", label = "purchase.field.requester" },
+  { field = "state", label = "purchase.field.state", enum_prefix = "purchase.request_state." },
+  { field = "decided_by", label = "purchase.field.decided_by" },
+  { field = "decided_at", label = "purchase.field.decided_at", format = "datetime" },
+  { field = "delivered_at", label = "purchase.field.delivered_at", format = "datetime" },
+  { field = "purchase_order_code", label = "purchase.field.order" },
+  { field = "note", label = "purchase.field.note" },
+]
+
+[[components]]
+id = "order"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "inbox"
+title = "purchase.action.order_from_request"
+submit = "purchase.order_from_request"
+submit_label = "purchase.action.order_from_request"
+when = "/request/orderable"
+
+[[components]]
+id = "supplier"
+type = "Field"
+parent = "order"
+field = "partner"
+label = "purchase.field.supplier"
+input = "record"
+from = "partners.suppliers"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "talk_card"
+type = "Card"
+parent = "root"
+title = "talk.title"
+
+[[components]]
+id = "talk"
+type = "Conversation"
+parent = "talk_card"
+rows = "/talk"
+around = "/talk_about"
+kind = "material_request"
+screen = "purchase.request"
+called = "/request/code"

@@ -1,0 +1,43 @@
+# The CAPAs (spec 100). Not the closed ones, unless a state is asked for.
+# One is opened from the record it belongs to, not from here.
+
+surface = "qms.capas"
+title = "qms.title.list"
+profile = "full"
+
+[query]
+action = "qms.capas"
+key = "capas"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.list"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/capas"
+search = true
+row_action = "screen:qms.capa"
+
+[[components.columns]]
+field = "number"
+label = "qms.field.number"
+
+[[components.columns]]
+field = "title"
+label = "qms.field.title"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "qms.field.state"
+enum_prefix = "qms.state."
+
+[[components.columns]]
+field = "sourceKind"
+label = "qms.field.source"
+enum_prefix = "qms.source."

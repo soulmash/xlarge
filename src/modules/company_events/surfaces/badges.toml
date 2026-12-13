@@ -1,0 +1,50 @@
+# Every confirmed attendee's badge (spec 190). Taken away as labels
+# (`?shape=label`), each row is one page: the first column is the QR of the
+# ticket code, and the rest are the name, the company and the ticket.
+
+surface = "company_events.badges"
+title = "company_events.title.badges"
+profile = "full"
+about = "id"
+
+[query]
+action = "company_events.badges"
+key = "badges"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "company_events.title.badges"
+
+[[components]]
+id = "print"
+type = "Button"
+parent = "root"
+label = "company_events.action.print_badges"
+action = "export:company_events.badges?shape=label"
+variant = "primary"
+icon = "printer"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/badges"
+row_action = "screen:company_events.badge"
+
+[[components.columns]]
+field = "code"
+label = "company_events.field.ticket_code"
+
+[[components.columns]]
+field = "name"
+label = "company_events.field.person"
+grow = true
+
+[[components.columns]]
+field = "company"
+label = "company_events.field.company"
+
+[[components.columns]]
+field = "ticket"
+label = "company_events.field.ticket"

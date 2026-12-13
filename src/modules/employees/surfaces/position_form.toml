@@ -1,0 +1,48 @@
+# Adding a position. The collar is asked for every time: the API never picks
+# one for somebody, and the form's default is only where the choice starts.
+
+surface = "employees.position_form"
+title = "employees.title.position_form"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "employees.add_position"
+# Offered for a file: a spreadsheet can be loaded through this form, each
+# row through its action as the person loading it (src/platform/src/import.rs).
+import = true
+submit_label = "action.save"
+after = "screen:employees.positions"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "root"
+field = "code"
+label = "employees.field.code"
+input = "text"
+checks = ["required"]
+example = "LAB_ASSISTANT"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "root"
+field = "name"
+label = "employees.field.name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "collar"
+type = "Field"
+parent = "root"
+field = "collar"
+label = "employees.field.collar"
+input = "choice"
+options = ["white", "blue", "other"]
+option_prefix = "employees.collar."
+default = "other"
+
+checks = ["required"]

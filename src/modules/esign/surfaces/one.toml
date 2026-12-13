@@ -1,0 +1,31 @@
+# One signature (spec 098): what was signed, by whom, and the digest.
+surface = "esign.one"
+title = "esign.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "esign.get"
+key = "signature"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "esign.title.one"
+heading = "/signature/signerName"
+subtitle = "/signature/documentId"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/signature"
+rows = [
+  { field = "signerName", label = "esign.field.signer_name" },
+  { field = "documentKind", label = "esign.field.document_kind", enum_prefix = "esign.kind." },
+  { field = "documentId", label = "esign.field.document_id" },
+  { field = "meaning", label = "esign.field.meaning", enum_prefix = "esign.meaning." },
+  { field = "at", label = "esign.field.at", format = "datetime" },
+  { field = "digest", label = "esign.field.digest" },
+  { field = "kind", label = "esign.field.kind", enum_prefix = "esign.signature_kind." },
+]

@@ -1,0 +1,392 @@
+# One document (spec 021): what it says now and its file, its earlier versions
+# kept exactly as they were, the folders it is filed in, who was handed it to
+# read and who acknowledged it, and the signatures asked for it. A new version
+# is published here; it is recalled once, with a reason.
+
+surface = "documents.document"
+title = "documents.title.document"
+profile = "full"
+about = "id"
+
+[query]
+action = "documents.document"
+key = "document"
+
+# Its conversation (spec 077): whoever may read this document's history talks
+# on it here, and the people they name are told.
+[[reads]]
+action = "talk.on"
+key = "talk"
+about = "id"
+with = { kind = "document" }
+page_size = 20
+
+[[reads]]
+action = "talk.about"
+key = "talk_about"
+about = "id"
+with = { kind = "document" }
+
+[[components]]
+id = "root"
+type = "Card"
+title = "documents.title.document"
+heading = "/document/title"
+subtitle = "/document/number"
+
+[[components]]
+id = "download"
+type = "Button"
+parent = "root"
+label = "documents.action.download"
+variant = "primary"
+action = "export:documents.file?shape=file"
+icon = "download"
+when = "/document/hasFile"
+
+[[components]]
+id = "acknowledge"
+type = "Button"
+parent = "root"
+label = "documents.action.acknowledge"
+action = "documents.acknowledge"
+when = "/document/toAcknowledge"
+after = "screen:documents.document"
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/document"
+update = "documents.update"
+when = "/document/active"
+rows = [
+  { field = "number", label = "documents.field.number" },
+  { field = "revision", label = "documents.field.revision", format = "number" },
+  { field = "file_name", label = "documents.field.file" },
+  { field = "reference", label = "documents.field.reference" },
+  { field = "category", label = "documents.field.category", edit = { input = "text", example = "documents.example.category" } },
+  { field = "partner_name", label = "documents.field.partner", edit = { input = "record", field = "partner", from = "partners.list", show = "name", value = "id" } },
+  { field = "review_on", label = "documents.field.review_on", format = "date", edit = { input = "date", field = "reviewOn", example = "2027-06-30" } },
+  { field = "note", label = "documents.field.note", edit = { input = "note", example = "documents.example.note" } },
+  { field = "published_at", label = "documents.field.published_at", format = "datetime" },
+  { field = "published_by", label = "documents.field.published_by" },
+]
+
+[[components]]
+id = "as_recalled"
+type = "Detail"
+parent = "root"
+record = "/document"
+unless = "/document/active"
+rows = [
+  { field = "number", label = "documents.field.number" },
+  { field = "state", label = "documents.field.state", enum_prefix = "documents.state." },
+  { field = "revision", label = "documents.field.revision", format = "number" },
+  { field = "recalled_at", label = "documents.field.recalled_at", format = "datetime" },
+  { field = "recalled_by", label = "documents.field.recalled_by" },
+  { field = "recall_reason", label = "documents.field.recall_reason" },
+]
+
+[[components]]
+id = "publish"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "upload"
+title = "documents.action.publish"
+submit = "documents.publish"
+submit_label = "documents.action.publish"
+version = "/document/version"
+when = "/document/active"
+after = "screen:documents.document"
+
+[[components]]
+id = "new_title"
+type = "Field"
+parent = "publish"
+field = "title"
+label = "documents.field.title"
+input = "text"
+example = "documents.example.title"
+
+[[components]]
+id = "new_file"
+type = "Field"
+parent = "publish"
+field = "file"
+label = "documents.field.file"
+input = "file"
+accept = "application/pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.txt,.csv"
+retention = "ordinary"
+
+[[components]]
+id = "new_reference"
+type = "Field"
+parent = "publish"
+field = "reference"
+label = "documents.field.reference"
+input = "text"
+example = "documents.example.reference"
+
+[[components]]
+id = "file_into"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "layers"
+title = "documents.action.file_into"
+submit = "documents.file_into"
+submit_label = "documents.action.file_into"
+after = "screen:documents.document"
+
+[[components]]
+id = "into_folder"
+type = "Field"
+parent = "file_into"
+field = "folder"
+label = "documents.field.folder"
+input = "record"
+from = "documents.folders"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "take_out"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "x"
+title = "documents.action.take_out"
+submit = "documents.take_out"
+submit_label = "documents.action.take_out"
+after = "screen:documents.document"
+
+[[components]]
+id = "out_of_folder"
+type = "Field"
+parent = "take_out"
+field = "folder"
+label = "documents.field.folder"
+input = "record"
+from = "documents.folders"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "hand"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "users"
+title = "documents.action.hand"
+submit = "documents.hand"
+submit_label = "documents.action.hand"
+when = "/document/active"
+after = "screen:documents.document"
+
+[[components]]
+id = "person"
+type = "Field"
+parent = "hand"
+field = "person"
+label = "documents.field.person"
+input = "record"
+from = "documents.people"
+show = "email"
+value = "email"
+
+[[components]]
+id = "role"
+type = "Field"
+parent = "hand"
+field = "role"
+label = "documents.field.role"
+input = "choice"
+options = ["nobody", "everybody", "manager", "operator", "staff"]
+option_prefix = "documents.hand_to."
+default = "nobody"
+
+[[components]]
+id = "request_signature"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "stamp"
+title = "documents.action.request_signature"
+submit = "documents.request_signature"
+submit_label = "documents.action.request_signature"
+after = "screen:documents.document"
+
+[[components]]
+id = "signer_name"
+type = "Field"
+parent = "request_signature"
+field = "signerName"
+label = "documents.field.signer_name"
+input = "text"
+example = "documents.example.signer_name"
+checks = ["required"]
+
+[[components]]
+id = "signer_email"
+type = "Field"
+parent = "request_signature"
+field = "signerEmail"
+label = "documents.field.signer_email"
+input = "email"
+checks = ["required", "email"]
+
+[[components]]
+id = "recall"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "ban"
+title = "documents.action.recall"
+submit = "documents.recall"
+submit_label = "documents.action.recall"
+version = "/document/version"
+when = "/document/active"
+after = "screen:documents.document"
+
+[[components]]
+id = "recall_reason"
+type = "Field"
+parent = "recall"
+field = "recallReason"
+label = "documents.field.recall_reason"
+input = "note"
+example = "documents.example.recall_reason"
+checks = ["required"]
+
+[[components]]
+id = "reading_card"
+type = "Card"
+parent = "root"
+title = "documents.title.reading"
+
+[[components]]
+id = "reading_summary"
+type = "Detail"
+parent = "reading_card"
+record = "/document/reading"
+rows = [
+  { field = "handed", label = "documents.field.handed", format = "number" },
+  { field = "acknowledged", label = "documents.field.acknowledged", format = "number" },
+  { field = "pending", label = "documents.field.pending", format = "number" },
+]
+
+[[components]]
+id = "readings"
+type = "Table"
+parent = "reading_card"
+rows = "/document/readings"
+
+[[components.columns]]
+field = "name"
+label = "documents.field.person"
+grow = true
+
+[[components.columns]]
+field = "revision"
+label = "documents.field.revision"
+format = "number"
+
+[[components.columns]]
+field = "handed_at"
+label = "documents.field.handed_at"
+format = "datetime"
+
+[[components.columns]]
+field = "acknowledged_at"
+label = "documents.field.acknowledged_at"
+format = "datetime"
+
+[[components]]
+id = "folders"
+type = "Table"
+parent = "root"
+rows = "/document/folders"
+row_action = "screen:documents.folder"
+
+[[components.columns]]
+field = "name"
+label = "documents.field.folder"
+grow = true
+
+[[components]]
+id = "revisions"
+type = "Table"
+parent = "root"
+rows = "/document/revisions"
+row_action = "screen:documents.revision"
+
+[[components.columns]]
+field = "revision"
+label = "documents.field.revision"
+format = "number"
+
+[[components.columns]]
+field = "title"
+label = "documents.field.title"
+grow = true
+
+[[components.columns]]
+field = "file_name"
+label = "documents.field.file"
+
+[[components.columns]]
+field = "published_at"
+label = "documents.field.published_at"
+format = "datetime"
+
+[[components.columns]]
+field = "replaced_at"
+label = "documents.field.replaced_at"
+format = "datetime"
+
+[[components]]
+id = "signatures"
+type = "Table"
+parent = "root"
+rows = "/document/signatures"
+row_action = "screen:documents.signature"
+
+[[components.columns]]
+field = "signer_name"
+label = "documents.field.signer_name"
+grow = true
+
+[[components.columns]]
+field = "signer_email"
+label = "documents.field.signer_email"
+
+[[components.columns]]
+field = "state"
+label = "documents.field.signature_state"
+enum_prefix = "documents.signature_state."
+
+[[components.columns]]
+field = "decided_at"
+label = "documents.field.decided_at"
+format = "datetime"
+
+[[components]]
+id = "talk_card"
+type = "Card"
+parent = "root"
+title = "talk.title"
+
+[[components]]
+id = "talk"
+type = "Conversation"
+parent = "talk_card"
+rows = "/talk"
+around = "/talk_about"
+kind = "document"
+screen = "documents.document"
+called = "/document/title"

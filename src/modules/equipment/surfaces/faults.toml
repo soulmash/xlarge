@@ -1,0 +1,103 @@
+# Faults (spec 034): what anybody said is broken, open first, the most severe
+# first, then the newest; narrowed on the server. Anybody signed in reports
+# one from here; a row opens it.
+
+surface = "equipment.faults"
+title = "equipment.title.faults"
+profile = "full"
+
+[query]
+action = "equipment.faults"
+key = "faults"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "equipment.title.faults"
+
+[[components]]
+id = "report"
+type = "Button"
+parent = "root"
+label = "equipment.action.report_fault"
+action = "screen:equipment.fault_form"
+variant = "primary"
+icon = "plus"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "equipment.action.filter"
+
+[[components]]
+id = "filter_row"
+type = "Columns"
+parent = "filter"
+widths = [5, 4, 3]
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter_row"
+field = "state"
+label = "equipment.field.fault_state"
+input = "choice"
+options = ["open", "all", "reported", "acknowledged", "in_progress", "resolved"]
+option_prefix = "equipment.fault_state."
+default = "open"
+
+[[components]]
+id = "severity"
+type = "Field"
+parent = "filter_row"
+field = "severity"
+label = "equipment.field.severity"
+input = "choice"
+options = ["all", "critical", "high", "medium", "low"]
+option_prefix = "equipment.severity."
+default = "all"
+
+[[components]]
+id = "mine"
+type = "Field"
+parent = "filter_row"
+field = "mine"
+label = "equipment.field.mine"
+input = "flag"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/faults"
+search = true
+row_action = "screen:equipment.fault"
+
+[[components.columns]]
+field = "title"
+label = "equipment.field.title"
+grow = true
+
+[[components.columns]]
+field = "equipment"
+label = "equipment.field.equipment"
+
+[[components.columns]]
+field = "severity"
+label = "equipment.field.severity"
+enum_prefix = "equipment.severity."
+tones = { critical = "danger", high = "warning", medium = "info", low = "neutral" }
+
+[[components.columns]]
+field = "state"
+label = "equipment.field.fault_state"
+enum_prefix = "equipment.fault_state."
+tones = { reported = "warning", acknowledged = "info", in_progress = "info", resolved = "success" }
+
+[[components.columns]]
+field = "created_at"
+label = "equipment.field.reported_at"
+format = "datetime"

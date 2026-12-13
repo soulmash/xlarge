@@ -1,0 +1,594 @@
+//! Spec 204: legacy mirrors and new paired base postings in both ledgers.
+
+use rust_decimal::Decimal;
+use serde::Deserialize;
+use surrealdb::types::SurrealValue;
+use xlarge_module_accounting::ledger;
+use xlarge_module_accounting::model::{LedgerKind, NewEntry, NewLine, Reversing};
+use xlarge_module_accounting::statements::{self, Range};
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::error::Result;
+use xlarge_platform::files::Store;
+use xlarge_platform::identity;
+use xlarge_platform::page::Page;
+use xlarge_platform::tenant;
+
+struct World {
+    handle: Handle,
+    ctx: Ctx,
+}
+
+async fn ready() -> Result<World> {
+    let db = Db::in_memory().await?;
+    tenant::create(
+        &db,
+        tenant::NewTenant {
+            key: "acme".into(),
+            name: "Acme".into(),
+            timezone: Some("Europe/Istanbul".into()),
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await?;
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    identity::migrate(&handle).await?;
+    xlarge_module_partners::migrate(&handle).await?;
+    xlarge_module_tax::migrate(&handle).await?;
+    xlarge_module_accounting::migrate(&handle).await?;
+    ledger::seed(&handle).await?;
+    let ctx = Ctx::system(&db, &Store::in_memory(), "acme").await?;
+    Ok(World { handle, ctx })
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, SurrealValue)]
+struct Analytic {
+    account: String,
+    kurus: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, SurrealValue)]
+struct StoredLine {
+    account: String,
+    partner: Option<String>,
+    debit: Decimal,
+    credit: Decimal,
+    note: Option<String>,
+    analytic: Option<Vec<Analytic>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, SurrealValue)]
+struct StoredEntry {
+    id: String,
+    number: String,
+    day: String,
+    period: String,
+    description: String,
+    source: String,
+    journal: String,
+    ledger: String,
+    base: Option<String>,
+    company: String,
+    posting: Option<String>,
+    document: Option<String>,
+    reverses: Option<String>,
+    lines: Vec<StoredLine>,
+    created_by: String,
+    created_at: String,
+    seal: Option<String>,
+    seal_previous: Option<String>,
+}
+
+async fn stored(handle: &Handle) -> Result<Vec<StoredEntry>> {
+    let mut response = handle
+        .conn()
+        .query(
+            "SELECT record::id(id) AS id, number, day, period, description, source,
+                 journal ?? 'general' AS journal, ledger,
+                 IF base = NONE THEN NONE ELSE record::id(base) END AS base,
+                 record::id(company ?? type::record('company', 'the')) AS company,
+                 posting, document,
+                 IF reverses = NONE THEN NONE ELSE record::id(reverses) END AS reverses,
+                 array::map(lines, |$line| {
+                     account: record::id($line.account),
+                     partner: IF $line.partner = NONE THEN NONE ELSE record::id($line.partner) END,
+                     debit: $line.debit, credit: $line.credit, note: $line.note ?? NONE,
+                     analytic: $line.analytic ?? NONE
+                 }) AS lines,
+                 created_by, <string> created_at AS created_at, seal, seal_previous
+             FROM journal_entry ORDER BY id",
+        )
+        .await
+        .map_err(xlarge_platform::error::AppError::from)?;
+    response
+        .take(0)
+        .map_err(xlarge_platform::error::AppError::from)
+}
+
+fn entry<'a>(rows: &'a [StoredEntry], id: &str, kind: &str) -> &'a StoredEntry {
+    rows.iter()
+        .find(|row| row.id == id && row.ledger == kind)
+        .unwrap_or_else(|| panic!("{id} in {kind}"))
+}
+
+fn mirror_of<'a>(rows: &'a [StoredEntry], vuk: &StoredEntry) -> &'a StoredEntry {
+    rows.iter()
+        .find(|row| row.ledger == "TFRS_IFRS" && row.base.as_deref() == Some(vuk.id.as_str()))
+        .unwrap_or_else(|| panic!("mirror of {}", vuk.id))
+}
+
+fn assert_mirror(vuk: &StoredEntry, mirror: &StoredEntry) {
+    assert_eq!(mirror.base.as_deref(), Some(vuk.id.as_str()));
+    assert_eq!(mirror.number, vuk.number);
+    assert_eq!(mirror.day, vuk.day);
+    assert_eq!(mirror.period, vuk.period);
+    assert_eq!(mirror.description, vuk.description);
+    assert_eq!(mirror.source, vuk.source);
+    assert_eq!(mirror.journal, vuk.journal);
+    assert_eq!(mirror.company, vuk.company);
+    assert_eq!(mirror.posting, vuk.posting);
+    assert_eq!(mirror.document, vuk.document);
+    assert_eq!(mirror.lines, vuk.lines);
+    assert_eq!(mirror.created_by, vuk.created_by);
+    assert_eq!(mirror.created_at, vuk.created_at);
+    assert_eq!(mirror.seal, vuk.seal);
+    assert_eq!(mirror.seal_previous, vuk.seal_previous);
+}
+
+fn days() -> Range {
+    Range {
+        from: Some("2026-09-01".into()),
+        to: Some("2026-09-30".into()),
+        ..Range::default()
+    }
+}
+
+#[tokio::test]
+async fn migration_backfills_repeats_and_repairs_without_changing_vuk() -> Result<()> {
+    let world = ready().await?;
+    let cash = ledger::by_code(&world.handle, "100")
+        .await?
+        .expect("cash")
+        .id;
+    let bank = ledger::by_code(&world.handle, "102")
+        .await?
+        .expect("bank")
+        .id;
+    let income = ledger::by_code(&world.handle, "600")
+        .await?
+        .expect("income")
+        .id;
+    let first_seal = ledger::seal_digest(
+        "",
+        "SAT-2026-000001",
+        "2026-09-30",
+        "sales",
+        "10.01",
+        "legacy invoice",
+    );
+    let reversal_seal = ledger::seal_digest(
+        &first_seal,
+        "SAT-2026-000002",
+        "2026-09-30",
+        "sales",
+        "10.01",
+        "legacy invoice ↩",
+    );
+
+    world
+        .handle
+        .conn()
+        .query(
+            "REMOVE INDEX journal_entry_number ON journal_entry;
+             DEFINE INDEX OVERWRITE journal_entry_number ON journal_entry FIELDS company, number UNIQUE;
+             REMOVE INDEX journal_entry_posted_once ON journal_entry;
+             DEFINE INDEX OVERWRITE journal_entry_posted_once ON journal_entry FIELDS posting UNIQUE;
+             REMOVE INDEX journal_entry_base_once ON journal_entry;
+             DEFINE FIELD OVERWRITE ledger ON journal_entry TYPE option<string>;
+             CREATE type::record('company', 'subsidiary') SET name = 'Subsidiary';
+             CREATE journal_entry:legacy SET
+                 number = 'SAT-2026-000001', day = '2026-09-30', period = '2026-09',
+                 description = 'legacy invoice', source = 'posting', journal = 'sales',
+                 posting = 'invoice:legacy', document = 'invoice:legacy',
+                 lines = [
+                     { account: type::record('account', $cash), debit: 10.01dec, credit: 0dec },
+                     { account: type::record('account', $income), debit: 0dec, credit: 10.01dec,
+                       analytic: [{ account: 'project', kurus: 1001 }] }
+                 ],
+                 created_by = 'owner@example.com', seal = $first_seal, seal_previous = '';
+             CREATE journal_entry:legacy_reversal SET
+                 number = 'SAT-2026-000002', day = '2026-09-30', period = '2026-09',
+                 description = 'legacy invoice ↩', source = 'reversal', journal = 'sales',
+                 posting = 'reversal:legacy', reverses = journal_entry:legacy,
+                 document = 'invoice:legacy',
+                 lines = [
+                     { account: type::record('account', $cash), debit: 0dec, credit: 10.01dec },
+                     { account: type::record('account', $income), debit: 10.01dec, credit: 0dec,
+                       analytic: [{ account: 'project', kurus: 1001 }] }
+                 ],
+                 created_by = 'owner@example.com', seal = $reversal_seal,
+                 seal_previous = $first_seal;
+             CREATE journal_entry:subsidiary SET
+                 number = 'YEV-2026-000001', day = '2026-09-30', period = '2026-09',
+                 description = 'subsidiary opening', source = 'manual', journal = 'general',
+                 company = company:subsidiary,
+                 lines = [
+                     { account: type::record('account', $cash), debit: 20dec, credit: 0dec },
+                     { account: type::record('account', $bank), debit: 0dec, credit: 20dec }
+                 ],
+                 created_by = 'owner@example.com';
+             CREATE type::record('fiscal_period', '2026-09') SET state = 'closed',
+                 closed_by = 'owner@example.com', closed_at = time::now();
+             DELETE _index_fingerprint;
+             UPDATE type::record('_schema_version', 'accounting')
+                 SET version = 0, fingerprint = NONE;",
+        )
+        .bind(("cash", cash.clone()))
+        .bind(("bank", bank.clone()))
+        .bind(("income", income.clone()))
+        .bind(("first_seal", first_seal))
+        .bind(("reversal_seal", reversal_seal))
+        .await?
+        .check()?;
+
+    let before = serde_json::to_value(statements::trial_balance(&world.ctx, days()).await?)
+        .expect("trial balance JSON");
+    xlarge_module_accounting::migrate(&world.handle).await?;
+    let after = serde_json::to_value(statements::trial_balance(&world.ctx, days()).await?)
+        .expect("trial balance JSON");
+    assert_eq!(after, before);
+
+    let once = stored(&world.handle).await?;
+    assert_eq!(once.len(), 6);
+    let listed = ledger::entries(&world.handle, Page::default()).await?;
+    assert_eq!(listed.rows.len(), 3);
+    assert!(listed.rows.iter().all(|row| row.ledger == LedgerKind::VUK));
+    for id in ["legacy", "legacy_reversal", "subsidiary"] {
+        let vuk = entry(&once, id, "VUK");
+        assert_eq!(vuk.base, None);
+        assert_mirror(vuk, mirror_of(&once, vuk));
+    }
+    let legacy_mirror = mirror_of(&once, entry(&once, "legacy", "VUK"));
+    let reversal_mirror = mirror_of(&once, entry(&once, "legacy_reversal", "VUK"));
+    assert_eq!(reversal_mirror.reverses, Some(legacy_mirror.id.clone()));
+    assert_eq!(entry(&once, "subsidiary", "VUK").company, "subsidiary");
+    assert_eq!(
+        entry(&once, "legacy", "VUK").lines[1].analytic,
+        Some(vec![Analytic {
+            account: "project".into(),
+            kurus: 1001,
+        }])
+    );
+
+    xlarge_module_accounting::migrate(&world.handle).await?;
+    assert_eq!(stored(&world.handle).await?, once);
+
+    world
+        .handle
+        .conn()
+        .query(
+            "CREATE journal_entry:tfrs_adjustment SET
+                 ledger = 'TFRS_IFRS', number = 'TFRS-ADJ-1',
+                 day = '2026-10-01', period = '2026-10',
+                 description = 'later TFRS adjustment', source = 'manual', journal = 'general',
+                 posting = 'adjustment:one', document = 'invoice:legacy',
+                 lines = [
+                     { account: type::record('account', $cash), debit: 1.01dec, credit: 0dec },
+                     { account: type::record('account', $bank), debit: 0dec, credit: 1.01dec }
+                 ], created_by = 'owner@example.com';",
+        )
+        .bind(("cash", cash))
+        .bind(("bank", bank))
+        .await?
+        .check()?;
+    let with_adjustment = stored(&world.handle).await?;
+    let adjustment = entry(&with_adjustment, "tfrs_adjustment", "TFRS_IFRS").clone();
+    let removed = mirror_of(
+        &with_adjustment,
+        entry(&with_adjustment, "subsidiary", "VUK"),
+    );
+    let removed_id = removed.id.clone();
+
+    world
+        .handle
+        .conn()
+        .query(
+            "REMOVE EVENT journal_entry_is_kept ON TABLE journal_entry;
+             DELETE type::record('journal_entry', $id);
+             UPDATE type::record('_schema_version', 'accounting')
+                 SET version = 0, fingerprint = NONE;",
+        )
+        .bind(("id", removed_id.clone()))
+        .await?
+        .check()?;
+    xlarge_module_accounting::migrate(&world.handle).await?;
+    let repaired = stored(&world.handle).await?;
+    assert_eq!(repaired.len(), with_adjustment.len());
+    assert_eq!(
+        entry(&repaired, "tfrs_adjustment", "TFRS_IFRS"),
+        &adjustment
+    );
+    let restored = mirror_of(&repaired, entry(&repaired, "subsidiary", "VUK"));
+    assert_ne!(restored.id, removed_id);
+    assert_mirror(entry(&repaired, "subsidiary", "VUK"), restored);
+    assert_eq!(
+        serde_json::to_value(statements::trial_balance(&world.ctx, days()).await?)
+            .expect("trial balance JSON"),
+        before
+    );
+
+    xlarge_module_accounting::migrate(&world.handle).await?;
+    assert_eq!(stored(&world.handle).await?, repaired);
+    let marker: Option<serde_json::Value> = world
+        .handle
+        .conn()
+        .select(("ledger_backfill_active", "write"))
+        .await?;
+    assert_eq!(marker, None);
+    Ok(())
+}
+
+fn hand(description: &str) -> NewEntry {
+    NewEntry {
+        day: Some("2026-09-30".into()),
+        description: description.into(),
+        lines: vec![
+            NewLine {
+                account: "100".into(),
+                partner: None,
+                debit: Some(Decimal::from_str_exact("10.01").expect("an amount")),
+                credit: None,
+                note: None,
+            },
+            NewLine {
+                account: "102".into(),
+                partner: None,
+                debit: None,
+                credit: Some(Decimal::from_str_exact("10.01").expect("an amount")),
+                note: None,
+            },
+        ],
+    }
+}
+
+fn assert_new_pair(vuk: &StoredEntry, mirror: &StoredEntry) {
+    assert_eq!(vuk.ledger, "VUK");
+    assert_eq!(vuk.base, None);
+    assert_eq!(mirror.ledger, "TFRS_IFRS");
+    assert_eq!(mirror.base.as_deref(), Some(vuk.id.as_str()));
+    assert_eq!(mirror.day, vuk.day);
+    assert_eq!(mirror.period, vuk.period);
+    assert_eq!(mirror.description, vuk.description);
+    assert_eq!(mirror.source, vuk.source);
+    assert_eq!(mirror.journal, vuk.journal);
+    assert_eq!(mirror.company, vuk.company);
+    assert_eq!(mirror.posting, vuk.posting);
+    assert_eq!(mirror.document, vuk.document);
+    assert_eq!(mirror.lines, vuk.lines);
+    assert_eq!(mirror.created_by, vuk.created_by);
+    assert_eq!(mirror.created_at, vuk.created_at);
+}
+
+#[tokio::test]
+async fn new_entries_and_reversals_pair_with_independent_numbers_and_seals() -> Result<()> {
+    let world = ready().await?;
+    let first = ledger::add_entry(&world.ctx, hand("first")).await?;
+    let rows = stored(&world.handle).await?;
+    assert_eq!(rows.len(), 2);
+    let first_vuk = entry(&rows, &first.id, "VUK").clone();
+    let first_mirror = mirror_of(&rows, &first_vuk).clone();
+    assert_new_pair(&first_vuk, &first_mirror);
+    assert_eq!(first_vuk.number, "YEV-2026-000001");
+    assert_eq!(first_mirror.number, "YEV-2026-000001");
+    let expected_first = ledger::seal_digest(
+        "",
+        &first_vuk.number,
+        &first_vuk.day,
+        &first_vuk.journal,
+        "10.01",
+        &first_vuk.description,
+    );
+    assert_eq!(first_vuk.seal.as_deref(), Some(expected_first.as_str()));
+    assert_eq!(first_mirror.seal.as_deref(), Some(expected_first.as_str()));
+    assert_eq!(first_vuk.seal_previous.as_deref(), Some(""));
+    assert_eq!(first_mirror.seal_previous.as_deref(), Some(""));
+
+    xlarge_platform::series::advance_to(&world.handle, "accounting.journal.tfrs_ifrs", 7).await?;
+    let second = ledger::add_entry(&world.ctx, hand("second")).await?;
+    let rows = stored(&world.handle).await?;
+    assert_eq!(rows.len(), 4);
+    let second_vuk = entry(&rows, &second.id, "VUK");
+    let second_mirror = mirror_of(&rows, second_vuk);
+    assert_new_pair(second_vuk, second_mirror);
+    assert_eq!(second_vuk.number, "YEV-2026-000002");
+    assert_eq!(second_mirror.number, "YEV-2026-000008");
+    assert_eq!(second_vuk.seal_previous, first_vuk.seal);
+    assert_eq!(second_mirror.seal_previous, first_mirror.seal);
+    let expected_second_vuk = ledger::seal_digest(
+        second_vuk.seal_previous.as_deref().unwrap_or(""),
+        &second_vuk.number,
+        &second_vuk.day,
+        &second_vuk.journal,
+        "10.01",
+        &second_vuk.description,
+    );
+    let expected_second_mirror = ledger::seal_digest(
+        second_mirror.seal_previous.as_deref().unwrap_or(""),
+        &second_mirror.number,
+        &second_mirror.day,
+        &second_mirror.journal,
+        "10.01",
+        &second_mirror.description,
+    );
+    assert_eq!(
+        second_vuk.seal.as_deref(),
+        Some(expected_second_vuk.as_str())
+    );
+    assert_eq!(
+        second_mirror.seal.as_deref(),
+        Some(expected_second_mirror.as_str())
+    );
+
+    let reversal = ledger::reverse(
+        &world.ctx,
+        Reversing {
+            id: first.id.clone(),
+            day: Some("2026-09-30".into()),
+            reason: Some("Correction".into()),
+        },
+    )
+    .await?;
+    let rows = stored(&world.handle).await?;
+    assert_eq!(rows.len(), 6);
+    let reversal_vuk = entry(&rows, &reversal.id, "VUK");
+    let reversal_mirror = mirror_of(&rows, reversal_vuk);
+    assert_new_pair(reversal_vuk, reversal_mirror);
+    assert_eq!(reversal_vuk.number, "YEV-2026-000003");
+    assert_eq!(reversal_mirror.number, "YEV-2026-000009");
+    assert_eq!(reversal_vuk.reverses.as_deref(), Some(first.id.as_str()));
+    assert_eq!(
+        reversal_mirror.reverses.as_deref(),
+        Some(first_mirror.id.as_str())
+    );
+    for (original, reversed) in first_vuk.lines.iter().zip(&reversal_vuk.lines) {
+        assert_eq!(reversed.account, original.account);
+        assert_eq!(reversed.debit, original.credit);
+        assert_eq!(reversed.credit, original.debit);
+    }
+
+    world
+        .handle
+        .conn()
+        .query(
+            "CREATE type::record('fiscal_period', '2026-09') SET state = 'closed',
+                 closed_by = 'owner@example.com', closed_at = time::now();",
+        )
+        .await?
+        .check()?;
+    let err = ledger::add_entry(&world.ctx, hand("closed"))
+        .await
+        .expect_err("a closed month refuses both ledgers");
+    assert_eq!(err.code, "accounting.period_closed");
+    assert_eq!(stored(&world.handle).await?.len(), 6);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_new_pair_after_migration_continues_both_existing_number_series() -> Result<()> {
+    let world = ready().await?;
+    let cash = ledger::by_code(&world.handle, "100")
+        .await?
+        .expect("cash")
+        .id;
+    let bank = ledger::by_code(&world.handle, "102")
+        .await?
+        .expect("bank")
+        .id;
+    world
+        .handle
+        .conn()
+        .query(
+            "CREATE journal_entry:old SET ledger = 'VUK', number = 'YEV-2026-000001',
+                 day = '2026-09-29', period = '2026-09', description = 'old',
+                 source = 'manual', journal = 'general',
+                 lines = [
+                     { account: type::record('account', $cash), debit: 1dec, credit: 0dec },
+                     { account: type::record('account', $bank), debit: 0dec, credit: 1dec }
+                 ], created_by = 'owner@example.com';
+             CREATE journal_entry:old_mirror SET ledger = 'TFRS_IFRS',
+                 base = journal_entry:old, number = 'YEV-2026-000001',
+                 day = '2026-09-29', period = '2026-09', description = 'old',
+                 source = 'manual', journal = 'general',
+                 lines = [
+                     { account: type::record('account', $cash), debit: 1dec, credit: 0dec },
+                     { account: type::record('account', $bank), debit: 0dec, credit: 1dec }
+                 ], created_by = 'owner@example.com';",
+        )
+        .bind(("cash", cash))
+        .bind(("bank", bank))
+        .await?
+        .check()?;
+
+    let written = ledger::add_entry(&world.ctx, hand("after migration")).await?;
+    assert_eq!(written.number, "YEV-2026-000002");
+    let rows = stored(&world.handle).await?;
+    let vuk = entry(&rows, &written.id, "VUK");
+    assert_eq!(mirror_of(&rows, vuk).number, "YEV-2026-000002");
+    Ok(())
+}
+
+#[tokio::test]
+async fn only_the_fixed_ledger_kinds_and_vuk_labelling_are_allowed() -> Result<()> {
+    let world = ready().await?;
+    let cash = ledger::by_code(&world.handle, "100")
+        .await?
+        .expect("cash")
+        .id;
+    let bank = ledger::by_code(&world.handle, "102")
+        .await?
+        .expect("bank")
+        .id;
+    let invalid = world
+        .handle
+        .conn()
+        .query(
+            "CREATE journal_entry SET ledger = 'OTHER', number = 'BAD-1',
+                 day = '2026-10-01', period = '2026-10', description = 'bad ledger',
+                 source = 'manual', journal = 'general',
+                 lines = [
+                     { account: type::record('account', $cash), debit: 1dec, credit: 0dec },
+                     { account: type::record('account', $bank), debit: 0dec, credit: 1dec }
+                 ], created_by = 'owner@example.com';",
+        )
+        .bind(("cash", cash.clone()))
+        .bind(("bank", bank.clone()))
+        .await?
+        .check();
+    assert!(invalid.is_err());
+
+    let written = world
+        .handle
+        .conn()
+        .query(
+            "CREATE journal_entry:original SET number = 'YEV-2026-000001',
+                 day = '2026-10-01', period = '2026-10', description = 'ordinary entry',
+                 source = 'manual', journal = 'general',
+                 lines = [
+                     { account: type::record('account', $cash), debit: 1dec, credit: 0dec },
+                     { account: type::record('account', $bank), debit: 0dec, credit: 1dec }
+                 ], created_by = 'owner@example.com'
+                 RETURN VALUE record::id(id);",
+        )
+        .bind(("cash", cash.clone()))
+        .bind(("bank", bank.clone()))
+        .await?;
+    written.check()?;
+    let changed = world
+        .handle
+        .conn()
+        .query("UPDATE journal_entry:original SET ledger = 'TFRS_IFRS';")
+        .await?
+        .check();
+    assert!(changed.is_err());
+
+    let wrong_base = world
+        .handle
+        .conn()
+        .query(
+            "CREATE journal_entry:wrong_base SET base = journal_entry:original,
+                 number = 'YEV-2026-000002', day = '2026-10-01', period = '2026-10',
+                 description = 'a VUK row cannot be a TFRS mirror',
+                 source = 'manual', journal = 'general',
+                 lines = [
+                     { account: type::record('account', $cash), debit: 1dec, credit: 0dec },
+                     { account: type::record('account', $bank), debit: 0dec, credit: 1dec }
+                 ], created_by = 'owner@example.com';",
+        )
+        .bind(("cash", cash))
+        .bind(("bank", bank))
+        .await?
+        .check();
+    assert!(wrong_base.is_err());
+    Ok(())
+}

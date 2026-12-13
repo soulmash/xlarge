@@ -1,0 +1,24 @@
++++
+id = "quality.nonconformity"
+module = "quality"
+lang = "en"
+title = "Recording a nonconformity or an incident"
+screens = ["quality.nonconformities", "quality.nonconformity", "quality.incidents", "quality.incident"]
+asks = ["something went wrong in the lab, how do I report it", "turn an incident into a nonconformance", "does an out-of-spec result raise a deviation automatically"]
++++
+Something that went wrong is recorded as an incident or a nonconformity, investigated, and closed with what was done. Whoever notices it opens it; whoever looks after quality takes it through.
+
+## How to do it
+1. In the menu, under **Quality**, open **Incidents** and press **Report an incident**; fill in **Title**, **Description**, **Severity** and **Happened on**, and save.
+2. If it is small, press **Close the incident** on its screen and fill in **What was done, or why**. If not, press **Escalate to a nonconformity**.
+3. To open a nonconformity directly, press **New nonconformity** under **Nonconformities**.
+4. On its screen, choose the **Owner** and press **Start the investigation**.
+5. When done, press **Close or cancel**, fill in **Outcome** and **What was done, or why**, and confirm.
+
+## Good to know
+- A failed check and a laboratory result out of specification open a nonconformity by themselves; **Came from** shows where it came from.
+- An incident is escalated once; the nonconformity carries its description and severity.
+- A nonconformity is closed only while it is being investigated. Only an Owner or a Manager can cancel one.
+- While a nonconformity is open, its title, description, severity and owner are corrected by clicking the value.
+- Records are numbered within the year and never deleted.
+- Lists show open records first; for others, choose a **State** and press **Show**.

@@ -1,0 +1,206 @@
+# Alıcının gördüğü adlar. Uygulamanın yapısı apps.toml içindedir.
+
+[category.operasyon]
+name = "Operasyon"
+
+[category.uretim]
+name = "Üretim"
+
+[category.laboratuvar]
+name = "Laboratuvar"
+
+[category.finans]
+name = "Finans"
+
+[category.iliski]
+name = "İlişki"
+
+[category.insan]
+name = "İnsan"
+
+[category.hizmet]
+name = "Hizmet"
+
+[app.sales]
+name = "Satış"
+sentence = "Teklifler, siparişler ve abonelikler: müşteriye sunulan ve kabul edilen iş."
+
+[app.purchase]
+name = "Satın Alma"
+sentence = "Malzeme taleplerini, tedarikçi siparişlerini, mal kabulünü ve tedarikçi faturasını tutar."
+
+[app.stock]
+name = "Stok"
+sentence = "Neyin nerede olduğunu tutar: yerler, partiler, hareketler, sayım ve stokun değeri."
+
+[app.pos]
+name = "Hızlı Satış"
+sentence = "Kasada tek adımda satış yapılır: mal rafından çıkar ve tahsilat alınır."
+
+[app.quality]
+name = "Kalite"
+sentence = "Günlük kaliteyi tutar: kontroller, uygunsuzluklar, şikayetler ve kontrol listeleri."
+
+[app.vehicles]
+name = "Araçlar"
+sentence = "Filoyu tutar: aracın kendisi, sürücüsü ve yakıt, bakım, muayene kayıtları."
+
+[app.visitors]
+name = "Ziyaretçiler"
+sentence = "Resepsiyondaki ziyaretçiyi tutar: beklenen, binada olan ve ayrılan."
+
+[app.weighbridge]
+name = "Kantar"
+sentence = "Kantar fişini tutar: bir aracın iki tartımı ve net ağırlık."
+
+[app.emergency]
+name = "Acil Durum"
+sentence = "Acil durum planlarını, yapılan tatbikatları ve açık olan kriz merkezini tutar."
+
+[app.manufacturing]
+name = "Üretim"
+sentence = "Ürün reçetelerini, malı üreten iş emirlerini ve fasona verilen işi tutar."
+
+[app.instruments]
+name = "Cihaz ve Kalibrasyon"
+sentence = "Cihazları ve demirbaşları, bakımlarını ve kalibrasyonun güncel olup olmadığını tutar."
+
+[app.laboratory]
+name = "Laboratuvar"
+sentence = "Laboratuvarın gününü tutar: numune, metot, sonuç ve rapor."
+
+[app.portal]
+name = "Müşteri Portalı"
+sentence = "Müşterinin kendi numunelerini ve raporlarını gördüğü bağlantıyı verir."
+
+[app.esign]
+name = "Elektronik İmza"
+sentence = "Çalışma alanının imza anahtarını ve belgelerindeki imzaları tutar."
+
+[app.accreditation]
+name = "Akreditasyon ve Sertifika"
+sentence = "Laboratuvarın akreditasyon kapsamını ve bir partinin dondurulup imzalanan analiz sertifikasını tutar."
+
+[app.eln]
+name = "Laboratuvar Defteri"
+sentence = "Deneyin sayfalarını yazılırken imzalar ve kayıt defterlerini yanında tutar."
+
+[app.qc]
+name = "Kalite Kontrol"
+sentence = "Kontrol kartlarını, bir çalışmayı reddeden kuralı ve yeterlilik deneylerini tutar."
+
+[app.qms]
+name = "Kalite Yönetimi"
+sentence = "Düzeltici faaliyetleri, iç denetimleri, riskleri ve yönetim gözden geçirmesini tutar."
+
+[app.procedures]
+name = "Prosedürler"
+sentence = "Sürümlü prosedürleri, onların yürütmelerini ve başka bir kişinin onayını tutar."
+
+[app.readiness]
+name = "Denetim hazırlığı"
+sentence = "Denetçinin laboratuvarın tuttuğu satırlarda bulacağı eksikleri bir araya getirir."
+
+[app.standards]
+name = "Standartlar ve geçişler"
+sentence = "Laboratuvarın bağlı olduğu belgeler ve daha yeni bir baskının açtığı geçiş."
+
+[app.stats]
+name = "İstatistik"
+sentence = "Ölçüm sistemi çalışmalarını, süreç yeterliliğini ve deneyleri verinin kendisinden okur."
+
+[app.stability]
+name = "Stabilite"
+sentence = "Bir ürünün depodaki partilerini, zaman noktalarını ve sonuçlardan okunan raf ömrünü tutar."
+
+[app.refstd]
+name = "Referans Standartlar"
+sentence = "Kalibrasyonun dayandığı referans standartları ve süresi dolmadan gelen uyarıyı tutar."
+
+[app.recall]
+name = "Geri Çağırma"
+sentence = "Geri çağırma, bir partinin değdiği sonuçları ve sertifikaları dondurur ve her müşteriye bir kez haber verir."
+
+[app.invoice]
+name = "Fatura"
+sentence = "Satış faturalarını, numaralarını, e-fatura dosyasını ve onlara karşılık tahsilatı tutar."
+
+[app.einvoice]
+name = "E-fatura gönderimi"
+sentence = "Kesilmiş faturayı vergi dairesine gönderir ve dairenin ne yaptığını gösterir."
+
+[app.edocument]
+name = "E-belge"
+sentence = "E-fatura dosyasını denetler, gelen taslağı tutar ve fatura ile irsaliye PDF'lerini gösterir. Gönderim ücretli bağlantıda kalır."
+
+[app.accounting]
+name = "Muhasebe"
+sentence = "Defteri ve bankayı tutar: hesap planı, yevmiye, ekstre ve faturayla eşleşen çekler."
+
+[app.odoo]
+name = "Odoo'dan aktarım"
+sentence = "Bir Odoo dışa aktarımından carileri, ürünleri, hesap planını ve açık satış faturalarını getirir."
+
+[app.expense]
+name = "Masraf"
+sentence = "Bir kişinin iş için ödediği, ilettiği, onaylanan ve geri ödenen masrafı tutar."
+
+[app.payment]
+name = "Ödeme"
+sentence = "Bir teklif veya faturada tahsilat: deneme çalışma alanında demo, havale ve iyzico. Kart sağlayıcının sayfasında kalır."
+
+[app.crm]
+name = "CRM"
+sentence = "Tekliften önceki adayları, faaliyetlerini ve onay verenlere giden e-postayı tutar."
+
+[app.dealers]
+name = "Bayiler"
+sentence = "Ürünlerinizi satan bayiyi tutar: kademe fiyatı ve verdiği siparişler."
+
+[app.hr]
+name = "İnsan Kaynakları"
+sentence = "Özlük, puantaj, bordro, işe alım, eğitim, hedefler, ekipler ve öneri kutusunu tutar."
+
+[app.ohs]
+name = "İş Sağlığı ve Güvenliği"
+sentence = "İş kazalarını ve ramak kalaları, nedenlerini ve bunlardan açılan işleri tutar."
+
+[app.calendar]
+name = "Toplantı ve Etkinlik"
+sentence = "Gündemi ve tutanağıyla toplantıları ve aynı aydaki şirket etkinliklerini tutar."
+
+[app.content]
+name = "Belgeler ve İçerik"
+sentence = "Bir kaydın kullanabildiği hazır metinleri ve panodaki duyuruları tutar."
+
+[app.workplace]
+name = "İşyeri"
+sentence = "Yemekhanenin menüsünü, ikramı ve takvimindeki temizliği tutar."
+
+[app.project]
+name = "Proje"
+sentence = "Müşterinin projesini tutar: görev tahtası, yazılan saatler ve henüz faturalanmayan saatler."
+
+[app.service]
+name = "Servis"
+sentence = "Müşterinin yerindeki işi, tezgahtaki tamiri ve içeride verilen iş emirlerini tutar."
+
+[app.inspection]
+name = "Muayene"
+sentence = "Muayeneyi planlar, yetkili uzmana verir, kopyalanan listeyi, fotoğrafı ve dondurulmuş raporu tutar."
+
+[app.impartiality]
+name = "Tarafsızlık"
+sentence = "Muayene kuruluşunun türünü, bir muayenenin taşıdığı önlemi ve günüyle gözden geçirilen her tehdidi tutar."
+
+[app.helpdesk]
+name = "Destek"
+sentence = "Müşterinin destek taleplerini, kime verildiğini ve ne zaman kapandığını tutar."
+
+[app.appointment]
+name = "Randevu"
+sentence = "Sunulan randevu türlerini, açık saatleri ve alınan randevuları tutar."
+
+[app.website]
+name = "Web sitesi"
+sentence = "Herkese açık site: sayfaları, menüsü, yönlendirmeleri ve ziyaretçinin açtığı adres."

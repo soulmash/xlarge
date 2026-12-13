@@ -1,0 +1,163 @@
+key = "trainings"
+name = "Trainings"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "organisation"
+edition = "community"
+schema_version = 10
+# Each record and award is a staff card's.
+depends_on = ["employees"]
+# A course may name a method, where the laboratory's methods are on (spec
+# 168). A workspace without that module still drafts a course; the link stays
+# empty. Not a dependency: a shop is never handed a laboratory's module.
+uses = ["lab_methods", "payment"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["trainings.catalogue", "trainings.create", "trainings.update", "trainings.archive", "trainings.restore", "trainings.records", "trainings.add_record", "trainings.of_card", "trainings.badges", "trainings.add_badge", "trainings.rename_badge", "trainings.award", "trainings.revoke", "trainings.figures", "trainings.course_editor", "trainings.course_draft", "trainings.course_save", "trainings.course_publish", "trainings.course_archive", "trainings.lesson_save", "trainings.lesson_remove", "trainings.lessons", "trainings.course", "trainings.open_lessons", "trainings.open_questions", "trainings.question_save", "trainings.question_remove", "trainings.attempt_start", "trainings.attempt_finish", "trainings.attempt", "trainings.assign", "trainings.my_training", "trainings.course_results", "trainings.assignments", "trainings.competence", "trainings.add_competence", "trainings.offer_outside"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["trainings.catalogue", "trainings.records", "trainings.badges", "trainings.of_card", "trainings.course_editor", "trainings.course", "trainings.my_training", "trainings.course_results", "trainings.competence", "trainings.method_evidence", "trainings.revision_history", "trainings.assignment_history", "trainings.attempt_history", "trainings.competence_history"]
+# A staff card's trainings, and a method's competence evidence beside who
+# may run it. The evidence is not an authorisation.
+slots = ["trainings.of_card", "trainings.method_evidence"]
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the catalogue, the records, the badges and a published course.
+# own: one's own attempt and score. write: a record of a training completed
+# or a certificate held. admin: the catalogue, the courses and the badges —
+# managers and the owner.
+permissions = ["trainings.read", "trainings.own", "trainings.write", "trainings.admin"]
+
+[[extends.nav]]
+surface = "trainings.records"
+label = "trainings.nav.records"
+group = "organisation"
+icon = "check-circle"
+order = 17
+
+[[extends.nav]]
+surface = "trainings.catalogue"
+label = "trainings.nav.catalogue"
+group = "organisation"
+icon = "book-open"
+order = 18
+
+[[extends.nav]]
+surface = "trainings.badges"
+label = "trainings.nav.badges"
+group = "organisation"
+icon = "star"
+order = 19
+
+[[extends.nav]]
+surface = "trainings.course_editor"
+label = "trainings.nav.course_editor"
+group = "organisation"
+icon = "notebook"
+order = 20
+
+[[extends.nav]]
+surface = "trainings.course"
+label = "trainings.nav.course"
+group = "organisation"
+icon = "list-checks"
+order = 21
+
+[[extends.nav]]
+surface = "trainings.my_training"
+label = "trainings.nav.my_training"
+group = "organisation"
+icon = "book-user"
+order = 22
+
+[[extends.nav]]
+surface = "trainings.course_results"
+label = "trainings.nav.course_results"
+group = "organisation"
+icon = "clipboard-list"
+order = 23
+
+[[extends.nav]]
+surface = "trainings.competence"
+label = "trainings.nav.competence"
+group = "organisation"
+icon = "shield-check"
+order = 24
+
+# A certificate's file is the person's: erased with their staff card (the
+# attachment about the card goes with it).
+[[personal]]
+table = "training_record"
+fields = ["file"]
+of = "employee"
+
+# An attempt's chosen answers and score are the person's. Erasing them
+# clears the paper; the training record's day and expiry stay.
+[[personal]]
+table = "attempt"
+fields = ["answers", "score"]
+of = "employee"
+
+# An outside learner's e-mail is that person's. Erased, it becomes a label.
+# The years count from when they signed up. They are not a staff card.
+[[personal]]
+table = "course_learner"
+fields = ["email", "name"]
+kept_from = "created_at"
+
+# The session digest is that learner's bearer. Erasing the learner clears it,
+# so the cookie stops opening the course. The secret itself is never stored.
+[[personal]]
+table = "course_learner_session"
+fields = ["secret_hash"]
+of = "learner"
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's trainings, their records, the staff certificates and
+# the badges with their awards.
+legacy_tables = ["trainings", "training_records", "employee_certifications", "badges", "employee_badges"]
+held = [
+  # An award's badge name and icon, and who gave it, read through the link.
+  490,
+  # The due count read from the near expiries, one in ten days counted.
+  494,
+  # Revoking an award already revoked changes nothing and is no fault.
+  506,
+  # A person's certificates newest first.
+  508,
+  # The badges, the certificates and the trainings one workspace's alone.
+  541, 542, 989,
+  # A person holds a badge once while the award stands.
+  548,
+]
+quantities = [
+  "training.hours", "training.validity_months", "training.version",
+  "badge.version",
+  "course.pass_mark", "course.version", "course_revision.number",
+  "lesson.position",
+  "question.position", "question.correct", "attempt.score",
+  "course_attempt.score",
+  "course_assignment.skipped",
+  "course_offer.price_kurus", "course_offer.version",
+  "course_payment.amount_kurus", "course_payment.version",
+  # A mailed code's tries, counted up to five.
+  "course_learner_code.attempts",
+  # The codes an address was mailed in a window, counted up to five.
+  "course_learner_mailed.mails",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+507 = "a record is never deleted (spec 120, decision 2): a wrong one is corrected by a new record naming it, which marks it replaced"
+517 = "a badge is never deleted (contract rule 16): it is put away, and its awards stay as what was given"
+987 = "a request that names no workspace opens no database (ADR 0008): there is no query that runs with no tenant, or an empty one, and could return rows; another workspace's rows are 989"

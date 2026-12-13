@@ -1,0 +1,129 @@
+# One risk (spec 101). The score is likelihood times impact, and the band
+# follows the owner's thresholds. Both are read, never stored.
+
+surface = "qms.risk"
+title = "qms.title.risk"
+profile = "full"
+about = "id"
+
+[query]
+action = "qms.risk"
+key = "risk"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.risk"
+heading = "/risk/title"
+
+[[components]]
+id = "rescore"
+type = "Form"
+parent = "root"
+dialog = true
+title = "qms.action.rescore"
+submit = "qms.rescore"
+submit_label = "qms.action.rescore"
+version = "/risk/version"
+when = "/risk/open"
+after = "screen:qms.risk"
+
+[[components]]
+id = "likelihood"
+type = "Field"
+parent = "rescore"
+field = "likelihood"
+label = "qms.field.likelihood"
+input = "number"
+example = "3"
+checks = ["required"]
+
+[[components]]
+id = "impact"
+type = "Field"
+parent = "rescore"
+field = "impact"
+label = "qms.field.impact"
+input = "number"
+example = "4"
+checks = ["required"]
+
+[[components]]
+id = "review"
+type = "Form"
+parent = "root"
+dialog = true
+title = "qms.action.review_risk"
+submit = "qms.review_risk"
+submit_label = "qms.action.review_risk"
+version = "/risk/version"
+when = "/risk/open"
+after = "screen:qms.risk"
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "review"
+field = "note"
+label = "qms.field.note"
+input = "note"
+checks = ["required"]
+
+[[components]]
+id = "next"
+type = "Field"
+parent = "review"
+field = "nextOn"
+label = "qms.field.next_on"
+input = "date"
+example = "2027-03-01"
+checks = ["required"]
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "qms.action.close"
+action = "qms.close_risk"
+version = "/risk/version"
+when = "/risk/open"
+confirm = true
+after = "screen:qms.risk"
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/risk"
+rows = [
+  { field = "kind", label = "qms.field.kind", enum_prefix = "qms.kind." },
+  { field = "likelihood", label = "qms.field.likelihood" },
+  { field = "impact", label = "qms.field.impact" },
+  { field = "score", label = "qms.field.score" },
+  { field = "band", label = "qms.field.band", enum_prefix = "qms.band." },
+  { field = "treatment", label = "qms.field.treatment" },
+  { field = "reviewOn", label = "qms.field.review_on", format = "date" },
+  { field = "state", label = "qms.field.state", enum_prefix = "qms.state." },
+]
+
+[[components]]
+id = "reviews"
+type = "Table"
+parent = "root"
+rows = "/risk/reviews"
+
+[[components.columns]]
+field = "reviewedOn"
+label = "qms.field.reviewed_on"
+format = "date"
+
+[[components.columns]]
+field = "nextOn"
+label = "qms.field.next_on"
+format = "date"
+
+[[components.columns]]
+field = "note"
+label = "qms.field.note"
+grow = true

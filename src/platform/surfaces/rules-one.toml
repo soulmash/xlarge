@@ -1,0 +1,123 @@
+# One rule table (spec 134), opened from the list: its name and default
+# corrected by clicking them, its rows in the order they are asked — the
+# first whose conditions all hold answers — a row added, and the table tried
+# with some inputs. A row is written as a person says it: `group = gold`,
+# `group in gold, silver`, `amount between 0 and 999.99`, one to a line.
+
+surface = "rules.one"
+title = "rules.title.one"
+profile = "full"
+about = "id"
+
+[query]
+action = "rules.table"
+key = "rule"
+
+[[reads]]
+action = "rules.rows"
+key = "rows"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "rules.title.one"
+heading = "/rule/name"
+subtitle = "/rule/key"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "rules.action.remove_table"
+action = "rules.remove_table"
+version = "/rule/version"
+after = "screen:rules.list"
+icon = "trash"
+
+[[components]]
+id = "try"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "search"
+title = "rules.title.try"
+submit = "rules.try"
+submit_label = "rules.action.try"
+
+[[components]]
+id = "try_inputs"
+type = "Field"
+parent = "try"
+field = "inputs"
+label = "rules.field.tried"
+input = "note"
+example = "rules.example.tried"
+
+[[components]]
+id = "add_row"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "rules.title.row_form"
+submit = "rules.add_row"
+submit_label = "rules.action.add_row"
+after = "screen:rules.one"
+
+[[components]]
+id = "row_when"
+type = "Field"
+parent = "add_row"
+field = "when"
+label = "rules.field.when"
+input = "note"
+example = "rules.example.when"
+
+[[components]]
+id = "row_answer"
+type = "Field"
+parent = "add_row"
+field = "answer"
+label = "rules.field.answer"
+input = "text"
+example = "rules.example.answer"
+checks = ["required"]
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/rule"
+update = "rules.change_table"
+rows = [
+  { field = "key", label = "rules.field.key" },
+  { field = "inputs", label = "rules.field.inputs", format = "list", enum_prefix = "" },
+  { field = "name", label = "rules.field.name", edit = { input = "text", checks = ["required"] } },
+  { field = "default", label = "rules.field.default", edit = { input = "text" } },
+]
+
+[[components]]
+id = "rows_card"
+type = "Card"
+parent = "root"
+title = "rules.title.rows"
+
+[[components]]
+id = "rows"
+type = "Table"
+parent = "rows_card"
+rows = "/rows"
+
+[[components.columns]]
+field = "position"
+label = "rules.field.position"
+
+[[components.columns]]
+field = "when"
+label = "rules.field.when"
+grow = true
+
+[[components.columns]]
+field = "answer"
+label = "rules.field.answer"

@@ -1,0 +1,37 @@
+# Requests still waiting (spec 178). A manager opens one and answers it.
+# The same request is a to-do on each manager's activities.
+
+surface = "install.open"
+title = "install.title.open"
+profile = "full"
+
+[query]
+action = "install.open"
+key = "requests"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "install.title.open"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/requests"
+row_action = "screen:install.one"
+
+[[components.columns]]
+field = "module"
+label = "install.field.module"
+grow = true
+
+[[components.columns]]
+field = "askedBy"
+label = "install.field.asked_by"
+
+[[components.columns]]
+field = "state"
+label = "install.field.state"
+enum_prefix = "install.state."

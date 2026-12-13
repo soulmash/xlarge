@@ -1,0 +1,9 @@
+# Modules a kind or a bundle names that this build does not carry yet, each
+# with the spec of the finishing plan that brings it
+# (brain: 2026-10-06-bitis-plani). Keyed by the previous system's name. The
+# spec that builds one takes this key or renames it here and in the kinds and
+# bundles; a module the build carries is refused in this list, so the line
+# goes the day it arrives.
+#
+# Since spec 128 (2026-10-14) none is left: every module a kind or a bundle
+# names is in the build.

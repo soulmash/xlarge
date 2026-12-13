@@ -1,0 +1,1 @@
+-- lunch adds nothing to another module's tables (spec 178, C49).

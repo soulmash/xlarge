@@ -1,0 +1,140 @@
+# The partner form.
+#
+# Validation appears twice on purpose: `checks` here so the browser can refuse
+# an empty name without a round trip, and ASSERT in schema.surql because the
+# browser is not an authority. When the schema refuses, its THROW carries the
+# same {code, field} the form already knows how to show.
+
+surface = "partners.form"
+title = "partners.title.new"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "partners.create"
+# Offered for a file: a spreadsheet can be loaded through this form, each
+# row through its action as the person loading it (src/platform/src/import.rs).
+import = true
+submit_label = "action.save"
+# Where a successful save leads. The screen says it; the client only obeys.
+after = "screen:partners.list"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "root"
+field = "name"
+label = "partners.field.name"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "root"
+field = "code"
+label = "partners.field.code"
+input = "text"
+# Optional. A customer number the workspace already uses, kept as it is;
+# left empty, the next C-number is given.
+example = "C-000123"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "root"
+field = "kind"
+label = "partners.field.kind"
+input = "choice"
+options = ["customer", "supplier", "both"]
+option_prefix = "partners.kind."
+default = "customer"
+
+[[components]]
+id = "tax_number"
+type = "Field"
+parent = "root"
+field = "tax_number"
+label = "partners.field.tax_number"
+input = "text"
+example = "1234567890"
+
+[[components]]
+id = "email"
+type = "Field"
+parent = "root"
+field = "email"
+label = "partners.field.email"
+input = "email"
+checks = ["email"]
+
+[[components]]
+id = "phone"
+type = "Field"
+parent = "root"
+field = "phone"
+label = "partners.field.phone"
+input = "text"
+example = "+902125550000"
+
+[[components]]
+id = "address"
+type = "Field"
+parent = "root"
+field = "address"
+label = "partners.field.address"
+input = "note"
+example = "partners.example.address"
+
+[[components]]
+id = "city"
+type = "Field"
+parent = "root"
+field = "city"
+label = "partners.field.city"
+input = "text"
+example = "partners.example.city"
+
+[[components]]
+id = "street"
+type = "Field"
+parent = "root"
+field = "street"
+label = "partners.field.street"
+input = "text"
+# Places come through the geocoding port (spec 192) as the person types;
+# nothing is asked before three letters, and picking one only fills the box.
+suggest = "partners.suggest_address"
+
+[[components]]
+id = "street_number"
+type = "Field"
+parent = "root"
+field = "street_number"
+label = "partners.field.street_number"
+input = "text"
+
+[[components]]
+id = "unit"
+type = "Field"
+parent = "root"
+field = "unit"
+label = "partners.field.unit"
+input = "text"
+
+[[components]]
+id = "zip"
+type = "Field"
+parent = "root"
+field = "zip"
+label = "partners.field.zip"
+input = "text"
+
+[[components]]
+id = "province"
+type = "Field"
+parent = "root"
+field = "province"
+label = "partners.field.province"
+input = "text"

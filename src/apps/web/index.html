@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Drawn under a phone's status bar and home indicator, the shell keeping
+         what a person touches inside the safe area (spec 078). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- The public page, for a reader that has not run the client yet
+         (the company's site spec). The client still writes the tab once the
+         words arrive: the product's name at the door, this headline on the
+         front page, and the screen and the workspace after sign-in
+         (spec 012).
+      -- turkish-on-purpose: the headline a search engine and a link preview
+         show before the client runs, in the language the product is for first. -->
+    <title>İşletmeniz için tek platform · Yerly XL</title>
+    <meta
+      name="description"
+      content="İşletmeniz için tek platform. 30 gün. Kart istenmez. Bir aylık fiyat. KDV hariç."
+    />
+    <meta property="og:title" content="İşletmeniz için tek platform · Yerly XL" />
+    <meta
+      property="og:description"
+      content="İşletmeniz için tek platform. 30 gün. Kart istenmez. Bir aylık fiyat. KDV hariç."
+    />
+    <meta property="og:image" content="https://xl.yerly.app/icon-512.png" />
+    <meta property="og:url" content="https://xl.yerly.app" />
+    <!-- The product's logo (docs/brand): the light one, and the dark one when
+         the reader's scheme is dark, both in favicon.svg. A product served by
+         this client puts its own under the same names. -->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/InterVariable-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/theme.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

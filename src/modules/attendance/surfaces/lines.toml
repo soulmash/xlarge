@@ -1,0 +1,100 @@
+# The last week's clock lines (spec 112), a manager's: newest first, a person
+# searched by address; and a correction, a new line naming the one it puts
+# right, with the reason, both kept.
+
+surface = "attendance.lines"
+title = "attendance.title.lines"
+profile = "full"
+
+[query]
+action = "attendance.lines"
+key = "lines"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "attendance.title.lines"
+
+[[components]]
+id = "correct"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "history"
+title = "attendance.action.correct"
+submit = "attendance.correct"
+submit_label = "attendance.action.correct"
+after = "screen:attendance.lines"
+
+[[components]]
+id = "correct_person"
+type = "Field"
+parent = "correct"
+field = "person"
+label = "attendance.field.person"
+input = "record"
+from = "attendance.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "correct_kind"
+type = "Field"
+parent = "correct"
+field = "kind"
+label = "attendance.field.kind"
+input = "choice"
+options = ["in", "break", "back", "out"]
+option_prefix = "attendance.line."
+default = "out"
+
+[[components]]
+id = "correct_at"
+type = "Field"
+parent = "correct"
+field = "at"
+label = "attendance.field.at"
+input = "datetime"
+example = "attendance.example.at"
+checks = ["required"]
+
+[[components]]
+id = "correct_reason"
+type = "Field"
+parent = "correct"
+field = "reason"
+label = "attendance.field.reason"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/lines"
+search = true
+
+[[components.columns]]
+field = "email"
+label = "attendance.field.person"
+grow = true
+
+[[components.columns]]
+field = "at"
+label = "attendance.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "kind"
+label = "attendance.field.kind"
+enum_prefix = "attendance.line."
+
+[[components.columns]]
+field = "reason"
+label = "attendance.field.reason"
+
+[[components.columns]]
+field = "corrected"
+label = "attendance.field.corrected"
+format = "flag"

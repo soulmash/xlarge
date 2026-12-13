@@ -1,0 +1,355 @@
+//! What the books are owed, said by the module that moved it (spec 079).
+//!
+//! Stock knows what a delivery cost and purchase what a receipt was worth; the
+//! ledger posts them. Neither may know the other: a workspace keeps stock with
+//! no books, or books with no stock, and `depends_on` is derived from what a
+//! module names (contract rule 10) — a ledger subscribed to `stock.delivered`
+//! would depend on stock, and a workspace granted accounting would have to buy
+//! stock first. So the event is the platform's, as a notice or a series is: the
+//! module that moved something of value writes it inside its own transaction
+//! (`statement`), and whichever module keeps the books subscribes to `DUE`.
+//!
+//! The amount is in the workspace's currency and not rounded: the books round
+//! it to the currency's places, once, where the entry is written.
+
+use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
+
+use crate::error::{AppError, Result};
+
+/// The event: an entry is due in the books.
+pub const DUE: &str = "books.entry_due";
+
+/// What moved, which is the posting profile the books post it by.
+pub mod kind {
+    /// Goods went out to a customer, at the average of their moment.
+    pub const DELIVERY_COST: &str = "delivery.cost";
+    /// Goods a customer had came back onto a shelf.
+    pub const RETURN_COST: &str = "return.cost";
+    /// A stocktake found goods the books did not hold (spec 143).
+    pub const STOCKTAKE_SURPLUS: &str = "stocktake.surplus";
+    /// A stocktake did not find goods the books held (spec 143).
+    pub const STOCKTAKE_SHORTAGE: &str = "stocktake.shortage";
+    /// Goods thrown away, from a shelf into a scrap place (spec 143).
+    pub const STOCK_SCRAP: &str = "stock.scrap";
+    /// Goods arrived from a supplier, at what was paid without VAT.
+    pub const RECEIPT_STOCK: &str = "receipt.stock";
+    /// A supplier's invoice: the VAT on it, ours to deduct.
+    pub const SUPPLIER_VAT: &str = "supplier.vat";
+    /// A supplier's invoice asking more than the goods were received at.
+    pub const SUPPLIER_DEARER: &str = "supplier.dearer";
+    /// A supplier's invoice asking less than the goods were received at.
+    pub const SUPPLIER_CHEAPER: &str = "supplier.cheaper";
+    /// A supplier's debit note: its net and input VAT, owed to the supplier.
+    pub const SUPPLIER_DEBIT: &str = "supplier.debit";
+    /// A counter sale paid in cash: its revenue, its VAT, the cash (spec 088).
+    pub const COUNTER_CASH: &str = "counter.cash";
+    /// A counter sale paid by card.
+    pub const COUNTER_CARD: &str = "counter.card";
+    /// A counter sale paid by bank transfer (spec 178, A47).
+    pub const COUNTER_TRANSFER: &str = "counter.transfer";
+    /// A counter sale paid in cash, reversed.
+    pub const COUNTER_CASH_BACK: &str = "counter.cash_back";
+    /// A counter sale paid by card, reversed.
+    pub const COUNTER_CARD_BACK: &str = "counter.card_back";
+    /// A counter sale paid by bank transfer, reversed (spec 178, A47).
+    pub const COUNTER_TRANSFER_BACK: &str = "counter.transfer_back";
+    /// A till session closed over its counted cash: the cash was more than
+    /// the sales said (spec 178, A46).
+    pub const COUNTER_OVER: &str = "counter.over";
+    /// A till session closed short: the counted cash was less than the sales
+    /// said.
+    pub const COUNTER_SHORT: &str = "counter.short";
+    /// A part a customer is charged for, used on a service job (spec 090).
+    pub const SERVICE_COST: &str = "service.cost";
+    /// The same part put back on its shelf.
+    pub const SERVICE_COST_BACK: &str = "service.cost_back";
+    /// A part a customer is not charged for, under warranty, say.
+    pub const SERVICE_WARRANTY: &str = "service.warranty";
+    /// The same part put back on its shelf.
+    pub const SERVICE_WARRANTY_BACK: &str = "service.warranty_back";
+    /// What making goods cost beyond their components: the operations'
+    /// minutes at their work centres' rates (spec 092).
+    pub const PRODUCTION_CONVERSION: &str = "production.conversion";
+    /// The same operations' cost put back when the goods are taken apart
+    /// (spec 178, C22): 373 against 153, once.
+    pub const PRODUCTION_CONVERSION_BACK: &str = "production.conversion_back";
+    /// A spare part a customer is charged for, used on a repair (spec 094).
+    pub const REPAIR_COST: &str = "repair.cost";
+    /// The same part put back on its shelf.
+    pub const REPAIR_COST_BACK: &str = "repair.cost_back";
+    /// A spare part a customer is not charged for, under warranty, say.
+    pub const REPAIR_WARRANTY: &str = "repair.warranty";
+    /// The same part put back on its shelf.
+    pub const REPAIR_WARRANTY_BACK: &str = "repair.warranty_back";
+    /// An approved expense claim's lines of one category (spec 113): its net
+    /// to the category's own account, its VAT to deduct, owed to the person.
+    pub const EXPENSE_CLAIM: &str = "expense.claim";
+    /// An expense claim paid to its person, from the account it was paid
+    /// from.
+    pub const EXPENSE_PAID: &str = "expense.paid";
+    /// A fixed asset's depreciation for a month (spec 114): its category's
+    /// expense account against its accumulated depreciation.
+    pub const ASSET_DEPRECIATION: &str = "asset.depreciation";
+    /// What a subcontractor charged for goods made from our components (spec
+    /// 117): onto the goods' worth, owed to the subcontractor.
+    pub const SUBCONTRACT_FEE: &str = "subcontract.fee";
+    /// A dropship purchase (spec 178, C18): the supplier's invoice, straight
+    /// to the cost of goods. The goods never entered 153.
+    pub const DROPSHIP_COST: &str = "dropship.cost";
+    /// A month's payroll closed (spec 130): what the wages cost, against the
+    /// net owed to the people, the tax withheld (in `vat`) and the social
+    /// security owed (in `other`).
+    pub const PAYROLL_CLOSED: &str = "payroll.closed";
+    /// A payment to a supplier (spec 142): 320 against the account the money
+    /// left, by how it left. A cheque given is 103, never 101.
+    pub const SUPPLIER_PAYMENT_CASH: &str = "supplier.payment.cash";
+    pub const SUPPLIER_PAYMENT_TRANSFER: &str = "supplier.payment.transfer";
+    pub const SUPPLIER_PAYMENT_CARD: &str = "supplier.payment.card";
+    pub const SUPPLIER_PAYMENT_CHEQUE: &str = "supplier.payment.cheque";
+    pub const SUPPLIER_PAYMENT_OTHER: &str = "supplier.payment.other";
+    /// The same payment voided: the opposite entry, written in an open month.
+    pub const SUPPLIER_PAYMENT_CASH_BACK: &str = "supplier.payment.cash_back";
+    pub const SUPPLIER_PAYMENT_TRANSFER_BACK: &str = "supplier.payment.transfer_back";
+    pub const SUPPLIER_PAYMENT_CARD_BACK: &str = "supplier.payment.card_back";
+    pub const SUPPLIER_PAYMENT_CHEQUE_BACK: &str = "supplier.payment.cheque_back";
+    pub const SUPPLIER_PAYMENT_OTHER_BACK: &str = "supplier.payment.other_back";
+    /// A payment dated in a closed month. It was refused, so the run does not
+    /// post it, and opening the month later does not either.
+    pub const SUPPLIER_PAYMENT_REFUSED: &str = "supplier.payment.refused";
+    /// Company A pays company B's supplier invoice from A's bank (spec 189).
+    /// The bill's payable is not A's, so A debits the intercompany receivable
+    /// and credits its own bank.
+    pub const INTERCOMPANY_PAYMENT_OUT: &str = "intercompany.payment.out";
+    /// The other half of that payment: B debits the supplier (320) and credits
+    /// the intercompany payable (336). The pair is one payment.
+    pub const INTERCOMPANY_PAYMENT_BILL: &str = "intercompany.payment.bill";
+
+    pub const ALL: [&str; 47] = [
+        DELIVERY_COST,
+        RETURN_COST,
+        STOCKTAKE_SURPLUS,
+        STOCKTAKE_SHORTAGE,
+        STOCK_SCRAP,
+        RECEIPT_STOCK,
+        SUPPLIER_VAT,
+        SUPPLIER_DEARER,
+        SUPPLIER_CHEAPER,
+        SUPPLIER_DEBIT,
+        COUNTER_CASH,
+        COUNTER_CARD,
+        COUNTER_TRANSFER,
+        COUNTER_CASH_BACK,
+        COUNTER_CARD_BACK,
+        COUNTER_TRANSFER_BACK,
+        COUNTER_OVER,
+        COUNTER_SHORT,
+        SERVICE_COST,
+        SERVICE_COST_BACK,
+        SERVICE_WARRANTY,
+        SERVICE_WARRANTY_BACK,
+        PRODUCTION_CONVERSION,
+        PRODUCTION_CONVERSION_BACK,
+        REPAIR_COST,
+        REPAIR_COST_BACK,
+        REPAIR_WARRANTY,
+        REPAIR_WARRANTY_BACK,
+        EXPENSE_CLAIM,
+        EXPENSE_PAID,
+        ASSET_DEPRECIATION,
+        SUBCONTRACT_FEE,
+        DROPSHIP_COST,
+        PAYROLL_CLOSED,
+        SUPPLIER_PAYMENT_CASH,
+        SUPPLIER_PAYMENT_TRANSFER,
+        SUPPLIER_PAYMENT_CARD,
+        SUPPLIER_PAYMENT_CHEQUE,
+        SUPPLIER_PAYMENT_OTHER,
+        SUPPLIER_PAYMENT_CASH_BACK,
+        SUPPLIER_PAYMENT_TRANSFER_BACK,
+        SUPPLIER_PAYMENT_CARD_BACK,
+        SUPPLIER_PAYMENT_CHEQUE_BACK,
+        SUPPLIER_PAYMENT_OTHER_BACK,
+        SUPPLIER_PAYMENT_REFUSED,
+        INTERCOMPANY_PAYMENT_OUT,
+        INTERCOMPANY_PAYMENT_BILL,
+    ];
+}
+
+/// One entry due, as the outbox carries it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Due {
+    /// What it is posted against, once: `delivery:<id>`, `receipt:<id>`,
+    /// `stock_move:<id>`, `supplier_invoice:<id>`.
+    pub document: String,
+    /// One of `kind::ALL`.
+    pub kind: String,
+    /// The workspace's day it happened on.
+    pub day: String,
+    /// What a person reads it as: a delivery note's number, an order's.
+    pub reference: String,
+    /// The partner it is owed to or by, or whom the goods went to: a
+    /// supplier's receipt, a delivery note's customer.
+    #[serde(default)]
+    pub partner: Option<String>,
+    pub amount: Decimal,
+    /// The VAT inside `amount`, where the entry is a sale (spec 088); nought
+    /// for what moved goods, which carries none. A payroll's tax withheld
+    /// (spec 130).
+    #[serde(default)]
+    pub vat: Decimal,
+    /// A part inside the net (`amount` less `vat`), where an entry has one: a
+    /// payroll's social security owed (spec 130). A profile line naming
+    /// `other` posts it, and one naming `remainder` the rest of the net.
+    #[serde(default)]
+    pub other: Decimal,
+    /// What moved, product by product, where goods did: what a profit by
+    /// product and by customer is read from. Each line's cost is not rounded;
+    /// the books round each one, and post their sum.
+    #[serde(default)]
+    pub lines: Vec<DueLine>,
+    /// The entry's own account, which a profile line naming `*` posts to:
+    /// an expense category's, or the bank an expense was paid from (spec 113).
+    /// None for every other kind.
+    #[serde(default)]
+    pub account: Option<String>,
+    /// The entry's other own account, which a profile line naming `**` posts
+    /// to: an asset category's accumulated depreciation (spec 114).
+    #[serde(default)]
+    pub contra: Option<String>,
+    /// The company whose books this entry belongs in (spec 189). None leaves
+    /// the posting run on the company the request is working in, which is
+    /// what a payload written before this field still does.
+    #[serde(default)]
+    pub company: Option<String>,
+}
+
+/// One product's part of an entry due.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DueLine {
+    /// The product, by id.
+    pub product: String,
+    pub sku: String,
+    pub name: String,
+    pub qty: Decimal,
+    pub cost: Decimal,
+}
+
+/// The statement that writes the event, for a module's own `Handle::guarded`
+/// body: the entry cannot be committed without the move or the move without it.
+///
+/// Bind `$books_document`, `$books_kind`, `$books_day`, `$books_reference` and
+/// `$books_partner` (null for none), and `$books_vat` where the entry is a sale
+/// and carries VAT (unbound, it is nought), `$books_other` where it has a third
+/// part (spec 130), and set `$books_amount` with a `LET` in the
+/// same body — it is usually what the move itself just cost, which only the
+/// transaction knows. Goods that moved set `$books_lines` too: one object per
+/// line, `product`, `sku`, `name`, `qty` and `cost`, the numbers as text.
+/// An entry whose profile posts to its own account binds `$books_account`, and
+/// to its other own account `$books_contra`. `$books_company` is the company
+/// whose books the entry belongs in (spec 189); unbound, the posting run uses
+/// the company the request is working in. `$script_depth` is the run that
+/// is writing. `Handle::guarded` binds it when the caller does not, so a
+/// script that reached this entry cannot start the next one at depth zero.
+pub fn statement() -> &'static str {
+    "CREATE type::record('_outbox', rand::ulid()) SET
+         name = 'books.entry_due',
+         payload = {
+             document: $books_document, kind: $books_kind, day: $books_day,
+             reference: $books_reference, partner: $books_partner ?? NONE,
+             amount: <string> $books_amount, vat: <string> ($books_vat ?? 0),
+             other: <string> ($books_other ?? 0),
+             lines: $books_lines ?? [], account: $books_account ?? NONE,
+             contra: $books_contra ?? NONE, company: $books_company ?? NONE
+         },
+         at = time::now(), attempts = 0, delivered = [], delivered_at = NONE,
+         last_error = NONE, script_depth = $script_depth"
+}
+
+/// An event's payload read back, refused by name when it is not one.
+pub fn read(payload: &serde_json::Value) -> Result<Due> {
+    let refused = || AppError::internal("books.payload_unreadable").on_field("payload");
+    let text = |key: &str| payload.get(key).and_then(|value| value.as_str());
+
+    let number = |value: Option<&serde_json::Value>| match value {
+        Some(serde_json::Value::String(text)) => Decimal::from_str_exact(text.trim()).ok(),
+        Some(serde_json::Value::Number(number)) => {
+            Decimal::from_str_exact(&number.to_string()).ok()
+        }
+        _ => None,
+    };
+    let mut lines = Vec::new();
+    for line in payload
+        .get("lines")
+        .and_then(|lines| lines.as_array())
+        .into_iter()
+        .flatten()
+    {
+        let text = |key: &str| line.get(key).and_then(|value| value.as_str());
+        lines.push(DueLine {
+            product: text("product").ok_or_else(refused)?.to_string(),
+            sku: text("sku").unwrap_or_default().to_string(),
+            name: text("name").unwrap_or_default().to_string(),
+            qty: number(line.get("qty")).ok_or_else(refused)?,
+            cost: number(line.get("cost")).ok_or_else(refused)?,
+        });
+    }
+    let due = Due {
+        lines,
+        document: text("document").ok_or_else(refused)?.to_string(),
+        kind: text("kind").ok_or_else(refused)?.to_string(),
+        day: text("day").ok_or_else(refused)?.to_string(),
+        reference: text("reference").unwrap_or_default().to_string(),
+        partner: text("partner")
+            .filter(|partner| !partner.is_empty())
+            .map(str::to_string),
+        amount: number(payload.get("amount")).ok_or_else(refused)?,
+        vat: match payload.get("vat") {
+            None | Some(serde_json::Value::Null) => Decimal::ZERO,
+            given => number(given).ok_or_else(refused)?,
+        },
+        other: match payload.get("other") {
+            None | Some(serde_json::Value::Null) => Decimal::ZERO,
+            given => number(given).ok_or_else(refused)?,
+        },
+        account: text("account")
+            .filter(|account| !account.is_empty())
+            .map(str::to_string),
+        contra: text("contra")
+            .filter(|contra| !contra.is_empty())
+            .map(str::to_string),
+        company: text("company")
+            .filter(|company| !company.is_empty())
+            .map(str::to_string),
+    };
+    if !kind::ALL.contains(&due.kind.as_str())
+        || due.document.is_empty()
+        || chrono::NaiveDate::parse_from_str(&due.day, "%Y-%m-%d").is_err()
+    {
+        return Err(refused());
+    }
+    Ok(due)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_payload_is_read_back_and_a_stranger_is_refused() {
+        let due = read(&serde_json::json!({
+            "document": "delivery:01", "kind": "delivery.cost", "day": "2026-10-10",
+            "reference": "IRS-2026-0001", "partner": null, "amount": "12.3456"
+        }))
+        .expect("a due entry");
+        assert_eq!(due.amount, Decimal::new(123456, 4));
+        assert_eq!(due.partner, None);
+        for wrong in [
+            serde_json::json!({ "document": "x", "kind": "salary", "day": "2026-10-10", "amount": "1" }),
+            serde_json::json!({ "document": "x", "kind": "delivery.cost", "day": "10.10.2026", "amount": "1" }),
+            serde_json::json!({ "document": "x", "kind": "delivery.cost", "day": "2026-10-10", "amount": "a lot" }),
+        ] {
+            assert!(read(&wrong).is_err(), "{wrong} was read");
+        }
+    }
+}

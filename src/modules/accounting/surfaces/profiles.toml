@@ -1,0 +1,106 @@
+# Posting profiles (spec 027): which accounts each kind of document moves when
+# it is posted — as data the owner sees and changes, never account codes in
+# code. A change sends one line to another account from then on, never for
+# an entry already written.
+
+surface = "accounting.profiles"
+title = "accounting.title.profiles"
+profile = "full"
+
+[query]
+action = "accounting.profiles"
+key = "profiles"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.profiles"
+
+[[components]]
+id = "post"
+type = "Button"
+parent = "root"
+label = "accounting.action.post"
+variant = "primary"
+action = "accounting.post"
+after = "screen:accounting.entries"
+icon = "check"
+
+[[components]]
+id = "change"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "settings"
+title = "accounting.action.update_profile"
+submit = "accounting.update_profile"
+submit_label = "accounting.action.update_profile"
+after = "screen:accounting.profiles"
+
+[[components]]
+id = "which"
+type = "Field"
+parent = "change"
+field = "id"
+label = "accounting.field.profile"
+input = "choice"
+options = ["sale.home", "sale.abroad", "payment.cash", "payment.transfer", "payment.card", "payment.cheque", "payment.other", "return.invoice", "return.slip", "return.supplier", "delivery.cost", "return.cost", "receipt.stock", "supplier.vat", "supplier.dearer", "supplier.cheaper", "supplier.debit", "supplier.payment.cash", "supplier.payment.transfer", "supplier.payment.card", "supplier.payment.cheque", "supplier.payment.other", "supplier.payment.cash_back", "supplier.payment.transfer_back", "supplier.payment.card_back", "supplier.payment.cheque_back", "supplier.payment.other_back"]
+option_prefix = "accounting.profile."
+checks = ["required"]
+
+[[components]]
+id = "position"
+type = "Field"
+parent = "change"
+field = "position"
+label = "accounting.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "account"
+type = "Field"
+parent = "change"
+field = "account"
+label = "accounting.field.account"
+input = "record"
+from = "accounting.accounts"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/profiles"
+
+[[components.columns]]
+field = "profile"
+label = "accounting.field.profile"
+enum_prefix = "accounting.profile."
+grow = true
+
+[[components.columns]]
+field = "position"
+label = "accounting.field.position"
+
+[[components.columns]]
+field = "side"
+label = "accounting.field.side"
+enum_prefix = "accounting.side."
+
+[[components.columns]]
+field = "amount"
+label = "accounting.field.amount_of"
+enum_prefix = "accounting.amount."
+
+[[components.columns]]
+field = "account"
+label = "accounting.field.account"
+
+[[components.columns]]
+field = "partner"
+label = "accounting.field.partner"
+format = "flag"

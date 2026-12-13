@@ -1,0 +1,306 @@
+key = "products"
+name = "Products"
+group = "master_data"
+edition = "community"
+schema_version = 10
+depends_on = ["uom"]
+
+# All nine extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+    "products.create",
+    "products.get",
+    "products.scan",
+    "products.list",
+    "products.convert",
+    "products.update",
+    "products.archive",
+    "products.restore",
+    "products.similar",
+    "products.categories",
+    "products.add_category",
+    "products.update_category",
+    "products.tags",
+    "products.add_tag",
+    "products.update_tag",
+    "products.set_tags",
+    "products.combo",
+    "products.set_combo",
+    "products.attributes",
+    "products.add_attribute",
+    "products.archive_attribute",
+    "products.restore_attribute",
+    "products.add_attribute_value",
+    "products.set_attributes",
+    "products.variants",
+    "products.add_variant",
+    "products.variant",
+    "products.archive_variant",
+    "products.restore_variant",
+]
+hooks = ["products.similar_create", "products.similar_update"]
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["products.list", "products.form", "products.product"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = []
+i18n = ["en", "tr", "de"]
+permissions = ["products.read", "products.write"]
+
+[[extends.nav]]
+surface = "products.list"
+label = "products.nav.products"
+group = "commercial"
+icon = "package"
+order = 20
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check products` reads this and
+# refuses a rule that is neither held, deferred nor refused — a rule cannot be
+# lost by being left out of the list below.
+#
+# Thirty-seven rows name `products`. Three are not owed by this build — 50 is
+# `drop`, 900 and 903 are `deferred` — so they appear nowhere here. Thirty-four
+# are owed: 13 held, 20 later, 1 refuted.
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = [
+    "product.sku",
+    "product.name",
+    "product.unit",
+    "product.kind",
+    "product.invoice_policy",
+    "product.website_description",
+    "product.website_images",
+    "product.category",
+    "product_variant.product",
+    "product_variant.code",
+    "product_variant.price_extra",
+    "product_variant.cost",
+]
+
+[invariants]
+legacy_tables = ["products"]
+# 13   an archived product is not found by a search: the word still matches its
+#      name, and the row must still not come back. A search is not a way back in.
+# 14   a search matches a product by its name or its SKU, whatever case either
+#      was typed in.
+# 43   a search run in one workspace never answers with another workspace's
+#      product, even when the other one matches the same word.
+# 51   a workspace sees its own products and nobody else's.
+# 195  a scanned code resolves to one product by barcode or by SKU without
+#      regard to case, and a code nobody issued resolves to nothing.
+# 196  retired in place: the row survives and comes back flagged. The previous
+#      system wrote `active = false`; here it is `archived = true`, named after
+#      what the action does (contract rule 16) — the same rule with the flag the
+#      right way round.
+# 197  a count of products is one workspace's count. The dashboard that draws it
+#      is the platform's screen, but `products` is the only table this row names,
+#      so no module opening later can ever pick it up: it is held here or it is
+#      lost. That is true of most of the rows above, and it is why so few of them
+#      are deferred.
+# 198  a barcode belonging to one workspace is invisible to a scan from another.
+#      The lot-serial half of this row is stock's and rides with `lots`.
+# 199  the same SKU may exist in two workspaces, and does.
+# 200  a product cannot be fetched by its id from another workspace.
+# 201  a list answers with this workspace's products and no other's.
+# 202  one SKU per workspace, whatever case it was typed in.
+# 203  a customs code is twelve digits exactly, or it is refused rather than
+#      trimmed to fit.
+#
+# 43, 51, 197, 198, 199, 200 and 201 are rules a tenant being a database holds
+# structurally (ADR 0007). They are claimed here because this module writes its
+# own test for each — two workspaces, this module's rows, this module's actions —
+# the way departments does for 539 and 540. None is claimed on the platform's
+# evidence.
+held = [13, 14, 43, 51, 195, 196, 197, 198, 199, 200, 201, 202, 203]
+# Every number this module stores, as table.column — the positive form of
+# "nothing derivable is stored". The table is `product`, singular. `version` is
+# the only number here: the figures rows 218, 219, 227, 233, 288 and 1071 are
+# about — average cost, on-hand, a threshold, a reorder point, a count — have no
+# column at all, which is exactly what those rows ask for.
+quantities = [
+    "product.version",
+    # Weight and volume a tax formula reads, and the category's number (spec 196).
+    "product.weight",
+    "product.volume",
+    "product_category.formula_code",
+    # spec 187: the limit, and every number an attribute or a variant stores.
+    "product.variant_limit",
+    "product_attribute.sequence",
+    "product_attribute.version",
+    "product_attribute_value.sequence",
+    "product_attribute_value.version",
+    "product_attribute_link.sequence",
+    "product_variant.price_extra",
+    "product_variant.cost",
+    "product_variant.version",
+    "product_category.version",
+    "product_tag.version",
+    "product_combo_group.pick",
+    "product_combo_group.sequence",
+    "product_combo_choice.sequence",
+]
+
+# Rule number to the phase, or to the module it really belongs to. The value is
+# the phase or the module and nothing else; the reason goes in a comment.
+[invariants.later]
+# A dry run writes no rows to the target table. The discipline is the
+# importer's; `import_jobs` is parked to the platform, which builds it this phase.
+12 = "platform"
+# One workspace's import creates nothing another can see. The products half is
+# 51 and 201, held above; what is left is about import jobs.
+36 = "platform"
+# An imported duplicate SKU is refused exactly as a typed one is, and only that
+# row is skipped. The uniqueness is 202, held above; that the importer goes
+# through `products.create` rather than round the back is the importer's to show.
+54 = "platform"
+# A batch import commits row by row rather than all-or-nothing. Nothing of this
+# is on the product row.
+58 = "platform"
+# The unit may be changed freely until a move exists. Whether a move exists is a
+# question about the ledger, and a module may not read another module's tables
+# (contract rule 10). Stock claims both halves and refuses the change with a
+# before-hook on `products.update` — which is why that action stays published
+# and why this module holds no half of the freeze itself.
+193 = "stock"
+# The unit freezes once any move exists, because a stored move quantity carries
+# no unit and would be reinterpreted. Same reading, same owner.
+194 = "stock"
+# Average unit cost is received value over received quantity, computed and never
+# stored. The half this module owes is that there is no cost column, which
+# `quantities` says; the computation belongs where the moves are.
+218 = "stock"
+# The same rule through a unit conversion: 2000 KG worth 6000 is 3 per KG even
+# when the line was ordered in TON.
+219 = "stock"
+# On-hand is derived from the moves rather than kept on the product or the lot.
+233 = "stock"
+# A move must name a product that is really there. The old composite key did two
+# jobs; the tenant half is gone because a tenant is a database (ADR 0007), and
+# the existence half becomes `ASSERT record::exists` on the move's own field, in
+# stock's schema, the way `unit` already does here. The row's mechanism is still
+# written as an open question; that is the answer.
+244 = "stock"
+# A move cannot name another workspace's product. 244 is marked merged into this
+# one and goes the same way.
+251 = "stock"
+# The low-stock count compares on-hand against the workspace's threshold. Stock
+# supplies the on-hand half, but the threshold lives in `crisis_thresholds`,
+# parked to the emergency module, so the comparison cannot be made before then.
+227 = "emergency"
+# A line keeps the unit it was ordered in and the receipt converts to the stock
+# unit before the move is written. `uom` defers this row to the same place.
+242 = "purchase"
+# A replenishment suggestion is computed at planning time and never stored:
+# manufacturing's planning holds it (spec 117).
+288 = "manufacturing"
+# A bill of materials line may only name a component of its own workspace.
+300 = "manufacturing"
+# A product whose net requirement is zero or less is left out of the suggestions:
+# manufacturing's planning holds it (spec 117).
+314 = "manufacturing"
+# A portal order line may not name a product outside the dealer's own catalog.
+363 = "dealers"
+# The assistant writes only to its own tables and never to a business one. It is
+# a rule about what that module may write, and cannot be tried before it exists.
+875 = "agents"
+# The owner dashboard's figures are computed live and never stored. A product
+# count is one of several, and the purchase and quality figures beside it open in
+# P4. Partners defers this row to the same phase.
+1071 = "P4"
+# A workspace's dashboard shows its own data and nothing else. The product half
+# is 197, held above; the stock valuation and the payables cannot be shown to be
+# isolated until the ledger exists.
+1113 = "P6"
+
+# Rule number to why it does not apply. A reason, never a phase.
+[invariants.refuted]
+204 = "The previous system's update wrote every column from the payload, so an update that did not repeat the barcode erased it and the person who lost it was never told — the same silent loss this edition refuses for a description in 505. Contract rule 17 reads three answers per field instead of two: an absent barcode is left alone, an explicit null clears it, and a blank string is nobody writing anything and clears it too. The true half of this row is kept — a barcode is optional and it can be removed — but by an update that says so, not by one that says nothing. `an_update_that_omits_a_field_says_so_rather_than_clearing_it` is what keeps the difference."
+
+# What a report may read here (spec 148, part D).
+[[reportable]]
+name = "products"
+table = "product"
+date = "created_at"
+
+[[reportable.fields]]
+name = "sku"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "name"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "barcode"
+kind = "text"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "customs_code"
+kind = "text"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "unit"
+kind = "ref:uom"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "conversion_unit"
+kind = "ref:uom"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "kind"
+kind = "enum"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "archived"
+kind = "bool"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "created_at"
+kind = "datetime"
+filter = true
+sort = true
+show = true
+
+# What a person may compare by meaning (spec 148, part E): a product by its
+# name and SKU.
+[[similar]]
+table = "product"
+display = "name"
+description = "sku"

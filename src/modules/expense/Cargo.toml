@@ -1,0 +1,50 @@
+[package]
+name = "xlarge-module-expense"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[dependencies]
+# A number a module stores is a decimal, never a float
+# (docs/module-contract.md rule 13). Declared even before the first one, so
+# that reaching for a float is a decision rather than the path of least
+# resistance.
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# A module writes SurrealQL; pretending otherwise would be a fiction. The
+# platform owns the connection, the module owns its own statements.
+surrealdb = { workspace = true }
+xlarge-platform = { workspace = true }
+chrono = { workspace = true }
+# A line's VAT is one of the workspace's purchase rates, asked of tax's
+# published door (spec 113).
+xlarge-module-tax = { path = "../tax" }
+# A category's re-invoice product, the customer, the sales order the line is
+# written onto, and whether that order is invoiced yet (spec 178, A40).
+xlarge-module-products = { path = "../products" }
+xlarge-module-partners = { path = "../partners" }
+xlarge-module-sales = { path = "../sales" }
+xlarge-module-invoice = { path = "../invoice" }
+# A re-invoice that wrote lines and then could not keep the advice says so.
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+xlarge-catalog = { workspace = true }
+# The re-invoice test writes a product in a unit and a price in the workspace's
+# currency. Those modules are not what expense calls.
+xlarge-module-uom = { path = "../uom" }
+xlarge-module-currency = { path = "../currency" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

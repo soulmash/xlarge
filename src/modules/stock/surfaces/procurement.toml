@@ -1,0 +1,45 @@
+# One procurement (spec 178, C18): what it asks for and the order it came from,
+# with the action that hands it on to purchase or manufacturing as its kind
+# says.
+
+surface = "stock.procurement"
+title = "stock.title.procurement"
+profile = "full"
+about = "id"
+
+[query]
+action = "stock.procurement"
+key = "procurement"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.procurement"
+heading = "/procurement/sku"
+state = "/procurement/state"
+enum_prefix = "stock.procurement_state."
+tones = { open = "warning", done = "success" }
+
+[[components]]
+id = "fulfil"
+type = "Button"
+parent = "root"
+label = "stock.action.fulfil_procurement"
+variant = "primary"
+action = "stock.fulfil_procurement"
+when = "/procurement/open"
+after = "screen:stock.procurement"
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/procurement"
+rows = [
+  { field = "productName", label = "stock.field.product" },
+  { field = "sku", label = "stock.field.sku" },
+  { field = "qty", label = "stock.field.qty", format = "decimal" },
+  { field = "kind", label = "stock.field.procurement_kind", enum_prefix = "stock.procurement_kind." },
+  { field = "originCode", label = "stock.field.procurement_origin" },
+]

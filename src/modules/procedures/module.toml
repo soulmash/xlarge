@@ -1,0 +1,75 @@
+key = "procedures"
+name = "Procedures"
+group = "quality"
+edition = "community"
+schema_version = 1
+# An execution copies an active procedure's steps and is approved by
+# somebody other than the operator (spec 107, decision 3).
+depends_on = []
+uses = []
+
+[extends]
+schema = []
+actions = [
+  "procedures.procedures",
+  "procedures.procedure",
+  "procedures.open",
+  "procedures.add_step",
+  "procedures.activate",
+  "procedures.revise",
+  "procedures.executions",
+  "procedures.execution",
+  "procedures.start",
+  "procedures.record",
+  "procedures.complete",
+  "procedures.review",
+  "procedures.approve",
+]
+hooks = []
+events = []
+approvals = []
+surfaces = ["procedures.procedures", "procedures.procedure", "procedures.executions", "procedures.execution"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: a procedure and an execution. write: open, run, and approve. The
+# tier's `procedures.admin` was asked for by no action, and the core declares
+# only a permission an action asks for; the second person is the schema's,
+# not a role's.
+permissions = ["procedures.read", "procedures.write"]
+
+# A controlled procedure and its approved run are quality records (ISO 9001
+# 7.5, 8.5.1). They sat under a vertical's heading in the commercial tier
+# until they joined the core (spec 207 step 3.B).
+[[extends.nav]]
+surface = "procedures.procedures"
+label = "procedures.nav.procedures"
+group = "quality"
+icon = "list-checks"
+order = 75
+
+[[extends.nav]]
+surface = "procedures.executions"
+label = "procedures.nav.executions"
+group = "quality"
+icon = "clipboard-list"
+order = 76
+
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = []
+held = []
+# A procedure's version and the one an execution copied, and a step's number
+# in the order it was added: counters, never amounts.
+quantities = [
+  "procedure.version",
+  "procedure_step.number",
+  "procedure_execution.procedure_version",
+  "procedure_execution_step.number",
+]
+
+[invariants.later]
+
+[invariants.refuted]

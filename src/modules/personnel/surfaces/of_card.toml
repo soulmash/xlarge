@@ -1,0 +1,164 @@
+# A staff card's personnel card (spec 118), hung on the card: shown to the
+# person themself and to HR alone; corrected in place, the notes HR's; the
+# schools, added and taken off; the photo.
+
+surface = "personnel.of_card"
+title = "personnel.title.card"
+fills = "employees.card#personnel"
+
+[[reads]]
+action = "personnel.of_card"
+key = "extended"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "personnel.title.card"
+when = "/extended/shown"
+
+[[components]]
+id = "left"
+type = "Text"
+parent = "root"
+code = "personnel.text.left"
+when = "/extended/left"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/extended"
+update = "personnel.update"
+rows = [
+  { field = "workEmail", label = "personnel.field.work_email", edit = { input = "email", example = "personnel.example.work_email" } },
+  { field = "birthDay", label = "personnel.field.birth_day", format = "date", edit = { input = "date" } },
+  { field = "emergencyName", label = "personnel.field.emergency_name", edit = { input = "text", example = "personnel.example.emergency_name" } },
+  { field = "emergencyRelation", label = "personnel.field.emergency_relation", edit = { input = "text", example = "personnel.example.emergency_relation" } },
+  { field = "emergencyPhone", label = "personnel.field.emergency_phone", edit = { input = "text", example = "personnel.example.emergency_phone" } },
+]
+
+[[components]]
+id = "notes"
+type = "Detail"
+parent = "root"
+record = "/extended"
+update = "personnel.update"
+when = "/extended/admin"
+rows = [
+  { field = "notes", label = "personnel.field.notes", edit = { input = "note", example = "personnel.example.notes" } },
+]
+
+[[components]]
+id = "photo"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "upload"
+title = "personnel.action.set_photo"
+submit = "personnel.set_photo"
+submit_label = "personnel.action.set_photo"
+version = "/extended/version"
+after = "screen:employees.card"
+
+[[components]]
+id = "photo_file"
+type = "Field"
+parent = "photo"
+field = "photo"
+label = "personnel.field.photo"
+input = "file"
+accept = "image/jpeg,image/png,image/webp"
+retention = "ordinary"
+checks = ["required"]
+
+[[components]]
+id = "schools_card"
+type = "Card"
+parent = "root"
+title = "personnel.title.schools"
+
+[[components]]
+id = "add_school"
+type = "Form"
+parent = "schools_card"
+dialog = true
+icon = "plus"
+title = "personnel.action.add_school"
+submit = "personnel.add_school"
+submit_label = "personnel.action.add_school"
+version = "/extended/version"
+after = "screen:employees.card"
+
+[[components]]
+id = "school"
+type = "Field"
+parent = "add_school"
+field = "school"
+label = "personnel.field.school"
+input = "text"
+example = "personnel.example.school"
+checks = ["required"]
+
+[[components]]
+id = "school_field"
+type = "Field"
+parent = "add_school"
+field = "field"
+label = "personnel.field.field"
+input = "text"
+example = "personnel.example.field"
+
+[[components]]
+id = "school_year"
+type = "Field"
+parent = "add_school"
+field = "year"
+label = "personnel.field.year"
+input = "number"
+example = "2015"
+
+[[components]]
+id = "remove_school"
+type = "Form"
+parent = "schools_card"
+dialog = true
+icon = "trash"
+title = "personnel.action.remove_school"
+submit = "personnel.remove_school"
+submit_label = "personnel.action.remove_school"
+version = "/extended/version"
+after = "screen:employees.card"
+
+[[components]]
+id = "school_position"
+type = "Field"
+parent = "remove_school"
+field = "position"
+label = "personnel.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "schools"
+type = "Table"
+parent = "schools_card"
+rows = "/extended/items"
+
+[[components.columns]]
+field = "position"
+label = "personnel.field.position"
+
+[[components.columns]]
+field = "school"
+label = "personnel.field.school"
+grow = true
+
+[[components.columns]]
+field = "field"
+label = "personnel.field.field"
+
+[[components.columns]]
+field = "year"
+label = "personnel.field.year"

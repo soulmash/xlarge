@@ -1,0 +1,26 @@
++++
+id = "invoice.issue"
+module = "invoice"
+lang = "en"
+title = "Issuing an invoice"
+screens = ["invoice.invoices", "invoice.invoice", "invoice.identity"]
+asks = ["how do I bill a customer", "turn an order into an invoice", "cancel an invoice I issued by mistake"]
++++
+An invoice tells a customer what you bill them for. It starts as a draft; issued, it takes its number and changes no more.
+
+## How to do it
+1. In the menu, under **Commercial**, open **Invoices**.
+2. To bill an order, click **Invoice a sales order** and choose the **Sales order**; its lines, currency and note come with it. Otherwise click **New invoice** and enter the **Customer** and **Days to pay**.
+3. On the draft, use **Add a line** to enter the **Product**, **Quantity**, **Unit price** and **VAT**.
+4. For an invoice in another currency, type the day's rate into **Central Bank buying rate**.
+5. Click **Issue the invoice**, then **Yes, go ahead**. The invoice takes a number like EAR2026000000001.
+6. Take the issued invoice with **Download as PDF** or **Download the UBL-TR file**.
+
+## Good to know
+- The kind is chosen by itself: **e-Fatura** for a customer marked as receiving e-invoices (basic, commercial or public-sector, set on the partner), **Export** for one abroad, **e-Arşiv** for anyone else. Set this on the partner's screen, with **Receives e-invoices**, **e-Fatura profile** and **Country**. A draft marked **Registered export** is type IHRACKAYITLI.
+- An export invoice carries no VAT. The export fiscal position sets the zero rate and fills in exemption 301; a partner or a country can name another position.
+- An issued invoice is never changed or deleted; a wrong one is cancelled with **Cancel the invoice** and keeps its number, once any payment or return on it is voided.
+- An issued invoice keeps the net, VAT and withholding of each line as they were shown when it was issued; changing whether prices include VAT, the rounding, or a product later changes nothing on it, nor the VAT it declared. A draft follows today's settings.
+- **Throw the draft away** discards a draft; its order can then be invoiced again.
+- The company details invoices print are entered by the owner or a manager on **Invoice identity**, under **System**.
+- The bank account the Peppol, XRechnung, CII and Factur-X files ask the customer to pay into is the company's own: its one account in the invoice's currency that is not archived, under **Bank accounts**, which the owner or a manager adds with **Add a bank account**. It is copied onto the invoice when it is issued and stays as it was printed, whatever changes later. An account recorded on a partner is never the seller's. With two such accounts in that currency, or none, the files name no account.

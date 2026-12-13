@@ -1,0 +1,75 @@
+# Recalls (spec 108). One is opened here, of a lot or a standard.
+surface = "recall.recalls"
+title = "recall.title.list"
+profile = "full"
+
+[query]
+action = "recall.recalls"
+key = "recalls"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "recall.title.list"
+
+[[components]]
+id = "open"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "recall.action.open"
+submit = "recall.open"
+submit_label = "recall.action.open"
+
+[[components]]
+id = "lot"
+type = "Field"
+parent = "open"
+field = "lot"
+label = "recall.field.lot"
+input = "record"
+from = "stock.list"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "open"
+field = "kind"
+label = "recall.field.kind"
+input = "choice"
+options = ["lot", "standard"]
+option_prefix = "recall.kind."
+default = "lot"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/recalls"
+search = true
+row_action = "screen:recall.recall"
+
+[[components.columns]]
+field = "code"
+label = "recall.field.code"
+
+[[components.columns]]
+field = "sourceCode"
+label = "recall.field.source"
+grow = true
+
+[[components.columns]]
+field = "sourceKind"
+label = "recall.field.kind"
+enum_prefix = "recall.kind."
+
+[[components.columns]]
+field = "state"
+label = "recall.field.state"
+enum_prefix = "recall.state."

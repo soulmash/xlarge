@@ -1,0 +1,216 @@
+# The payroll rates (spec 130): a year's, each with its days, its source and
+# whether the owner accepted it; one typed, a file's loaded, a period
+# accepted.
+surface = "payroll.rates"
+title = "payroll.title.rates"
+profile = "full"
+
+[query]
+action = "payroll.rates"
+key = "rates"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "payroll.title.rates"
+
+[[components]]
+id = "warning"
+type = "Text"
+parent = "root"
+code = "payroll.text.rates"
+
+[[components]]
+id = "load"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "download"
+title = "payroll.action.load_file"
+submit = "payroll.load_file"
+submit_label = "payroll.action.load_file"
+after = "screen:payroll.rates"
+
+[[components]]
+id = "load_file"
+type = "Field"
+parent = "load"
+field = "file"
+label = "payroll.field.file"
+input = "choice"
+options = ["tr-2026"]
+option_prefix = "payroll.file."
+default = "tr-2026"
+
+[[components]]
+id = "accept"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "payroll.action.accept"
+submit = "payroll.accept"
+submit_label = "payroll.action.accept"
+after = "screen:payroll.rates"
+
+[[components]]
+id = "accept_says"
+type = "Text"
+parent = "accept"
+code = "payroll.text.accept"
+
+[[components]]
+id = "accept_from"
+type = "Field"
+parent = "accept"
+field = "from"
+label = "payroll.field.from"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "accept_until"
+type = "Field"
+parent = "accept"
+field = "until"
+label = "payroll.field.until"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "payroll.action.add_rate"
+submit = "payroll.add_rate"
+submit_label = "payroll.action.add_rate"
+
+[[components]]
+id = "add_key"
+type = "Field"
+parent = "add"
+field = "key"
+label = "payroll.field.key"
+input = "choice"
+options = [
+  "min_wage_monthly", "sgk_employee_rate", "unemployment_employee_rate", "sgk_employer_rate",
+  "unemployment_employer_rate", "treasury_discount_rate", "treasury_discount_manufacturing_rate",
+  "base_ceiling_multiple", "tax_bracket_1_upto", "tax_bracket_1_rate", "tax_bracket_2_upto",
+  "tax_bracket_2_rate", "tax_bracket_3_upto", "tax_bracket_3_rate", "tax_bracket_4_upto",
+  "tax_bracket_4_rate", "tax_bracket_5_rate", "stamp_tax_rate", "meal_tax_exempt_daily",
+  "meal_sgk_exempt_daily", "travel_tax_exempt_daily", "disability_1_monthly",
+  "disability_2_monthly", "disability_3_monthly", "severance_ceiling",
+]
+option_prefix = "payroll.key."
+default = "min_wage_monthly"
+
+[[components]]
+id = "add_value"
+type = "Field"
+parent = "add"
+field = "value"
+label = "payroll.field.value"
+input = "decimal"
+example = "payroll.example.value"
+checks = ["required"]
+
+[[components]]
+id = "add_first"
+type = "Field"
+parent = "add"
+field = "firstDay"
+label = "payroll.field.first_day"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "add_last"
+type = "Field"
+parent = "add"
+field = "lastDay"
+label = "payroll.field.last_day"
+input = "date"
+
+[[components]]
+id = "add_source"
+type = "Field"
+parent = "add"
+field = "source"
+label = "payroll.field.source"
+input = "text"
+example = "payroll.example.source"
+
+[[components]]
+id = "settings"
+type = "Button"
+parent = "root"
+label = "payroll.action.settings"
+action = "screen:payroll.settings"
+icon = "settings"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "payroll.action.show"
+
+[[components]]
+id = "year"
+type = "Field"
+parent = "filter"
+field = "year"
+label = "payroll.field.year"
+input = "text"
+example = "payroll.example.year"
+
+[[components]]
+id = "show"
+type = "Field"
+parent = "filter"
+field = "show"
+label = "payroll.field.show"
+input = "choice"
+options = ["all", "waiting", "accepted"]
+option_prefix = "payroll.show."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rates"
+row_action = "screen:payroll.rate"
+
+[[components.columns]]
+field = "key"
+label = "payroll.field.key"
+enum_prefix = "payroll.key."
+grow = true
+
+[[components.columns]]
+field = "value"
+label = "payroll.field.value"
+format = "decimal"
+
+[[components.columns]]
+field = "firstDay"
+label = "payroll.field.first_day"
+format = "date"
+
+[[components.columns]]
+field = "lastDay"
+label = "payroll.field.last_day"
+format = "date"
+
+[[components.columns]]
+field = "secondary"
+label = "payroll.field.secondary"
+format = "flag"
+
+[[components.columns]]
+field = "accepted"
+label = "payroll.field.accepted"
+format = "flag"

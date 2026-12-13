@@ -1,0 +1,193 @@
+# Who is where today (spec 178): home or the office, the exceptions, who is
+# in now, and who was expected and has neither clocked in nor asked for leave.
+
+surface = "attendance.presence"
+title = "attendance.title.presence"
+profile = "full"
+
+[query]
+action = "attendance.presence"
+key = "presence"
+
+[[reads]]
+action = "attendance.location_rules"
+key = "rules"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "attendance.title.presence"
+subtitle = "/presence/day"
+
+[[components]]
+id = "in_now"
+type = "Metric"
+parent = "root"
+label = "attendance.metric.in_now"
+value = "/presence/inNow"
+format = "number"
+icon = "user-check"
+accent = "teal"
+
+[[components]]
+id = "absent"
+type = "Metric"
+parent = "root"
+label = "attendance.metric.absent"
+value = "/presence/absent"
+format = "number"
+icon = "user-x"
+accent = "rose"
+
+[[components]]
+id = "set_location"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "map-pin"
+title = "attendance.action.set_location"
+submit = "attendance.set_location"
+submit_label = "attendance.action.set_location"
+after = "screen:attendance.presence"
+
+[[components]]
+id = "location_person"
+type = "Field"
+parent = "set_location"
+field = "person"
+label = "attendance.field.person"
+input = "record"
+from = "attendance.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "location_day"
+type = "Field"
+parent = "set_location"
+field = "day"
+label = "attendance.field.day"
+input = "date"
+example = "attendance.example.from"
+
+[[components]]
+id = "location_place"
+type = "Field"
+parent = "set_location"
+field = "location"
+label = "attendance.field.location"
+input = "choice"
+options = ["office", "home", "other", "off"]
+option_prefix = "attendance.place."
+default = "office"
+checks = ["required"]
+
+[[components]]
+id = "location_note"
+type = "Field"
+parent = "set_location"
+field = "note"
+label = "attendance.field.note"
+input = "text"
+
+[[components]]
+id = "set_rule"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "calendar"
+title = "attendance.action.set_location_rule"
+submit = "attendance.set_location_rule"
+submit_label = "attendance.action.set_location_rule"
+after = "screen:attendance.presence"
+
+[[components]]
+id = "rule_person"
+type = "Field"
+parent = "set_rule"
+field = "person"
+label = "attendance.field.person"
+input = "record"
+from = "attendance.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "rule_weekday"
+type = "Field"
+parent = "set_rule"
+field = "weekday"
+label = "attendance.field.weekday"
+input = "number"
+example = "attendance.example.weekday"
+checks = ["required"]
+
+[[components]]
+id = "rule_place"
+type = "Field"
+parent = "set_rule"
+field = "location"
+label = "attendance.field.location"
+input = "choice"
+options = ["office", "home", "other"]
+option_prefix = "attendance.place."
+default = "office"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/presence/items"
+
+[[components.columns]]
+field = "name"
+label = "attendance.field.person"
+grow = true
+
+[[components.columns]]
+field = "location"
+label = "attendance.field.location"
+enum_prefix = "attendance.place."
+
+[[components.columns]]
+field = "source"
+label = "attendance.field.source"
+enum_prefix = "attendance.source."
+
+[[components.columns]]
+field = "now"
+label = "attendance.field.now"
+enum_prefix = "attendance.now."
+
+[[components.columns]]
+field = "on_leave"
+label = "attendance.field.on_leave"
+format = "flag"
+
+[[components.columns]]
+field = "absent_without_notice"
+label = "attendance.field.absent_without_notice"
+format = "flag"
+
+[[components]]
+id = "rules"
+type = "Table"
+parent = "root"
+rows = "/rules"
+
+[[components.columns]]
+field = "email"
+label = "attendance.field.person"
+grow = true
+
+[[components.columns]]
+field = "weekday"
+label = "attendance.field.weekday"
+
+[[components.columns]]
+field = "location"
+label = "attendance.field.location"
+enum_prefix = "attendance.place."

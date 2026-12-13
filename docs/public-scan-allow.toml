@@ -1,0 +1,352 @@
+# The public scan's allow list (spec 209). `just public-scan <tag>` reads the
+# tracked lines of that commit and fails while one is not covered here. Each
+# entry names a kind, a tracked file (or a folder, ending in `/`), optionally a
+# text the line must contain, and why the line may stay public. An entry
+# without a reason is refused; one that covers nothing is reported as unused.
+#
+# Kinds: vault, references, host, account, person, address, backbone,
+# audit-id (an internal audit or review letter, or a private decision id).
+# The patterns are in src/release/src/public_scan.rs. Names and addresses no
+# pattern can guess are given from a private file outside the tree:
+# XLARGE_PUBLIC_SCAN_TERMS=<file> just public-scan <tag>, one "<kind> <term>" a
+# line. That file is required and must not be empty: the scan will not say
+# clean without it.
+#
+# A folder-wide entry (`path = "src/"` or `"*"`) carries `sha256`, the SHA-256
+# of the exact hits it was reviewed against. `public-scan --print-sums` prints
+# the digest for each entry that covers a line now; paste it here after looking
+# at those lines. A line added later changes the digest and the scan fails
+# until somebody reviews it and writes the new one. A narrow file entry needs
+# no digest.
+#
+# A folder that the public export leaves out keeps its entries in a
+# `public-scan-allow.toml` of its own. That list alone judges the folder, and no
+# entry here covers a line in it, so this file names no path the export does not
+# hold and one digest fits the tree with the folder and the tree without it.
+
+# ── the scan itself ──────────────────────────────────────────────────────
+# Its patterns and its test cases have to spell what they look for.
+
+[[allow]]
+kind = "vault"
+path = "src/release/"
+reason = "The public scan's patterns, test cases and docs name the vault folder to find it."
+sha256 = "b77bb06360b4618893301ff6c5c21f07361000283c16cd925e7d1139dc9ea374"
+
+[[allow]]
+kind = "references"
+path = "src/release/"
+reason = "The public scan's patterns, test cases and docs name the references folder to find it."
+sha256 = "fb16eeeda710195e77e19f8eb2f58a24334f100f003f7b6c9c8460809de415df"
+
+[[allow]]
+kind = "host"
+path = "src/release/"
+reason = "The public scan's patterns and test cases name the host and registry prefixes to find them."
+sha256 = "64c7d2c20bbc6805e87af13e0c7fdab4808778ffe124de7660080bd7bf0f8f9d"
+
+[[allow]]
+kind = "account"
+path = "src/release/tests/public_scan.rs"
+reason = "Made-up access key and ARN test cases; no real account."
+
+[[allow]]
+kind = "person"
+path = "src/release/"
+reason = "Made-up names in the scan's test cases and docs."
+sha256 = "095674e7b1a4021b4f49c6bc28a682c4e30776f173c0f318c31e8155946b1153"
+
+[[allow]]
+kind = "address"
+path = "src/release/"
+reason = "The street words the scan looks for, and a made-up street in its test cases."
+sha256 = "8a35752e95dcf2e334e0a6800900ed65975759ee019e3200a38c25a790482e33"
+
+[[allow]]
+kind = "backbone"
+path = "src/release/"
+reason = "The public scan's patterns and test cases name the backbone folders to find them."
+sha256 = "71d75a1037cedc6d6facd94334d4b6a2976c189b888381ed9da33b914a7cd1da"
+
+[[allow]]
+kind = "address"
+path = "docs/public-scan-allow.toml"
+reason = "The made-up street lines below are named here to be allowed."
+
+[[allow]]
+kind = "references"
+path = "docs/public-scan-allow.toml"
+reason = "The lines below that skip the references folder are named here to be allowed."
+
+[[allow]]
+kind = "backbone"
+path = "docs/public-scan-allow.toml"
+reason = "The agent settings line below is named here to be allowed."
+
+# ── the rules that keep private folders out ───────────────────────────────
+
+[[allow]]
+kind = "vault"
+path = ".gitignore"
+reason = "The ignore rule is what keeps the vault out of every commit and every clone."
+
+[[allow]]
+kind = "references"
+path = ".gitignore"
+reason = "The ignore rule is what keeps other people's repositories out of every commit."
+
+[[allow]]
+kind = "vault"
+path = ".graphifyignore"
+reason = "Keeps the code map from reading the vault on a maintainer's machine."
+
+[[allow]]
+kind = "references"
+path = ".graphifyignore"
+reason = "Keeps the code map from reading other people's repositories."
+
+[[allow]]
+kind = "references"
+path = ".gitleaks.toml"
+reason = "The secret scan skips other people's repositories; their demo keys are upstream's, not ours."
+
+[[allow]]
+kind = "references"
+path = ".dockerignore"
+reason = "Keeps other people's repositories on a maintainer's machine out of an image's build context."
+
+[[allow]]
+kind = "backbone"
+path = ".dockerignore"
+reason = "Keeps a contributor's local agent settings folder out of an image's build context."
+
+[[allow]]
+kind = "backbone"
+path = ".gitignore"
+contains = ".claude/settings.local.json"
+reason = "Keeps a contributor's personal Claude Code settings out of every commit."
+
+# ── tree walks that skip the references folder ───────────────────────────
+# Tests that read every file of the checkout skip the folder a maintainer
+# keeps other people's repositories in, so those are never judged as ours.
+
+[[allow]]
+kind = "references"
+path = "src/apps/server/src/modules/tests/test_loops.rs"
+contains = "\".references\""
+reason = "The test-loop walk skips other people's repositories when they sit in the checkout."
+
+[[allow]]
+kind = "references"
+path = "src/platform/tests/edition_boundary.rs"
+contains = "\".references\""
+reason = "The edition boundary walk skips other people's repositories when they sit in the checkout."
+
+[[allow]]
+kind = "references"
+path = "src/platform/tests/enterprise_boundary.rs"
+contains = "\".references\""
+reason = "The enterprise boundary walk skips other people's repositories when they sit in the checkout."
+
+[[allow]]
+kind = "references"
+path = "src/platform/tests/source.rs"
+reason = "The prose walk skips other people's repositories when they sit in the checkout, and says so."
+
+# ── test data: made-up people and places ─────────────────────────────────
+# Tests, samples, evaluation sets and screen examples need a person and an
+# address. These are the stock Turkish placeholders (the local "John Doe"):
+# the most common surnames, nobody in particular. Any file may use them.
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Ahmet Yılmaz"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "4071a855b3507326d559f73002a17a70160e2e8cdc213907182ae38d00c7302e"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Ahmet Yilmaz"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "81453ebb577b2d8a68970b1a8afcb62fa2c08d02c90689af6d6505e57ffb7fef"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Ayşe Kaya"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "008744531233a63de026b3ffd9ef05f0d713523388888289334085bf6ac9795d"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Deniz Yılmaz"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "4415982b7d560584f66cf1652d80c835fdd8047da84e3a3244a49cfe7af87d29"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Deniz Yilmaz"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "de67bcb7fb33d41aeb7a6e71d980a80253f07060ba9403e16347b98f3d2b6766"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Mehmet Kaya"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "11449714065f3bef1aea77d6ef52377dccb01dd08d15085698b94c05a0d8fda9"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Ayşe Demir"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "b6abce48d294aae285fa84a5890dd605bd9273d1102924fdc1ba21e9d6c10325"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Mehmet Demir"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "2bd11e68b63816bd8b42d74d386051336438a45d944bc6e5f04ac74ed31abc1d"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Cem Kaya"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "2732d1856d6f2177b3f22c5e5168fc045164c589ddc6b43105544f30450e826b"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Zeynep Kaya"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "1d3e3985487889acaf11ce664ca02e97d80b4025b2aa85a439426625a7176015"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Kemal Yilmaz"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "3fb6921cf1267ec3421f4609ed3242111283e2e674449c64d02f43afe2a63821"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Ayşe Yılmaz"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "f51088d9c92007c01390d28833683733d1c4a19c54a393e131c73abd0aab5503"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Ali Veli"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "733697a77ad1ee8ff2556c763eb96bb6b3ce0ef3a0fceb7008aaf2a16f1849b5"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Zeynep Demir"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "de9cb25b8ff522a8907c134c9fc27f099ea4564704bda8a5de185f32c101e386"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Fatma Yılmaz"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "9fe99cbfbfe2c49e4a3e870bc2f0a36cfbe112ec4ec453d363db35442b41e261"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Burak Can"
+reason = "A placeholder person in test data, samples and examples; nobody real."
+sha256 = "40cdbfe0b6b7c3352d1b8c2781acfea9b1e9ae52e3e257e4e5d548f1ad41e75a"
+
+# A first name that is also a word or a brand: a made-up company in samples.
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Deniz Tedarik"
+reason = "A made-up company in sample data, not a person."
+sha256 = "f0bb9b9b220dfb2086276d9048e194c5628197cfa8f30315377466eca406f40f"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Deniz Suyu"
+reason = "A made-up company in sample data, not a person."
+sha256 = "492353ac1aff5141dd37215c452669cda5177e4614e6a8bf5b19945e40d90c4b"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Deniz Hava"
+reason = "A made-up company in sample data, not a person."
+sha256 = "de313a286f22f25e9fc918b5ed364e1a1228669e88f4dc27412c1940d67b255a"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Deniz Gıda"
+reason = "A made-up company in sample data, not a person."
+sha256 = "ea0584291fe7f2db2361546c35e5e2ff39bb23955b7b7b0ebf964e4065d4ce6a"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Cem Dairy"
+reason = "A made-up company in sample data, not a person."
+sha256 = "c7176d7b817204626c0561ddaab6a2c5ae866ef8b4734e10b647554973be52db"
+
+[[allow]]
+kind = "person"
+path = "*"
+contains = "Ahmet Kimya"
+reason = "A made-up company in sample data, not a person."
+sha256 = "10385b47df387d93ff1b78e4b34fa80ac22c47744b2bac2ce7171f8c4c5a852d"
+
+# Made-up street lines in tests, samples and the example text of a form.
+
+[[allow]]
+kind = "address"
+path = "src/"
+contains = "Atatürk Bulvarı 1"
+reason = "The street every Turkish city has, number 1: a test and sample address."
+sha256 = "20172ada14de10e6c23ab20d05181429910057c0a3769932f4d1866d2fa93fc1"
+
+[[allow]]
+kind = "address"
+path = "src/"
+contains = "Ataturk Cad. 1"
+reason = "The street every Turkish city has, without its accents: a test and e-invoice sample address."
+sha256 = "25cf74a4fba89441597205ba9a83723ed8f3631888163c1e7155ff12683feb1e"
+
+[[allow]]
+kind = "address"
+path = "src/"
+contains = "Atatürk Cad. 12"
+reason = "The example address a form shows as a hint."
+sha256 = "a82091e5e6b6e35c015830ec2cf02ab46a902189230e3f44fefb39d42338b2e4"
+
+[[allow]]
+kind = "address"
+path = "src/"
+contains = "Gul Sokak"
+reason = "A made-up street: the test person of the erasure and gate walks, and the scan's own example."
+sha256 = "dee6c2e94bbf530e53d3796efba8577cdaa27d106aee2a39b017815f0d5c50a7"
+
+[[allow]]
+kind = "address"
+path = "src/"
+contains = "İstasyon Caddesi No: 12"
+reason = "The example address the partner form shows as a hint."
+sha256 = "e88ff3e47fc5a2601d5d4dab40fc23d4d4685caacb9a6ea576fca4946dee6e16"

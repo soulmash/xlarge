@@ -1,0 +1,126 @@
+# The cafeteria (spec 129): the menus of the coming days, how many will eat
+# each and whether this person will; a menu written here, one opened.
+surface = "workplace.cafeteria"
+title = "workplace.title.cafeteria"
+profile = "full"
+
+[query]
+action = "workplace.menus"
+key = "menus"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workplace.title.cafeteria"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "workplace.text.cafeteria"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "workplace.action.create_menu"
+submit = "workplace.create_menu"
+submit_label = "workplace.action.create_menu"
+
+[[components]]
+id = "create_day"
+type = "Field"
+parent = "create"
+field = "day"
+label = "workplace.field.day"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "create_meal"
+type = "Field"
+parent = "create"
+field = "meal"
+label = "workplace.field.meal"
+input = "choice"
+options = ["lunch", "breakfast", "dinner"]
+option_prefix = "workplace.meal."
+default = "lunch"
+
+[[components]]
+id = "create_soup"
+type = "Field"
+parent = "create"
+field = "soup"
+label = "workplace.field.soup"
+input = "text"
+example = "workplace.example.soup"
+
+[[components]]
+id = "create_main"
+type = "Field"
+parent = "create"
+field = "mainCourse"
+label = "workplace.field.main_course"
+input = "text"
+example = "workplace.example.main_course"
+
+[[components]]
+id = "create_side"
+type = "Field"
+parent = "create"
+field = "side"
+label = "workplace.field.side"
+input = "text"
+example = "workplace.example.side"
+
+[[components]]
+id = "create_dessert"
+type = "Field"
+parent = "create"
+field = "dessert"
+label = "workplace.field.dessert"
+input = "text"
+example = "workplace.example.dessert"
+
+[[components]]
+id = "settings"
+type = "Button"
+parent = "root"
+label = "workplace.action.settings"
+action = "screen:workplace.settings"
+icon = "settings"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/menus"
+row_action = "screen:workplace.menu"
+
+[[components.columns]]
+field = "day"
+label = "workplace.field.day"
+format = "date"
+
+[[components.columns]]
+field = "meal"
+label = "workplace.field.meal"
+enum_prefix = "workplace.meal."
+
+[[components.columns]]
+field = "dishes"
+label = "workplace.field.dishes"
+grow = true
+
+[[components.columns]]
+field = "eaters"
+label = "workplace.field.eaters"
+format = "number"
+
+[[components.columns]]
+field = "mine"
+label = "workplace.field.mine"
+format = "flag"

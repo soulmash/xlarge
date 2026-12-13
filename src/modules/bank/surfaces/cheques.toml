@@ -1,0 +1,172 @@
+# The cheque portfolio (spec 028): cheques still to settle unless asked, the
+# soonest due first, with each state's count and total; a cheque received or
+# issued is added here.
+
+surface = "bank.cheques"
+title = "bank.title.cheques"
+profile = "full"
+
+[query]
+action = "bank.cheques"
+key = "cheques"
+page_size = 50
+
+[[reads]]
+action = "bank.cheque_totals"
+key = "totals"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "bank.title.cheques"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "bank.action.add_cheque"
+submit = "bank.add_cheque"
+submit_label = "bank.action.add_cheque"
+after = "screen:bank.cheques"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "add"
+field = "kind"
+label = "bank.field.kind"
+input = "choice"
+options = ["received", "issued"]
+option_prefix = "bank.cheque_kind."
+checks = ["required"]
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "add"
+field = "partner"
+label = "bank.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+
+[[components]]
+id = "bank"
+type = "Field"
+parent = "add"
+field = "bank"
+label = "bank.field.bank"
+input = "text"
+example = "bank.example.bank"
+checks = ["required"]
+
+[[components]]
+id = "account"
+type = "Field"
+parent = "add"
+field = "account"
+label = "bank.field.account"
+input = "record"
+from = "bank.accounts"
+show = "name"
+value = "id"
+
+[[components]]
+id = "number"
+type = "Field"
+parent = "add"
+field = "number"
+label = "bank.field.number"
+input = "text"
+example = "bank.example.cheque_number"
+
+[[components]]
+id = "amount"
+type = "Field"
+parent = "add"
+field = "amount"
+label = "bank.field.amount"
+input = "decimal"
+example = "5000"
+checks = ["required"]
+
+[[components]]
+id = "due"
+type = "Field"
+parent = "add"
+field = "dueOn"
+label = "bank.field.due_on"
+input = "date"
+example = "bank.example.due_on"
+checks = ["required"]
+
+[[components]]
+id = "totals"
+type = "Table"
+parent = "root"
+rows = "/totals"
+
+[[components.columns]]
+field = "kind"
+label = "bank.field.kind"
+enum_prefix = "bank.cheque_kind."
+
+[[components.columns]]
+field = "state"
+label = "bank.field.state"
+enum_prefix = "bank.cheque_state."
+
+[[components.columns]]
+field = "currency"
+label = "bank.field.currency"
+
+[[components.columns]]
+field = "count"
+label = "bank.field.count"
+
+[[components.columns]]
+field = "total"
+label = "bank.field.total"
+format = "money"
+currency_field = "currency"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/cheques"
+search = true
+row_action = "screen:bank.cheque"
+
+[[components.columns]]
+field = "dueOn"
+label = "bank.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "kind"
+label = "bank.field.kind"
+enum_prefix = "bank.cheque_kind."
+
+[[components.columns]]
+field = "number"
+label = "bank.field.number"
+
+[[components.columns]]
+field = "partnerName"
+label = "bank.field.partner"
+grow = true
+
+[[components.columns]]
+field = "amount"
+label = "bank.field.amount"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "state"
+label = "bank.field.state"
+enum_prefix = "bank.cheque_state."

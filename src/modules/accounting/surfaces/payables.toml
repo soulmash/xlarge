@@ -1,0 +1,25 @@
+# The ledger's card on the dashboard (spec 142): what suppliers are owed, from
+# their balances in the journal. The mirror of what customers owe.
+
+surface = "accounting.payables"
+title = "accounting.title.payables"
+fills = "shell.dashboard#cards"
+
+[[reads]]
+action = "accounting.payables"
+key = "payables"
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "total"
+type = "Metric"
+parent = "root"
+value = "/payables/total"
+label = "accounting.metric.payables"
+format = "money"
+icon = "package"
+accent = "indigo"

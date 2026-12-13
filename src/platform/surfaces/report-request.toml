@@ -1,0 +1,101 @@
+# One report request (spec 038): what was asked, in the asker's words, and how
+# it was answered — a note, a file, or why it was refused. A leader fulfils or
+# refuses it here, at the version read; the asker reads the answer and takes
+# the file away.
+
+surface = "reports.request"
+title = "reports.title.request"
+profile = "full"
+about = "id"
+
+[query]
+action = "reports.request"
+key = "request"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "reports.title.request"
+heading = "/request/title"
+state = "/request/state"
+enum_prefix = "reports.state."
+tones = { pending = "info", fulfilled = "success", refused = "neutral" }
+
+[[components]]
+id = "download"
+type = "Button"
+parent = "root"
+label = "reports.action.download"
+action = "export:reports.request?shape=file"
+icon = "download"
+when = "/request/file"
+
+[[components]]
+id = "fulfil"
+type = "Form"
+parent = "root"
+dialog = true
+title = "reports.action.fulfil"
+submit = "reports.fulfil"
+submit_label = "reports.action.fulfil"
+version = "/request/version"
+after = "screen:reports.request"
+icon = "check"
+variant = "primary"
+unless = "/request/decidedAt"
+
+[[components]]
+id = "answer"
+type = "Field"
+parent = "fulfil"
+field = "answer"
+label = "reports.field.answer"
+input = "note"
+example = "reports.example.answer"
+
+[[components]]
+id = "file"
+type = "Field"
+parent = "fulfil"
+field = "file"
+label = "reports.field.file"
+input = "file"
+retention = "ordinary"
+
+[[components]]
+id = "refuse"
+type = "Form"
+parent = "root"
+dialog = true
+title = "reports.action.refuse"
+submit = "reports.refuse"
+submit_label = "reports.action.refuse"
+version = "/request/version"
+after = "screen:reports.request"
+icon = "ban"
+unless = "/request/decidedAt"
+
+[[components]]
+id = "reason"
+type = "Field"
+parent = "refuse"
+field = "reason"
+label = "reports.field.reason"
+input = "note"
+example = "reports.example.reason"
+checks = ["required"]
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/request"
+rows = [
+  { field = "need", label = "reports.field.need" },
+  { field = "askedByName", label = "reports.field.asked_by" },
+  { field = "askedAt", label = "reports.field.asked_at", format = "datetime" },
+  { field = "answer", label = "reports.field.answer" },
+  { field = "reason", label = "reports.field.reason" },
+  { field = "decidedByName", label = "reports.field.decided_by" },
+  { field = "decidedAt", label = "reports.field.decided_at", format = "datetime" },
+]

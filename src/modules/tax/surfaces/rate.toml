@@ -1,0 +1,104 @@
+# One tax rate (spec 013), opened from the list: its name corrected by clicking
+# it; its declaration tag set or cleared; its code, per cent and side only
+# read, because documents were priced with them; put away so no new line takes
+# it, or brought back; and what the chain says was done to it. The tag is a
+# label, not a KDV-1 box (spec 178, A3; spec 186).
+
+surface = "tax.rate"
+title = "tax.title.rate"
+profile = "full"
+about = "id"
+
+[query]
+action = "tax.get"
+key = "rate"
+
+[[reads]]
+action = "audit.history"
+key = "history"
+about = "id"
+with = { kind = "tax" }
+page_size = 20
+
+[[components]]
+id = "root"
+type = "Card"
+title = "tax.title.rate"
+heading = "/rate/code"
+subtitle = "/rate/name"
+state = "/rate/archived"
+enum_prefix = "tax.archived."
+tones = { true = "neutral", false = "success" }
+
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "tax.action.archive"
+action = "tax.archive"
+version = "/rate/version"
+unless = "/rate/archived"
+after = "screen:tax.rate"
+icon = "ban"
+
+[[components]]
+id = "restore"
+type = "Button"
+parent = "root"
+label = "tax.action.restore"
+action = "tax.restore"
+version = "/rate/version"
+when = "/rate/archived"
+after = "screen:tax.rate"
+icon = "check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/rate"
+update = "tax.update"
+rows = [
+  { field = "code", label = "tax.field.code" },
+  { field = "name", label = "tax.field.name", edit = { input = "text", checks = ["required"], example = "tax.example.name" } },
+  { field = "declarationTag", label = "tax.field.declaration_tag", edit = { input = "text", example = "tax.example.declaration_tag" } },
+  { field = "rate", label = "tax.field.rate", format = "decimal" },
+  { field = "formula", label = "tax.field.formula" },
+  { field = "side", label = "tax.field.side", enum_prefix = "tax.side." },
+]
+
+# Its history: who did what to it and when, and which of its fields changed
+# (spec 008).
+[[components]]
+id = "history_card"
+type = "Card"
+parent = "root"
+title = "audit.title.history"
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "history_card"
+rows = "/history"
+
+[[components.columns]]
+field = "at"
+label = "audit.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "actor"
+label = "audit.field.actor"
+enum_prefix = ""
+
+[[components.columns]]
+field = "what"
+label = "audit.field.what"
+enum_prefix = ""
+
+[[components.columns]]
+field = "changed"
+label = "audit.field.changed"
+format = "list"
+enum_prefix = ""
+grow = true

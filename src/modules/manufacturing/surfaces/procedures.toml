@@ -1,0 +1,67 @@
+# The batch procedures (spec 144): a numbered list of steps, released once.
+
+surface = "manufacturing.procedures"
+title = "manufacturing.title.procedures"
+profile = "full"
+
+[query]
+action = "manufacturing.procedures"
+key = "procedures"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.procedures"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "manufacturing.action.add_procedure"
+submit = "manufacturing.add_procedure"
+submit_label = "manufacturing.action.add_procedure"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "add"
+field = "code"
+label = "manufacturing.field.code"
+input = "text"
+example = "manufacturing.example.procedure"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "manufacturing.field.name"
+input = "text"
+example = "manufacturing.example.procedure_name"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/procedures"
+search = true
+row_action = "screen:manufacturing.procedure"
+
+[[components.columns]]
+field = "code"
+label = "manufacturing.field.code"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.name"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "manufacturing.field.state"
+enum_prefix = "manufacturing.procedure_state."

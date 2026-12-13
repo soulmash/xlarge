@@ -1,0 +1,83 @@
+# payroll
+
+Payroll (spec 130): the rates a payroll uses, each a row with the days it is
+in force and accepted by the workspace's owner; pay cards; a month's run
+worked out to the cent; payslips; and the books told on close.
+
+| | |
+|---|---|
+| Edition | community |
+| Group | organisation |
+| Depends on | employees; uses attendance for the working days meal and travel are paid for |
+| Schema version | 6 |
+
+## No rate in the code
+
+Every value a payroll uses is a `payroll_parameter` row: a rate's key, its
+value, its first and last day, how often it changes (yearly, every six
+months, by law), where it was read and whether only a secondary source said
+so. The keys are names (`rates::KEYS`); none has a value here. The product
+offers a file of a year's rates (`rates/tr-2026.toml`, from Yerly Tech's
+research, every row with its source's address, three marked secondary);
+loading it writes rows nobody has accepted. **A month whose rates are not
+all accepted, or not all there, does not work out**: the owner accepts a
+period (`payroll.accept`).
+
+## The working
+
+`working.rs`, pure Rust, every figure rounded half up to the cent:
+
+- The month is cut wherever a rate changes inside it, and each piece weighed
+  by its days: its share of the pay, the base of social security between the
+  minimum wage and the ceiling (its multiple), each share at that piece's
+  rate, the treasury's discount where the owner says the workspace takes it.
+- The income tax is the year's tariff (the month's last day's) on the
+  cumulative base of the year's closed months and this one; the minimum
+  wage's own tax, on the minimum wage's own cumulative base, is exempt, never
+  more than the tax. The stamp tax on the minimum wage is exempt the same
+  way. Meal and travel in cash are exempt up to their rates a working day.
+- A card begun inside a month splits it: a later card
+  pays its own days on the calendar, the earlier card the rest of the
+  month's thirty. Only a person with no card on the month's first day is a
+  hire inside it, paid their own days of thirty. Meal, travel and disability
+  are the card's in force on the month's last day.
+- Where an employment contract covers a card's last day in the month, that
+  contract's wage is what that card's days pay: whole kuruş, read as lira.
+  The gross stored on the card is used only when no contract covers that
+  day. A card on the screen shows the contract that covers the card's own
+  first day. Meal, travel and disability stay on the card. A pay card is
+  still never changed.
+
+## The rules the database keeps
+
+- Two rows of one rate never overlap (both writers meet on `payroll_key`);
+  an accepted row is never changed.
+- A pay card is never changed: a later one takes over.
+- A run moves draft -> reviewed -> closed, or is cancelled before it closes,
+  each move at the version read; a company has one run of a month not
+  cancelled (`payroll_month`, unique on company and month). A reviewed or
+  closed run's lines are frozen.
+- A run is neither reviewed nor closed while an earlier month of the same
+  company and year is still open (`payroll.earlier_open`, naming it): the
+  earlier month would otherwise be left out of the year cumulative tax base.
+- An earlier month is not run once a later month of its company and year is
+  closed (`payroll.later_closed`, naming it).
+- A run does not close on lines worked out against a year base that has
+  changed since: an earlier month closed after it was worked out
+  (`payroll.prior_changed`). It goes back to a draft and is worked out again.
+- Each of these is checked in the transaction that moves the run, and every
+  create, review and close of a company's year writes `payroll_year` first,
+  so two of them at once cannot both pass on what the other has not yet done.
+
+## The books
+
+Closing writes one `books::Due` (`payroll.closed`) in the same statement:
+the cost to the employer, the tax withheld in `vat` and the social security
+in `other`. The accounting profile posts debit 770, credit 335 the net, 360
+the tax and 361 the social security. A run with no line is not reviewed,
+so it never closes.
+
+## Keeping
+
+Pay cards and payslips are their person's and a legal record, kept 10 years
+(`legal_years = 10`): erasing the person leaves them until then.

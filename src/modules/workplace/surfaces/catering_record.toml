@@ -1,0 +1,41 @@
+# One day's catering (spec 129): corrected in place, or taken back.
+surface = "workplace.catering_record"
+title = "workplace.title.catering_record"
+profile = "full"
+about = "id"
+
+[query]
+action = "workplace.catering_record"
+key = "catered"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workplace.title.catering_record"
+heading = "/catered/what"
+subtitle = "/catered/day"
+
+[[components]]
+id = "delete"
+type = "Button"
+parent = "root"
+label = "workplace.action.delete_catering"
+action = "workplace.delete_catering"
+version = "/catered/version"
+confirm = true
+icon = "trash"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/catered"
+update = "workplace.update_catering"
+rows = [
+  { field = "what", label = "workplace.field.what", edit = { input = "text" } },
+  { field = "supplierName", label = "workplace.field.supplier" },
+  { field = "headcount", label = "workplace.field.headcount", format = "number", edit = { input = "number" } },
+  { field = "unitCost", label = "workplace.field.unit_cost", format = "money", edit = { input = "money" } },
+  { field = "cost", label = "workplace.field.cost", format = "money" },
+  { field = "note", label = "workplace.field.note", edit = { input = "note" } },
+]

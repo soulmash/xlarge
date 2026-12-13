@@ -1,0 +1,139 @@
+# One transfer (spec 017): a draft gathers lines; sent, its goods leave the
+# first shelf and lie in transit; received, they reach the second. A draft can
+# be cancelled, a sent transfer cannot.
+
+surface = "stock.transfer_document"
+title = "stock.title.transfer_document"
+profile = "full"
+about = "id"
+
+[query]
+action = "stock.transfer_document"
+key = "transfer"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.transfer_document"
+heading = "/transfer/code"
+
+[[components]]
+id = "add_line"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "stock.action.add_transfer_line"
+submit = "stock.transfer_line"
+submit_label = "stock.action.add_transfer_line"
+when = "/transfer/draft"
+after = "screen:stock.transfer_document"
+
+[[components]]
+id = "sku"
+type = "Field"
+parent = "add_line"
+field = "sku"
+label = "stock.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "lot"
+type = "Field"
+parent = "add_line"
+field = "lot"
+label = "stock.field.lot"
+input = "text"
+example = "L-2026-001"
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "add_line"
+field = "qty"
+label = "stock.field.qty"
+input = "decimal"
+example = "5"
+checks = ["required"]
+
+[[components]]
+id = "send"
+type = "Button"
+parent = "root"
+label = "stock.action.send_transfer"
+variant = "primary"
+action = "stock.send_transfer"
+when = "/transfer/draft"
+after = "screen:stock.transfer_document"
+icon = "upload"
+
+[[components]]
+id = "receive"
+type = "Button"
+parent = "root"
+label = "stock.action.receive_transfer"
+variant = "primary"
+action = "stock.receive_transfer"
+when = "/transfer/sent"
+after = "screen:stock.transfer_document"
+icon = "download"
+
+[[components]]
+id = "cancel"
+type = "Button"
+parent = "root"
+label = "stock.action.cancel_transfer"
+action = "stock.cancel_transfer"
+when = "/transfer/draft"
+after = "screen:stock.transfer_document"
+icon = "x"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/transfer"
+rows = [
+  { field = "from", label = "stock.field.from" },
+  { field = "to", label = "stock.field.to" },
+  { field = "state", label = "stock.field.state", enum_prefix = "stock.transfer_state." },
+  { field = "sent_on", label = "stock.field.sent_on", format = "date" },
+  { field = "received_on", label = "stock.field.received_on", format = "date" },
+  { field = "note", label = "stock.field.note" },
+]
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/transfer/lines"
+
+[[components.columns]]
+field = "position"
+label = "stock.field.position"
+
+[[components.columns]]
+field = "sku"
+label = "stock.field.sku"
+
+[[components.columns]]
+field = "name"
+label = "stock.field.description"
+grow = true
+
+[[components.columns]]
+field = "lot"
+label = "stock.field.lot"
+
+[[components.columns]]
+field = "qty"
+label = "stock.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unit"
+label = "stock.field.unit"

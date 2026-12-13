@@ -1,0 +1,98 @@
+# The company's bank accounts (spec 028): a new one is added here, its IBAN
+# checked and its ledger account chosen from the chart.
+
+surface = "bank.accounts"
+title = "bank.title.accounts"
+profile = "full"
+
+[query]
+action = "bank.accounts"
+key = "accounts"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "bank.title.accounts"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "bank.action.add_account"
+submit = "bank.add_account"
+submit_label = "bank.action.add_account"
+after = "screen:bank.accounts"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "bank.field.name"
+input = "text"
+example = "bank.example.account_name"
+checks = ["required"]
+
+[[components]]
+id = "bank"
+type = "Field"
+parent = "add"
+field = "bank"
+label = "bank.field.bank"
+input = "text"
+example = "bank.example.bank"
+checks = ["required"]
+
+[[components]]
+id = "iban"
+type = "Field"
+parent = "add"
+field = "iban"
+label = "bank.field.iban"
+input = "text"
+example = "bank.example.iban"
+checks = ["required"]
+
+[[components]]
+id = "ledger"
+type = "Field"
+parent = "add"
+field = "ledgerAccount"
+label = "bank.field.ledger_account"
+input = "record"
+from = "accounting.accounts"
+show = "code"
+value = "code"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/accounts"
+search = true
+row_action = "screen:bank.account"
+
+[[components.columns]]
+field = "name"
+label = "bank.field.name"
+grow = true
+
+[[components.columns]]
+field = "bank"
+label = "bank.field.bank"
+
+[[components.columns]]
+field = "iban"
+label = "bank.field.iban"
+
+[[components.columns]]
+field = "currency"
+label = "bank.field.currency"
+
+[[components.columns]]
+field = "ledgerAccount"
+label = "bank.field.ledger_account"

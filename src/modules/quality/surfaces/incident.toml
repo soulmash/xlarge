@@ -1,0 +1,106 @@
+# One incident (spec 022): what happened, closed with what was done, or
+# escalated to a nonconformity once — which then opens.
+
+surface = "quality.incident"
+title = "quality.title.incident"
+profile = "full"
+about = "id"
+
+[query]
+action = "quality.incident"
+key = "incident"
+
+# Its conversation (spec 077): whoever may read this incident's history talks
+# on it here, and the people they name are told.
+[[reads]]
+action = "talk.on"
+key = "talk"
+about = "id"
+with = { kind = "incident" }
+page_size = 20
+
+[[reads]]
+action = "talk.about"
+key = "talk_about"
+about = "id"
+with = { kind = "incident" }
+
+[[components]]
+id = "root"
+type = "Card"
+title = "quality.title.incident"
+heading = "/incident/title"
+subtitle = "/incident/number"
+
+[[components]]
+id = "escalate"
+type = "Button"
+parent = "root"
+label = "quality.action.escalate"
+variant = "primary"
+action = "quality.escalate"
+version = "/incident/version"
+when = "/incident/open"
+icon = "shield-check"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/incident"
+rows = [
+  { field = "number", label = "quality.field.number" },
+  { field = "state", label = "quality.field.state", enum_prefix = "quality.incident_state." },
+  { field = "happened_on", label = "quality.field.happened_on", format = "date" },
+  { field = "severity", label = "quality.field.severity", enum_prefix = "quality.severity." },
+  { field = "description", label = "quality.field.description" },
+  { field = "nonconformity_number", label = "quality.field.nonconformity" },
+  { field = "closing_note", label = "quality.field.closing_note" },
+]
+
+[[components]]
+id = "close"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "quality.action.close_incident"
+submit = "quality.close_incident"
+submit_label = "quality.action.close_incident"
+version = "/incident/version"
+when = "/incident/open"
+after = "screen:quality.incident"
+
+[[components]]
+id = "closing_note"
+type = "Field"
+parent = "close"
+field = "closingNote"
+label = "quality.field.closing_note"
+input = "note"
+example = "quality.example.closing_note"
+checks = ["required"]
+
+# Where enterprise qms hangs "open a CAPA" (ADR 0027, spec 100). Empty in community.
+[[components]]
+id = "capa"
+type = "Card"
+parent = "root"
+plain = true
+slot = "capa"
+
+[[components]]
+id = "talk_card"
+type = "Card"
+parent = "root"
+title = "talk.title"
+
+[[components]]
+id = "talk"
+type = "Conversation"
+parent = "talk_card"
+rows = "/talk"
+around = "/talk_about"
+kind = "incident"
+screen = "quality.incident"
+called = "/incident/title"

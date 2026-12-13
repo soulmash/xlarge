@@ -1,0 +1,248 @@
+# Directory sign-in (spec 178, B53): the owner's. The directory's address,
+# how a person is found, and which groups map to which roles. The service
+# password is never shown again, only that one is kept. An empty password
+# keeps the one kept.
+
+surface = "identity.ldap"
+title = "identity.title.ldap"
+profile = "full"
+
+[query]
+action = "identity.ldap"
+key = "shown"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "identity.title.ldap"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "identity.text.ldap"
+
+[[components]]
+id = "no_key"
+type = "Text"
+parent = "root"
+code = "identity.text.ldap_no_key"
+unless = "/shown/canKeepAPassword"
+
+[[components]]
+id = "disconnect"
+type = "Button"
+parent = "root"
+label = "identity.action.disconnect_ldap"
+action = "identity.remove_ldap"
+after = "screen:identity.ldap"
+icon = "trash"
+when = "/shown/server"
+
+[[components]]
+id = "server"
+type = "Detail"
+parent = "root"
+record = "/shown/server"
+when = "/shown/server"
+rows = [
+  { field = "url", label = "identity.field.ldap_url" },
+  { field = "starttls", label = "identity.field.ldap_starttls", format = "flag" },
+  { field = "mode", label = "identity.field.ldap_mode", enum_prefix = "identity.ldap_mode." },
+  { field = "base", label = "identity.field.ldap_base" },
+  { field = "filter", label = "identity.field.ldap_filter" },
+  { field = "bindDn", label = "identity.field.ldap_bind_dn" },
+  { field = "userDn", label = "identity.field.ldap_user_dn" },
+]
+
+[[components]]
+id = "kept"
+type = "Detail"
+parent = "root"
+record = "/shown"
+when = "/shown/server"
+rows = [
+  { field = "passwordKept", label = "identity.field.ldap_password_kept", format = "flag" },
+]
+
+[[components]]
+id = "enter"
+type = "Form"
+parent = "root"
+submit = "identity.set_ldap"
+submit_label = "identity.action.connect_ldap"
+version = "/shown/server/version"
+after = "screen:identity.ldap"
+when = "/shown/canKeepAPassword"
+
+[[components]]
+id = "url"
+type = "Field"
+parent = "enter"
+field = "url"
+label = "identity.field.ldap_url"
+input = "text"
+example = "identity.example.ldap_url"
+checks = ["required"]
+
+[[components]]
+id = "starttls"
+type = "Field"
+parent = "enter"
+field = "starttls"
+label = "identity.field.ldap_starttls"
+input = "flag"
+default = "/shown/server/starttls"
+
+[[components]]
+id = "mode"
+type = "Field"
+parent = "enter"
+field = "mode"
+label = "identity.field.ldap_mode"
+input = "choice"
+options = ["search", "dn"]
+option_prefix = "identity.ldap_mode."
+default = "/shown/server/mode"
+
+[[components]]
+id = "base"
+type = "Field"
+parent = "enter"
+field = "base"
+label = "identity.field.ldap_base"
+input = "text"
+example = "identity.example.ldap_base"
+
+[[components]]
+id = "filter"
+type = "Field"
+parent = "enter"
+field = "filter"
+label = "identity.field.ldap_filter"
+input = "text"
+example = "identity.example.ldap_filter"
+
+[[components]]
+id = "bind_dn"
+type = "Field"
+parent = "enter"
+field = "bindDn"
+label = "identity.field.ldap_bind_dn"
+input = "text"
+example = "identity.example.ldap_bind_dn"
+
+[[components]]
+id = "user_dn"
+type = "Field"
+parent = "enter"
+field = "userDn"
+label = "identity.field.ldap_user_dn"
+input = "text"
+example = "identity.example.ldap_user_dn"
+
+[[components]]
+id = "password"
+type = "Field"
+parent = "enter"
+field = "password"
+label = "identity.field.ldap_password"
+input = "password"
+
+[[components]]
+id = "groups"
+type = "Table"
+parent = "root"
+rows = "/shown/groups"
+when = "/shown/server"
+
+[[components.columns]]
+field = "dn"
+label = "identity.field.ldap_group_dn"
+grow = true
+
+[[components.columns]]
+field = "role"
+label = "identity.field.ldap_role"
+enum_prefix = "identity.role."
+
+[[components]]
+id = "add_group"
+type = "Form"
+parent = "root"
+submit = "identity.set_ldap_group"
+submit_label = "identity.action.add_ldap_group"
+after = "screen:identity.ldap"
+when = "/shown/server"
+
+[[components]]
+id = "group_dn"
+type = "Field"
+parent = "add_group"
+field = "dn"
+label = "identity.field.ldap_group_dn"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "group_role"
+type = "Field"
+parent = "add_group"
+field = "role"
+label = "identity.field.ldap_role"
+input = "choice"
+options = ["owner", "manager", "operator", "accountant", "staff"]
+option_prefix = "identity.role."
+default = "staff"
+
+[[components]]
+id = "drop_group"
+type = "Form"
+parent = "root"
+submit = "identity.remove_ldap_group"
+submit_label = "identity.action.remove_ldap_group"
+after = "screen:identity.ldap"
+when = "/shown/server"
+
+[[components]]
+id = "drop_dn"
+type = "Field"
+parent = "drop_group"
+field = "dn"
+label = "identity.field.ldap_group_dn"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "link_text"
+type = "Text"
+parent = "root"
+code = "identity.text.ldap_link"
+when = "/shown/server"
+
+[[components]]
+id = "link_account"
+type = "Form"
+parent = "root"
+submit = "identity.link_ldap_account"
+submit_label = "identity.action.link_ldap_account"
+after = "screen:identity.ldap"
+when = "/shown/server"
+
+[[components]]
+id = "link_account_email"
+type = "Field"
+parent = "link_account"
+field = "account"
+label = "identity.field.ldap_account"
+input = "email"
+checks = ["required", "email"]
+
+[[components]]
+id = "link_address"
+type = "Field"
+parent = "link_account"
+field = "address"
+label = "identity.field.ldap_address"
+input = "email"
+checks = ["email"]

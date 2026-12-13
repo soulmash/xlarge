@@ -1,0 +1,41 @@
+[package]
+name = "xlarge-module-country"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[dependencies]
+# A number a module stores is a decimal, never a float
+# (docs/module-contract.md rule 13). Declared even before the first one, so
+# that reaching for a float is a decision rather than the path of least
+# resistance. This module stores no number; the chart and the rates do.
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+surrealdb = { workspace = true }
+xlarge-platform = { workspace = true }
+# The Turkiye package calls these through their published doors (spec 186).
+# Reached only where the workspace has them (`uses`, not `depends_on`).
+xlarge-module-accounting = { path = "../accounting" }
+xlarge-module-tax = { path = "../tax" }
+xlarge-module-invoice = { path = "../invoice" }
+
+[dev-dependencies]
+tokio = { workspace = true }
+xlarge-module-partners = { path = "../partners" }
+xlarge-module-uom = { path = "../uom" }
+xlarge-module-currency = { path = "../currency" }
+xlarge-module-products = { path = "../products" }
+xlarge-module-sales = { path = "../sales" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

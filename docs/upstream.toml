@@ -1,0 +1,563 @@
+# What Yerly XL is built on, and what to read when it moves.
+#
+# `just upstream` says what each one has released since the pin. `just upstream
+# <name>` prints that project's own release notes, because the version number is
+# the least useful half of the answer. Neither command upgrades anything: an
+# upgrade is work like any other, with a spec and a test.
+#
+# Watched here: the things whose release changes how this product is built. The
+# rest of the dependency tree is Cargo's and npm's business, and `cargo update`
+# is not a decision anybody needs to read about.
+
+[[watch]]
+name = "rust"
+source = "github:rust-lang/rust"
+# 1.99.0 since 2026-10-15: its clippy refuses a written-out constant
+# (approx_constant) and deprecates the f32/f64 module constants, which
+# xlarge-meaning used (fixed in 8214f95); the whole suite passes on it.
+# 1.99.1 (released 2026-10-15) is three fixes and no language change: a
+# missing `wcslen` on UEFI and embedded targets, a miscompilation of an
+# FFI `bool` return on x86_64, and an rpath for `libLLVM` in rust-lld on
+# macOS. The floor stays 1.97.1. `rust-toolchain.toml` stays `stable`.
+# 1.100.0 since 2026-11-18 (released 2026-11-12): the never type is stable,
+# custom allocators are stable, and a lint against repeated #[repr(..)]; the
+# workspace is edition 2024, so the never-type fallback had already moved.
+# Lint and the whole suite pass on it with no change. The floor stays 1.97.1.
+# 1.100.1 since 2026-12-04 (released 2026-11-27): one library regression fix,
+# a backport to the unstable const Iterator that stopped some types being seen
+# as implementing Iterator. No language or compiler change; the floor stays
+# 1.97.1, and the workspace is built and tested on it.
+pin = "1.100.1"
+why = "the whole product is one Rust binary; deploy/Dockerfile names this exact toolchain (rust-toolchain.toml deliberately says `stable` and is kept out of the image by .dockerignore), and Cargo.toml separately declares 1.97.1 as the floor every dependency stands on"
+check = "whether the release notes hold anything this product should know, and whether any dependency now needs a newer toolchain than we declare — then move deploy/Dockerfile's FROM and the version in .github/actions/rust/action.yml, which CI installs and holds with RUSTUP_TOOLCHAIN (and Cargo.toml's rust-version if the floor rises)"
+
+[[watch]]
+name = "surrealdb"
+# crates.io, not GitHub: 3.3.1 to 3.3.4 reached crates.io and Docker Hub with
+# no GitHub tag, release or notes, so a GitHub row said 3.3.0 was current
+# (2026-10-14). The server is released with the crate.
+source = "crates:surrealdb"
+pin = "3.3.5"
+pinned_in = "deploy/docker-compose.yml"
+why = "one database per workspace; the isolation, the live queries and the audit chain all sit on it"
+check = """
+live queries, transactions, EXPORT and IMPORT across many databases, and these
+issues, each of which this product has either measured for itself or has to
+design around. Close one and something here gets simpler:
+  7189  a restore takes an hour, from index definitions interleaved with rows
+  7192  no server-side query timeout
+  6743  a transaction does not roll back when a statement inside it fails, so
+        the SDK's begin()/commit() can commit half the work. Measured here
+        2026-09-16; it is why the platform sends BEGIN..COMMIT as one string
+        (ADR 0014) and never uses Surreal::begin()
+  5812  a response does not say which statement failed the transaction as
+        opposed to which failed because the transaction did. Guarded::run
+        reads every statement's error to work around it
+  6344  a record is written before its unique index is checked, so a violation
+        is found after the row is already there. This is the shape of what was
+        measured here: two rows past a UNIQUE index under a race, with a table
+        scan returning two and an index lookup one. On the in-memory engine
+        only; surrealkv held 120 of 120
+  3090  INSERT does not respect unique indexes
+  7061  cascade delete leaves ghost unique-index entries
+EXPORT ordering: 3.3.0's takeout wrote tables alphabetically, so a computed
+view was defined before the table it selects from and failed on restore. 3.3.4
+writes a view after the tables it reads (measured, spec 137:
+idiom_12 the_guard_survives_a_takeout_and_so_does_a_computed_view). Idiom 12
+stays an event, which refuses inside the write's own transaction.
+Moved from 3.2.4 to 3.3.0 on 2026-09-28 (398 commits; the release notes are
+empty, so the commits were read). Measured on 3.3.0: all 995 tests on the
+driver's in-memory engine, and every rehearsal against the 3.3.0 server
+(darwin-arm64 build from the GitHub release). None of the open issues above
+closed in it. What it changed here: its memory engine reports every write
+collision where 3.2's lost an update now and then, and the pause between
+retries had to become doubling (db.rs `pause_before`) before never-negative
+held again, 100 issued and 100 refused on both memory and surrealkv. Also: a
+3.2 index keeps its layout until it is rebuilt (`REBUILD INDEX`), and results
+now stream over the WebSocket protocol.
+The Homebrew tap lags the release (3.2.3 on 2026-09-21), so the `surreal` on a
+Mac is not the server the image starts. `just surreal-get` fetches the build
+pinned here, checked against its published SHA-256, and the rehearsals run it
+unless told otherwise: SURREAL=/path/to/surreal just rehearse all. Each prints
+the version it used.
+Moved from 3.3.0 to 3.3.4 on 2026-10-14 (spec 137; the 3.3.x patches have no
+notes, so trader read the crates' sources side by side). Measured on 3.3.4
+(spec 137's As built has the rest): `just rehearse upgrade` writes twelve
+workspaces with 3.3.0 to a surrealkv store and opens it with 3.3.4, which logs
+"Datastore version advanced from=3.3.0 to=3.3.4"; every table keeps its rows,
+every index holding entries answers row by row what a table scan does (45 of
+the 361 defined held entries), the server boots and people read, and a 3.3.0
+takeout restores the same. REBUILD INDEX after the move: not needed. Nothing
+in the storage format changed (trader's reading), the two index fixes need a
+compound index over two arrays or a write under TIMEOUT, and this product has
+neither, and the measurement above agrees. Back again: 3.3.0 starts on the
+advanced store with a warning that mixed versions are not supported, and
+reads it; it refuses only a store a newer build ran an unknown migration on.
+Possible, not planned on: the way back is a takeout made before the move.
+Moved from 3.3.4 to 3.3.5 on 2026-10-29 (the company's library line of that
+day). v3.3.4...v3.3.5 is 19 commits, and v3.3.5 is on GitHub. The image is
+surrealdb/surrealdb:v3.3.5@sha256:3db515b88e79737aa828c05fbf1515748004ba57495ff89a013851cc3f1ad4b9.
+surrealkv stays 0.21.4 (surrealdb-kvs-surrealkv 3.3.5 asks for ^0.21.4;
+issue 428 is not fixed), so nothing about a kill changes.
+src/enterprise is its own lock and still asks for 3.3.4. Left untouched.
+Of that diff, the statements this product sends:
+  top-k plans. A plan that runs once per outer row keeps that run's own
+  threshold. A per-row subquery with ORDER BY ... LIMIT is that shape
+  (support threads' last message, and the same shape elsewhere). A shared
+  threshold dropped later rows.
+  nested field TYPE. ALTER FIELD and DEFINE FIELD OVERWRITE on a nested
+  field judge the new TYPE against the fields holding it, as DEFINE FIELD
+  already did. This product sends those (delegation.owner,
+  tool_steps.*.action, choices.*, and the same shape).
+  a CONCURRENTLY index build closes once its replay catches up. Ordinary
+  indexes on a workspace in use are built that way (index_build).
+What this product does not send, so those commits do not meet its code:
+live-query notifications from a caller-owned transaction (the SDK's
+begin(); this product sends BEGIN..COMMIT as one string and never calls
+Surreal::begin()), REBUILD INDEX (not issued), and HNSW (no such index).
+Open: the memory guard answers 503 with Retry-After. This product's client
+turns surrealdb::Error into the contract from the error's text
+(error::from_database_text) and does not read Retry-After. Not built.
+"""
+
+[[watch]]
+name = "surrealdb-rs"
+source = "crates:surrealdb"
+pin = "3.3.5"
+pinned_in = "Cargo.lock"
+why = "the driver; a session is per connection and that is where two defects have already come from"
+check = """
+session handling on clone, KILL of a live query, and whether a statement's error
+still hides inside the response. Also: whether Surreal::begin() has learned to
+abort on a failed statement (issue 6743) — while it has not, the platform's
+Handle::guarded() is the only transaction this product uses, and a contributor
+reaching for the driver's own is reaching for a partial commit.
+And quick-xml: surrealdb-core 3.3.5 holds 0.39.4, below RustSec's 0.41.0,
+through object_store 0.13.2, its buckets on S3 or Azure, by their range
+(cargo tree -i quick-xml@0.39.4, 2026-10-15). This product defines no bucket;
+its own files go through object_store 0.14 on quick-xml 0.41.0.
+And surrealkv: 0.21.4, under 3.3.0, 3.3.4 and 3.3.5, can lose a commit it confirmed
+when the process is killed with SIGKILL (surrealkv issue 428, the company's
+SurrealDB rule 16); 1.0.0 fixes it and no SurrealDB release carries it yet.
+Until one does, every stack's database has a minute to close
+(stop_grace_period) before Docker kills it.
+And rsa: RustSec's RUSTSEC-2023-0071 (Marvin, a timing side channel, no fixed
+version) flags rsa 0.9.10, which surrealdb-core 3.3.5 holds through
+jsonwebtoken 10.4.0 on wasm alone: its Cargo.toml asks for jsonwebtoken's
+rust_crypto there and aws_lc_rs everywhere else. cargo tree -i rsa@0.9.10
+--target <t> finds it for wasm32-unknown-unknown and for none of
+aarch64-apple-darwin, x86_64-unknown-linux-gnu or aarch64-unknown-linux-gnu
+(2026-10-15), so it is in Cargo.lock and in no binary this product builds. Even
+there, only a DEFINE ACCESS with an RS* key would make it sign. Move when a
+SurrealDB release drops it or rsa ships a fix.
+"""
+
+[[watch]]
+name = "a2ui"
+source = "github:a2ui-project/a2ui"
+# 1.0 is the current specification (a2ui.org, 2026-11-07; spec 145 section H).
+# It was the draft formerly called v0.10. v0.9.1 is the previous release.
+# The wire version is `1.0`, PROTOCOL_VERSION in src/catalog/src/lib.rs,
+# and the media type is application/a2ui+json. A surfaceId is any string.
+# Pinned at the published tag. The tag keeps the v; the envelope does not.
+pin = "v1.0"
+why = "the only wire format between the server and any client"
+check = "a Table or dense-list component landing, a Rust SDK appearing, A2UI Express, and the evolution guide's versioning rules"
+
+[[watch]]
+name = "solid-js"
+source = "npm:solid-js"
+# Moved to stable 2.0.3 on 2026-11-20, with @solidjs/web and
+# @solidjs/signals 2.0.3 and @solidjs/router 2.0.0. The 2.0.0 notes remove
+# createResource, batch, startTransition, on, produce, createComputed and
+# createMutable; this client already used their Solid 2 replacements. The
+# router's legacy component API is also gone, and this client does not
+# import the router. The 2.0.2 notes say STRICT_READ_UNTRACKED is repaired
+# by moving the read to where the value is used, not by adding untrack.
+# Table now seeds its editable board state with a function-form signal and
+# keys its rows by their stable ids, as the installed diagnostics skill
+# directs for STRICT_READ_UNTRACKED and UNSTABLE_LIST_IDENTITY.
+# Moved to 2.0.5 on 2026-12-08; npm latest is 2.0.5, a patch on the
+# signals line. The lock takes @solidjs/web 2.0.5 (peer solid-js ^2.0.5)
+# and @solidjs/signals 2.0.5, which solid-js 2.0.5 asks for. The 2.0.5
+# changes wait for every hydration root started so far, take <For> through
+# mapArray without an ancestor owner, and add the RUN_WITH_ANCESTOR_OWNER
+# diagnostic; the server keeps effect cleanups and reads a fallback from
+# the shell. This client renders, not hydrates, and uses <For>; no code
+# changed. Measured on solid-js 2.0.5: tsc, vite build and the gate's two
+# walks pass.
+pin = "2.0.5"
+pinned_in = "src/apps/web/package.json"
+why = "the web client's stable reactive runtime"
+check = """
+anything the renderer's reactivity depends on, especially removed public
+APIs and changes to diagnostics. The client uses @solidjs/web at the same
+version as solid-js. It does not import @solidjs/router or use <Dynamic>.
+The Solid 1 attribute forms on:/attr:/bool:/use:/classList and lowercase
+on* handlers remain forbidden. The installed reactivity-diagnostics skill
+is the repair guide for development warnings; do not hide them with
+untrack. Measured on solid-js and @solidjs/web 2.0.5: tsc and vite build
+pass unchanged, and the gate's two walks pass.
+"""
+
+[[watch]]
+name = "@solidjs/vite-plugin"
+source = "npm:@solidjs/vite-plugin"
+# Moved to stable 3.0.1 on 2026-11-20. The 3.0.0 plugin supports Vite 8
+# and 9 and uses the native @solidjs/compiler by default; this lock resolves
+# compiler 2.0.2 with Vite 8.3.8. Since the last prerelease, dev lazy-module
+# preloads retain Vite's HMR timestamp and the SSR runner does not serve
+# stale workerd code. The 3.0.1 notes change shared-input SSR build order
+# and front-end hot updates. This client calls solid() without options and
+# is unaffected by those SSR and front-end integration changes.
+pin = "3.0.1"
+pinned_in = "src/apps/web/package.json"
+why = "compiles the client's JSX with the native Solid 2 compiler"
+check = """
+the native @solidjs/compiler version the lockfile resolves, against the
+solid-js and @solidjs/web pins. Babel and @solidjs/babel-plugin are
+optional peers and are not installed. vite.config.ts calls solid() with
+no options. Measured on @solidjs/vite-plugin 3.0.1, @solidjs/compiler
+2.0.2 and Vite 8.3.8: tsc and vite build pass.
+"""
+
+[[watch]]
+name = "rig"
+source = "crates:rig-core"
+pin = "0.47.2"
+pinned_in = "Cargo.lock"
+why = "the agent layer: in Cargo.toml since spec 033, behind a trait of our own"
+check = "a 1.0; four breaking minors in four months is why this stays behind a trait of our own; measured on rig-core 0.47.2, where 0.46 stopped forcing the serde_json preserve_order and float_roundtrip features, so Cargo.toml names both and the API document stays in insertion order"
+# Moved from 0.47.1 to 0.47.2 on 2026-12-04. The published changelog has no
+# 0.47.2 entry, and the crate source is 0.47.1 with the version changed: the
+# only differing files are Cargo.toml, Cargo.lock and the vcs stamp. rig-http
+# moved with it, also without a source change. A refresh, not an API change.
+
+[[watch]]
+name = "candle"
+source = "crates:candle-core"
+pin = "0.11.1"
+pinned_in = "Cargo.lock"
+why = "runs the help's embedding model on the CPU inside the server (spec 036, ADR 0034); src/meaning holds a copy of its ModernBERT file, changed in three places"
+check = "the ModernBERT file against our copy (SiLU, the weights' names, the word table in f16). 0.11.1 reads archives with zip 9 and shares meaning's tokenizers 0.23, so both the zip advisories and the second tokenizers copy are gone"
+
+# The embedding model itself, granite-embedding-97m-multilingual-r2 (IBM,
+# Apache-2.0), is pinned by its Hugging Face revision and the SHA-256 of its
+# three files in src/meaning/src/lib.rs (REVISION, FILES), which the server
+# checks as it starts. No source here reads Hugging Face, so it is not watched;
+# a new revision is a measurement against the thirty frozen questions
+# (just meaning-check), not a version to follow.
+
+[[watch]]
+name = "rhai"
+source = "crates:rhai"
+pin = "1.27.0"
+pinned_in = "Cargo.lock"
+why = "a workspace's own scripts, run inside the server (spec 135, ADR 0042); src/scripts holds the engine so no module builds it"
+check = "the sandbox still has no file, network, clock, randomness, eval or import; max_operations, max_call_levels, max_string_size, max_array_size, max_map_size and on_progress still stop a run; licence still MIT OR Apache-2.0"
+
+# Added on 2026-10-24 (spec 147, ADR 0044): the terminal UI of `xlarge`.
+# 0.30 is the release that split the project into ratatui-core,
+# ratatui-widgets and the backend crates; this pin takes the default-features
+# off and names only `crossterm`, so the calendar widget and its time crate do
+# not come along. The screen follows the crate's own patterns (a Frame, a
+# Buffer, the prelude) and is tested with the core's typed results.
+[[watch]]
+name = "ratatui"
+source = "crates:ratatui"
+pin = "0.30.2"
+pinned_in = "Cargo.lock"
+why = "the status screen and the install wizard (spec 147, ADR 0044)"
+check = "the prelude and the widget API, the backend feature (crossterm_0_29 here), and whether a widget this screen draws moves or changes shape"
+
+# Added on 2026-10-24 (spec 147, ADR 0044): keys, resize and the terminal's
+# raw mode. The same pin ratatui's backend asks for, so there is one copy.
+# Only KeyEventKind::Press is acted on: Windows sends a release event beside
+# every press.
+[[watch]]
+name = "crossterm"
+source = "crates:crossterm"
+pin = "0.29.0"
+pinned_in = "Cargo.lock"
+why = "events and terminal handling for `xlarge`'s screens (spec 147, ADR 0044)"
+check = "the event types (KeyEventKind, KeyCode), and that ratatui's backend still asks for this version"
+
+# Added on 2026-10-24 (spec 147, ADR 0044): a release manifest's detached
+# signature. Pinned exactly; the verifier is small and synchronous, and a
+# change to it is read before it is taken. MIT, in an FSL-1.1-ALv2 binary.
+[[watch]]
+name = "minisign-verify"
+source = "crates:minisign-verify"
+# Moved from 0.2.5 to 0.3.0 on 2026-10-30.
+# 0.2.5...0.3.0 is three commits and two files: Cargo.toml (description,
+# keywords) and src/crypto/cryptoutil.rs, which drops its unsafe blocks and
+# does the same arithmetic with copy_from_slice and from_le_bytes. src/lib.rs
+# is byte for byte 0.2.5's, so the API this product calls (PublicKey::decode,
+# PublicKey::from_base64, Signature::decode, PublicKey::verify) and the format
+# it reads are unchanged; edition, licence (MIT) and the zero dependencies are
+# unchanged too. Nothing was edited here: the patch to Cargo.toml is the pin,
+# and the lock moved with cargo update -p minisign-verify. Measured on 0.3.0:
+# xlarge-harbor's 70 tests pass, the pre-hashed fixture in signature.rs among
+# them (a good signature verifies, one changed byte is refused).
+pin = "0.3.0"
+pinned_in = "Cargo.lock"
+why = "an update refuses a release whose manifest does not verify (spec 147, task 5; ADR 0044)"
+check = "the public-key and signature formats, the pre-hashed mode, and whether the crate now needs a network or a key ring"
+
+# Added on 2026-11-12 (spec 182): live CPU and memory on macOS and Windows.
+# SurrealDB already builds 0.37.2 with default features off and `system` on.
+# Harbor names that same pin. Linux keeps `/proc` and does not call it.
+[[watch]]
+name = "sysinfo"
+source = "crates:sysinfo"
+pin = "0.37.2"
+pinned_in = "Cargo.lock"
+why = "the home screen's CPU and memory on macOS and Windows (spec 182); the same numbers in `status --json` and the MCP `status`"
+check = "RefreshKind, CpuRefreshKind::with_cpu_usage, MemoryRefreshKind::with_ram, global_cpu_usage, total_memory, available_memory, and MINIMUM_CPU_UPDATE_INTERVAL; the `system` feature still excludes disk, network, and process lists"
+
+[[watch]]
+name = "playwright"
+source = "github:microsoft/playwright"
+# Moved from 1.63.0 to 1.64.1 on 2026-10-30 (the package and
+# lock had moved first; this row was what was still behind).
+# 1.64.0's notes (2026-10-07): WebMCP, video fps and CSS-styled action markers
+# (fontSize now deprecated), locator.within(), page.getByRef(),
+# includeShadow in page.content(), cookies on apiRequestContext, and in the
+# runner testProject.default, --shuffle, lock in describe.configure, and
+# expect.toHaveScreenshot's type. Its breaking list: `screen` is forwarded from
+# a device descriptor, JSX in test files follows tsconfig, --update-snapshots=
+# missing now passes, and elements inside a hidden iframe are hidden.
+# 1.64.1 (2026-10-14) is two fixes: an _electron.launch window losing its first
+# window since 1.64.0, and Chromium 155+ aborting a preflighted cross-origin
+# redirect whenever any route is registered. Browsers it asks for, all three
+# already in the development machine's ms-playwright cache (npx playwright install --dry-run
+# names exactly these and nothing else): Chromium 156.0.8078.4 (revision 1248,
+# with its headless shell), Firefox 157.0 (1555), WebKit 27.2 (2370), ffmpeg
+# 1013.
+# Nothing here meets the breaking list. playwright.config.ts sets no device
+# descriptor (so no `screen` to opt out of), the test files hold no JSX, there
+# is no toHaveScreenshot and no snapshot mode (page.screenshot writes png into
+# the output folder), no video, and no --update-snapshots. The three iframes
+# here are the report preview (report-layout, auditor-report) and they are read
+# by their own src attribute, never by an element inside one, so the
+# hidden-iframe rule changes nothing.
+# Measured on 1.64.1, 2026-10-30: 265 of 267 walks passed with two flaky, and
+# the 2 that stayed red (a-laboratory-day, helper-ask on the phone) are the
+# 30s test timeout, not an assertion: the machine was at load 10-60 with other
+# sessions' cargo jobs, its requests took up to 16s, and both pass when run
+# alone (26.1s, 4.7s). blind and sweep, which skip on a red walks, passed on
+# their own run with --no-deps: 15 of 15.
+pin = "1.64.1"
+pinned_in = "src/apps/web/package.json"
+why = "the browser tests, which are how the client is proved at all"
+check = "anything that changes how a test waits, and the browsers it downloads"
+
+[[watch]]
+name = "axum"
+source = "crates:axum"
+pin = "0.8.9"
+pinned_in = "Cargo.lock"
+why = "every door into the product is one of its routes"
+check = "extractors, middleware order, and the event stream"
+
+[[watch]]
+name = "maud"
+source = "crates:maud"
+pin = "0.27.0"
+pinned_in = "Cargo.lock"
+why = "the public site is HTML written with it, and a page needs no JavaScript to be read (spec 179)"
+check = "the markup macros, and that a rendered page still has no script tag"
+
+[[watch]]
+name = "typst"
+source = "crates:typst"
+pin = "0.15.1"
+pinned_in = "Cargo.lock"
+why = "every PDF the product prints, with the fonts inside the binary"
+check = """
+template syntax, and whether its default fonts are still the set in
+src/platform/fonts (Libertinus Serif, DejaVu Sans Mono, New Computer Modern
+Math, copied from typst-assets 0.15.1): a new default that a page then needs is
+missing from the PDF, and xlarge_platform::fonts' tests fail on its name.
+And quick-xml: RustSec flags every version below 0.41.0, and typst-library
+holds 0.38.4 through hayagriva 0.10.1 and citationberg 0.7.0, its bibliography
+support, by their range (cargo tree -i quick-xml@0.38.4, 2026-10-15). Nothing
+here reads a bibliography or a citation style, so no XML from outside reaches
+it. Move when a typst release carries a citationberg on quick-xml 0.41 or
+later.
+"""
+
+[[watch]]
+name = "vite"
+source = "npm:vite"
+# 8.3.5 was already the lock and package.json's ^8.3.5; this row still said
+# 8.3.0. The npm entries for 8.3.1 (2026-09-24), 8.3.2 (2026-10-01),
+# 8.3.3 (2026-10-06), 8.3.4 (2026-10-08) and 8.3.5 (2026-10-21) publish no
+# notes, and the 8.3.5 tarball ships no changelog. A production client
+# build on this vite transformed 81 modules.
+# 8.3.8 since c45da871, pinned exactly in package.json and the lock.
+pin = "8.3.8"
+pinned_in = "src/apps/web/package-lock.json"
+why = "builds the client the binary serves"
+check = "the build output shape, since the server serves dist/ itself"
+
+[[watch]]
+name = "tailwindcss"
+source = "npm:tailwindcss"
+pin = "4.3.5"
+pinned_in = "src/apps/web/package-lock.json"
+why = "every screen's appearance"
+check = "whether the theme tokens the catalog components use still resolve"
+# Moved from 4.3.3 to 4.3.5 on 2026-12-04. The npm package publishes no
+# changelog; the 4.3.5 tarball changes dist/lib and the default theme, and its
+# dependencies name @tailwindcss/oxide ^4.3.5, lightningcss 1.33.0 and
+# magic-string ^1.1.0, which the lock takes. tsc and vite build pass on it.
+
+[[watch]]
+name = "mcp"
+source = "github:modelcontextprotocol/modelcontextprotocol"
+pin = "2026-07-28"
+pinned_in = "src/apps/server/src/mcp.rs"
+why = "the wire an outside agent uses to call this product's actions"
+check = "protocol revisions, and whether ext-apps (UI over MCP) makes A2UI the minority position"
+
+[[watch]]
+name = "typescript"
+source = "npm:typescript"
+pin = "7.0.2"
+pinned_in = "src/apps/web/package.json"
+why = "the client's types; the build refuses to ship on a type error"
+check = "whether the native compiler still reads this project's tsconfig the same way"
+
+[[watch]]
+name = "ammonia"
+source = "crates:ammonia"
+# Moved from 4.2.5 to 4.2.6 on 2026-12-10 (the weekly list of
+# compatible updates). The 4.2.6 changelog names two low-priority URL sanitization fixes
+# (missing `<source srcset>` and the cite attributes; schemes inside nested
+# CSS functions), neither reachable in this product's default cleaner, and a
+# fix for quadratic parsing time on tables with many foster-parented children.
+# No API change; the pin is still exact.
+pin = "4.2.6"
+pinned_in = "Cargo.lock"
+why = "rich text is cleaned with it before a field is stored and before it is drawn (spec 178, spec 179)"
+check = "whether the default cleaner still removes a script, an on* attribute and a javascript: link, and whether a `<source srcset>` or a cite attribute now passes the added URL sanitizer; the pin is exact in Cargo.toml"
+
+[[watch]]
+name = "lopdf"
+source = "crates:lopdf"
+pin = "0.42.0"
+pinned_in = "src/platform/Cargo.toml"
+why = "a PDF's words are read when it is stored, so search finds the file by what it says (spec 178, B49; decided 2026-11-12: pure Rust, text only)"
+check = "whether `Document::extract_text` still reads a page's content streams, and whether a new default feature would pull an image decoder this product does not want; the pin is exact and `default-features = false` in Cargo.toml"
+
+[[watch]]
+name = "ldap3"
+source = "crates:ldap3"
+pin = "0.12.1"
+pinned_in = "src/platform/Cargo.toml"
+why = "directory sign-in speaks LDAP through it (spec 178, B53; decided 2026-11-13: default features off, tls-rustls plus the empty rustls-provider flag, and the workspace's rustls provider stays aws-lc-rs, not tls-rustls-ring)"
+check = "whether a bind and a search still return a result whose success() says the directory accepted them, and whether a new default feature would pull native-tls or ring; the pin is exact and `default-features = false` in Cargo.toml"
+
+[[watch]]
+name = "p256"
+source = "crates:p256"
+pin = "0.14.0"
+pinned_in = "src/platform/Cargo.toml"
+why = "Web Push signs its request with ES256 and seals the body with ECDH on P-256 (spec 178, B47). Already in the lock; named here with the ecdh feature, which is not a default."
+check = "whether SigningKey::sign still yields a 64-byte R||S signature and SecretKey still agrees a shared secret with PublicKey::from_sec1_bytes; the pin is exact"
+
+[[watch]]
+name = "hkdf"
+source = "crates:hkdf"
+pin = "0.12.4"
+pinned_in = "src/platform/Cargo.toml"
+why = "Web Push derives the content key with HKDF-SHA256 as RFC 8291 specifies (spec 178, B47). 0.12 is the one already in the lock; it speaks digest 0.10, so the hash is sha2 0.10.9 and not the workspace sha2 0.11."
+check = "whether Hkdf::new still extracts with the salt first and expand still fills a 16-byte key and a 12-byte nonce; the pin is exact"
+
+[[watch]]
+name = "async-imap"
+source = "crates:async-imap"
+pin = "0.11.3"
+pinned_in = "src/platform/Cargo.toml"
+why = "a workspace mailbox is read over IMAP (spec 178; decided 2026-11-13: 0.11, default features off, runtime-tokio, over the workspace's rustls)"
+check = "whether Client::login, select and fetch of BODY.PEEK[] still return the message bytes, and whether a new default feature would pull async-std; the pin is exact and `default-features = false` in Cargo.toml"
+
+[[watch]]
+name = "mail-parser"
+source = "crates:mail-parser"
+pin = "0.11.9"
+pinned_in = "src/platform/Cargo.toml"
+why = "an incoming message is read for its sender, subject, body and attachments (spec 178; decided 2026-11-13: mail-parser 0.11)"
+check = "whether MessageParser::parse still yields from, to, subject, message_id, body_text and attachments; the pin is exact and `default-features = false` in Cargo.toml"
+
+[[watch]]
+name = "tokio-rustls"
+source = "crates:tokio-rustls"
+pin = "0.26.6"
+pinned_in = "src/platform/Cargo.toml"
+why = "the IMAP connection speaks TLS with the workspace's rustls (already in the lock through lettre). Not a second TLS stack."
+check = "whether TlsConnector::connect still wraps a TcpStream with a rustls ClientConfig; the pin is exact, default features are off, and the feature is aws_lc_rs"
+
+[[watch]]
+name = "webpki-roots"
+source = "crates:webpki-roots"
+pin = "1.0.12"
+pinned_in = "src/platform/Cargo.toml"
+why = "the IMAP TLS connection trusts the public web roots lettre already uses (1.0.12, not 0.26)"
+# Moved from 1.0.10 to 1.0.12 on 2026-12-04. The crate is Mozilla root data
+# and publishes no changelog; 1.0.11 and 1.0.12 together remove eight roots,
+# among them Buypass Class 2 and 3, Certigna, DigiCert Trusted Root G4,
+# QuoVadis 1 and 3 G3, and emSign C1 and C3. TLS_SERVER_ROOTS keeps its shape,
+# and the IMAP connection still builds its RootCertStore from it.
+check = "whether TLS_SERVER_ROOTS still fills a rustls RootCertStore; the pin is exact"
+
+[[watch]]
+name = "aes-gcm"
+source = "crates:aes-gcm"
+pin = "0.10.3"
+pinned_in = "src/platform/Cargo.toml"
+why = "Web Push encrypts one record with AES-128-GCM (spec 178, B47; decided 2026-11-13: RustCrypto, pin 0.10.3). The getrandom feature is off; this product draws its own bytes."
+check = "whether Aes128Gcm still seals a record with a 16-byte key and a 12-byte nonce and refuses a changed tag; the pin is exact and `default-features = false` in Cargo.toml"
+
+[[watch]]
+name = "webauthn-rs"
+source = "crates:webauthn-rs"
+# Moved from 0.6.2 to 0.6.3 on 2026-12-10 (the weekly list of
+# compatible updates). The crate ships no changelog, so the 0.6.2 and 0.6.3 sources were read
+# side by side: ES256 is demoted below ES384 and RS256 in `secure_algs` and
+# `all_possible_algs` (possible P-256 weakness) but is retained and still
+# verified, `COSEAlgorithm` gains i32/i64 conversions, CTAP-optional RP and
+# user fields default to empty, and the unused x509-parser 0.18 dependency is
+# dropped. No feature or public API this product uses changed; the pin is
+# still exact.
+pin = "0.6.3"
+pinned_in = "src/platform/Cargo.toml"
+why = "passkey registration and sign-in (spec 206); attestation and experimental conditional UI are off, and only server-side ceremony state serialisation is enabled"
+check = "whether passkey registration and authentication still require user verification, verify the configured origin and RP ID, preserve discoverable credentials and signature counters, and whether crypto-glue can select a patched rsa; in 0.6.3 also whether ES256, demoted behind ES384 and RS256 in `secure_algs`, still registers and authenticates this product's P-256 passkeys; the pin is exact and default features are off"
+
+[[watch]]
+name = "icu4x"
+source = "crates:icu_decimal"
+# Added 2026-11-29 (spec 210, Design 5). icu_decimal, icu_datetime, icu_locale
+# and icu_provider 2.4.0, compiled data, default features off; icu_locale and
+# icu_provider were already in the lock at 2.4.0 through typst's hayagriva.
+# The currency display is icu_experimental 0.7.0, pinned exactly in
+# Cargo.toml: it is the only ICU4X crate with CLDR's currency patterns and
+# symbols, and a 0.x crate may break in any release. Measured on
+# icu_decimal 2.4.0, icu_datetime 2.4.0, icu_experimental 0.7.0: the strings
+# in cldr.rs's tests are what it gave (bare `ar` writes Latin digits, `ar-EG`
+# Arabic-Indic; German has no lira symbol and writes TRY). Its currency
+# formatter rounds to CLDR's digits per currency, which differ from ISO 4217's
+# for IQD, RSD, LBP and others, so cldr.rs answers that one table
+# (CurrencyFractionsV1) with the books' places through an `_unstable`
+# constructor. The release binary grew by the size in the commit that added it.
+pin = "2.4.0"
+pinned_in = "Cargo.toml"
+why = "CLDR numbers, dates and amounts on the server (src/platform/src/cldr.rs), for mail, PDFs, CSV and agent text; the web keeps Intl"
+check = "the changelog of icu_decimal, icu_datetime and icu_experimental; whether icu_experimental's CurrencyFormatter::try_new_symbol_unstable still takes a provider and reads CurrencyFractionsV1 for its digits (AtPlaces in cldr.rs), and whether a currency formatter has left experimental for a 2.x crate; then run cargo test -p xlarge-platform --lib cldr, whose strings are CLDR's and move when CLDR does"
+
+[[watch]]
+name = "unkernel"
+source = "github:pithings/unkernel"
+why = "a candidate sandbox for the assistant's code mode (model-written programs run in the customer's browser, network off); not used yet, measured against a container and wasmtime when that spec opens (2026-11-30)"

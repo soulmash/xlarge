@@ -1,0 +1,422 @@
+# One lead (spec 091): its card corrected where it is read, moved between the
+# stages, won, lost with a reason, reopened; won with no partner, made one;
+# with a partner, a quote; its activities.
+
+surface = "crm.lead"
+title = "crm.title.lead"
+profile = "full"
+about = "id"
+
+[query]
+action = "crm.lead"
+key = "lead"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.lead"
+heading = "/lead/title"
+subtitle = "/lead/company"
+state = "/lead/state"
+enum_prefix = "crm.state."
+tones = { active = "info", won = "success", lost = "neutral" }
+
+[[components]]
+id = "win"
+type = "Button"
+parent = "root"
+label = "crm.action.win"
+action = "crm.win"
+variant = "primary"
+version = "/lead/version"
+when = "/lead/active"
+after = "screen:crm.lead"
+icon = "check"
+
+[[components]]
+id = "reopen"
+type = "Button"
+parent = "root"
+label = "crm.action.reopen"
+action = "crm.reopen"
+version = "/lead/version"
+when = "/lead/decided"
+after = "screen:crm.lead"
+icon = "history"
+
+[[components]]
+id = "make_partner"
+type = "Button"
+parent = "root"
+label = "crm.action.make_partner"
+action = "crm.make_partner"
+variant = "primary"
+version = "/lead/version"
+when = "/lead/needsPartner"
+after = "screen:crm.lead"
+icon = "user-check"
+
+[[components]]
+id = "quote"
+type = "Button"
+parent = "root"
+label = "crm.action.quote"
+action = "crm.quote"
+variant = "primary"
+version = "/lead/version"
+when = "/lead/quotable"
+icon = "file-text"
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/lead"
+update = "crm.update"
+rows = [
+  { field = "title", label = "crm.field.title", edit = { input = "text", checks = ["required"] } },
+  { field = "stage_name", label = "crm.field.stage", enum_prefix = "" },
+  { field = "company", label = "crm.field.company", edit = { input = "text", example = "crm.example.company" } },
+  { field = "contact", label = "crm.field.contact", edit = { input = "text", example = "crm.example.contact" } },
+  { field = "email", label = "crm.field.email", edit = { input = "email" } },
+  { field = "phone", label = "crm.field.phone", format = "tel", edit = { input = "text", example = "crm.example.phone" } },
+  { field = "source", label = "crm.field.source", enum_prefix = "crm.source.", edit = { input = "choice", options = ["manual", "website", "referral", "event", "phone", "other", "whatsapp"], option_prefix = "crm.source." } },
+  { field = "salesperson", label = "crm.field.salesperson", edit = { input = "record", from = "crm.people", show = "email", value = "email" } },
+  { field = "worth", label = "crm.field.worth", format = "decimal", edit = { input = "decimal", example = "25000" } },
+  { field = "likelihood", label = "crm.field.likelihood", edit = { input = "number", example = "40" } },
+  { field = "priority", label = "crm.field.priority", enum_prefix = "crm.priority.", edit = { input = "choice", options = ["low", "medium", "high", "very_high"], option_prefix = "crm.priority." } },
+  { field = "referred_by", label = "crm.field.referred_by", edit = { input = "text", field = "referredBy" } },
+  { field = "score", label = "crm.field.score" },
+  { field = "closes_on", label = "crm.field.closes_on", format = "date", edit = { input = "date", field = "closesOn" } },
+  { field = "partner_name", label = "crm.field.partner", edit = { input = "record", field = "partner", from = "partners.list", show = "name", value = "id" } },
+  { field = "message", label = "crm.field.message" },
+  { field = "note", label = "crm.field.note", edit = { input = "note" } },
+  { field = "lost_reason_name", label = "crm.field.lost_reason", enum_prefix = "" },
+  { field = "lost_note", label = "crm.field.lost_note" },
+  { field = "merged_into", label = "crm.field.merged_into" },
+]
+
+[[components]]
+id = "move"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "chevron-right"
+title = "crm.action.move"
+submit = "crm.move"
+submit_label = "crm.action.move"
+version = "/lead/version"
+when = "/lead/active"
+after = "screen:crm.lead"
+
+[[components]]
+id = "stage"
+type = "Field"
+parent = "move"
+field = "stage"
+label = "crm.field.stage"
+input = "record"
+from = "crm.open_stages"
+show = "name"
+value = "id"
+option_prefix = ""
+checks = ["required"]
+
+[[components]]
+id = "lose"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "ban"
+title = "crm.action.lose"
+submit = "crm.lose"
+submit_label = "crm.action.lose"
+version = "/lead/version"
+when = "/lead/active"
+after = "screen:crm.lead"
+
+[[components]]
+id = "reason"
+type = "Field"
+parent = "lose"
+field = "reason"
+label = "crm.field.lost_reason"
+input = "record"
+from = "crm.reasons"
+show = "name"
+value = "id"
+option_prefix = ""
+
+[[components]]
+id = "lost_note"
+type = "Field"
+parent = "lose"
+field = "note"
+label = "crm.field.lost_note"
+input = "text"
+example = "crm.example.lost_note"
+
+[[components]]
+id = "add_activity"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "crm.action.add_activity"
+submit = "crm.add_activity"
+submit_label = "crm.action.add_activity"
+after = "screen:crm.lead"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "add_activity"
+field = "kind"
+label = "crm.field.kind"
+input = "choice"
+options = ["call", "meeting", "email", "note", "todo"]
+option_prefix = "crm.kind."
+checks = ["required"]
+
+[[components]]
+id = "activity_text"
+type = "Field"
+parent = "add_activity"
+field = "text"
+label = "crm.field.text"
+input = "text"
+example = "crm.example.activity"
+checks = ["required"]
+
+[[components]]
+id = "due_on"
+type = "Field"
+parent = "add_activity"
+field = "dueOn"
+label = "crm.field.due_on"
+input = "date"
+example = "2026-10-20"
+
+[[components]]
+id = "merge"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "layers"
+title = "crm.action.merge"
+submit = "crm.merge"
+submit_label = "crm.action.merge"
+version = "/lead/version"
+when = "/lead/active"
+after = "screen:crm.lead"
+
+[[components]]
+id = "other"
+type = "Field"
+parent = "merge"
+field = "other"
+label = "crm.field.other"
+input = "text"
+example = "crm.example.other_lead"
+checks = ["required"]
+
+[[components]]
+id = "tag"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "stamp"
+title = "crm.action.tag"
+submit = "crm.tag"
+submit_label = "crm.action.tag"
+when = "/lead/active"
+after = "screen:crm.lead"
+
+[[components]]
+id = "tag_name"
+type = "Field"
+parent = "tag"
+field = "name"
+label = "crm.field.tag"
+input = "text"
+example = "crm.example.tag"
+checks = ["required"]
+
+[[components]]
+id = "activities_card"
+type = "Card"
+parent = "root"
+title = "crm.title.activities"
+
+[[components]]
+id = "activities"
+type = "Table"
+parent = "activities_card"
+rows = "/lead/items"
+
+[[components.columns]]
+field = "kind"
+label = "crm.field.kind"
+enum_prefix = "crm.kind."
+
+[[components.columns]]
+field = "text"
+label = "crm.field.text"
+grow = true
+
+[[components.columns]]
+field = "due_on"
+label = "crm.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "person"
+label = "crm.field.person"
+
+[[components.columns]]
+field = "done"
+label = "crm.field.done"
+format = "flag"
+
+[[reads]]
+action = "crm.duplicates"
+key = "duplicates"
+about = "lead"
+
+[[components]]
+id = "duplicates_card"
+type = "Card"
+parent = "root"
+title = "crm.title.duplicates"
+
+[[components]]
+id = "duplicates"
+type = "Table"
+parent = "duplicates_card"
+rows = "/duplicates"
+
+[[components.columns]]
+field = "kind"
+label = "crm.field.duplicate_kind"
+enum_prefix = "crm.duplicate."
+
+[[components.columns]]
+field = "name"
+label = "crm.field.duplicate_name"
+grow = true
+
+[[components.columns]]
+field = "sameEmail"
+label = "crm.field.same_email"
+format = "flag"
+
+[[components.columns]]
+field = "samePhone"
+label = "crm.field.same_phone"
+format = "flag"
+
+[[components.columns]]
+field = "sameCompany"
+label = "crm.field.same_company"
+format = "flag"
+
+[[reads]]
+action = "crm.whatsapp_thread"
+key = "whatsapp"
+about = "lead"
+
+[[reads]]
+action = "crm.whatsapp_status"
+key = "whatsapp_status"
+about = "lead"
+
+[[components]]
+id = "whatsapp_card"
+type = "Card"
+parent = "root"
+title = "crm.title.whatsapp_thread"
+
+[[components]]
+id = "whatsapp"
+type = "Table"
+parent = "whatsapp_card"
+rows = "/whatsapp"
+
+[[components.columns]]
+field = "direction"
+label = "crm.field.whatsapp_direction"
+enum_prefix = "crm.whatsapp."
+
+[[components.columns]]
+field = "body"
+label = "crm.field.whatsapp"
+grow = true
+
+[[components.columns]]
+field = "at"
+label = "crm.field.whatsapp_at"
+format = "datetime"
+
+[[components.columns]]
+field = "state"
+label = "crm.field.whatsapp_state"
+enum_prefix = "crm.whatsapp."
+
+[[components]]
+id = "whatsapp_profile"
+type = "Text"
+parent = "whatsapp_card"
+code = "crm.text.whatsapp_profile"
+params = { name = "/whatsapp_status/profileName" }
+when = "/whatsapp_status/noNumber"
+
+[[components]]
+id = "whatsapp_time_left"
+type = "Text"
+parent = "whatsapp_card"
+code = "crm.text.whatsapp_window_left"
+params = { hours = "/whatsapp_status/windowLeftHours", minutes = "/whatsapp_status/windowLeftMinutes" }
+when = "/whatsapp_status/open"
+
+[[components]]
+id = "whatsapp_closed"
+type = "Text"
+parent = "whatsapp_card"
+code = "crm.text.whatsapp_window_closed"
+when = "/whatsapp_status/windowClosed"
+
+[[components]]
+id = "whatsapp_off"
+type = "Text"
+parent = "whatsapp_card"
+code = "crm.text.whatsapp_off_channel"
+when = "/whatsapp_status/channelOff"
+
+[[components]]
+id = "whatsapp_link"
+type = "Detail"
+parent = "whatsapp_card"
+record = "/whatsapp_status"
+when = "/whatsapp_status/link"
+rows = [
+  { field = "link", label = "crm.field.write_whatsapp", format = "link" },
+]
+
+[[components]]
+id = "whatsapp_send"
+type = "Form"
+parent = "whatsapp_card"
+title = "crm.action.whatsapp_send"
+submit = "crm.send_whatsapp"
+submit_label = "crm.action.whatsapp_send"
+after = "screen:crm.lead"
+when = "/whatsapp_status/canSend"
+
+[[components]]
+id = "whatsapp_text"
+type = "Field"
+parent = "whatsapp_send"
+field = "text"
+label = "crm.field.whatsapp"
+input = "text"
+checks = ["required"]

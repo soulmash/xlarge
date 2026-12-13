@@ -1,0 +1,70 @@
+# The forecast by expected close (spec 196): active leads with an expected
+# closing day, in that day's month, per salesperson and team; what they may
+# be worth and that weighted by their likelihood. The totals are counted
+# from the leads once, so a person in two teams is not counted twice there.
+
+surface = "crm.forecast"
+title = "crm.title.forecast"
+profile = "full"
+
+[query]
+action = "crm.forecast"
+key = "forecast"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.forecast"
+
+[[components]]
+id = "worth"
+type = "Metric"
+parent = "root"
+label = "crm.metric.worth_kurus"
+value = "/forecast/worthKurus"
+format = "number"
+icon = "layers"
+accent = "blue"
+
+[[components]]
+id = "weighted"
+type = "Metric"
+parent = "root"
+label = "crm.metric.weighted_kurus"
+value = "/forecast/weightedKurus"
+format = "number"
+icon = "gauge"
+accent = "teal"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/forecast/items"
+
+[[components.columns]]
+field = "month"
+label = "crm.field.month"
+grow = true
+
+[[components.columns]]
+field = "salesperson"
+label = "crm.field.salesperson"
+
+[[components.columns]]
+field = "team"
+label = "crm.field.team"
+
+[[components.columns]]
+field = "leads"
+label = "crm.field.leads"
+
+[[components.columns]]
+field = "worthKurus"
+label = "crm.field.worth_kurus"
+format = "number"
+
+[[components.columns]]
+field = "weightedKurus"
+label = "crm.field.weighted_kurus"
+format = "number"

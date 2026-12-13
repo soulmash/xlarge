@@ -1,0 +1,94 @@
+# The reasons the owner keeps (spec 116): why a centre is down, why units are
+# scrapped; one added, one put away.
+
+surface = "manufacturing.reasons"
+title = "manufacturing.title.reasons"
+profile = "full"
+
+[query]
+action = "manufacturing.reasons"
+key = "reasons"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.reasons"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "manufacturing.action.add_reason"
+submit = "manufacturing.add_reason"
+submit_label = "manufacturing.action.add_reason"
+after = "screen:manufacturing.reasons"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "add"
+field = "kind"
+label = "manufacturing.field.reason_kind"
+input = "choice"
+options = ["downtime", "scrap"]
+option_prefix = "manufacturing.reason_kind."
+default = "downtime"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "manufacturing.field.reason"
+input = "text"
+example = "manufacturing.example.reason"
+checks = ["required"]
+
+[[components]]
+id = "archive"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "package-minus"
+title = "manufacturing.action.archive_reason"
+submit = "manufacturing.archive_reason"
+submit_label = "manufacturing.action.archive_reason"
+after = "screen:manufacturing.reasons"
+
+[[components]]
+id = "archive_which"
+type = "Field"
+parent = "archive"
+field = "id"
+label = "manufacturing.field.reason"
+input = "record"
+from = "manufacturing.reasons"
+show = "name"
+value = "id"
+option_prefix = ""
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/reasons"
+
+[[components.columns]]
+field = "kind"
+label = "manufacturing.field.reason_kind"
+enum_prefix = "manufacturing.reason_kind."
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.reason"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "archived"
+label = "manufacturing.field.archived"
+format = "flag"

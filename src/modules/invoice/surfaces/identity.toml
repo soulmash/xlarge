@@ -1,0 +1,41 @@
+# The workspace's fiscal identity (spec 020): what its invoices print for the
+# seller, and the three letters each profile's series begins with. Each value
+# is corrected by clicking it.
+
+surface = "invoice.identity"
+title = "invoice.title.identity"
+profile = "full"
+
+[query]
+action = "invoice.identity"
+key = "identity"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.identity"
+
+[[components]]
+id = "despatch"
+type = "Text"
+parent = "root"
+code = "invoice.e_despatch_hint"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/identity"
+update = "invoice.set_identity"
+rows = [
+  { field = "legal_name", label = "invoice.field.legal_name", edit = { input = "text", field = "legalName", example = "invoice.example.legal_name" } },
+  { field = "tax_number", label = "invoice.field.tax_number", edit = { input = "text", field = "taxNumber", example = "1234567890" } },
+  { field = "tax_office", label = "invoice.field.tax_office", edit = { input = "text", field = "taxOffice", example = "invoice.example.tax_office" } },
+  { field = "address", label = "invoice.field.address", edit = { input = "note", example = "invoice.example.address" } },
+  { field = "city", label = "invoice.field.city", edit = { input = "text", example = "invoice.example.city" } },
+  { field = "efatura_letters", label = "invoice.field.efatura_letters", edit = { input = "text", field = "efaturaLetters", example = "EFT" } },
+  { field = "earsiv_letters", label = "invoice.field.earsiv_letters", edit = { input = "text", field = "earsivLetters", example = "EAR" } },
+  { field = "export_letters", label = "invoice.field.export_letters", edit = { input = "text", field = "exportLetters", example = "EXP" } },
+  { field = "eirsaliye_letters", label = "invoice.field.eirsaliye_letters", edit = { input = "text", field = "eirsaliyeLetters", example = "EIR" } },
+  { field = "e_despatch", label = "invoice.field.e_despatch", format = "flag", edit = { input = "flag", field = "eDespatch" } },
+]

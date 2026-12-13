@@ -1,0 +1,65 @@
+# The kitchen's tickets (spec 178, A51), one per course, ready to move on.
+
+surface = "pos.kitchen"
+title = "pos.title.kitchen"
+profile = "full"
+
+[query]
+action = "pos.kitchen_tickets"
+key = "tickets"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "pos.title.kitchen"
+
+[[components]]
+id = "tickets"
+type = "Table"
+parent = "root"
+rows = "/tickets"
+
+[[components.columns]]
+field = "sale_code"
+label = "pos.field.sale"
+
+[[components.columns]]
+field = "table_name"
+label = "pos.field.table"
+
+[[components.columns]]
+field = "course"
+label = "pos.field.course"
+enum_prefix = "pos.course."
+
+[[components.columns]]
+field = "dishes"
+label = "pos.field.lines"
+
+[[components.columns]]
+field = "state"
+label = "pos.field.ticket_state"
+enum_prefix = "pos.ticket_state."
+
+[[components.columns]]
+field = "created_at"
+label = "pos.field.created_at"
+format = "datetime"
+
+# The till's offline queue (spec 178). Hidden; the client draws it.
+[[components]]
+id = "offline_queue"
+type = "Button"
+parent = "root"
+label = "pos.offline.waiting"
+action = "pos.flush_offline"
+icon = "inbox"
+when = "/offline/held"
+away = "pos.offline.away"
+queue = "pos.action.queue_sale"
+till = "pos.field.till"
+product = "pos.field.product"
+qty = "pos.field.qty"
+cash = "pos.field.cash"
+add = "pos.action.add_line"

@@ -1,0 +1,62 @@
+# Event types (spec 190): a template of default tickets, seats, questions
+# and mails, copied onto an event made from it.
+
+surface = "company_events.types"
+title = "company_events.title.types"
+profile = "full"
+
+[query]
+action = "company_events.list_types"
+key = "types"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "company_events.title.types"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "company_events.action.create_type"
+submit = "company_events.create_type"
+submit_label = "company_events.action.create_type"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "create"
+field = "name"
+label = "company_events.field.title"
+input = "text"
+example = "company_events.example.type"
+checks = ["required"]
+
+[[components]]
+id = "seats"
+type = "Field"
+parent = "create"
+field = "seatLimit"
+label = "company_events.field.seat_limit"
+input = "number"
+example = "100"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/types"
+
+[[components.columns]]
+field = "name"
+label = "company_events.field.title"
+grow = true
+
+[[components.columns]]
+field = "seatLimit"
+label = "company_events.field.seat_limit"
+format = "number"

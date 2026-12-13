@@ -1,0 +1,64 @@
+# Who reviews suggestions besides the owner (spec 129), named by the owner.
+surface = "feedback.reviewers"
+title = "feedback.title.reviewers"
+profile = "full"
+
+[query]
+action = "feedback.settings"
+key = "settings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "feedback.title.reviewers"
+
+[[components]]
+id = "says"
+type = "Text"
+parent = "root"
+code = "feedback.text.reviewers"
+
+[[components]]
+id = "name"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "feedback.action.name_reviewer"
+submit = "feedback.set_reviewer"
+submit_label = "feedback.action.name_reviewer"
+when = "/settings/mayChange"
+version = "/settings/version"
+after = "screen:feedback.reviewers"
+
+[[components]]
+id = "name_person"
+type = "Field"
+parent = "name"
+field = "person"
+label = "feedback.field.person"
+input = "email"
+checks = ["required"]
+
+[[components]]
+id = "name_remove"
+type = "Field"
+parent = "name"
+field = "remove"
+label = "feedback.field.remove"
+input = "flag"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/settings/items"
+
+[[components.columns]]
+field = "name"
+label = "feedback.field.name"
+grow = true
+
+[[components.columns]]
+field = "email"
+label = "feedback.field.person"

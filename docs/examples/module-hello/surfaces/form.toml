@@ -1,0 +1,50 @@
+# Adding a greeting, with a record picker over another module's table.
+#
+# The picker is why this screen exists. A `Field` with `input = "record"` names
+# the action that lists what may be chosen (`from`) and the field a person reads
+# of each row (`show`); the server runs that action before the screen goes out,
+# so the rows are in the data model when the dropdown is drawn rather than
+# after somebody has opened it.
+#
+# `record` is deliberately not in the catalog's `input::ALL` yet: no module of
+# the product needs a picker until `employees` picks a department, and a
+# component enters the catalog with a renderer that draws it *and* a screen that
+# uses it (contract rule 9). This is the fixture, so it may hold the shape while
+# the product waits for the need.
+
+surface = "hello.form"
+title = "hello.title.form"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "hello.create"
+
+[[components]]
+id = "words"
+type = "Field"
+parent = "root"
+field = "words"
+label = "hello.field.words"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "about"
+type = "Field"
+parent = "root"
+field = "about"
+label = "hello.field.about"
+input = "record"
+from = "partners.list"
+show = "name"
+# A link, so the id is what is stored while the name is what is read.
+value = "id"
+
+[[components]]
+id = "save"
+type = "Button"
+parent = "root"
+label = "hello.action.create"
+action = "hello.create"

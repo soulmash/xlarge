@@ -1,0 +1,48 @@
+key = "teams"
+name = "Teams"
+group = "organisation"
+edition = "community"
+schema_version = 2
+# A team is people who sign in, and needs nothing else.
+depends_on = []
+uses = []
+
+# All ten extension points, declared even where empty.
+[extends]
+schema = []
+actions = ["teams.list", "teams.get", "teams.create", "teams.update", "teams.add_member", "teams.remove_member", "teams.people"]
+hooks = []
+events = []
+approvals = []
+surfaces = ["teams.list", "teams.team"]
+slots = []
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: everybody. admin: making a team, its lead and its members —
+# managers and the owner.
+permissions = ["teams.read", "teams.admin"]
+
+[[extends.nav]]
+surface = "teams.list"
+label = "teams.nav.teams"
+group = "organisation"
+icon = "users"
+order = 30
+
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's tables; their members are a list on the team.
+legacy_tables = ["teams", "team_members"]
+held = [
+  # One workspace's teams are another's never, searched or listed. The
+  # previous system's other rules on teams (904, 905, 916, 1030) this edition
+  # does not owe; they are kept all the same, and tried in tests/rules.rs.
+  984, 1018,
+]
+quantities = ["team.version"]
+
+[invariants.later]
+
+[invariants.refuted]

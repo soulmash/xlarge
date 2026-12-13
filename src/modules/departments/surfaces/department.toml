@@ -1,0 +1,126 @@
+# One department (spec 009): what it is called, corrected by clicking the
+# value; who heads it and who is in it, which `employees` hangs in its slot
+# when the workspace has that module (ADR 0025); closing it and reopening it;
+# and what the chain says was done to it.
+#
+# Opened **about** a department — a row of the list sends its id.
+
+surface = "departments.department"
+title = "departments.title.department"
+profile = "full"
+about = "id"
+
+# The department, which `departments.get` reads by `id`.
+[query]
+action = "departments.get"
+key = "department"
+
+# Everything the chain says was done to it, newest first (spec 008).
+[[reads]]
+action = "audit.history"
+key = "history"
+about = "id"
+with = { kind = "departments" }
+page_size = 20
+
+[[components]]
+id = "root"
+type = "Card"
+title = "departments.title.department"
+heading = "/department/name"
+subtitle = "/department/code"
+state = "/department/archived"
+enum_prefix = "departments.archived."
+tones = { true = "neutral", false = "success" }
+
+# Closed rather than deleted, because last year's cards still name it; and
+# reopened the same way. One or the other, by what the department says.
+[[components]]
+id = "archive"
+type = "Button"
+parent = "root"
+label = "departments.action.archive"
+action = "departments.archive"
+version = "/department/version"
+unless = "/department/archived"
+after = "screen:departments.department"
+icon = "ban"
+
+[[components]]
+id = "restore"
+type = "Button"
+parent = "root"
+label = "departments.action.restore"
+action = "departments.restore"
+version = "/department/version"
+when = "/department/archived"
+after = "screen:departments.department"
+icon = "check"
+
+[[components]]
+id = "sides"
+type = "Columns"
+parent = "root"
+widths = [5, 7]
+
+[[components]]
+id = "details_card"
+type = "Card"
+parent = "sides"
+title = "departments.title.details"
+
+# The code is issued once and never moves; what it is called and what it is
+# for are corrected by clicking them.
+[[components]]
+id = "details"
+type = "Detail"
+parent = "details_card"
+record = "/department"
+update = "departments.update"
+rows = [
+  { field = "code", label = "departments.field.code" },
+  { field = "name", label = "departments.field.name", edit = { input = "text", checks = ["required"] } },
+  { field = "description", label = "departments.field.description", edit = { input = "note" } },
+]
+
+# Who heads it and who is in it: `employees`' own, hung here.
+[[components]]
+id = "people_card"
+type = "Card"
+parent = "sides"
+title = "departments.title.people"
+slot = "people"
+
+[[components]]
+id = "history_card"
+type = "Card"
+parent = "root"
+title = "audit.title.history"
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "history_card"
+rows = "/history"
+
+[[components.columns]]
+field = "at"
+label = "audit.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "actor"
+label = "audit.field.actor"
+enum_prefix = ""
+
+[[components.columns]]
+field = "what"
+label = "audit.field.what"
+enum_prefix = ""
+
+[[components.columns]]
+field = "changed"
+label = "audit.field.changed"
+format = "list"
+enum_prefix = ""
+grow = true

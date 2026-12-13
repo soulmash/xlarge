@@ -1,0 +1,248 @@
+# The leave types (spec 178): the Turkish Labour Law's paid leaves, the
+# owner's to add to, and what each person is granted of one in a year with the
+# document that says why.
+
+surface = "attendance.leave_types"
+title = "attendance.title.leave_types"
+profile = "full"
+
+[query]
+action = "attendance.leave_types"
+key = "types"
+
+[[reads]]
+action = "attendance.allocations"
+key = "allocations"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "attendance.title.leave_types"
+
+[[components]]
+id = "save"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "layers"
+title = "attendance.action.save_leave_type"
+submit = "attendance.save_leave_type"
+submit_label = "attendance.action.save_leave_type"
+after = "screen:attendance.leave_types"
+
+[[components]]
+id = "type_key"
+type = "Field"
+parent = "save"
+field = "key"
+label = "attendance.field.type_key"
+input = "text"
+example = "attendance.example.type_key"
+checks = ["required"]
+
+[[components]]
+id = "type_name"
+type = "Field"
+parent = "save"
+field = "name"
+label = "attendance.field.type_name"
+input = "text"
+example = "attendance.example.type_name"
+checks = ["required"]
+
+[[components]]
+id = "type_paid"
+type = "Field"
+parent = "save"
+field = "paid"
+label = "attendance.field.paid"
+input = "flag"
+default = true
+
+[[components]]
+id = "type_document"
+type = "Field"
+parent = "save"
+field = "requiresDocument"
+label = "attendance.field.requires_document"
+input = "flag"
+
+[[components]]
+id = "type_steps"
+type = "Field"
+parent = "save"
+field = "steps"
+label = "attendance.field.steps"
+input = "number"
+example = "attendance.example.steps"
+
+[[components]]
+id = "type_mandatory"
+type = "Field"
+parent = "save"
+field = "mandatoryDays"
+label = "attendance.field.mandatory_days"
+input = "number"
+example = "attendance.example.mandatory_days"
+
+[[components]]
+id = "type_annual"
+type = "Field"
+parent = "save"
+field = "annualDays"
+label = "attendance.field.annual_days"
+input = "decimal"
+example = "attendance.example.annual_days"
+
+[[components]]
+id = "type_position"
+type = "Field"
+parent = "save"
+field = "position"
+label = "attendance.field.position"
+input = "number"
+example = "attendance.example.position"
+
+[[components]]
+id = "allocate"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "calendar"
+title = "attendance.action.allocate"
+submit = "attendance.allocate"
+submit_label = "attendance.action.allocate"
+after = "screen:attendance.leave_types"
+
+[[components]]
+id = "allocate_person"
+type = "Field"
+parent = "allocate"
+field = "person"
+label = "attendance.field.person"
+input = "record"
+from = "attendance.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "allocate_type"
+type = "Field"
+parent = "allocate"
+field = "leaveType"
+label = "attendance.field.leave_kind"
+input = "record"
+from = "attendance.leave_types"
+show = "name"
+value = "key"
+checks = ["required"]
+
+[[components]]
+id = "allocate_year"
+type = "Field"
+parent = "allocate"
+field = "year"
+label = "attendance.field.year"
+input = "number"
+example = "attendance.example.year"
+checks = ["required"]
+
+[[components]]
+id = "allocate_days"
+type = "Field"
+parent = "allocate"
+field = "days"
+label = "attendance.field.days"
+input = "decimal"
+example = "attendance.example.annual_days"
+
+[[components]]
+id = "allocate_hours"
+type = "Field"
+parent = "allocate"
+field = "hours"
+label = "attendance.field.hours"
+input = "decimal"
+example = "attendance.example.hours"
+
+[[components]]
+id = "allocate_document"
+type = "Field"
+parent = "allocate"
+field = "document"
+label = "attendance.field.document"
+input = "file"
+accept = "image/*,application/pdf"
+retention = "ordinary"
+
+[[components]]
+id = "allocate_note"
+type = "Field"
+parent = "allocate"
+field = "note"
+label = "attendance.field.note"
+input = "text"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/types"
+
+[[components.columns]]
+field = "name"
+label = "attendance.field.type_name"
+enum_prefix = "attendance.leave_type."
+grow = true
+
+[[components.columns]]
+field = "paid"
+label = "attendance.field.paid"
+format = "flag"
+
+[[components.columns]]
+field = "steps"
+label = "attendance.field.steps"
+
+[[components.columns]]
+field = "mandatory_days"
+label = "attendance.field.mandatory_days"
+
+[[components.columns]]
+field = "annual_days"
+label = "attendance.field.annual_days"
+format = "decimal"
+
+[[components]]
+id = "allocations"
+type = "Table"
+parent = "root"
+rows = "/allocations"
+
+[[components.columns]]
+field = "name"
+label = "attendance.field.person"
+grow = true
+
+[[components.columns]]
+field = "type_name"
+label = "attendance.field.leave_kind"
+
+[[components.columns]]
+field = "year"
+label = "attendance.field.year"
+
+[[components.columns]]
+field = "days"
+label = "attendance.field.days"
+format = "decimal"
+
+[[components.columns]]
+field = "hours"
+label = "attendance.field.hours"
+format = "decimal"
+
+[[components.columns]]
+field = "document_name"
+label = "attendance.field.document"

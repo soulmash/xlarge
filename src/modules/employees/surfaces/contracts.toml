@@ -1,0 +1,120 @@
+# Employment contracts (spec 178). The wage is whole kuruş. A later wage is a
+# new row; an open one is ended, never changed.
+
+surface = "employees.contracts"
+title = "employees.title.contracts"
+profile = "full"
+
+[query]
+action = "employees.contracts"
+key = "contracts"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "employees.title.contracts"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "employees.action.add_contract"
+submit = "employees.add_contract"
+submit_label = "employees.action.add_contract"
+
+[[components]]
+id = "employee"
+type = "Field"
+parent = "create"
+field = "employee"
+label = "employees.field.employee"
+input = "record"
+from = "employees.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "starts_on"
+type = "Field"
+parent = "create"
+field = "starts_on"
+label = "employees.field.starts_on"
+input = "date"
+example = "2026-01-01"
+checks = ["required"]
+
+[[components]]
+id = "ends_on"
+type = "Field"
+parent = "create"
+field = "ends_on"
+label = "employees.field.ends_on"
+input = "date"
+example = "2026-12-31"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "create"
+field = "kind"
+label = "employees.field.kind"
+input = "choice"
+options = ["fixed", "open", "part"]
+option_prefix = "employees.contract."
+default = "open"
+checks = ["required"]
+
+[[components]]
+id = "wage_kurus"
+type = "Field"
+parent = "create"
+field = "wage_kurus"
+label = "employees.field.wage_kurus"
+input = "number"
+example = "3000000"
+checks = ["required"]
+
+[[components]]
+id = "calendar"
+type = "Field"
+parent = "create"
+field = "calendar"
+label = "employees.field.calendar"
+input = "text"
+example = "CAL01"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/contracts"
+search = true
+
+[[components.columns]]
+field = "employeeName"
+label = "employees.field.employee"
+grow = true
+
+[[components.columns]]
+field = "startsOn"
+label = "employees.field.starts_on"
+format = "date"
+
+[[components.columns]]
+field = "endsOn"
+label = "employees.field.ends_on"
+format = "date"
+
+[[components.columns]]
+field = "kind"
+label = "employees.field.kind"
+enum_prefix = "employees.contract."
+
+[[components.columns]]
+field = "wageKurus"
+label = "employees.field.wage_kurus"
+format = "number"

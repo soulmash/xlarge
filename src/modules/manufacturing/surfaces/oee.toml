@@ -1,0 +1,75 @@
+# OEE by work centre (spec 116): for a period, availability, performance and
+# quality, read from the state log and the runs, and their product.
+
+surface = "manufacturing.oee"
+title = "manufacturing.title.oee"
+profile = "full"
+
+[query]
+action = "manufacturing.oee"
+key = "oee"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.oee"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "manufacturing.action.show"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "filter"
+field = "from"
+label = "manufacturing.field.from"
+input = "date"
+example = "2026-10-01"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "filter"
+field = "to"
+label = "manufacturing.field.to"
+input = "date"
+example = "2026-10-31"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/oee/items"
+
+[[components.columns]]
+field = "code"
+label = "manufacturing.field.code"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.name"
+grow = true
+
+[[components.columns]]
+field = "availability"
+label = "manufacturing.field.availability"
+format = "decimal"
+
+[[components.columns]]
+field = "performance"
+label = "manufacturing.field.performance"
+format = "decimal"
+
+[[components.columns]]
+field = "quality"
+label = "manufacturing.field.quality"
+format = "decimal"
+
+[[components.columns]]
+field = "oee"
+label = "manufacturing.field.oee"
+format = "decimal"

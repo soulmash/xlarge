@@ -1,0 +1,212 @@
+# A workspace's payment providers (spec 185). The iyzico key and secret are
+# written once and never shown again: the screen says only that one is kept.
+# Demo is for a trial. A transfer's IBAN is named here, one per currency.
+
+surface = "payment.settings"
+title = "payment.title.settings"
+profile = "full"
+
+[query]
+action = "payment.settings"
+key = "shown"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "payment.title.settings"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "payment.text.settings"
+
+[[components]]
+id = "providers"
+type = "Table"
+parent = "root"
+rows = "/shown/providers"
+
+[[components.columns]]
+field = "kind"
+label = "payment.field.kind"
+enum_prefix = "payment.provider."
+
+[[components.columns]]
+field = "enabled"
+label = "payment.field.enabled"
+format = "flag"
+
+[[components.columns]]
+field = "live"
+label = "payment.field.live"
+format = "flag"
+
+[[components.columns]]
+field = "secretSet"
+label = "payment.field.secret_set"
+format = "flag"
+
+[[components.columns]]
+field = "feeProfile"
+label = "payment.field.fee_profile"
+
+[[components]]
+id = "ibans"
+type = "Table"
+parent = "root"
+rows = "/shown/ibans"
+
+[[components.columns]]
+field = "company"
+label = "payment.field.company"
+
+[[components.columns]]
+field = "currency"
+label = "payment.field.currency"
+
+[[components.columns]]
+field = "iban"
+label = "payment.field.iban"
+
+[[components]]
+id = "no_key"
+type = "Text"
+parent = "root"
+code = "payment.text.no_sealing_key"
+unless = "/shown/canKeepASecret"
+
+[[components]]
+id = "save_demo"
+type = "Form"
+parent = "root"
+submit = "payment.save"
+submit_label = "payment.action.save_demo"
+version = "/shown/providers/0/version"
+
+[[components]]
+id = "demo_kind"
+type = "Field"
+parent = "save_demo"
+field = "kind"
+label = "payment.field.kind"
+input = "choice"
+options = ["demo"]
+option_prefix = "payment.provider."
+default = "demo"
+
+[[components]]
+id = "demo_enabled"
+type = "Field"
+parent = "save_demo"
+field = "enabled"
+label = "payment.field.enabled"
+input = "flag"
+default = "/shown/providers/0/enabled"
+
+[[components]]
+id = "save_transfer"
+type = "Form"
+parent = "root"
+submit = "payment.save"
+submit_label = "payment.action.save_transfer"
+version = "/shown/providers/1/version"
+
+[[components]]
+id = "transfer_kind"
+type = "Field"
+parent = "save_transfer"
+field = "kind"
+label = "payment.field.kind"
+input = "choice"
+options = ["transfer"]
+option_prefix = "payment.provider."
+default = "transfer"
+
+[[components]]
+id = "transfer_enabled"
+type = "Field"
+parent = "save_transfer"
+field = "enabled"
+label = "payment.field.enabled"
+input = "flag"
+default = "/shown/providers/1/enabled"
+
+[[components]]
+id = "transfer_currency"
+type = "Field"
+parent = "save_transfer"
+field = "currency"
+label = "payment.field.currency"
+input = "text"
+
+[[components]]
+id = "transfer_iban"
+type = "Field"
+parent = "save_transfer"
+field = "iban"
+label = "payment.field.iban"
+input = "text"
+
+[[components]]
+id = "save_iyzico"
+type = "Form"
+parent = "root"
+submit = "payment.save"
+submit_label = "payment.action.save_iyzico"
+version = "/shown/providers/2/version"
+when = "/shown/canKeepASecret"
+
+[[components]]
+id = "iyzico_kind"
+type = "Field"
+parent = "save_iyzico"
+field = "kind"
+label = "payment.field.kind"
+input = "choice"
+options = ["iyzico"]
+option_prefix = "payment.provider."
+default = "iyzico"
+
+[[components]]
+id = "iyzico_enabled"
+type = "Field"
+parent = "save_iyzico"
+field = "enabled"
+label = "payment.field.enabled"
+input = "flag"
+default = "/shown/providers/2/enabled"
+
+[[components]]
+id = "iyzico_live"
+type = "Field"
+parent = "save_iyzico"
+field = "live"
+label = "payment.field.live"
+input = "flag"
+default = "/shown/providers/2/live"
+
+[[components]]
+id = "iyzico_key"
+type = "Field"
+parent = "save_iyzico"
+field = "apiKey"
+label = "payment.field.api_key"
+input = "password"
+
+[[components]]
+id = "iyzico_secret"
+type = "Field"
+parent = "save_iyzico"
+field = "secret"
+label = "payment.field.secret"
+input = "password"
+
+[[components]]
+id = "iyzico_fee"
+type = "Field"
+parent = "save_iyzico"
+field = "feeProfile"
+label = "payment.field.fee_profile"
+input = "text"
+default = "/shown/providers/2/feeProfile"

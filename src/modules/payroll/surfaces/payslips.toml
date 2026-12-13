@@ -1,0 +1,35 @@
+# This person's own payslips (spec 130), of closed runs.
+surface = "payroll.payslips"
+title = "payroll.title.payslips"
+profile = "full"
+
+[query]
+action = "payroll.payslips"
+key = "payslips"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "payroll.title.payslips"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/payslips"
+row_action = "screen:payroll.payslip"
+
+[[components.columns]]
+field = "month"
+label = "payroll.field.month"
+grow = true
+
+[[components.columns]]
+field = "totalPay"
+label = "payroll.field.total_pay"
+format = "money"
+
+[[components.columns]]
+field = "net"
+label = "payroll.field.net"
+format = "money"

@@ -1,0 +1,138 @@
+# Spec 182 §9, task 12, first half. It does not replace
+# `.github/workflows/self-host-drill.yml`.
+#
+# On a `v*` tag and by hand (each night too, once public) this compiles `xlarge-server` and runs the
+# harbor tests on ubuntu-latest, macos-latest and windows-latest. Those
+# tests drive a fake host. They do not call systemd, launchd, sc.exe or
+# Docker. They are not the hand walk (install, then update, then a failed
+# update rolled back, then restore) on Windows Server, Debian 13 and macOS.
+# That walk, and the tr/en docs, are the rest of task 12. The checkbox
+# stays open.
+#
+# The Compose job is ubuntu-latest only: GitHub's macOS runners have no
+# Docker, and its Windows runners run no Linux containers (spec 182 §9).
+# It runs the same harbor tests against that fake host. It does not start
+# a stack.
+#
+# Until the product is public, spec 182 §9 says this stays on tags and by
+# hand, inside the Pro minutes. GitHub runs `schedule` only from the
+# default branch, and only after this file is on that branch.
+
+name: harbor everywhere
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  # The nightly run waits for the opening (spec 182 §9: until xlarge is
+  # public, tags and by hand only, inside the Pro minutes). Then:
+  # schedule:
+  #   - cron: "0 2 * * *"
+
+# A tag and the night can land together. Neither cancels the other: a
+# half-finished compile on a slow runner is not something to throw away.
+concurrency:
+  group: harbor-everywhere-${{ github.ref }}
+  cancel-in-progress: false
+
+# Reads this repository and writes nothing. The steps below are other
+# people's actions, and they would otherwise run with whatever token the
+# repository grants by default.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # A build that fails on a warning is a build that stays clean.
+  RUSTFLAGS: -D warnings
+  # Same disk lesson as `.github/workflows/ci.yml`: a debug map of the
+  # server does not fit a runner, and a linker that runs out of disk dies
+  # without saying so. Line numbers stay, so a panic still names its test.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+
+jobs:
+  native:
+    name: native (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      # A `uses: ./` step reads its action from this folder, which is empty
+      # until this step has run, so the fetch is a script and not an action.
+      # The same script opens every job here, and
+      # src/platform/tests/source.rs holds the copies equal and runs it.
+      - name: fetch this commit
+        shell: bash
+        env:
+          # 1: the commit alone.
+          FETCH_DEPTH: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          # The token reaches git on its command line, never .git/config,
+          # where every later step of the job could read it.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          if [ "$FETCH_DEPTH" = "0" ]; then
+            git -c http.extraheader="$auth" fetch -q origin \
+              "+refs/heads/*:refs/remotes/origin/*" "+refs/tags/*:refs/tags/*"
+            git checkout -q --detach "$GITHUB_SHA"
+          else
+            git -c http.extraheader="$auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+            git checkout -q --detach FETCH_HEAD
+          fi
+          git log -1 --oneline
+      # Linux only. The action is bash, GNU `df` and sudo. The macOS and
+      # Windows runners do not have that shape, and calling it there fails
+      # before the compile.
+      - uses: ./.github/actions/room
+        if: runner.os == 'Linux'
+      - uses: ./.github/actions/rust
+      - name: the server compiles on this OS
+        run: cargo check -p xlarge --bin xlarge-server
+      - name: harbor tests on a fake host
+        run: cargo test -p xlarge-harbor --lib --tests --no-fail-fast
+
+  compose:
+    name: compose (ubuntu only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # A `uses: ./` step reads its action from this folder, which is empty
+      # until this step has run, so the fetch is a script and not an action.
+      # The same script opens every job here, and
+      # src/platform/tests/source.rs holds the copies equal and runs it.
+      - name: fetch this commit
+        shell: bash
+        env:
+          # 1: the commit alone.
+          FETCH_DEPTH: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          # The token reaches git on its command line, never .git/config,
+          # where every later step of the job could read it.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          if [ "$FETCH_DEPTH" = "0" ]; then
+            git -c http.extraheader="$auth" fetch -q origin \
+              "+refs/heads/*:refs/remotes/origin/*" "+refs/tags/*:refs/tags/*"
+            git checkout -q --detach "$GITHUB_SHA"
+          else
+            git -c http.extraheader="$auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+            git checkout -q --detach FETCH_HEAD
+          fi
+          git log -1 --oneline
+      - uses: ./.github/actions/room
+      - uses: ./.github/actions/rust
+      # Not a stack, and not the hand walk. The harbor tests talk to a fake
+      # host. The Compose install, update, rollback and restore on a real
+      # Docker is the rest of task 12.
+      - name: harbor tests on a fake host, not a stack
+        run: cargo test -p xlarge-harbor --lib --tests --no-fail-fast

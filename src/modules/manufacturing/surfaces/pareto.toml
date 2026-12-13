@@ -1,0 +1,96 @@
+# What down time and scrap cost by reason (spec 116): for a period, minutes
+# down and units scrapped, largest first, with the running share.
+
+surface = "manufacturing.pareto"
+title = "manufacturing.title.pareto"
+profile = "full"
+
+[query]
+action = "manufacturing.pareto"
+key = "pareto"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "manufacturing.title.pareto"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "downtime"
+submit_label = "manufacturing.action.show"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "filter"
+field = "from"
+label = "manufacturing.field.from"
+input = "date"
+example = "2026-10-01"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "filter"
+field = "to"
+label = "manufacturing.field.to"
+input = "date"
+example = "2026-10-31"
+
+[[components]]
+id = "downtime_card"
+type = "Card"
+parent = "root"
+title = "manufacturing.title.downtime"
+
+[[components]]
+id = "downtime"
+type = "Table"
+parent = "downtime_card"
+rows = "/pareto/downtime"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.reason"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "amount"
+label = "manufacturing.field.minutes"
+format = "decimal"
+
+[[components.columns]]
+field = "share"
+label = "manufacturing.field.share"
+format = "decimal"
+
+[[components]]
+id = "scrap_card"
+type = "Card"
+parent = "root"
+title = "manufacturing.title.scrap"
+
+[[components]]
+id = "scrap"
+type = "Table"
+parent = "scrap_card"
+rows = "/pareto/scrap"
+
+[[components.columns]]
+field = "name"
+label = "manufacturing.field.reason"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "amount"
+label = "manufacturing.field.units"
+format = "decimal"
+
+[[components.columns]]
+field = "share"
+label = "manufacturing.field.share"
+format = "decimal"

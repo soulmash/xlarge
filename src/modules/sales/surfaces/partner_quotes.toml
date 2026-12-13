@@ -1,0 +1,43 @@
+# A partner's quotes (spec 013), hung in the partner's own screen: the newest
+# first, with their state and what they come to. A row opens the quote.
+
+surface = "sales.partner_quotes"
+title = "sales.title.quotes"
+fills = "partners.partner#work"
+
+[[reads]]
+action = "sales.quotes"
+key = "quotes"
+about = "partner"
+page_size = 10
+
+[[components]]
+id = "root"
+type = "Card"
+plain = true
+
+[[components]]
+id = "quotes"
+type = "Table"
+parent = "root"
+rows = "/quotes"
+row_action = "screen:sales.quote"
+
+[[components.columns]]
+field = "label"
+label = "sales.field.code"
+
+[[components.columns]]
+field = "state"
+label = "sales.field.state"
+enum_prefix = "sales.quote_state."
+tones = { draft = "neutral", sent = "info", accepted = "success", rejected = "danger", superseded = "neutral" }
+
+[[components.columns]]
+field = "gross"
+label = "sales.field.gross"
+format = "decimal"
+
+[[components.columns]]
+field = "currency"
+label = "sales.field.currency"

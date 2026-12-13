@@ -1,0 +1,65 @@
+key = "assets"
+name = "Fixed assets"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "commercial"
+edition = "community"
+schema_version = 2
+# Custody is a staff card's.
+depends_on = ["employees"]
+uses = []
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["assets.list", "assets.get", "assets.create", "assets.update", "assets.to_repair", "assets.back", "assets.retire", "assets.hand_over", "assets.take_back", "assets.depreciate", "assets.categories", "assets.category", "assets.category_choices", "assets.add_category", "assets.update_category", "assets.archive_category", "assets.restore_category"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["assets.list", "assets.asset", "assets.categories", "assets.category"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+# The five categories and their accounts (spec 114, decision 2).
+seeds = ["assets.categories"]
+i18n = ["en", "tr", "de"]
+# read: the register. write: an asset added and changed, its custody, its
+# repairs. admin: retiring, the month's depreciation, the categories —
+# managers and the owner.
+permissions = ["assets.read", "assets.write", "assets.admin"]
+
+[[extends.nav]]
+surface = "assets.list"
+label = "assets.nav.assets"
+group = "commercial"
+icon = "package"
+order = 92
+
+[[extends.nav]]
+surface = "assets.categories"
+label = "assets.nav.categories"
+group = "system"
+icon = "layers"
+order = 71
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's tables: the register and who held what.
+legacy_tables = ["fixed_assets", "asset_assignments"]
+held = [
+  # One workspace's assets, their custody and their depreciation are
+  # another's never.
+  453, 998,
+]
+quantities = [
+  "fixed_asset.cost", "fixed_asset.salvage", "fixed_asset.life_months", "fixed_asset.version",
+  "asset_depreciation.amount", "asset_category.position", "asset_category.version",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+40 = "about rows of a legacy-guarded table returned without a tenant context. Here a workspace is a database, so there is no shared table to guard and no context to forget: the seam is measured by tenant_boundary.rs on every run."

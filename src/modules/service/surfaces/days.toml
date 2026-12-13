@@ -1,0 +1,39 @@
+# The technicians' days (spec 090): each technician's open jobs by day, from
+# today for a week.
+
+surface = "service.days"
+title = "service.title.days"
+profile = "full"
+
+[query]
+action = "service.days"
+key = "days"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "service.title.days"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/days"
+
+[[components.columns]]
+field = "day"
+label = "service.field.day"
+format = "date"
+
+[[components.columns]]
+field = "technician"
+label = "service.field.technician"
+
+[[components.columns]]
+field = "jobs"
+label = "service.field.jobs"
+
+[[components.columns]]
+field = "codes"
+label = "service.field.codes"
+grow = true

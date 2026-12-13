@@ -1,0 +1,159 @@
+# Peppol (spec 192, group G): send an issued invoice, receive what is addressed
+# here, and answer the messages. A workspace without a key and a certificate is
+# said so and nothing is called.
+
+surface = "edocument.peppol"
+title = "edocument.title.peppol"
+profile = "full"
+
+[query]
+action = "edocument.peppol"
+key = "peppol"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "edocument.title.peppol"
+
+[[components]]
+id = "missing"
+type = "Text"
+parent = "root"
+code = "edocument.peppol_missing_key"
+unless = "/peppol/keySet"
+
+[[components]]
+id = "send"
+type = "Form"
+parent = "root"
+title = "edocument.action.peppol_send"
+submit = "edocument.peppol_send"
+submit_label = "edocument.action.peppol_send"
+
+[[components]]
+id = "invoice"
+type = "Field"
+parent = "send"
+field = "invoice"
+label = "edocument.field.peppol_invoice"
+input = "text"
+example = "edocument.example.peppol_invoice"
+checks = ["required"]
+
+[[components]]
+id = "receive"
+type = "Button"
+parent = "root"
+label = "edocument.action.peppol_receive"
+action = "edocument.peppol_receive"
+icon = "inbox"
+
+[[components]]
+id = "documents"
+type = "Table"
+parent = "root"
+rows = "/peppol/documents"
+
+[[components.columns]]
+field = "direction"
+label = "edocument.field.peppol_direction"
+enum_prefix = "edocument.peppol_direction."
+
+[[components.columns]]
+field = "documentId"
+label = "edocument.field.peppol_document"
+
+[[components.columns]]
+field = "senderId"
+label = "edocument.field.peppol_sender"
+
+[[components.columns]]
+field = "receiverId"
+label = "edocument.field.peppol_receiver"
+
+[[components.columns]]
+field = "state"
+label = "edocument.field.peppol_state"
+enum_prefix = "edocument.peppol_state."
+
+[[components.columns]]
+field = "createdAt"
+label = "edocument.field.peppol_created"
+format = "datetime"
+
+[[components]]
+id = "responses"
+type = "Table"
+parent = "root"
+rows = "/peppol/responses"
+
+[[components.columns]]
+field = "status"
+label = "edocument.field.peppol_status"
+enum_prefix = "edocument.peppol_status."
+
+[[components.columns]]
+field = "reason"
+label = "edocument.field.peppol_reason"
+
+[[components.columns]]
+field = "createdAt"
+label = "edocument.field.peppol_created"
+format = "datetime"
+
+[[components]]
+id = "answer"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "message-circle"
+title = "edocument.action.peppol_respond"
+submit = "edocument.peppol_respond"
+submit_label = "edocument.action.peppol_respond"
+
+[[components]]
+id = "answer_document"
+type = "Field"
+parent = "answer"
+field = "document"
+label = "edocument.field.peppol_document"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "answer_status"
+type = "Field"
+parent = "answer"
+field = "status"
+label = "edocument.field.peppol_status"
+input = "choice"
+options = ["acknowledged", "accepted", "rejected"]
+option_prefix = "edocument.peppol_status."
+default = "accepted"
+
+[[components]]
+id = "answer_reason"
+type = "Field"
+parent = "answer"
+field = "reason"
+label = "edocument.field.peppol_reason"
+input = "text"
+
+[[components]]
+id = "read_responses"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "download"
+title = "edocument.action.peppol_responses"
+submit = "edocument.peppol_responses"
+submit_label = "edocument.action.peppol_responses"
+
+[[components]]
+id = "read_document"
+type = "Field"
+parent = "read_responses"
+field = "document"
+label = "edocument.field.peppol_document"
+input = "text"
+checks = ["required"]

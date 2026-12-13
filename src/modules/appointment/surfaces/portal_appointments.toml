@@ -1,0 +1,36 @@
+# The customer's own appointments in the portal (spec 125): the latest
+# first; one opened to cancel it.
+surface = "appointment.portal_appointments"
+title = "appointment.title.portal_appointments"
+profile = "full"
+
+[query]
+action = "appointment.portal_appointments"
+key = "mine"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "appointment.title.portal_appointments"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/mine"
+row_action = "screen:appointment.portal_appointment"
+
+[[components.columns]]
+field = "when"
+label = "appointment.field.when"
+grow = true
+
+[[components.columns]]
+field = "typeName"
+label = "appointment.field.type"
+
+[[components.columns]]
+field = "state"
+label = "appointment.field.state"
+enum_prefix = "appointment.state."
+tones = { booked = "info", done = "success", cancelled = "neutral", no_show = "warning" }

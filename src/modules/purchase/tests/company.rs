@@ -1,0 +1,1181 @@
+//! A purchase order, a request for quotation, a supplier invoice and a
+//! blanket order belong to one company (spec 189). A person in one company
+//! does not list, read or change another's. A new order takes the company
+//! the session is working in. A supplier invoice takes its order's company.
+//! A purchase line draws only a blanket of its own company. A row written
+//! before the field still reads as `company:the`. The same supplier number
+//! in another company does not lower what this invoice still has open, and
+//! that company may hold the same number until its day.
+
+use rust_decimal::Decimal;
+use xlarge_module_purchase::model::{
+    At, NewBlanket, NewBlanketLine, NewLine, NewOrder, NewReturn, NewRfq, NewSupplierInvoice,
+    NewSupplierPayment, NewSupplierPrice, OrderChange, OrderFilter, Receiving, StateFilter,
+    VoidSupplierPayment,
+};
+use xlarge_module_purchase::{
+    blankets, orders, payments, prices, published, returns, rfqs, supplier_invoices,
+};
+use xlarge_platform::approval;
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::Handle;
+use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::page::Page;
+
+use crate::rules::ready;
+
+fn d(text: &str) -> Decimal {
+    Decimal::from_str_exact(text).expect("a number")
+}
+
+async fn company_of(handle: &Handle, table: &str, id: &str) -> Result<Option<String>> {
+    let mut response = handle
+        .conn()
+        .query(format!(
+            "SELECT VALUE record::id(company) FROM type::record('{table}', $id)"
+        ))
+        .bind(("id", id.to_string()))
+        .await?;
+    response.take(0).map_err(Into::into)
+}
+
+async fn south_of(world: &crate::rules::World) -> Result<Ctx> {
+    world
+        .handle
+        .conn()
+        .query(
+            "CREATE type::record('company', 'south') SET
+                 name = 'South', tax_number = '1234567890'",
+        )
+        .await?
+        .check()?;
+    let ada = identity::create_user(
+        &world.handle,
+        NewUser {
+            email: "ada@south.example".into(),
+            name: "Ada".into(),
+            role: Role::Staff,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    identity::add_company_member(&world.handle, "south", &ada.id).await?;
+    let grant =
+        identity::sign_in(&world.handle, "ada@south.example", "a long enough password").await?;
+    Ctx::open(&world.db, &Store::in_memory(), "acme", &grant.token).await
+}
+
+#[tokio::test]
+async fn a_person_in_one_company_does_not_touch_anothers_buying() -> Result<()> {
+    let world = ready().await?;
+    let order = orders::create(
+        &world.buyer,
+        NewOrder {
+            partner: world.supplier.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    let rfq = rfqs::add(
+        &world.buyer,
+        NewRfq {
+            product: "ACID".into(),
+            qty: d("1"),
+            unit: None,
+            currency: None,
+            needed_by: None,
+            note: None,
+        },
+    )
+    .await?;
+    assert_eq!(
+        company_of(&world.handle, "purchase_order", &order.row.id).await?,
+        Some("the".to_string())
+    );
+    assert_eq!(
+        company_of(&world.handle, "rfq", &rfq.row.id).await?,
+        Some("the".to_string())
+    );
+
+    world
+        .handle
+        .conn()
+        .query(
+            "UPDATE type::record('purchase_order', $id) SET
+                 dropship = true, version = version + 1",
+        )
+        .bind(("id", order.row.id.clone()))
+        .await?
+        .check()?;
+    let bill = supplier_invoices::enter(
+        &world.buyer,
+        NewSupplierInvoice {
+            id: order.row.id.clone(),
+            number: "SUP-189".into(),
+            day: world.buyer.today().to_string(),
+            net: Some(Some(d("10"))),
+            vat: Some(Some(d("2"))),
+        },
+    )
+    .await?;
+    assert_eq!(
+        company_of(&world.handle, "purchase_invoice", &bill.id).await?,
+        Some("the".to_string())
+    );
+
+    let south = south_of(&world).await?;
+    assert_eq!(south.current_company().as_deref(), Some("south"));
+
+    let hidden = orders::get(south.handle(), &order.row.id).await;
+    assert_eq!(
+        hidden.expect_err("south does not open the order").code,
+        "purchase.no_such_order"
+    );
+    let orders = orders::list(south.handle(), Page::default(), OrderFilter::default()).await?;
+    assert!(orders.rows.iter().all(|row| row.id != order.row.id));
+    let changed = orders::update(
+        &south,
+        OrderChange {
+            id: order.row.id.clone(),
+            version: order.row.version,
+            partner: None,
+            currency: None,
+            note: Some(Some("stolen".into())),
+            supplier_despatch: None,
+        },
+    )
+    .await;
+    assert_eq!(
+        changed.expect_err("south does not change the order").code,
+        "purchase.no_such_order"
+    );
+
+    let hidden = rfqs::get(south.handle(), &rfq.row.id).await;
+    assert_eq!(
+        hidden.expect_err("south does not open the request").code,
+        "purchase.no_such_rfq"
+    );
+    let rfqs = rfqs::list(
+        south.handle(),
+        Page::default(),
+        StateFilter {
+            state: Some("all".into()),
+        },
+    )
+    .await?;
+    assert!(rfqs.rows.iter().all(|row| row.id != rfq.row.id));
+    let closed = rfqs::close(
+        &south,
+        At {
+            id: rfq.row.id.clone(),
+            version: rfq.row.version,
+        },
+    )
+    .await;
+    assert_eq!(
+        closed.expect_err("south does not close the request").code,
+        "purchase.no_such_rfq"
+    );
+
+    let hidden = payments::shown(south.handle(), &bill.id).await;
+    assert_eq!(
+        hidden
+            .expect_err("south does not open the supplier invoice")
+            .code,
+        "purchase.no_such_invoice"
+    );
+    let open = xlarge_module_purchase::published::open_payables(&south).await?;
+    assert!(open.iter().all(|row| row.id != bill.id));
+
+    let reading = south.handle().company_read();
+    let mut response = reading
+        .conn()
+        .query("SELECT code FROM purchase_order")
+        .await?;
+    let seen: Vec<serde_json::Value> = response.take(0)?;
+    let seen = serde_json::to_string(&seen).unwrap_or_default();
+    assert!(
+        !seen.contains(&order.row.code),
+        "a query on the company session still hides the other company's order; saw {seen}"
+    );
+    reading
+        .conn()
+        .query(
+            "UPDATE type::record('purchase_order', $id) SET note = 'stolen', version = version + 1",
+        )
+        .bind(("id", order.row.id.clone()))
+        .await
+        .ok();
+    let mut response = world
+        .handle
+        .conn()
+        .query("SELECT VALUE note FROM type::record('purchase_order', $id)")
+        .bind(("id", order.row.id.clone()))
+        .await?;
+    let note: Option<String> = response.take(0)?;
+    assert_ne!(note.as_deref(), Some("stolen"));
+
+    let own = orders::create(
+        &south,
+        NewOrder {
+            partner: world.supplier.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    assert_eq!(
+        company_of(&world.handle, "purchase_order", &own.row.id).await?,
+        Some("south".to_string())
+    );
+    let own_rfq = rfqs::add(
+        &south,
+        NewRfq {
+            product: "ACID".into(),
+            qty: d("2"),
+            unit: None,
+            currency: None,
+            needed_by: None,
+            note: None,
+        },
+    )
+    .await?;
+    assert_eq!(
+        company_of(&world.handle, "rfq", &own_rfq.row.id).await?,
+        Some("south".to_string())
+    );
+    Ok(())
+}
+
+/// An order written before the field reads as the workspace's first company,
+/// and a migrate leaves it readable.
+#[tokio::test]
+async fn an_order_from_before_the_field_still_reads() -> Result<()> {
+    let world = ready().await?;
+    world
+        .handle
+        .conn()
+        .query("REMOVE FIELD IF EXISTS company ON purchase_order")
+        .await?
+        .check()?;
+    let by = world.buyer.principal().user.clone();
+    world
+        .handle
+        .conn()
+        .query(
+            "CREATE purchase_order:old SET code = 'SAS-OLD',
+                 partner = type::record('partner', $partner), currency = 'TRY',
+                 created_by = type::record('app_user', $by);",
+        )
+        .bind(("partner", world.supplier.clone()))
+        .bind(("by", by))
+        .await?
+        .check()?;
+    world
+        .handle
+        .conn()
+        .query(
+            "DEFINE FIELD OVERWRITE company ON purchase_order TYPE record<company>
+                 DEFAULT type::record('company', 'the')
+                 VALUE $before.company ?? $value ?? type::record('company', 'the');",
+        )
+        .await?
+        .check()?;
+    let old = orders::get(&world.handle, "old").await?;
+    assert_eq!(old.row.code, "SAS-OLD");
+    xlarge_module_purchase::migrate(&world.handle).await?;
+    let old = orders::get(world.buyer.handle(), "old").await?;
+    assert_eq!(old.row.code, "SAS-OLD");
+    Ok(())
+}
+
+/// A blanket is one company's commitment. Another company does not read it,
+/// and a purchase line does not take its price.
+#[tokio::test]
+async fn a_person_in_one_company_does_not_touch_anothers_blanket() -> Result<()> {
+    let world = ready().await?;
+    let draft = blankets::add(
+        &world.buyer,
+        NewBlanket {
+            partner: world.supplier.clone(),
+            from_on: "2020-01-01".into(),
+            to_on: "2099-12-31".into(),
+            currency: None,
+        },
+    )
+    .await?;
+    assert_eq!(draft.company, "the");
+    blankets::add_line(
+        &world.buyer,
+        NewBlanketLine {
+            id: draft.id.clone(),
+            product: "ACID".into(),
+            qty: d("100"),
+            unit_price: d("1"),
+        },
+    )
+    .await?;
+
+    let south = south_of(&world).await?;
+    let hidden = blankets::get(south.handle(), &draft.id).await;
+    assert_eq!(
+        hidden.expect_err("south does not open the blanket").code,
+        "purchase.no_such_blanket"
+    );
+    let rows = blankets::list(south.handle()).await?;
+    assert!(rows.iter().all(|row| row.id != draft.id));
+
+    let reading = south.handle().company_read();
+    let mut response = reading
+        .conn()
+        .query("SELECT code FROM purchase_blanket")
+        .await?;
+    let seen: Vec<serde_json::Value> = response.take(0)?;
+    let seen = serde_json::to_string(&seen).unwrap_or_default();
+    assert!(
+        !seen.contains(&draft.code),
+        "a query on the company session still hides the other company's blanket; saw {seen}"
+    );
+    reading
+        .conn()
+        .query("UPDATE type::record('purchase_blanket', $id) SET version = version + 1")
+        .bind(("id", draft.id.clone()))
+        .await
+        .ok();
+    let kept = blankets::get(&world.handle, &draft.id).await?;
+    assert_eq!(kept.version, draft.version);
+
+    let south_draft = blankets::add(
+        &south,
+        NewBlanket {
+            partner: world.supplier.clone(),
+            from_on: "2020-01-01".into(),
+            to_on: "2099-12-31".into(),
+            currency: None,
+        },
+    )
+    .await?;
+    assert_eq!(south_draft.company, "south");
+    blankets::add_line(
+        &south,
+        NewBlanketLine {
+            id: south_draft.id.clone(),
+            product: "ACID".into(),
+            qty: d("100"),
+            unit_price: d("1"),
+        },
+    )
+    .await?;
+    blankets::open(
+        &south,
+        At {
+            id: south_draft.id.clone(),
+            version: south_draft.version,
+        },
+    )
+    .await?;
+    let order = orders::create(
+        &world.buyer,
+        NewOrder {
+            partner: world.supplier.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    let line = orders::add_line(
+        &world.buyer,
+        NewLine {
+            id: order.row.id,
+            product: "ACID".into(),
+            variant: None,
+            qty: d("1"),
+            unit: Some("KG".into()),
+            unit_price: d("8"),
+            discount: None,
+            expected_on: None,
+            vat_code: "KDV20A".into(),
+            description: None,
+        },
+    )
+    .await?;
+    // South's open blanket is not a price for this company's order. The typed
+    // price stands, and south's quantity stays put. The buyer's own blanket
+    // is still a draft, so it does not cover the line either.
+    assert_eq!(line.line.unit_price, d("8"));
+    let south_kept = blankets::get(&world.handle, &south_draft.id).await?;
+    assert_eq!(south_kept.lines[0].taken, d("0"));
+
+    let open = blankets::open(
+        &world.buyer,
+        At {
+            id: draft.id.clone(),
+            version: kept.version,
+        },
+    )
+    .await?;
+    let again = orders::create(
+        &world.buyer,
+        NewOrder {
+            partner: world.supplier.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    let covered = orders::add_line(
+        &world.buyer,
+        NewLine {
+            id: again.row.id,
+            product: "ACID".into(),
+            variant: None,
+            qty: d("1"),
+            unit: Some("KG".into()),
+            unit_price: d("8"),
+            discount: None,
+            expected_on: None,
+            vat_code: "KDV20A".into(),
+            description: None,
+        },
+    )
+    .await?;
+    assert_eq!(covered.line.unit_price, d("1"));
+    let own = blankets::get(&world.handle, &open.id).await?;
+    assert_eq!(own.lines[0].taken, d("1"));
+    let south_kept = blankets::get(&world.handle, &south_draft.id).await?;
+    assert_eq!(south_kept.lines[0].taken, d("0"));
+    Ok(())
+}
+
+/// A blanket written before the field reads as the workspace's first company,
+/// and a migrate leaves it readable.
+#[tokio::test]
+async fn a_blanket_from_before_the_field_still_reads() -> Result<()> {
+    let world = ready().await?;
+    world
+        .handle
+        .conn()
+        .query("REMOVE FIELD IF EXISTS company ON purchase_blanket")
+        .await?
+        .check()?;
+    let by = world.buyer.principal().user.clone();
+    world
+        .handle
+        .conn()
+        .query(
+            "CREATE purchase_blanket:old SET code = 'CZV-OLD',
+                 partner = type::record('partner', $partner), currency = 'TRY',
+                 from_on = '2020-01-01', to_on = '2099-12-31',
+                 created_by = type::record('app_user', $by);",
+        )
+        .bind(("partner", world.supplier.clone()))
+        .bind(("by", by))
+        .await?
+        .check()?;
+    world
+        .handle
+        .conn()
+        .query(
+            "DEFINE FIELD OVERWRITE company ON purchase_blanket TYPE record<company>
+                 DEFAULT type::record('company', 'the')
+                 VALUE $before.company ?? $value ?? type::record('company', 'the');",
+        )
+        .await?
+        .check()?;
+    let old = blankets::get(&world.handle, "old").await?;
+    assert_eq!(old.code, "CZV-OLD");
+    assert_eq!(old.company, "the");
+    xlarge_module_purchase::migrate(&world.handle).await?;
+    let old = blankets::get(world.buyer.handle(), "old").await?;
+    assert_eq!(old.code, "CZV-OLD");
+    assert_eq!(old.company, "the");
+    Ok(())
+}
+
+/// A person in both companies, working in `company`. A fresh session, so the
+/// membership is what this request reads.
+async fn in_company(world: &crate::rules::World, email: &str, company: &str) -> Result<Ctx> {
+    let grant = identity::sign_in(&world.handle, email, "a long enough password").await?;
+    let opened = Ctx::open(&world.db, &Store::in_memory(), "acme", &grant.token).await?;
+    let user = opened.principal().user.clone();
+    for mine in ["the", "south"] {
+        identity::add_company_member(&world.handle, mine, &user).await?;
+    }
+    let session = opened
+        .principal()
+        .session
+        .clone()
+        .ok_or_else(|| AppError::internal("no session"))?;
+    identity::set_current_company(&world.handle, &session, &user, company).await?;
+    Ctx::open(&world.db, &Store::in_memory(), "acme", &grant.token).await
+}
+
+async fn approve(world: &crate::rules::World, manager: &Ctx, order: &str) -> Result<()> {
+    let steps: Vec<String> = world
+        .handle
+        .conn()
+        .query(
+            "LET $request = (SELECT VALUE request FROM type::record('purchase_order', $id))[0];
+             SELECT VALUE record::id(id) FROM approval_step
+                 WHERE request = type::record('approval_request', $request) AND decision = NONE
+                 ORDER BY position LIMIT 1;",
+        )
+        .bind(("id", order.to_string()))
+        .await?
+        .take(1)?;
+    let step = steps
+        .into_iter()
+        .next()
+        .ok_or_else(|| AppError::internal("no step waiting"))?;
+    approval::decide(
+        manager,
+        &xlarge_module_purchase::approvals::definitions(),
+        &step,
+        "approved",
+    )
+    .await?;
+    Ok(())
+}
+
+async fn order_id(handle: &Handle, code: &str) -> Result<String> {
+    let mut response = handle
+        .conn()
+        .query("SELECT VALUE record::id(id) FROM purchase_order WHERE code = $code")
+        .bind(("code", code.to_string()))
+        .await?;
+    let ids: Vec<String> = response.take(0)?;
+    ids.into_iter()
+        .next()
+        .ok_or_else(|| AppError::not_found("purchase.no_such_order"))
+}
+
+/// The company on each books payload this module wrote, by kind and reference.
+async fn books_company(handle: &Handle) -> Result<Vec<(String, String, Option<String>)>> {
+    let pending = xlarge_platform::event::pending(handle).await?;
+    let mut rows = Vec::new();
+    for event in pending {
+        if event.name != xlarge_platform::books::DUE {
+            continue;
+        }
+        let due = xlarge_platform::books::read(&event.payload)?;
+        rows.push((due.kind, due.reference, due.company));
+    }
+    Ok(rows)
+}
+
+fn company_for<'a>(
+    rows: &'a [(String, String, Option<String>)],
+    kind: &str,
+    reference: &str,
+) -> Option<&'a str> {
+    rows.iter()
+        .find(|row| row.0 == kind && row.1 == reference)
+        .and_then(|row| row.2.as_deref())
+}
+
+/// A receipt, a supplier invoice, a payment and its void name the order's
+/// company. The person who posts them is working in another company, so an
+/// unnamed payload would be journaled there (spec 189).
+#[tokio::test]
+async fn the_books_name_the_orders_company() -> Result<()> {
+    let world = ready().await?;
+    let south = south_of(&world).await?;
+    assert_eq!(south.current_company().as_deref(), Some("south"));
+    let poster = in_company(&world, "buyer@example.com", "the").await?;
+    let manager = in_company(&world, "manager@example.com", "the").await?;
+    assert_eq!(poster.current_company().as_deref(), Some("the"));
+    assert_eq!(manager.current_company().as_deref(), Some("the"));
+    let today = poster.today().to_string();
+
+    let order = orders::create(
+        &south,
+        NewOrder {
+            partner: world.supplier.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    assert_eq!(
+        company_of(&world.handle, "purchase_order", &order.row.id).await?,
+        Some("south".to_string())
+    );
+    orders::add_line(
+        &south,
+        NewLine {
+            id: order.row.id.clone(),
+            product: "ACID".into(),
+            variant: None,
+            qty: d("1"),
+            unit: Some("KG".into()),
+            unit_price: d("100"),
+            discount: None,
+            expected_on: None,
+            vat_code: "KDV20A".into(),
+            description: None,
+        },
+    )
+    .await?;
+    let order = orders::get(south.handle(), &order.row.id).await?;
+    orders::submit(&south, at_of(&order)).await?;
+    approve(&world, &manager, &order.row.id).await?;
+    orders::receive(
+        &poster,
+        Receiving {
+            id: order.lines[0].id.clone(),
+            qty: d("1"),
+            place: "STOCK".into(),
+            lot: None,
+            produced_on: None,
+            expires_on: None,
+        },
+    )
+    .await?;
+    let invoice = supplier_invoices::enter(
+        &poster,
+        NewSupplierInvoice {
+            id: order.row.id.clone(),
+            number: "SUP-SOUTH".into(),
+            day: today.clone(),
+            net: Some(Some(d("110"))),
+            vat: Some(Some(d("20"))),
+        },
+    )
+    .await?;
+    let payment = payments::record(
+        &poster,
+        NewSupplierPayment {
+            id: invoice.id.clone(),
+            paid_on: today.clone(),
+            amount: d("1"),
+            method: "cash".into(),
+            reference: None,
+        },
+    )
+    .await?;
+    payments::void(
+        &manager,
+        VoidSupplierPayment {
+            id: payment.id,
+            version: payment.version,
+            void_reason: Some("Wrong company would post this".into()),
+        },
+    )
+    .await?;
+
+    prices::set(
+        &south,
+        NewSupplierPrice {
+            product: "ACID".into(),
+            partner: world.supplier.clone(),
+            currency: None,
+            min_qty: d("1"),
+            unit_price: d("40"),
+            lead_days: None,
+            supplier_code: None,
+            valid_from: None,
+            valid_to: None,
+        },
+    )
+    .await?;
+    let drop_code = published::raise_dropship(&south, "ACID", d("1"), "sale-south")
+        .await?
+        .expect("one supplier price");
+    let drop_id = order_id(&world.handle, &drop_code).await?;
+    supplier_invoices::enter(
+        &poster,
+        NewSupplierInvoice {
+            id: drop_id,
+            number: "DS-SOUTH".into(),
+            day: today.clone(),
+            net: None,
+            vat: None,
+        },
+    )
+    .await?;
+
+    xlarge_module_products::actions::create(
+        &world.handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "ADVICE".into(),
+            name: "Advice".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "KG".into(),
+            kind: Some("service".into()),
+        },
+    )
+    .await?;
+    let service = published::raise_service(
+        &south,
+        &world.supplier,
+        "ADVICE",
+        d("1"),
+        d("50"),
+        "job-south",
+    )
+    .await?;
+    supplier_invoices::enter(
+        &poster,
+        NewSupplierInvoice {
+            id: service,
+            number: "SV-SOUTH".into(),
+            day: today,
+            net: None,
+            vat: Some(Some(d("8"))),
+        },
+    )
+    .await?;
+
+    let rows = books_company(&world.handle).await?;
+    let code = order.row.code.as_str();
+    for (kind, reference) in [
+        ("receipt.stock", code),
+        ("supplier.vat", "SUP-SOUTH"),
+        ("supplier.dearer", "SUP-SOUTH"),
+        ("supplier.payment.cash", "SUP-SOUTH"),
+        ("supplier.payment.cash_back", "SUP-SOUTH"),
+        ("dropship.cost", "DS-SOUTH"),
+        ("supplier.vat", "DS-SOUTH"),
+        ("supplier.vat", "SV-SOUTH"),
+    ] {
+        assert_eq!(
+            company_for(&rows, kind, reference),
+            Some("south"),
+            "{kind} {reference} was posted without the order's company; saw {rows:?}"
+        );
+    }
+    Ok(())
+}
+
+fn at_of(order: &xlarge_module_purchase::model::Order) -> At {
+    At {
+        id: order.row.id.clone(),
+        version: order.row.version,
+    }
+}
+
+async fn series_next(handle: &Handle, key: &str) -> Result<i64> {
+    let mut response = handle
+        .conn()
+        .query("SELECT VALUE next FROM type::record('number_series', $key)")
+        .bind(("key", key.to_string()))
+        .await?;
+    let next: Option<i64> = response.take(0)?;
+    Ok(next.unwrap_or(0))
+}
+
+/// A return and the receipt it comes from are reached through the order's
+/// company. Another company does not list them, and a refused send-back
+/// does not take the next TIA number (spec 189).
+#[tokio::test]
+async fn a_return_is_reached_through_the_orders_company() -> Result<()> {
+    let world = ready().await?;
+    let grant = identity::sign_in(
+        &world.handle,
+        "manager@example.com",
+        "a long enough password",
+    )
+    .await?;
+    let manager = Ctx::open(&world.db, &Store::in_memory(), "acme", &grant.token).await?;
+    let order = orders::create(
+        &world.buyer,
+        NewOrder {
+            partner: world.supplier.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    orders::add_line(
+        &world.buyer,
+        NewLine {
+            id: order.row.id.clone(),
+            product: "ACID".into(),
+            variant: None,
+            qty: d("2"),
+            unit: Some("KG".into()),
+            unit_price: d("10"),
+            discount: None,
+            expected_on: None,
+            vat_code: "KDV20A".into(),
+            description: None,
+        },
+    )
+    .await?;
+    let order = orders::get(world.buyer.handle(), &order.row.id).await?;
+    orders::submit(&world.buyer, at_of(&order)).await?;
+    approve(&world, &manager, &order.row.id).await?;
+    orders::receive(
+        &world.buyer,
+        Receiving {
+            id: order.lines[0].id.clone(),
+            qty: d("2"),
+            place: "STOCK".into(),
+            lot: None,
+            produced_on: None,
+            expires_on: None,
+        },
+    )
+    .await?;
+    let mut response = world
+        .handle
+        .conn()
+        .query("SELECT VALUE record::id(id) FROM purchase_receipt")
+        .await?;
+    let receipts: Vec<String> = response.take(0)?;
+    let receipt = receipts
+        .into_iter()
+        .next()
+        .ok_or_else(|| AppError::not_found("purchase.no_such_receipt"))?;
+    let sent = returns::send_back(
+        &world.buyer,
+        NewReturn {
+            receipt: receipt.clone(),
+            qty: d("1"),
+            reason: "Broken seal".into(),
+            supplier_invoice_number: "SUP-RET".into(),
+            supplier_invoice_date: "2026-10-01".into(),
+        },
+    )
+    .await?;
+    let taken = series_next(&world.handle, returns::SERIES).await?;
+
+    let south = south_of(&world).await?;
+    let listed = returns::list(south.handle(), Page::default()).await?;
+    assert!(
+        listed.rows.iter().all(|row| row.id != sent.id),
+        "south lists the other company's return"
+    );
+    let hidden = returns::get(south.handle(), &sent.id).await;
+    assert_eq!(
+        hidden.expect_err("south does not open the return").code,
+        "purchase.no_such_return"
+    );
+    let offered = returns::receipts(south.handle(), Page::default()).await?;
+    assert!(
+        offered.rows.iter().all(|row| row.id != receipt),
+        "south lists the other company's receipt"
+    );
+    let still = returns::list(world.buyer.handle(), Page::default()).await?;
+    assert!(still.rows.iter().any(|row| row.id == sent.id));
+
+    let refused = returns::send_back(
+        &south,
+        NewReturn {
+            receipt: receipt.clone(),
+            qty: d("1"),
+            reason: "Not ours".into(),
+            supplier_invoice_number: "SUP-RET".into(),
+            supplier_invoice_date: "2026-10-01".into(),
+        },
+    )
+    .await
+    .expect_err("south does not send the other company's goods back");
+    assert_eq!(refused.code, "purchase.no_such_receipt");
+    assert_eq!(
+        series_next(&world.handle, returns::SERIES).await?,
+        taken,
+        "a refused return took the next TIA number"
+    );
+    Ok(())
+}
+
+/// Invoice's margin reads purchase through this port. Another company's
+/// receipt and return of the same product stay out of it (spec 189).
+#[tokio::test]
+async fn bought_stays_inside_the_orders_company() -> Result<()> {
+    let world = ready().await?;
+    let grant = identity::sign_in(
+        &world.handle,
+        "manager@example.com",
+        "a long enough password",
+    )
+    .await?;
+    let manager = Ctx::open(&world.db, &Store::in_memory(), "acme", &grant.token).await?;
+    let order = orders::create(
+        &world.buyer,
+        NewOrder {
+            partner: world.supplier.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    orders::add_line(
+        &world.buyer,
+        NewLine {
+            id: order.row.id.clone(),
+            product: "ACID".into(),
+            variant: None,
+            qty: d("2"),
+            unit: Some("KG".into()),
+            unit_price: d("12"),
+            discount: None,
+            expected_on: None,
+            vat_code: "KDV20A".into(),
+            description: None,
+        },
+    )
+    .await?;
+    let order = orders::get(world.buyer.handle(), &order.row.id).await?;
+    orders::submit(&world.buyer, at_of(&order)).await?;
+    approve(&world, &manager, &order.row.id).await?;
+    orders::receive(
+        &world.buyer,
+        Receiving {
+            id: order.lines[0].id.clone(),
+            qty: d("2"),
+            place: "STOCK".into(),
+            lot: None,
+            produced_on: None,
+            expires_on: None,
+        },
+    )
+    .await?;
+    let mut response = world
+        .handle
+        .conn()
+        .query("SELECT VALUE record::id(id) FROM purchase_receipt")
+        .await?;
+    let receipts: Vec<String> = response.take(0)?;
+    let receipt = receipts.into_iter().next().expect("a receipt");
+    returns::send_back(
+        &world.buyer,
+        NewReturn {
+            receipt,
+            qty: d("1"),
+            reason: "Broken seal".into(),
+            supplier_invoice_number: "SUP-BOUGHT".into(),
+            supplier_invoice_date: "2026-10-01".into(),
+        },
+    )
+    .await?;
+    let day = world.buyer.today().to_string();
+    let south = south_of(&world).await?;
+    let hidden = xlarge_module_purchase::bought::between(south.handle(), &day, &day).await?;
+    assert!(
+        hidden.is_empty(),
+        "south's margin includes the other company's goods; saw {hidden:?}"
+    );
+    let own = xlarge_module_purchase::bought::between(world.buyer.handle(), &day, &day).await?;
+    assert_eq!(own.len(), 1, "{own:?}");
+    assert_eq!(own[0].product, "ACID");
+    assert_eq!(own[0].qty, d("1"));
+    assert_eq!(own[0].total, d("12.00"));
+    Ok(())
+}
+
+/// The supplier's number is unique per company. A return that names it
+/// lowers only that company's open amount, so the other company can still
+/// pay the paper in full (spec 189).
+#[tokio::test]
+async fn the_same_supplier_number_does_not_lower_the_other_companys_open_amount() -> Result<()> {
+    let world = ready().await?;
+    let grant = identity::sign_in(
+        &world.handle,
+        "manager@example.com",
+        "a long enough password",
+    )
+    .await?;
+    let manager = Ctx::open(&world.db, &Store::in_memory(), "acme", &grant.token).await?;
+    let today = world.buyer.today().to_string();
+    let order = orders::create(
+        &world.buyer,
+        NewOrder {
+            partner: world.supplier.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    orders::add_line(
+        &world.buyer,
+        NewLine {
+            id: order.row.id.clone(),
+            product: "ACID".into(),
+            variant: None,
+            qty: d("2"),
+            unit: Some("KG".into()),
+            unit_price: d("10"),
+            discount: None,
+            expected_on: None,
+            vat_code: "KDV20A".into(),
+            description: None,
+        },
+    )
+    .await?;
+    let order = orders::get(world.buyer.handle(), &order.row.id).await?;
+    orders::submit(&world.buyer, at_of(&order)).await?;
+    approve(&world, &manager, &order.row.id).await?;
+    orders::receive(
+        &world.buyer,
+        Receiving {
+            id: order.lines[0].id.clone(),
+            qty: d("2"),
+            place: "STOCK".into(),
+            lot: None,
+            produced_on: None,
+            expires_on: None,
+        },
+    )
+    .await?;
+    let ours = supplier_invoices::enter(
+        &world.buyer,
+        NewSupplierInvoice {
+            id: order.row.id.clone(),
+            number: "F-1".into(),
+            day: today.clone(),
+            net: Some(Some(d("100"))),
+            vat: Some(Some(d("20"))),
+        },
+    )
+    .await?;
+    let mut response = world
+        .handle
+        .conn()
+        .query("SELECT VALUE record::id(id) FROM purchase_receipt")
+        .await?;
+    let receipts: Vec<String> = response.take(0)?;
+    let receipt = receipts
+        .into_iter()
+        .next()
+        .ok_or_else(|| AppError::not_found("purchase.no_such_receipt"))?;
+    returns::send_back(
+        &world.buyer,
+        NewReturn {
+            receipt,
+            qty: d("1"),
+            reason: "Broken seal".into(),
+            supplier_invoice_number: "F-1".into(),
+            supplier_invoice_date: "2026-10-01".into(),
+        },
+    )
+    .await?;
+
+    let south = south_of(&world).await?;
+    let other = orders::create(
+        &south,
+        NewOrder {
+            partner: world.supplier.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    world
+        .handle
+        .conn()
+        .query(
+            "UPDATE type::record('purchase_order', $id) SET
+                 dropship = true, version = version + 1",
+        )
+        .bind(("id", other.row.id.clone()))
+        .await?
+        .check()?;
+    let theirs = supplier_invoices::enter(
+        &south,
+        NewSupplierInvoice {
+            id: other.row.id.clone(),
+            number: "F-1".into(),
+            day: today.clone(),
+            net: Some(Some(d("100"))),
+            vat: Some(Some(d("20"))),
+        },
+    )
+    .await?;
+
+    let rate = order.lines[0].vat_rate;
+    let line = d("10");
+    let returned = line + line * rate / Decimal::ONE_HUNDRED;
+    let home = payments::settled(&world.handle, &ours.id).await?;
+    assert_eq!(
+        home.returned, returned,
+        "the return still lowers its own invoice"
+    );
+    assert_eq!(home.open, d("120") - returned);
+    let away = payments::settled(&world.handle, &theirs.id).await?;
+    assert_eq!(
+        away.returned,
+        d("0"),
+        "the other company's return lowered this paper; open {} gross {}",
+        away.open,
+        away.gross
+    );
+    assert_eq!(away.open, d("120"));
+    payments::record(
+        &south,
+        NewSupplierPayment {
+            id: theirs.id.clone(),
+            paid_on: today,
+            amount: d("120"),
+            method: "cash".into(),
+            reference: None,
+        },
+    )
+    .await?;
+    let paid = payments::settled(&world.handle, &theirs.id).await?;
+    assert!(paid.open.is_zero());
+    Ok(())
+}
+
+/// A held supplier number is unique per company, the same way the invoice
+/// is. Company A holding `F-1` does not stop company B holding `F-1` for
+/// that supplier. The same company still cannot hold it twice.
+#[tokio::test]
+async fn another_company_may_hold_the_same_supplier_number() -> Result<()> {
+    use xlarge_module_purchase::bill_hold;
+    use xlarge_platform::clock::Clock;
+    let world = ready().await?;
+    world
+        .db
+        .set_clock(Clock::fixed("2026-11-01T09:00:00Z").expect("a day"));
+    let supplier = xlarge_module_partners::actions::get(&world.handle, &world.supplier).await?;
+    xlarge_module_partners::actions::set_auto_post(
+        &world.handle,
+        &supplier.id,
+        supplier.version,
+        true,
+    )
+    .await?;
+    let home = orders::create(
+        &world.buyer,
+        NewOrder {
+            partner: world.supplier.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    let south = south_of(&world).await?;
+    let away = orders::create(
+        &south,
+        NewOrder {
+            partner: world.supplier.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    let holding = |order: &str| NewSupplierInvoice {
+        id: order.to_string(),
+        number: "F-1".into(),
+        day: "2026-12-01".into(),
+        net: Some(Some(d("100"))),
+        vat: Some(Some(d("20"))),
+    };
+    let held = bill_hold::hold(&world.buyer, holding(&home.row.id)).await?;
+    assert_eq!(held.day, "2026-12-01");
+    assert_eq!(held.state, "draft");
+    let again = bill_hold::hold(&world.buyer, holding(&home.row.id))
+        .await
+        .expect_err("the same company already holds this number");
+    assert_eq!(again.code, "purchase.bill_already_held");
+    let other = bill_hold::hold(&south, holding(&away.row.id)).await?;
+    assert_eq!(other.state, "draft");
+    assert_ne!(other.id, held.id);
+    Ok(())
+}

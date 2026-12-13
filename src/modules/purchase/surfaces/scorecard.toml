@@ -1,0 +1,126 @@
+# Supplier scorecards (spec 025): each scored supplier's averages and overall
+# score, worked out from the scores; a supplier is scored here once a period.
+
+surface = "purchase.scorecard"
+title = "purchase.title.scorecard"
+profile = "full"
+
+[query]
+action = "purchase.scorecard"
+key = "scorecard"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.scorecard"
+
+[[components]]
+id = "evaluate"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "star"
+title = "purchase.action.evaluate"
+submit = "purchase.evaluate"
+submit_label = "purchase.action.evaluate"
+after = "screen:purchase.scorecard"
+
+[[components]]
+id = "supplier"
+type = "Field"
+parent = "evaluate"
+field = "partner"
+label = "purchase.field.supplier"
+input = "record"
+from = "partners.suppliers"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "period"
+type = "Field"
+parent = "evaluate"
+field = "period"
+label = "purchase.field.period"
+input = "text"
+example = "purchase.example.period"
+checks = ["required"]
+
+[[components]]
+id = "quality"
+type = "Field"
+parent = "evaluate"
+field = "quality"
+label = "purchase.field.quality"
+input = "number"
+example = "4"
+checks = ["required"]
+
+[[components]]
+id = "delivery"
+type = "Field"
+parent = "evaluate"
+field = "delivery"
+label = "purchase.field.delivery"
+input = "number"
+example = "5"
+checks = ["required"]
+
+[[components]]
+id = "price"
+type = "Field"
+parent = "evaluate"
+field = "price"
+label = "purchase.field.price_score"
+input = "number"
+example = "3"
+checks = ["required"]
+
+[[components]]
+id = "remark"
+type = "Field"
+parent = "evaluate"
+field = "note"
+label = "purchase.field.note"
+input = "text"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/scorecard"
+
+[[components.columns]]
+field = "partnerName"
+label = "purchase.field.supplier"
+grow = true
+
+[[components.columns]]
+field = "periods"
+label = "purchase.field.periods"
+
+[[components.columns]]
+field = "quality"
+label = "purchase.field.quality"
+format = "decimal"
+
+[[components.columns]]
+field = "delivery"
+label = "purchase.field.delivery"
+format = "decimal"
+
+[[components.columns]]
+field = "price"
+label = "purchase.field.price_score"
+format = "decimal"
+
+[[components.columns]]
+field = "overall"
+label = "purchase.field.overall"
+format = "decimal"
+
+[[components.columns]]
+field = "onTime"
+label = "purchase.field.on_time"
+format = "decimal"

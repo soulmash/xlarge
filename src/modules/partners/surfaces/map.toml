@@ -1,0 +1,62 @@
+# The partners map (spec 192): the partners with a place, and where this
+# server's tiles come from. The test reads the tile address and loads no tile.
+surface = "partners.map"
+title = "partners.title.map"
+profile = "full"
+
+[query]
+action = "partners.map"
+key = "map"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "partners.title.map"
+
+[[components]]
+id = "tiles_label"
+type = "Text"
+parent = "root"
+code = "partners.text.map_tiles"
+
+[[components]]
+id = "tiles"
+type = "Text"
+parent = "root"
+text = "/map/tilesUrl"
+
+[[components]]
+id = "count"
+type = "Metric"
+parent = "root"
+value = "/map/count"
+label = "partners.field.map_count"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/map/items"
+
+[[components.columns]]
+field = "name"
+label = "partners.field.name"
+grow = true
+
+[[components.columns]]
+field = "address"
+label = "partners.field.address"
+
+[[components.columns]]
+field = "city"
+label = "partners.field.city"
+
+[[components.columns]]
+field = "latitude"
+label = "partners.field.latitude"
+format = "number"
+
+[[components.columns]]
+field = "longitude"
+label = "partners.field.longitude"
+format = "number"

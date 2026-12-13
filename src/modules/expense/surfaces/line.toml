@@ -1,0 +1,99 @@
+# One line of an expense claim (spec 113), opened from the claim: corrected
+# by clicking its values, or taken off, while the claim is a draft; only read
+# once it is submitted. Its receipt downloads; the claim leads back.
+
+surface = "expense.line"
+title = "expense.title.line"
+profile = "full"
+about = "id"
+
+[query]
+action = "expense.line"
+key = "line"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "expense.title.line"
+heading = "/line/claimCode"
+subtitle = "/line/day"
+
+[[components]]
+id = "download"
+type = "Button"
+parent = "root"
+label = "expense.action.download_receipt"
+variant = "primary"
+action = "export:expense.receipt?shape=file"
+icon = "download"
+when = "/line/hasFile"
+
+[[components]]
+id = "remove"
+type = "Button"
+parent = "root"
+label = "expense.action.remove_line"
+action = "expense.remove_line"
+when = "/line/draft"
+icon = "trash"
+
+# Read from the receipt by the workspace's model: to be checked.
+[[components]]
+id = "was_read"
+type = "Text"
+parent = "root"
+code = "expense.text.read"
+when = "/line/read"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/line"
+update = "expense.update_line"
+when = "/line/draft"
+rows = [
+  { field = "day", label = "expense.field.day", format = "date", edit = { input = "date", checks = ["required"], example = "2026-10-03" } },
+  { field = "category_name", label = "expense.field.category", enum_prefix = "", edit = { input = "record", field = "category", from = "expense.category_choices", show = "name", value = "id", option_prefix = "", checks = ["required"] } },
+  { field = "gross", label = "expense.field.gross", format = "money", currency_field = "currency", edit = { input = "decimal", checks = ["required"], example = "240" } },
+  { field = "vat_code", label = "expense.field.vat_code", edit = { input = "record", field = "vatCode", from = "tax.for_purchase", show = "code", value = "code" } },
+  { field = "vat", label = "expense.field.vat", format = "money", currency_field = "currency" },
+  { field = "net", label = "expense.field.net", format = "money", currency_field = "currency" },
+  { field = "note", label = "expense.field.note", edit = { input = "note", example = "expense.example.note" } },
+  { field = "file_name", label = "expense.field.receipt" },
+]
+
+[[components]]
+id = "as_submitted"
+type = "Detail"
+parent = "root"
+record = "/line"
+unless = "/line/draft"
+rows = [
+  { field = "day", label = "expense.field.day", format = "date" },
+  { field = "category_name", label = "expense.field.category", enum_prefix = "" },
+  { field = "gross", label = "expense.field.gross", format = "money", currency_field = "currency" },
+  { field = "vat_code", label = "expense.field.vat_code" },
+  { field = "vat", label = "expense.field.vat", format = "money", currency_field = "currency" },
+  { field = "net", label = "expense.field.net", format = "money", currency_field = "currency" },
+  { field = "note", label = "expense.field.note" },
+  { field = "file_name", label = "expense.field.receipt" },
+]
+
+[[components]]
+id = "claim_card"
+type = "Card"
+parent = "root"
+title = "expense.title.claim"
+
+[[components]]
+id = "claim"
+type = "Table"
+parent = "claim_card"
+rows = "/line/claimRef"
+row_action = "screen:expense.claim"
+
+[[components.columns]]
+field = "label"
+label = "expense.field.code"
+grow = true

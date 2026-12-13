@@ -1,0 +1,58 @@
+# One order a guest sent from a table's QR menu or the counter kiosk
+# (spec 178, A52). Staff accept it onto the open sale, or refuse it.
+
+surface = "pos.guest_order"
+title = "pos.title.guest_order"
+profile = "full"
+about = "id"
+
+[query]
+action = "pos.guest_order"
+key = "order"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "pos.title.guest_order"
+heading = "/order/tableName"
+subtitle = "/order/orderNumber"
+state = "/order/state"
+enum_prefix = "pos.guest_state."
+
+[[components]]
+id = "accept"
+type = "Button"
+parent = "root"
+label = "pos.action.accept_guest_order"
+action = "pos.accept_guest_order"
+icon = "check"
+variant = "primary"
+when = "/order/pending"
+version = "/order/version"
+
+[[components]]
+id = "refuse"
+type = "Button"
+parent = "root"
+label = "pos.action.refuse_guest_order"
+action = "pos.refuse_guest_order"
+icon = "x"
+when = "/order/pending"
+version = "/order/version"
+after = "screen:pos.guest_order"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/order/lines"
+
+[[components.columns]]
+field = "name"
+label = "pos.field.product"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "pos.field.qty"
+format = "decimal"

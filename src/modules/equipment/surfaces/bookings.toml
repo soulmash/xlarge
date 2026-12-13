@@ -1,0 +1,90 @@
+# Bookings (spec 034): the live bookings of the coming thirty days, the
+# soonest first, narrowed to one instrument; times shown where the workspace
+# is. A booking whose instrument has since stopped is kept, and marked. A row
+# opens it, to cancel it.
+
+surface = "equipment.bookings"
+title = "equipment.title.bookings"
+profile = "full"
+
+[query]
+action = "equipment.bookings"
+key = "bookings"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "equipment.title.bookings"
+
+[[components]]
+id = "book"
+type = "Button"
+parent = "root"
+label = "equipment.action.book"
+action = "screen:equipment.booking_form"
+variant = "primary"
+icon = "plus"
+
+# Calibration hangs here what falls due inside a coming booking, where it is
+# granted (ADR 0025).
+[[components]]
+id = "calibration"
+type = "Card"
+parent = "root"
+plain = true
+slot = "calibration"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "equipment.action.filter"
+
+[[components]]
+id = "equipment"
+type = "Field"
+parent = "filter"
+field = "equipment"
+label = "equipment.field.equipment"
+input = "record"
+from = "equipment.list"
+show = "code"
+value = "code"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/bookings"
+search = true
+row_action = "screen:equipment.booking"
+
+[[components.columns]]
+field = "equipment"
+label = "equipment.field.equipment"
+
+[[components.columns]]
+field = "purpose"
+label = "equipment.field.purpose"
+grow = true
+
+[[components.columns]]
+field = "starts_at"
+label = "equipment.field.starts_at"
+format = "datetime"
+
+[[components.columns]]
+field = "ends_at"
+label = "equipment.field.ends_at"
+format = "datetime"
+
+[[components.columns]]
+field = "booked_by_name"
+label = "equipment.field.booked_by"
+
+[[components.columns]]
+field = "out_of_service"
+label = "equipment.field.out_of_service"
+format = "flag"

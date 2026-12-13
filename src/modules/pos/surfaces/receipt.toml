@@ -1,0 +1,53 @@
+# A counter sale's receipt (spec 088, spec 178 A47): taken away as a PDF,
+# 80 mm (`paper=roll`) or A4, in the workspace's language (tr, en or de); its
+# number, till and moment above its lines, its totals, VAT by rate and
+# payments below. It claims nothing fiscal.
+
+surface = "pos.receipt"
+title = "pos.title.receipt"
+profile = "full"
+about = "id"
+
+[query]
+action = "pos.receipt"
+key = "lines"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "pos.title.receipt"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/lines"
+
+[[components.columns]]
+field = "position"
+label = "pos.field.position"
+
+[[components.columns]]
+field = "name"
+label = "pos.field.product"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "pos.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "price"
+label = "pos.field.price"
+format = "decimal"
+
+[[components.columns]]
+field = "discount"
+label = "pos.field.discount"
+format = "decimal"
+
+[[components.columns]]
+field = "gross"
+label = "pos.field.gross"
+format = "decimal"

@@ -1,0 +1,8 @@
+-- What sales adds to other modules' tables: nothing. What a product or a test
+-- panel sells for is sales' own table (`list_price`, in schema.surql), because
+-- a module reads only what it owns (contract rule 10) and a field added to
+-- another module's table could be written here and never read back.
+--
+-- A sales team on a lead or a deal is the same kind of fact, and it is also
+-- sales' own row (`sales_team_on`). crm already uses sales, so a field on
+-- crm's tables would be a cycle.

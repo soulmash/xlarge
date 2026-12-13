@@ -1,0 +1,319 @@
+# One repair order (spec 094): its card, its warranty, its spare parts and
+# labour and what the parts are expected to cost while it is open; confirmed,
+# started, repaired or cancelled; its invoice made, once.
+
+surface = "repair.order"
+title = "repair.title.order"
+profile = "full"
+about = "id"
+
+[query]
+action = "repair.order"
+key = "order"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "repair.title.order"
+heading = "/order/code"
+subtitle = "/order/productName"
+state = "/order/state"
+enum_prefix = "repair.state."
+tones = { draft = "info", confirmed = "info", under_repair = "warning", repairing = "warning", repaired = "success", cancelled = "neutral" }
+
+[[components]]
+id = "confirm"
+type = "Button"
+parent = "root"
+label = "repair.action.confirm"
+action = "repair.confirm"
+variant = "primary"
+version = "/order/version"
+when = "/order/draft"
+after = "screen:repair.order"
+icon = "check"
+
+[[components]]
+id = "start"
+type = "Button"
+parent = "root"
+label = "repair.action.start"
+action = "repair.start"
+variant = "primary"
+version = "/order/version"
+when = "/order/confirmed"
+after = "screen:repair.order"
+icon = "settings"
+
+[[components]]
+id = "repair"
+type = "Button"
+parent = "root"
+label = "repair.action.repair"
+action = "repair.repair"
+variant = "primary"
+version = "/order/version"
+when = "/order/underRepair"
+after = "screen:repair.order"
+icon = "check-circle"
+
+[[components]]
+id = "invoice"
+type = "Button"
+parent = "root"
+label = "repair.action.invoice"
+action = "repair.invoice"
+version = "/order/version"
+when = "/order/invoiceable"
+icon = "file-text"
+
+[[components]]
+id = "label"
+type = "Button"
+parent = "root"
+label = "repair.action.print_label"
+action = "screen:repair.label"
+icon = "printer"
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/order"
+update = "repair.update"
+when = "/order/open"
+rows = [
+  { field = "sku", label = "repair.field.product" },
+  { field = "lot", label = "repair.field.lot" },
+  { field = "partner_name", label = "repair.field.partner" },
+  { field = "warranty_text", label = "repair.field.warranty" },
+  { field = "priority", label = "repair.field.priority", enum_prefix = "repair.priority.", edit = { input = "choice", options = ["0", "1", "2", "3"], option_prefix = "repair.priority." } },
+  { field = "reference", label = "repair.field.reference", edit = { input = "text", example = "repair.example.reference" } },
+  { field = "description", label = "repair.field.description", edit = { input = "note" } },
+  { field = "expected_cost", label = "repair.field.expected_cost", format = "decimal" },
+]
+
+[[components]]
+id = "as_closed"
+type = "Detail"
+parent = "root"
+record = "/order"
+unless = "/order/open"
+rows = [
+  { field = "sku", label = "repair.field.product" },
+  { field = "lot", label = "repair.field.lot" },
+  { field = "partner_name", label = "repair.field.partner" },
+  { field = "warranty_text", label = "repair.field.warranty" },
+  { field = "description", label = "repair.field.description" },
+  { field = "parts_cost", label = "repair.field.parts_cost", format = "decimal" },
+  { field = "repaired_at", label = "repair.field.repaired_at", format = "datetime" },
+  { field = "reason", label = "repair.field.reason" },
+  { field = "invoice", label = "repair.field.invoice" },
+]
+
+# The order's stages, draft to repaired, with the one it stands at (spec 178).
+[[components]]
+id = "stages_card"
+type = "Card"
+parent = "root"
+title = "repair.title.stages"
+
+[[components]]
+id = "stages"
+type = "Table"
+parent = "stages_card"
+rows = "/order/stages"
+
+[[components.columns]]
+field = "key"
+label = "repair.field.stage"
+enum_prefix = "repair.state."
+grow = true
+
+[[components.columns]]
+field = "current"
+label = "repair.field.current"
+format = "flag"
+
+[[components]]
+id = "add_part"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "package"
+title = "repair.action.add_part"
+submit = "repair.add_part"
+submit_label = "repair.action.add_part"
+version = "/order/version"
+when = "/order/open"
+after = "screen:repair.order"
+
+[[components]]
+id = "part"
+type = "Field"
+parent = "add_part"
+field = "product"
+label = "repair.field.part"
+input = "text"
+example = "repair.example.part"
+checks = ["required"]
+
+[[components]]
+id = "part_qty"
+type = "Field"
+parent = "add_part"
+field = "qty"
+label = "repair.field.qty"
+input = "decimal"
+example = "1"
+default = "1"
+checks = ["required"]
+
+[[components]]
+id = "part_lot"
+type = "Field"
+parent = "add_part"
+field = "lot"
+label = "repair.field.part_lot"
+input = "text"
+example = "repair.example.part_lot"
+
+[[components]]
+id = "add_labour"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "history"
+title = "repair.action.add_labour"
+submit = "repair.add_labour"
+submit_label = "repair.action.add_labour"
+version = "/order/version"
+when = "/order/open"
+after = "screen:repair.order"
+
+[[components]]
+id = "labour_text"
+type = "Field"
+parent = "add_labour"
+field = "description"
+label = "repair.field.work"
+input = "text"
+example = "repair.example.work"
+checks = ["required"]
+
+[[components]]
+id = "labour_hours"
+type = "Field"
+parent = "add_labour"
+field = "hours"
+label = "repair.field.hours"
+input = "decimal"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "labour_rate"
+type = "Field"
+parent = "add_labour"
+field = "rate"
+label = "repair.field.rate"
+input = "decimal"
+example = "600"
+checks = ["required"]
+
+[[components]]
+id = "labour_vat"
+type = "Field"
+parent = "add_labour"
+field = "vat"
+label = "repair.field.vat"
+input = "text"
+example = "KDV20"
+default = "KDV20"
+checks = ["required"]
+
+[[components]]
+id = "lines_card"
+type = "Card"
+parent = "root"
+title = "repair.title.lines"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "lines_card"
+rows = "/order/items"
+
+[[components.columns]]
+field = "position"
+label = "repair.field.position"
+
+[[components.columns]]
+field = "name"
+label = "repair.field.line"
+grow = true
+
+[[components.columns]]
+field = "lot"
+label = "repair.field.part_lot"
+
+[[components.columns]]
+field = "qty"
+label = "repair.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "gross"
+label = "repair.field.gross"
+format = "decimal"
+
+[[components.columns]]
+field = "chargeable"
+label = "repair.field.chargeable"
+format = "flag"
+
+[[components]]
+id = "remove_line"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "trash"
+title = "repair.action.remove_line"
+submit = "repair.remove_line"
+submit_label = "repair.action.remove_line"
+version = "/order/version"
+when = "/order/open"
+after = "screen:repair.order"
+
+[[components]]
+id = "position"
+type = "Field"
+parent = "remove_line"
+field = "position"
+label = "repair.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "cancel"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "ban"
+title = "repair.action.cancel"
+submit = "repair.cancel"
+submit_label = "repair.action.cancel"
+version = "/order/version"
+when = "/order/open"
+after = "screen:repair.order"
+
+[[components]]
+id = "reason"
+type = "Field"
+parent = "cancel"
+field = "reason"
+label = "repair.field.reason"
+input = "note"
+example = "repair.example.reason"
+checks = ["required"]

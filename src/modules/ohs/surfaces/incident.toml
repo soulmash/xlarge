@@ -1,0 +1,236 @@
+# One incident (spec 115): what happened; its investigation begun by a
+# manager, its causes and its actions as work orders, closed when they are
+# done and reopened with a reason; and who was hurt and how, shown to the
+# health readers alone.
+
+surface = "ohs.incident"
+title = "ohs.title.incident"
+profile = "full"
+about = "id"
+
+[query]
+action = "ohs.get"
+key = "incident"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "ohs.title.incident"
+heading = "/incident/code"
+subtitle = "/incident/when"
+state = "/incident/state"
+enum_prefix = "ohs.state."
+tones = { reported = "info", investigating = "warning", actions = "warning", closed = "success" }
+
+[[components]]
+id = "investigate"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "search"
+title = "ohs.action.investigate"
+submit = "ohs.investigate"
+submit_label = "ohs.action.investigate"
+version = "/incident/version"
+when = "/incident/mayInvestigate"
+after = "screen:ohs.incident"
+
+[[components]]
+id = "investigator"
+type = "Field"
+parent = "investigate"
+field = "investigator"
+label = "ohs.field.investigator"
+input = "record"
+from = "ohs.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "causes"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "notebook"
+title = "ohs.action.to_actions"
+submit = "ohs.to_actions"
+submit_label = "ohs.action.to_actions"
+version = "/incident/version"
+when = "/incident/investigating"
+after = "screen:ohs.incident"
+
+[[components]]
+id = "causes_text"
+type = "Field"
+parent = "causes"
+field = "causes"
+label = "ohs.field.causes"
+input = "note"
+example = "ohs.example.causes"
+checks = ["required"]
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "ohs.action.close"
+action = "ohs.close"
+variant = "primary"
+version = "/incident/version"
+when = "/incident/mayClose"
+after = "screen:ohs.incident"
+icon = "check-circle"
+
+[[components]]
+id = "reopen"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "history"
+title = "ohs.action.reopen"
+submit = "ohs.reopen"
+submit_label = "ohs.action.reopen"
+version = "/incident/version"
+when = "/incident/mayReopen"
+after = "screen:ohs.incident"
+
+[[components]]
+id = "reopen_reason"
+type = "Field"
+parent = "reopen"
+field = "reason"
+label = "ohs.field.reason"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/incident"
+rows = [
+  { field = "kind", label = "ohs.field.kind", enum_prefix = "ohs.kind." },
+  { field = "when", label = "ohs.field.occurred_at" },
+  { field = "department_name", label = "ohs.field.department" },
+  { field = "place", label = "ohs.field.place" },
+  { field = "what", label = "ohs.field.what" },
+  { field = "reporter", label = "ohs.field.reporter" },
+  { field = "investigator", label = "ohs.field.investigator" },
+  { field = "causes", label = "ohs.field.causes" },
+  { field = "reason", label = "ohs.field.reason" },
+  { field = "closed_at", label = "ohs.field.closed_at", format = "datetime" },
+]
+
+# Who was hurt and how: the health readers alone.
+[[components]]
+id = "health"
+type = "Card"
+parent = "root"
+title = "ohs.title.health"
+when = "/incident/healthReader"
+
+[[components]]
+id = "health_detail"
+type = "Detail"
+parent = "health"
+record = "/incident"
+update = "ohs.set_health"
+rows = [
+  { field = "hurt_other", label = "ohs.field.hurt", edit = { input = "text", example = "ohs.example.hurt" } },
+  { field = "injury", label = "ohs.field.injury", edit = { input = "note", example = "ohs.example.injury" } },
+]
+
+[[components]]
+id = "health_kept"
+type = "Text"
+parent = "root"
+code = "ohs.text.health_kept"
+unless = "/incident/healthReader"
+
+[[components]]
+id = "nobody_reads"
+type = "Text"
+parent = "root"
+code = "ohs.text.nobody_reads"
+when = "/incident/noHealthReaders"
+
+[[components]]
+id = "actions_card"
+type = "Card"
+parent = "root"
+title = "ohs.title.actions"
+
+[[components]]
+id = "add_action"
+type = "Form"
+parent = "actions_card"
+dialog = true
+icon = "plus"
+title = "ohs.action.add_action"
+submit = "ohs.add_action"
+submit_label = "ohs.action.add_action"
+when = "/incident/inActions"
+after = "screen:ohs.incident"
+
+[[components]]
+id = "action_title"
+type = "Field"
+parent = "add_action"
+field = "title"
+label = "ohs.field.action"
+input = "text"
+example = "ohs.example.action"
+checks = ["required"]
+
+[[components]]
+id = "action_kind"
+type = "Field"
+parent = "add_action"
+field = "kind"
+label = "ohs.field.action_kind"
+input = "choice"
+options = ["general", "inspection"]
+option_prefix = "ohs.action_kind."
+default = "general"
+
+[[components]]
+id = "action_person"
+type = "Field"
+parent = "add_action"
+field = "person"
+label = "ohs.field.person"
+input = "record"
+from = "ohs.people"
+show = "email"
+value = "email"
+
+[[components]]
+id = "action_due"
+type = "Field"
+parent = "add_action"
+field = "dueOn"
+label = "ohs.field.due_on"
+input = "date"
+example = "2026-10-31"
+
+[[components]]
+id = "actions"
+type = "Table"
+parent = "actions_card"
+rows = "/incident/items"
+row_action = "screen:work_orders.order"
+
+[[components.columns]]
+field = "code"
+label = "ohs.field.code"
+
+[[components.columns]]
+field = "title"
+label = "ohs.field.action"
+grow = true
+
+[[components.columns]]
+field = "done"
+label = "ohs.field.done"
+format = "flag"

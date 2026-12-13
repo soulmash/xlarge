@@ -1,0 +1,44 @@
+# A new sales order (spec 015): who it is for and in what currency. Its lines
+# go on its own screen, which opens next.
+
+surface = "sales.order_form"
+title = "sales.title.new_order"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "sales.create_order"
+submit_label = "action.save"
+
+[[components]]
+id = "partner"
+type = "Field"
+parent = "root"
+field = "partner"
+label = "sales.field.partner"
+input = "record"
+from = "partners.list"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "currency"
+type = "Field"
+parent = "root"
+field = "currency"
+label = "sales.field.currency"
+input = "record"
+from = "currency.list"
+show = "code"
+value = "code"
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "root"
+field = "note"
+label = "sales.field.note"
+input = "note"
+example = "sales.example.note"

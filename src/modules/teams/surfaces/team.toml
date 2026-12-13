@@ -1,0 +1,91 @@
+# One team (spec 111): its name and lead, changed in place; its members, one
+# put on or taken off at a time.
+
+surface = "teams.team"
+title = "teams.title.team"
+profile = "full"
+about = "id"
+
+[query]
+action = "teams.get"
+key = "team"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "teams.title.team"
+heading = "/team/name"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "teams.action.add_member"
+submit = "teams.add_member"
+submit_label = "teams.action.add_member"
+after = "screen:teams.team"
+
+[[components]]
+id = "add_person"
+type = "Field"
+parent = "add"
+field = "person"
+label = "teams.field.person"
+input = "record"
+from = "teams.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "remove"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-x"
+title = "teams.action.remove_member"
+submit = "teams.remove_member"
+submit_label = "teams.action.remove_member"
+after = "screen:teams.team"
+
+[[components]]
+id = "remove_person"
+type = "Field"
+parent = "remove"
+field = "person"
+label = "teams.field.person"
+input = "record"
+from = "teams.people"
+show = "email"
+value = "email"
+checks = ["required"]
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/team"
+update = "teams.update"
+rows = [
+  { field = "name", label = "teams.field.name", edit = { input = "text" } },
+  { field = "lead_email", label = "teams.field.lead", edit = { input = "record", field = "lead", from = "teams.people", show = "email", value = "email" } },
+  { field = "count", label = "teams.field.count", format = "number" },
+  { field = "active", label = "teams.field.active", format = "flag", edit = { input = "flag" } },
+]
+
+[[components]]
+id = "members"
+type = "Table"
+parent = "root"
+rows = "/team/members"
+
+[[components.columns]]
+field = "name"
+label = "teams.field.person"
+grow = true
+
+[[components.columns]]
+field = "email"
+label = "teams.field.email"

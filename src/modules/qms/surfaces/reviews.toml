@@ -1,0 +1,71 @@
+# The management reviews (spec 101). Not the final ones, unless a state is asked for.
+
+surface = "qms.reviews"
+title = "qms.title.reviews"
+profile = "full"
+
+[query]
+action = "qms.reviews"
+key = "reviews"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.reviews"
+
+[[components]]
+id = "draft"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "qms.action.draft"
+submit = "qms.draft_review"
+submit_label = "qms.action.draft"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "draft"
+field = "title"
+label = "qms.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "held"
+type = "Field"
+parent = "draft"
+field = "heldOn"
+label = "qms.field.held_on"
+input = "date"
+example = "2026-12-15"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/reviews"
+search = true
+row_action = "screen:qms.review"
+
+[[components.columns]]
+field = "number"
+label = "qms.field.number"
+
+[[components.columns]]
+field = "title"
+label = "qms.field.title"
+grow = true
+
+[[components.columns]]
+field = "heldOn"
+label = "qms.field.held_on"
+format = "date"
+
+[[components.columns]]
+field = "state"
+label = "qms.field.state"
+enum_prefix = "qms.state."

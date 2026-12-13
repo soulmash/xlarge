@@ -1,0 +1,71 @@
+# The reports this person asked for (spec 038), and asking for another:
+# everybody's own. A row opens the request, with its answer and its file.
+
+surface = "reports.mine"
+title = "reports.title.mine"
+profile = "full"
+
+[query]
+action = "reports.mine"
+key = "mine"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "reports.title.mine"
+
+[[components]]
+id = "ask"
+type = "Form"
+parent = "root"
+dialog = true
+title = "reports.action.ask"
+submit = "reports.ask"
+submit_label = "reports.action.ask"
+after = "screen:reports.mine"
+icon = "plus"
+variant = "primary"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "ask"
+field = "title"
+label = "reports.field.title"
+input = "text"
+example = "reports.example.title"
+checks = ["required"]
+
+[[components]]
+id = "need"
+type = "Field"
+parent = "ask"
+field = "need"
+label = "reports.field.need"
+input = "note"
+example = "reports.example.need"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/mine"
+row_action = "screen:reports.request"
+
+[[components.columns]]
+field = "title"
+label = "reports.field.title"
+grow = true
+
+[[components.columns]]
+field = "askedAt"
+label = "reports.field.asked_at"
+format = "datetime"
+
+[[components.columns]]
+field = "state"
+label = "reports.field.state"
+enum_prefix = "reports.state."
+tones = { pending = "info", fulfilled = "success", refused = "neutral" }

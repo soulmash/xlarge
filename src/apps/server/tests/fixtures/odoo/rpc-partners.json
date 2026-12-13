@@ -1,0 +1,20 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": [
+    {
+      "External ID": "partner_acme",
+      "Name": "Acme",
+      "Tax ID": "1234567890",
+      "Customer": "yes",
+      "Supplier": "no"
+    },
+    {
+      "External ID": "partner_bolt",
+      "Name": "Bolt",
+      "Tax ID": "10000000146",
+      "Customer": "no",
+      "Supplier": "yes"
+    }
+  ]
+}

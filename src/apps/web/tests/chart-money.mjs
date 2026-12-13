@@ -1,0 +1,37 @@
+/** A chart's money caption stays the kuruş string. The float is only the bar's height. */
+import { readdirSync, readFileSync } from "node:fs";
+
+const { barFigure, moneyChartPoints } = await import("../src/figures.ts");
+
+// 900719925474099301 kuruş is 9007199254740993.01, which a float cannot hold.
+const huge = "900719925474099301";
+const points = moneyChartPoints([{ label: "Year", value: huge }]);
+const point = points[0];
+if (!point || point.caption !== "9007199254740993.01") {
+  throw new Error(`caption was ${point?.caption}`);
+}
+if (point.caption === String(point.value)) throw new Error("the caption was taken from the float");
+if (String(Number(point.caption)) === point.caption) {
+  throw new Error("the fixture still fits in a float");
+}
+
+const bar = barFigure(point.caption, (value) => String(value));
+if (bar.label !== point.caption) throw new Error(`bar label was ${bar.label}`);
+if (bar.label === String(bar.height)) throw new Error("the bar label was the float");
+
+const negative = moneyChartPoints([{ label: "Loss", value: "-150" }]);
+if (negative[0]?.caption !== "-1.50") throw new Error(`negative caption was ${negative[0]?.caption}`);
+
+const src = new URL("../src/", import.meta.url);
+const components = new URL("components/", src);
+// The drawing layer: renderer.tsx and the components split out of it (spec 213, 1D).
+const renderer = [
+  readFileSync(new URL("renderer.tsx", src), "utf8"),
+  ...readdirSync(components).map((name) => readFileSync(new URL(name, components), "utf8")),
+].join("\n");
+const report = readFileSync(new URL("../src/report.tsx", import.meta.url), "utf8");
+if (!renderer.includes("moneyChartPoints(")) throw new Error("chart points still become a float");
+if (renderer.includes("function fromKurus")) throw new Error("fromKurus stayed beside the chart");
+if (!report.includes("barFigure(")) throw new Error("the bar label still formats the float");
+
+console.log("a chart's money caption stays the kuruş string");

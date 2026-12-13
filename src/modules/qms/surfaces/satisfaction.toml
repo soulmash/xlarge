@@ -1,0 +1,32 @@
+# The satisfaction trend (spec 102). Twelve months, read and never kept.
+surface = "qms.satisfaction"
+title = "qms.title.satisfaction"
+profile = "full"
+
+[query]
+action = "qms.satisfaction"
+key = "satisfaction"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.satisfaction"
+
+[[components]]
+id = "months"
+type = "Table"
+parent = "root"
+rows = "/satisfaction/months"
+
+[[components.columns]]
+field = "period"
+label = "qms.field.period"
+grow = true
+
+[[components.columns]]
+field = "count"
+label = "qms.field.count"
+
+[[components.columns]]
+field = "average"
+label = "qms.field.average"

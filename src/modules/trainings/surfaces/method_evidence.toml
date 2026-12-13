@@ -1,0 +1,49 @@
+# A method's competence evidence, hung beside who may run it (spec 168).
+# The slot shows the evidence. It does not authorise anyone.
+
+surface = "trainings.method_evidence"
+title = "trainings.title.competence"
+fills = "lab_methods.authorisations#training"
+
+[[reads]]
+action = "trainings.competence"
+key = "competence"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "trainings.title.competence"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/competence"
+search = true
+# The row is the competence record, beside who may run the method.
+row_action = "screen:trainings.competence_history"
+
+[[components.columns]]
+field = "employeeName"
+label = "trainings.field.employee"
+grow = true
+
+[[components.columns]]
+field = "label"
+label = "trainings.field.competence"
+
+[[components.columns]]
+field = "iso"
+label = "trainings.field.iso"
+enum_prefix = "trainings.iso."
+
+[[components.columns]]
+field = "assessedOn"
+label = "trainings.field.assessed_on"
+format = "date"
+
+[[components.columns]]
+field = "standing"
+label = "trainings.field.standing"
+enum_prefix = "trainings.standing."
+tones = { expired = "danger", due = "warning", valid = "success", lasting = "neutral" }

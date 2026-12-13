@@ -1,0 +1,59 @@
+# One article (spec 121): its draft written in place, published, and what
+# was last published.
+
+surface = "helpdesk.article"
+title = "helpdesk.title.article"
+profile = "full"
+about = "id"
+
+[query]
+action = "helpdesk.article"
+key = "article"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "helpdesk.title.article"
+heading = "/article/title"
+subtitle = "/article/category"
+
+[[components]]
+id = "publish"
+type = "Button"
+parent = "root"
+label = "helpdesk.action.publish"
+action = "helpdesk.publish"
+variant = "primary"
+version = "/article/version"
+after = "screen:helpdesk.article"
+icon = "upload"
+
+[[components]]
+id = "draft"
+type = "Detail"
+parent = "root"
+record = "/article"
+update = "helpdesk.write_article"
+rows = [
+  { field = "title", label = "helpdesk.field.title", edit = { input = "text", checks = ["required"] } },
+  { field = "category", label = "helpdesk.field.category", edit = { input = "text", example = "helpdesk.example.category" } },
+  { field = "body", label = "helpdesk.field.article_body", edit = { input = "note", example = "helpdesk.example.article_body" } },
+]
+
+[[components]]
+id = "published_card"
+type = "Card"
+parent = "root"
+title = "helpdesk.title.published"
+
+[[components]]
+id = "published"
+type = "Detail"
+parent = "published_card"
+record = "/article"
+rows = [
+  { field = "revision", label = "helpdesk.field.revision", format = "number" },
+  { field = "publishedOn", label = "helpdesk.field.published_on", format = "date" },
+  { field = "publishedTitle", label = "helpdesk.field.title" },
+  { field = "publishedBody", label = "helpdesk.field.article_body" },
+]

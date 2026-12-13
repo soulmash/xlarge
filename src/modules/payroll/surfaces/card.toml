@@ -1,0 +1,30 @@
+# One pay card (spec 130), as it was written: never changed.
+surface = "payroll.card"
+title = "payroll.title.card"
+profile = "full"
+about = "id"
+
+[query]
+action = "payroll.card"
+key = "card"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "payroll.title.card"
+heading = "/card/employeeName"
+subtitle = "/card/fromOn"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/card"
+rows = [
+  { field = "fromOn", label = "payroll.field.from_on", format = "date" },
+  { field = "gross", label = "payroll.field.gross_monthly", format = "money" },
+  { field = "mealDaily", label = "payroll.field.meal_daily", format = "money" },
+  { field = "travelDaily", label = "payroll.field.travel_daily", format = "money" },
+  { field = "disability", label = "payroll.field.disability", enum_prefix = "payroll.disability." },
+  { field = "note", label = "payroll.field.note" },
+]

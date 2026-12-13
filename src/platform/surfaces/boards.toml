@@ -1,0 +1,31 @@
+# Dashboards a person builds from cards, and the three the product ships
+# (spec 178). A card reads a list the person may already read. The builder is
+# a property of the table: a form here would be submitted by the screen walk
+# as if it saved a record.
+
+surface = "shell.boards"
+title = "dashboards.title"
+profile = "full"
+
+[query]
+action = "dashboards.list"
+key = "boards"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "dashboards.title"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/boards"
+row_action = "screen:shell.board"
+build = "dashboards.save"
+
+[[components.columns]]
+field = "name"
+label = "dashboards.field.name"
+grow = true
+enum_prefix = ""

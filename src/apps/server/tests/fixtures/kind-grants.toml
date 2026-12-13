@@ -1,0 +1,25 @@
+# The modules each kind is given, and a workspace made as no kind (`none`),
+# in the build's order (spec 207 step 2.1). Written down before
+# `customer_portal` stopped being filed under the laboratory's group; the
+# relabel moved no grant. `workspace::tests::every_kind_is_given_the_modules_
+# it_was_given_before_the_portal_left_the_laboratory` holds the build to it.
+# The laboratory's line left with its kind (spec 207 step 2.5); no other line
+# moved. `none` gained `esign`, `procedures` and `stats` when they joined the
+# core (spec 207 step 3.B), and `qms` and `recall` in step 3.C; no kind names
+# them, so no kind's line moved.
+manufacturing = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "accounting", "country", "purchase", "quality", "bank", "manufacturing"]
+retail = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "accounting", "country", "purchase", "bank", "pos"]
+cafe = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "country", "purchase", "pos"]
+restaurant = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "country", "purchase", "pos"]
+grocery = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "accounting", "country", "purchase", "bank", "pos"]
+pharmacy = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "accounting", "country", "purchase", "bank", "pos"]
+hairdresser = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "country", "purchase", "pos"]
+wholesale = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "accounting", "country", "purchase", "bank"]
+services = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "country", "project", "service"]
+field_service = ["departments", "partners", "uom", "tax", "currency", "products", "employees", "sales", "invoice", "stock", "equipment", "country", "service"]
+workshop = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "country", "purchase", "repair"]
+construction = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "accounting", "country", "purchase", "bank", "project"]
+consulting = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "country", "project", "crm"]
+software = ["departments", "partners", "uom", "tax", "currency", "products", "attendance", "employees", "sales", "documents", "invoice", "stock", "accounting", "country", "bank", "project", "service", "crm", "work_orders", "teams", "communication", "expense", "personnel", "helpdesk", "meetings", "okr", "appointment"]
+general = ["partners", "uom", "tax", "currency", "products", "sales", "invoice", "stock", "country", "purchase"]
+none = ["departments", "partners", "uom", "tax", "currency", "products", "attendance", "employees", "sales", "documents", "invoice", "stock", "equipment", "calibration", "accounting", "country", "purchase", "edocument", "quality", "esign", "procedures", "stats", "bank", "payment", "dealers", "project", "customer_portal", "service", "inspection", "crm", "manufacturing", "repair", "work_orders", "teams", "company_events", "communication", "pos", "loyalty", "expense", "assets", "vehicles", "ohs", "subcontracting", "personnel", "recruitment", "trainings", "qms", "recall", "helpdesk", "content_templates", "campaigns", "livechat", "meetings", "okr", "appointment", "emergency", "visitors", "weighbridge", "workplace", "lunch", "feedback", "payroll", "odoo", "website"]

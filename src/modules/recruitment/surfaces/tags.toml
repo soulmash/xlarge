@@ -1,0 +1,46 @@
+# The catalogue of tags an applicant can carry (spec 178).
+
+surface = "recruitment.tags"
+title = "recruitment.title.tags"
+profile = "full"
+
+[query]
+action = "recruitment.tags"
+key = "rows"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "recruitment.title.tags"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "recruitment.action.add_tag"
+submit = "recruitment.add_tag"
+submit_label = "recruitment.action.add_tag"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "create"
+field = "name"
+label = "recruitment.field.name"
+input = "text"
+checks = ["required"]
+example = "recruitment.example.tag_name"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rows"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "recruitment.field.name"
+grow = true

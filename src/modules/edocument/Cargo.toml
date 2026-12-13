@@ -1,0 +1,52 @@
+[package]
+name = "xlarge-module-edocument"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[dependencies]
+# A number a module stores is a decimal, never a float
+# (docs/module-contract.md rule 13). Money on a draft is whole kurus, worked
+# from that decimal.
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+surrealdb = { workspace = true }
+xlarge-platform = { workspace = true }
+chrono = { workspace = true }
+# The Peppol payload crosses the access point's REST API as base64 (spec 192,
+# group G). Already in the workspace, through the platform.
+base64 = { workspace = true }
+# The despatch file's UUID is the delivery's id read as the 128 bits it is.
+ulid = { workspace = true }
+# Confirming a draft enters the supplier invoice purchase already has
+# (spec 184). The call goes through purchase's published door.
+xlarge-module-purchase = { path = "../purchase" }
+# The despatch file reads a delivery and, where the workspace has invoices,
+# the seller (spec 178). Both are `uses`, not `depends_on`.
+xlarge-module-invoice = { path = "../invoice" }
+xlarge-module-stock = { path = "../stock" }
+
+[dev-dependencies]
+tokio = { workspace = true }
+rust_decimal = { workspace = true }
+chrono = { workspace = true }
+xlarge-catalog = { workspace = true }
+xlarge-module-partners = { path = "../partners" }
+xlarge-module-uom = { path = "../uom" }
+xlarge-module-tax = { path = "../tax" }
+xlarge-module-currency = { path = "../currency" }
+xlarge-module-products = { path = "../products" }
+xlarge-module-sales = { path = "../sales" }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it.rs"

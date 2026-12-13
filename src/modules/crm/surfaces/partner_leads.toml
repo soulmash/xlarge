@@ -1,0 +1,38 @@
+# A partner's leads on the partner's screen (spec 091).
+
+surface = "crm.partner_leads"
+title = "crm.title.partner_leads"
+fills = "partners.partner#work"
+
+[[reads]]
+action = "crm.partner_leads"
+key = "leads"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.partner_leads"
+when = "/leads/any"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/leads/items"
+row_action = "screen:crm.lead"
+
+[[components.columns]]
+field = "title"
+label = "crm.field.title"
+grow = true
+
+[[components.columns]]
+field = "stage_name"
+label = "crm.field.stage"
+enum_prefix = ""
+
+[[components.columns]]
+field = "state"
+label = "crm.field.state"
+enum_prefix = "crm.state."

@@ -1,0 +1,108 @@
+# The workspace's badges (spec 120): the catalogue, one added and one renamed,
+# and a badge awarded to somebody with a note.
+
+surface = "trainings.badges"
+title = "trainings.title.badges"
+profile = "full"
+
+[query]
+action = "trainings.badges"
+key = "badges"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "trainings.title.badges"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "trainings.action.add_badge"
+submit = "trainings.add_badge"
+submit_label = "trainings.action.add_badge"
+after = "screen:trainings.badges"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "trainings.field.badge"
+input = "text"
+example = "trainings.example.badge"
+checks = ["required"]
+
+[[components]]
+id = "icon"
+type = "Field"
+parent = "add"
+field = "icon"
+label = "trainings.field.icon"
+input = "choice"
+options = ["star", "check-circle", "shield-check", "user-check", "flask", "wrench", "bell", "scale"]
+option_prefix = "trainings.icon."
+default = "star"
+checks = ["required"]
+
+[[components]]
+id = "award"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "trainings.action.award"
+submit = "trainings.award"
+submit_label = "trainings.action.award"
+after = "screen:trainings.badges"
+
+[[components]]
+id = "award_badge"
+type = "Field"
+parent = "award"
+field = "badge"
+label = "trainings.field.badge"
+input = "record"
+from = "trainings.badges"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "award_employee"
+type = "Field"
+parent = "award"
+field = "employee"
+label = "trainings.field.employee"
+input = "record"
+from = "employees.directory"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "award_note"
+type = "Field"
+parent = "award"
+field = "note"
+label = "trainings.field.note"
+input = "text"
+example = "trainings.example.note"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/badges"
+
+[[components.columns]]
+field = "name"
+label = "trainings.field.badge"
+grow = true
+
+[[components.columns]]
+field = "icon"
+label = "trainings.field.icon"
+enum_prefix = "trainings.icon."

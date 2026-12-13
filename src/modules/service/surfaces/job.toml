@@ -1,0 +1,339 @@
+# One service job (spec 090): its card, planned again or given to another
+# while it is open; started; its parts and labour; completed with a note;
+# cancelled with a reason; and its invoice made, once.
+
+surface = "service.job"
+title = "service.title.job"
+profile = "full"
+about = "id"
+
+[query]
+action = "service.job"
+key = "job"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "service.title.job"
+heading = "/job/code"
+subtitle = "/job/partnerName"
+state = "/job/state"
+enum_prefix = "service.state."
+tones = { planned = "info", in_progress = "warning", completing = "warning", done = "success", cancelled = "neutral" }
+
+[[components]]
+id = "start"
+type = "Button"
+parent = "root"
+label = "service.action.start"
+action = "service.start"
+variant = "primary"
+version = "/job/version"
+when = "/job/planned"
+after = "screen:service.job"
+icon = "check"
+
+[[components]]
+id = "invoice"
+type = "Button"
+parent = "root"
+label = "service.action.invoice"
+action = "service.invoice"
+version = "/job/version"
+when = "/job/invoiceable"
+icon = "file-text"
+
+[[components]]
+id = "card"
+type = "Detail"
+parent = "root"
+record = "/job"
+update = "service.update"
+when = "/job/open"
+rows = [
+  { field = "code", label = "service.field.code" },
+  { field = "planned_at", label = "service.field.planned_at", format = "datetime" },
+  { field = "technician", label = "service.field.technician" },
+  { field = "site", label = "service.field.site", edit = { input = "text", example = "service.example.site" } },
+  { field = "shelf", label = "service.field.shelf", edit = { input = "record", from = "stock.shelves", show = "path", value = "code" } },
+  { field = "description", label = "service.field.description", edit = { input = "note" } },
+]
+
+[[components]]
+id = "as_closed"
+type = "Detail"
+parent = "root"
+record = "/job"
+unless = "/job/open"
+rows = [
+  { field = "code", label = "service.field.code" },
+  { field = "planned_at", label = "service.field.planned_at", format = "datetime" },
+  { field = "technician", label = "service.field.technician" },
+  { field = "site", label = "service.field.site" },
+  { field = "shelf", label = "service.field.shelf" },
+  { field = "description", label = "service.field.description" },
+  { field = "note", label = "service.field.note" },
+  { field = "done_at", label = "service.field.done_at", format = "datetime" },
+  { field = "reason", label = "service.field.reason" },
+  { field = "invoice", label = "service.field.invoice" },
+]
+
+[[components]]
+id = "reschedule"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "calendar"
+title = "service.action.reschedule"
+submit = "service.reschedule"
+submit_label = "service.action.reschedule"
+version = "/job/version"
+when = "/job/open"
+after = "screen:service.job"
+
+[[components]]
+id = "new_time"
+type = "Field"
+parent = "reschedule"
+field = "plannedAt"
+label = "service.field.planned_at"
+input = "datetime"
+
+[[components]]
+id = "new_technician"
+type = "Field"
+parent = "reschedule"
+field = "technician"
+label = "service.field.technician"
+input = "record"
+from = "service.people"
+show = "email"
+value = "email"
+
+[[components]]
+id = "add_part"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "package"
+title = "service.action.add_part"
+submit = "service.add_part"
+submit_label = "service.action.add_part"
+version = "/job/version"
+when = "/job/open"
+after = "screen:service.job"
+
+[[components]]
+id = "part"
+type = "Field"
+parent = "add_part"
+field = "product"
+label = "service.field.product"
+input = "text"
+example = "service.example.product"
+checks = ["required"]
+
+[[components]]
+id = "part_qty"
+type = "Field"
+parent = "add_part"
+field = "qty"
+label = "service.field.qty"
+input = "decimal"
+example = "1"
+default = "1"
+checks = ["required"]
+
+[[components]]
+id = "part_chargeable"
+type = "Field"
+parent = "add_part"
+field = "chargeable"
+label = "service.field.chargeable"
+input = "flag"
+default = true
+
+[[components]]
+id = "add_labour"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "history"
+title = "service.action.add_labour"
+submit = "service.add_labour"
+submit_label = "service.action.add_labour"
+version = "/job/version"
+when = "/job/open"
+after = "screen:service.job"
+
+[[components]]
+id = "labour_text"
+type = "Field"
+parent = "add_labour"
+field = "description"
+label = "service.field.work"
+input = "text"
+example = "service.example.work"
+checks = ["required"]
+
+[[components]]
+id = "labour_hours"
+type = "Field"
+parent = "add_labour"
+field = "hours"
+label = "service.field.hours"
+input = "decimal"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "labour_rate"
+type = "Field"
+parent = "add_labour"
+field = "rate"
+label = "service.field.rate"
+input = "decimal"
+example = "800"
+checks = ["required"]
+
+[[components]]
+id = "labour_vat"
+type = "Field"
+parent = "add_labour"
+field = "vat"
+label = "service.field.vat"
+input = "text"
+example = "KDV20"
+default = "KDV20"
+checks = ["required"]
+
+[[components]]
+id = "labour_chargeable"
+type = "Field"
+parent = "add_labour"
+field = "chargeable"
+label = "service.field.chargeable"
+input = "flag"
+default = true
+
+[[components]]
+id = "lines_card"
+type = "Card"
+parent = "root"
+title = "service.title.lines"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "lines_card"
+rows = "/job/items"
+
+[[components.columns]]
+field = "position"
+label = "service.field.position"
+
+[[components.columns]]
+field = "name"
+label = "service.field.line"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "service.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "price"
+label = "service.field.price"
+format = "decimal"
+
+[[components.columns]]
+field = "gross"
+label = "service.field.gross"
+format = "decimal"
+
+[[components.columns]]
+field = "chargeable"
+label = "service.field.chargeable"
+format = "flag"
+
+[[components]]
+id = "remove_line"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "trash"
+title = "service.action.remove_line"
+submit = "service.remove_line"
+submit_label = "service.action.remove_line"
+version = "/job/version"
+when = "/job/open"
+after = "screen:service.job"
+
+[[components]]
+id = "position"
+type = "Field"
+parent = "remove_line"
+field = "position"
+label = "service.field.position"
+input = "number"
+example = "1"
+checks = ["required"]
+
+[[components]]
+id = "totals"
+type = "Detail"
+parent = "root"
+record = "/job"
+rows = [
+  { field = "net", label = "service.field.net", format = "decimal" },
+  { field = "vat", label = "service.field.vat_amount", format = "decimal" },
+  { field = "gross", label = "service.field.gross", format = "decimal" },
+  { field = "charged", label = "service.field.charged", format = "decimal" },
+]
+
+[[components]]
+id = "complete"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "check"
+title = "service.action.complete"
+submit = "service.complete"
+submit_label = "service.action.complete"
+version = "/job/version"
+when = "/job/inProgress"
+after = "screen:service.job"
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "complete"
+field = "note"
+label = "service.field.note"
+input = "note"
+example = "service.example.note"
+checks = ["required"]
+
+[[components]]
+id = "cancel"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "ban"
+title = "service.action.cancel"
+submit = "service.cancel"
+submit_label = "service.action.cancel"
+version = "/job/version"
+when = "/job/open"
+after = "screen:service.job"
+
+[[components]]
+id = "reason"
+type = "Field"
+parent = "cancel"
+field = "reason"
+label = "service.field.reason"
+input = "note"
+example = "service.example.reason"
+checks = ["required"]

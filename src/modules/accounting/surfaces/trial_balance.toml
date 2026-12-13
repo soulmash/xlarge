@@ -1,0 +1,94 @@
+# The trial balance (spec 027): every account that moved in a range of days,
+# its debits, credits and balance, worked out from the journal when it is
+# read; the totals' debits equal their credits. As a spreadsheet or a printed
+# page from the screen's own columns.
+
+surface = "accounting.trial_balance"
+title = "accounting.title.trial_balance"
+profile = "full"
+
+[query]
+action = "accounting.trial_balance"
+key = "trial"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.trial_balance"
+
+[[components]]
+id = "note"
+type = "Text"
+parent = "root"
+code = "accounting.edefter_is_enterprise"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "accounting.action.show"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "filter"
+field = "from"
+label = "accounting.field.first_day"
+input = "date"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "filter"
+field = "to"
+label = "accounting.field.last_day"
+input = "date"
+
+# One ledger at a time, VUK unless the accountant switches (spec 204).
+[[components]]
+id = "ledger"
+type = "Field"
+parent = "filter"
+field = "ledger"
+label = "accounting.field.ledger"
+input = "choice"
+options = ["VUK", "TFRS_IFRS"]
+option_prefix = "accounting.ledger."
+default = "VUK"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/trial"
+
+[[components.columns]]
+field = "kind"
+label = "accounting.field.kind"
+enum_prefix = "accounting.kind."
+
+[[components.columns]]
+field = "code"
+label = "accounting.field.code"
+
+[[components.columns]]
+field = "name"
+label = "accounting.field.name"
+grow = true
+
+[[components.columns]]
+field = "debit"
+label = "accounting.field.debit"
+format = "money"
+
+[[components.columns]]
+field = "credit"
+label = "accounting.field.credit"
+format = "money"
+
+[[components.columns]]
+field = "balance"
+label = "accounting.field.balance"
+format = "money"

@@ -1,0 +1,48 @@
+# Reconciliation rules (spec 178). A description, an amount, or both, name
+# the ledger account and the partner a statement line belongs to.
+
+surface = "bank.rules"
+title = "bank.title.rules"
+profile = "full"
+
+[query]
+action = "bank.reconcile_rules"
+key = "rules"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "bank.title.rules"
+
+[[components]]
+id = "notice"
+type = "Text"
+parent = "root"
+code = "bank.rules_hint"
+
+[[components]]
+id = "rules"
+type = "Table"
+parent = "root"
+rows = "/rules"
+
+[[components.columns]]
+field = "name"
+label = "bank.field.rule_name"
+grow = true
+
+[[components.columns]]
+field = "text"
+label = "bank.field.rule_text"
+
+[[components.columns]]
+field = "amount"
+label = "bank.field.rule_amount"
+
+[[components.columns]]
+field = "account"
+label = "bank.field.rule_account"
+
+[[components.columns]]
+field = "partnerName"
+label = "bank.field.rule_partner"

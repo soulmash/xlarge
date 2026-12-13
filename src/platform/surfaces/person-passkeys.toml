@@ -1,0 +1,81 @@
+# Passkey metadata and revocation for an administrator. This surface can only
+# be reached from a person the authority guard lets them manage; it offers no add.
+
+surface = "identity.person-passkeys"
+title = "identity.title.person_passkeys"
+profile = "full"
+about = "id"
+
+[query]
+action = "identity.passkeys"
+key = "identity.passkeys"
+about = "id"
+
+[[reads]]
+action = "identity.person"
+key = "person"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "identity.title.person_passkeys"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "identity.text.person_passkeys"
+
+[[components]]
+id = "revoke"
+type = "Form"
+parent = "root"
+dialog = true
+title = "auth.action.passkey_revoke"
+submit = "identity.passkey_revoke"
+submit_label = "auth.action.passkey_revoke"
+context = { account = "/person/id" }
+after = "screen:identity.person-passkeys"
+confirm = true
+when = "/identity.passkeys/0"
+
+[[components]]
+id = "revoke_key"
+type = "Field"
+parent = "revoke"
+field = "id"
+label = "auth.field.passkey"
+input = "choice"
+options_at = "/identity.passkeys"
+value = "id"
+show = "name"
+checks = ["required"]
+
+[[components]]
+id = "empty"
+type = "Text"
+parent = "root"
+code = "auth.text.no_passkeys"
+unless = "/identity.passkeys/0"
+
+[[components]]
+id = "list"
+type = "Table"
+parent = "root"
+rows = "/identity.passkeys"
+
+[[components.columns]]
+field = "name"
+label = "auth.field.passkey_name"
+grow = true
+
+[[components.columns]]
+field = "createdAt"
+label = "auth.field.passkey_created"
+format = "datetime"
+
+[[components.columns]]
+field = "lastUsedAt"
+label = "auth.field.last_used"
+format = "datetime"

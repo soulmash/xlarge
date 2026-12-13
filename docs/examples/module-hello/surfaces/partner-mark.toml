@@ -1,0 +1,15 @@
+# Not a screen of its own: a fill for the partner card's `work` slot (ADR 0025).
+#
+# The partner card does not know this module exists, and this file does not
+# edit it. It says where it goes; the server hangs it there when the workspace
+# has this module, and takes it away when it does not. An accreditation mark on
+# a vertical's report is this, with an image in it.
+
+surface = "hello.partner_mark"
+title = "hello.title.mark"
+fills = "partners.partner#work"
+
+[[components]]
+id = "mark"
+type = "Text"
+code = "hello.mark"

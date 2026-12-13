@@ -1,0 +1,42 @@
+# My jobs today (spec 090), at a phone's width: the jobs given to the person
+# reading, by time; each opens its own screen, where it is started and
+# completed.
+
+surface = "service.today"
+title = "service.title.today"
+profile = "full"
+
+[query]
+action = "service.today"
+key = "today"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "service.title.today"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/today"
+row_action = "screen:service.job"
+
+[[components.columns]]
+field = "planned_at"
+label = "service.field.time"
+format = "datetime"
+
+[[components.columns]]
+field = "partner_name"
+label = "service.field.partner"
+grow = true
+
+[[components.columns]]
+field = "site"
+label = "service.field.site"
+
+[[components.columns]]
+field = "state"
+label = "service.field.state"
+enum_prefix = "service.state."

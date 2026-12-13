@@ -1,0 +1,107 @@
+key = "ohs"
+name = "Occupational health and safety"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "quality"
+edition = "community"
+schema_version = 3
+# Who was hurt is a staff card; where it happened, a department.
+depends_on = ["employees", "departments"]
+# An incident's actions are work orders, where the workspace has them.
+uses = ["work_orders"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["ohs.report", "ohs.mine", "ohs.list", "ohs.get", "ohs.set_health", "ohs.investigate", "ohs.to_actions", "ohs.add_action", "ohs.close", "ohs.reopen", "ohs.figures", "ohs.health_readers", "ohs.add_health_reader", "ohs.health_card", "ohs.set_blood_group", "ohs.remove_health_reader", "ohs.people", "ohs.risks", "ohs.risk", "ohs.add_risk", "ohs.update_risk", "ohs.review_risk", "ohs.archive_risk", "ohs.restore_risk"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["ohs.incidents", "ohs.mine", "ohs.incident", "ohs.risks", "ohs.risk", "ohs.readers", "ohs.health_of_card"]
+slots = ["ohs.health_of_card"]
+seeds = []
+i18n = ["en", "tr", "de"]
+# own: reporting, which everybody who signs in may, staff included, and
+# reading one's own reports. read: the register and the risks. write: the
+# investigator's work and a risk's review. admin: the workflow, the risks and
+# the list of health readers, which the owner alone changes. Who was hurt and
+# how is read by the health readers alone, a manager's or the owner's role
+# notwithstanding.
+permissions = ["ohs.own", "ohs.read", "ohs.write", "ohs.admin"]
+
+[[extends.nav]]
+surface = "ohs.mine"
+label = "ohs.nav.report"
+group = "daily_work"
+icon = "shield-check"
+order = 60
+
+[[extends.nav]]
+surface = "ohs.incidents"
+label = "ohs.nav.incidents"
+group = "quality"
+icon = "shield-check"
+order = 40
+
+[[extends.nav]]
+surface = "ohs.risks"
+label = "ohs.nav.risks"
+group = "quality"
+icon = "gauge"
+order = 41
+
+[[extends.nav]]
+surface = "ohs.readers"
+label = "ohs.nav.readers"
+group = "system"
+icon = "lock"
+order = 72
+
+# Who was hurt and how is health data, a special category (KVKK): erased with
+# the person whose card it names, and in their takeout.
+[[personal]]
+table = "ohs_incident"
+fields = ["hurt_employee", "hurt_other", "injury"]
+of = "hurt_employee"
+# Masked to an outside agent at every level, "whole" included (spec 211 §6).
+special = "health"
+# A work accident's record is part of the person's health file: kept 15
+# years after they left (the OHS Services Regulation, art. 7/1-b; 40 for
+# carcinogens and asbestos, the owner's and the lawyer's to mark), never
+# erased with them before that (decided 2026-10-14).
+legal_years = 15
+
+# A staff card's blood group (spec 118), health data: in their takeout, and
+# kept as a legal record 15 years after they left (the OHS Services
+# Regulation, art. 7/1-b; 40 for carcinogens and asbestos), never erased with
+# them before that (decided 2026-10-14).
+[[personal]]
+table = "ohs_health_card"
+fields = ["blood_group"]
+of = "employee"
+special = "health"
+legal_years = 15
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's incidents and its risk register.
+legacy_tables = ["ohs_incidents", "ohs_risk_assessments"]
+held = [
+  # One workspace's incidents and risks are another's never.
+  988,
+]
+quantities = [
+  "ohs_incident.version", "ohs_settings.version", "ohs_health_card.version",
+  "ohs_risk.likelihood_before", "ohs_risk.severity_before", "ohs_risk.likelihood_after",
+  "ohs_risk.severity_after", "ohs_risk.cycle_months", "ohs_risk.version",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+987 = "a request that names no workspace opens no database (ADR 0008): there is no query that runs with no tenant, or an empty one, and could return rows; another workspace's rows are 988"

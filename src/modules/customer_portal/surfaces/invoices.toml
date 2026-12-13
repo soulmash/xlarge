@@ -1,0 +1,56 @@
+# A customer's own issued invoices in the portal (spec 020), newest first,
+# beside their quotes, with what is still open on each (spec 026).
+
+surface = "customer_portal.invoices"
+title = "customer_portal.title.invoices"
+profile = "full"
+
+[query]
+action = "customer_portal.invoices"
+key = "invoices"
+page_size = 200
+
+[[components]]
+id = "root"
+type = "Card"
+title = "customer_portal.title.invoices"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/invoices"
+
+[[components.columns]]
+field = "number"
+label = "customer_portal.field.invoice_number"
+grow = true
+
+[[components.columns]]
+field = "issued_on"
+label = "customer_portal.field.issued_on"
+format = "date"
+
+[[components.columns]]
+field = "due_on"
+label = "customer_portal.field.due_on"
+format = "date"
+
+[[components.columns]]
+field = "gross"
+label = "customer_portal.field.gross"
+format = "decimal"
+
+[[components.columns]]
+field = "open"
+label = "customer_portal.field.open"
+format = "decimal"
+
+[[components.columns]]
+field = "currency"
+label = "customer_portal.field.currency"
+
+[[components.columns]]
+field = "payment_state"
+label = "customer_portal.field.payment_state"
+enum_prefix = "customer_portal.payment_state."

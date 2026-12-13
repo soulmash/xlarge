@@ -1,0 +1,35 @@
+# gitleaks config for `gitleaks dir .`
+#
+# `dir` reads the working tree, not only the files git tracks, so it also
+# walks two ignored folders. Both are copies of code this repository did not
+# write, and the hits in them are the upstream projects' own examples:
+#
+#   target/      Cargo build output. The hits are string literals compiled
+#                into dependency metadata (AWS, PEM and PKCS test vectors).
+#   .references/ The comparison folder: read-only clones of other systems (see
+#                .references/README.md). Their example credentials and demo
+#                keys belong upstream, not here.
+#
+# Nothing outside these two folders is allowed: a secret in the product's own
+# source, deploy files or docs still fails the scan.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Build output and read-only upstream references are not this repository's secrets"
+paths = [
+  '''^target/''',
+  '''^\.references/''',
+]
+
+# deploy/.env.example is a template, never a real credential: its database
+# root password line is empty on purpose, so Compose refuses to start until
+# the operator sets it. Allow the template database password line in that
+# one file only.
+[[rules]]
+id = "generic-api-key"
+  [[rules.allowlists]]
+  description = "The template database password line is empty, not a secret."
+  paths = ['''^deploy/\.env\.example$''']
+  regexes = ['''XLARGE_DB_PASSWORD''']
+  regexTarget = "line"

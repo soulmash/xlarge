@@ -1,0 +1,60 @@
+# The product list, as data. The server turns this into A2UI messages; no module
+# ships components. A component named here must exist in the catalog.
+
+surface = "products.list"
+title = "products.title.list"
+profile = "full"
+
+[query]
+action = "products.list"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "products.title.list"
+
+[[components]]
+id = "add"
+type = "Button"
+parent = "root"
+label = "products.action.create"
+action = "screen:products.form"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/products"
+search = true
+# A row opens the product, where each value is corrected by clicking it
+# (spec 009). A `row_action` names a screen: it once said `products.get`, a
+# data action, and every click fetched a product and drew nothing.
+row_action = "screen:products.product"
+
+[[components.columns]]
+field = "sku"
+label = "products.field.sku"
+
+[[components.columns]]
+field = "name"
+label = "products.field.name"
+grow = true
+
+[[components.columns]]
+field = "unit"
+label = "products.field.unit"
+
+[[components.columns]]
+field = "kind"
+label = "products.field.kind"
+enum_prefix = "products.kind."
+
+[[components.columns]]
+field = "barcode"
+label = "products.field.barcode"
+
+[[components.columns]]
+field = "archived"
+label = "products.field.archived"
+format = "flag"

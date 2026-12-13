@@ -1,0 +1,11 @@
+[toolchain]
+# `stable`, deliberately, and the image does not read this file: see
+# `.dockerignore`. rustup obeys a `rust-toolchain.toml` over whatever toolchain
+# is installed, so this file inside the build stage made the release image
+# fetch the day's stable rather than the version `deploy/Dockerfile` installs
+# and `docs/upstream.toml` pins — a download in the middle of a build, and a
+# release built with a toolchain nobody chose. Naming an exact version here
+# instead would make every contributor's machine download that toolchain, which
+# is a decision about other people's machines, not about the image.
+channel = "stable"
+components = ["rustfmt", "clippy"]

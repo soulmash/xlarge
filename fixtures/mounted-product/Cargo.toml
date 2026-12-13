@@ -1,0 +1,49 @@
+# A product outside the xlarge workspace (spec 166, ADR 0048).
+#
+# An outside product pins `xlarge-platform`, `xlarge-door` and each
+# `xlarge-module-*` by git at one rev. This fixture is that product with the
+# pin written as a path: the same checkout, and no fetch. The set mounts
+# expense and tax. Expense also declares products, partners, sales and
+# invoice (spec 178 A40), so those crates, and the units and currency they
+# need, are carried and not mounted.
+#
+# The empty workspace table is what keeps cargo from treating this folder as
+# a member of the workspace above. The root manifest excludes it for the
+# same reason.
+
+[workspace]
+resolver = "3"
+
+[package]
+name = "mounted-product"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+authors = ["Yerly Tech"]
+publish = false
+license = "FSL-1.1-ALv2"
+autotests = false
+
+[dependencies]
+xlarge-platform = { path = "../../src/platform" }
+xlarge-door = { path = "../../src/door" }
+xlarge-module-expense = { path = "../../src/modules/expense" }
+xlarge-module-tax = { path = "../../src/modules/tax" }
+xlarge-module-uom = { path = "../../src/modules/uom" }
+xlarge-module-currency = { path = "../../src/modules/currency" }
+xlarge-module-partners = { path = "../../src/modules/partners" }
+xlarge-module-products = { path = "../../src/modules/products" }
+xlarge-module-sales = { path = "../../src/modules/sales" }
+xlarge-module-invoice = { path = "../../src/modules/invoice" }
+
+[dev-dependencies]
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"

@@ -1,0 +1,75 @@
+# The documented install, rehearsed on a clean machine (spec 004 §5), by hand,
+# before a release.
+#
+# `scripts/rehearse/self-host.sh` does five things:
+#   - installs an earlier build with `docker compose up`, makes a workshop
+#     and uses it;
+#   - upgrades it in place to this build;
+#   - loads customers and products from spreadsheets;
+#   - works a repair from opened to repaired;
+#   - takes a backup and puts it back under a new name, checked.
+# `scripts/rehearse/docker.sh` follows the commands in deploy/README.md alone.
+#
+# It runs here so that it runs on a clean Linux machine with Docker, not on
+# a developer's machine, and not on a production server, which should not
+# compile anything. It builds the product from source three times, about an
+# hour of the month's free minutes, so it runs by hand and never on a push.
+
+name: self-host drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      previous:
+        description: "The build a workshop upgrades from"
+        required: false
+        default: "aff9cf1e"
+
+# One drill at a time: two would fight over the runner's ports for nothing.
+concurrency:
+  group: self-host-drill
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      # A `uses: ./` step reads its action from this folder, which is empty
+      # until this step has run, so the fetch is a script and not an action.
+      # The same script opens every job here, and
+      # src/platform/tests/source.rs holds the copies equal and runs it.
+      - name: fetch this commit
+        shell: bash
+        env:
+          # 0: the whole history, for the earlier build the drill upgrades from.
+          FETCH_DEPTH: "0"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          # The token reaches git on its command line, never .git/config,
+          # where every later step of the job could read it.
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          if [ "$FETCH_DEPTH" = "0" ]; then
+            git -c http.extraheader="$auth" fetch -q origin \
+              "+refs/heads/*:refs/remotes/origin/*" "+refs/tags/*:refs/tags/*"
+            git checkout -q --detach "$GITHUB_SHA"
+          else
+            git -c http.extraheader="$auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+            git checkout -q --detach FETCH_HEAD
+          fi
+          git log -1 --oneline
+      - uses: ./.github/actions/room
+      - name: Docker, as the runner has it
+        run: docker version && docker compose version
+      - name: The self-host guide, upgraded in place from an earlier build
+        env:
+          PREVIOUS: ${{ inputs.previous }}
+        run: scripts/rehearse/self-host.sh
+      - name: The install from deploy/README.md alone
+        run: scripts/rehearse/docker.sh

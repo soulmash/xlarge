@@ -1,0 +1,28 @@
+# Node 22.12 or newer from the runner tool cache. No download and no moving action ref.
+# The locked web client (vite, @axe-core/playwright) needs 22.12; npm ci refuses an older 22.
+name: node 22.12
+description: Put Node 22.12 or newer on PATH, or fail saying the runner does not carry it.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        if [ -d /opt/hostedtoolcache/node ]; then
+          found=$(find /opt/hostedtoolcache/node -maxdepth 1 -type d -name "22.*" | sort -V | tail -1)
+          if [ -n "$found" ]; then
+            case "$(uname -m)" in
+              aarch64|arm64) arch=arm64 ;;
+              *) arch=x64 ;;
+            esac
+            echo "$found/$arch/bin" >> "$GITHUB_PATH"
+          fi
+        fi
+        node --version
+        version=$(node --version | sed "s/^v//")
+        major=${version%%.*}
+        minor=${version#*.}
+        minor=${minor%%.*}
+        if [ "$major" -lt 22 ] || { [ "$major" -eq 22 ] && [ "$minor" -lt 12 ]; }; then
+          echo "::error::Node 22.12 or newer is not on this runner, and this repository does not download it"
+          exit 1
+        fi

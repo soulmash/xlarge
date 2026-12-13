@@ -1,0 +1,41 @@
+# Putting an instrument under calibration control. From then on the gate
+# answers "missing" until a reading is recorded.
+
+surface = "calibration.enrol_form"
+title = "calibration.title.enrol_form"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "calibration.enrol"
+submit_label = "action.save"
+after = "screen:calibration.list"
+
+[[components]]
+id = "equipment"
+type = "Field"
+parent = "root"
+field = "equipment"
+label = "calibration.field.equipment"
+input = "record"
+from = "equipment.list"
+show = "code"
+value = "code"
+
+[[components]]
+id = "interval_days"
+type = "Field"
+parent = "root"
+field = "interval_days"
+label = "calibration.field.interval_days"
+input = "number"
+example = "365"
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "root"
+field = "note"
+label = "calibration.field.note"
+input = "note"

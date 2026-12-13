@@ -1,0 +1,35 @@
+# The menu's order for everybody in the workspace (spec 081): its groups, and
+# the screens inside each, moved up or down, dragged on a computer. The owner's
+# alone; everybody else is shown the menu in this order, with their own
+# favourites first. A screen of a module switched on later comes in at the end
+# of its group.
+
+surface = "workspace.menu"
+title = "workspace.title.menu"
+profile = "full"
+
+[query]
+action = "workspace.menu"
+key = "menu"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workspace.title.menu"
+
+[[components]]
+id = "intro"
+type = "Text"
+parent = "root"
+code = "workspace.text.menu"
+
+[[components]]
+id = "groups"
+type = "Arrange"
+parent = "root"
+items = "/menu/groups"
+field = "menu"
+version = "/menu/version"
+save = "workspace.order_menu"
+reset = "workspace.reset_menu"
+after = "screen:workspace.menu"

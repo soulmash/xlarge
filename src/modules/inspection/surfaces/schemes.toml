@@ -1,0 +1,46 @@
+# The schemes an inspection is carried out under (spec 158).
+
+surface = "inspection.schemes"
+title = "inspection.title.schemes"
+profile = "full"
+
+[query]
+action = "inspection.schemes"
+key = "schemes"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "inspection.title.schemes"
+
+[[components]]
+id = "add"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "inspection.action.add_scheme"
+submit = "inspection.add_scheme"
+submit_label = "inspection.action.add_scheme"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "add"
+field = "name"
+label = "inspection.field.name"
+input = "text"
+example = "inspection.example.name"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/schemes"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "inspection.field.name"
+grow = true

@@ -1,0 +1,353 @@
+key = "employees"
+name = "Employees"
+group = "master_data"
+edition = "community"
+schema_version = 8
+# A card names its department, read through what departments publishes.
+depends_on = ["departments"]
+# A contract names a working calendar only where the workspace has attendance.
+uses = ["attendance"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+    "employees.directory",
+    "employees.list",
+    "employees.get",
+    "employees.create",
+    "employees.update",
+    "employees.leave",
+    "employees.rehire",
+    "employees.link_user",
+    "employees.unlinked_accounts",
+    "employees.head_of",
+    "employees.name_head",
+    "employees.positions",
+    "employees.add_position",
+    "employees.update_position",
+    "employees.archive_position",
+    "employees.restore_position",
+    "employees.org_chart",
+    "employees.settings",
+    "employees.set_settings",
+    "employees.skill_types",
+    "employees.add_skill_type",
+    "employees.skills",
+    "employees.add_skill",
+    "employees.update_skill",
+    "employees.position_skills",
+    "employees.set_position_skill",
+    "employees.take_off_position_skill",
+    "employees.skill_card",
+    "employees.set_skill",
+    "employees.take_off_skill",
+    "employees.resume",
+    "employees.add_resume",
+    "employees.take_off_resume",
+    "employees.skill_gap",
+    "employees.set_hour_cost",
+    "employees.hour_cost",
+    "employees.workplaces",
+    "employees.add_workplace",
+    "employees.archive_workplace",
+    "employees.set_workplace",
+    "employees.leaving_reasons",
+    "employees.add_leaving_reason",
+    "employees.contracts",
+    "employees.add_contract",
+    "employees.end_contract",
+    "employees.tags",
+    "employees.add_tag",
+    "employees.set_tags",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+# Recording that somebody has left, where the owner asked for four eyes
+# (spec 118).
+approvals = ["employees.leave"]
+surfaces = [
+    "employees.directory",
+    "employees.list",
+    "employees.card",
+    "employees.form",
+    "employees.positions",
+    "employees.position_form",
+    "employees.unlinked",
+    "employees.department_people",
+    "employees.org_chart",
+    "employees.settings",
+    "employees.skills",
+    "employees.workplaces",
+    "employees.leaving_reasons",
+    "employees.contracts",
+    "employees.tags",
+]
+# A department's people and its head, hung in the department's own screen
+# (spec 009): the cards are this module's, so this module reads them.
+slots = ["employees.department_people"]
+# The default positions, and the reporting-line key every change of manager
+# writes. Sown once, when a workspace is granted this module.
+seeds = ["employees.positions"]
+i18n = ["en", "tr", "de"]
+# read: the directory, which everybody may open. admin: the cards with their
+# dates and accounts, and the positions — owners and managers. link: which
+# account is whose, a verb nobody has given a meaning to, so the owner's alone.
+permissions = ["employees.read", "employees.admin", "employees.link"]
+
+[[extends.nav]]
+surface = "employees.directory"
+label = "employees.nav.directory"
+group = "organisation"
+icon = "book-user"
+order = 11
+
+[[extends.nav]]
+surface = "employees.list"
+label = "employees.nav.employees"
+group = "organisation"
+icon = "id-card"
+order = 10
+
+[[extends.nav]]
+surface = "employees.positions"
+label = "employees.nav.positions"
+group = "organisation"
+icon = "briefcase"
+order = 12
+
+[[extends.nav]]
+surface = "employees.org_chart"
+label = "employees.nav.org_chart"
+group = "organisation"
+icon = "network"
+order = 13
+
+[[extends.nav]]
+surface = "employees.workplaces"
+label = "employees.nav.workplaces"
+group = "organisation"
+icon = "briefcase"
+order = 14
+
+[[extends.nav]]
+surface = "employees.leaving_reasons"
+label = "employees.nav.leaving_reasons"
+group = "organisation"
+icon = "user-x"
+order = 15
+
+[[extends.nav]]
+surface = "employees.contracts"
+label = "employees.nav.contracts"
+group = "organisation"
+icon = "file-text"
+order = 16
+
+[[extends.nav]]
+surface = "employees.tags"
+label = "employees.nav.tags"
+group = "organisation"
+icon = "list-checks"
+order = 17
+
+[[extends.nav]]
+surface = "employees.settings"
+label = "employees.nav.settings"
+group = "system"
+icon = "settings"
+order = 73
+
+[[extends.nav]]
+surface = "employees.skills"
+label = "employees.nav.skills"
+group = "organisation"
+icon = "star"
+order = 14
+
+[[extends.nav]]
+surface = "employees.unlinked"
+label = "employees.nav.unlinked"
+group = "organisation"
+icon = "user-x"
+order = 30
+
+# What is a person's here (spec 030): the name and the work phone. The days,
+# the position and the account link stay, so last year's records still point
+# at a card; the account is the platform's and is deleted by its person. A
+# card's years count from the day they left.
+[[personal]]
+table = "employees"
+fields = ["name", "phone"]
+kept_from = "left_at"
+
+# What an outside agent (a connector) is shown as a mark at the owner's masked
+# level (spec 211 §6): a contract's wage, which is what payroll pays.
+[agent.masked_outside]
+"employees.contracts" = ["wage_kurus"]
+"employees.add_contract" = ["wage_kurus"]
+"employees.end_contract" = ["wage_kurus"]
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). The name, which the directory shows
+# everybody anyway: equipment reads it beside the work somebody is assigned.
+# The account link is for schema guards and scheduled bell rules, which cannot
+# call the published Rust lookups. Never the dates. The manager link too
+# (spec 120): a certificate's bell reaches the person's manager, and the org
+# chart shows the line to everybody anyway.
+[publishes]
+fields = ["employees.name", "employees.manager", "employees.user"]
+
+# What this module does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check employees` reads this and
+# refuses a rule that is neither held, deferred nor refused.
+[invariants]
+legacy_tables = ["employees", "positions"]
+# 483  a manager's name is read from the manager's row, never copied.
+# 489  a card's department name comes from the department (departments defers
+#      it here).
+# 491  a card's creator is a link, and the e-mail is read through it (the
+#      platform defers it here).
+# 492  a card's position name and collar come from the position.
+# 498  the default positions are sown once: a second run adds nothing. The
+#      legacy's "any position at all stops the seed" half is not kept; the seed
+#      runs once, at the grant, and skips each code already there.
+# 510  a position is archived, not deleted, and stays in the unfiltered list.
+# 511  the directory carries only directory fields.
+# 512, 516  a card's manager and department are this workspace's.
+# 530, 547  a search or a directory never reaches another workspace's cards.
+# 533  another workspace cannot name or change a card whose id it knows.
+# 543, 544  positions are visible only inside the workspace that owns them.
+# 550, 551  nobody manages themselves and no reporting line comes back round,
+#      including when two people write at once.
+# 555  a position update changes what it names; an unknown id adds no row.
+held = [483, 489, 491, 492, 498, 510, 511, 512, 516, 530, 533, 543, 544, 547, 550, 551, 555]
+# Every number this module stores, as table.column.
+quantities = [
+  "employees.version", "positions.sort_order", "positions.version",
+  "employees_settings.version",
+  "skill_type.version", "skill.version", "skill.level",
+  "position_skill.version", "position_skill.required_level",
+  "employee_skill.version", "employee_skill.level", "employee_skill.years",
+  "employee_resume.version",
+  # Whole minor currency units for one hour, typed by hand, from a day (spec 178).
+  "employee_hour_cost.kurus", "employee_hour_cost.version",
+  "employees_settings.version", "workplace.version", "leaving_reason.version",
+  "employment_contract.wage_kurus", "employment_contract.version",
+  "employee_tag.version",
+]
+
+# Rule number to the phase that will hold it, or to the module it really
+# belongs to.
+[invariants.later]
+# The approval primitive's own rules, named after the legacy's example of
+# removing an employee. The platform holds them; employees gates nothing,
+# because leaving is one ordinary, reversible action and nothing is deleted.
+158 = "platform"
+159 = "platform"
+160 = "platform"
+# Certifications are year-two hr, kept out of this phase by spec 003.
+494 = "P8"
+# Material requests fold into purchase.
+# Cleaning tasks are year-two hr.
+515 = "P8"
+# Work orders are their own module.
+768 = "work-orders"
+# The owner's dashboard also counts purchase orders and quality checks.
+1071 = "P4"
+# Payables come from the ledger.
+1113 = "P6"
+
+# Rule number to why it does not apply here. A reason, never a phase.
+[invariants.refuted]
+514 = "about a material request naming an employee of another organisation. A request names the person who signed in to this workspace's database, who cannot be anybody else's (spec 019)."
+476 = "an artefact of a nullable created_by: the legacy guessed an employee's creator from the earliest POST /employees audit entry because the column could be empty. Here employees.created_by is written by the action from the session, TYPE record<app_user>, not optional and READONLY, so there is nothing to fall back from, and the audit chain stays a ledger rather than a lookup table."
+495 = "the upcoming-birthday count read employees.birth_date, and this edition keeps no birth date at all: it was decided on 2026-09-18 not to store it (spec 003, employees). There is no date to count from, so this is a feature decided against, not one that is late; employees_and_positions_carry_no_column_pointing_at_any_hr_table fails if the column comes back."
+509 = "the previous system's update wrote every column from the payload, so an edit that did not repeat the blood group or the birth date erased them and nobody was told. This module reads three answers per field (contract rule 17): absent keeps, null clears, a value replaces, and an_update_that_omits_a_field_says_so_rather_than_clearing_it proves it."
+554 = "a write aimed at a card nobody has answers employees.not_found under the error contract (ADR 0011) rather than a silent none, the same reversal the platform made for its own row 78. The half worth keeping, that no row appears, is asserted by changing_an_employee_nobody_has_says_not_found_and_adds_no_row."
+558 = "the legacy picked one of ten presets by the workspace's industry key and fell back to a general list; the laboratory this edition is built for had no preset of its own. This edition has no industry key: one list written for a laboratory and production workspace is sown once when the module is granted (held under 498), and a sector's own starting data is a vertical's job, chosen by installing the vertical."
+1086 = "objectives belong to the okr module, which the roadmap's dropped list retires by name, so no objective will ever name an employee. Every link that does name one is ASSERT record::exists inside one workspace's database."
+
+# What a report may read here (spec 148, part D): the cards. `name` and
+# `phone` are personal because `[[personal]]` says so; nothing here repeats it.
+[[reportable]]
+name = "employees"
+table = "employees"
+date = "hired_at"
+
+[[reportable.fields]]
+name = "name"
+kind = "text"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "phone"
+kind = "text"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "position"
+kind = "ref:positions"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "department"
+kind = "ref:departments"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "manager"
+kind = "ref:employees"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "heads"
+kind = "ref:departments"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "hired_at"
+kind = "date"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "left_at"
+kind = "date"
+filter = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "archived"
+kind = "bool"
+filter = true
+group = true
+sort = true
+show = true
+
+[[reportable.fields]]
+name = "created_at"
+kind = "datetime"
+filter = true
+sort = true
+show = true

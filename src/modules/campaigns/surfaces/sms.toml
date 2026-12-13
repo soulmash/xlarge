@@ -1,0 +1,219 @@
+# SMS campaigns (spec 192): a short text to the numbers whose IYS consent is
+# recorded, never one on the opt-out list.
+surface = "campaigns.sms"
+title = "campaigns.title.sms"
+profile = "full"
+
+[query]
+action = "campaigns.sms_campaigns"
+key = "campaigns"
+
+[[reads]]
+action = "campaigns.iys_evidence"
+key = "evidence"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "campaigns.title.sms"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "campaigns.action.sms_create"
+submit = "campaigns.create_sms_campaign"
+submit_label = "campaigns.action.sms_create"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "campaigns.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "body"
+type = "Field"
+parent = "create"
+field = "body"
+label = "campaigns.field.sms_body"
+input = "note"
+example = "campaigns.example.sms_body"
+checks = ["required"]
+
+[[components]]
+id = "purpose"
+type = "Field"
+parent = "create"
+field = "purpose"
+label = "campaigns.field.purpose"
+input = "text"
+example = "campaigns.example.purpose"
+checks = ["required"]
+
+[[components]]
+id = "retention_until"
+type = "Field"
+parent = "create"
+field = "retentionUntil"
+label = "campaigns.field.retention_until"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/campaigns"
+
+[[components.columns]]
+field = "title"
+label = "campaigns.field.title"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "campaigns.field.state"
+enum_prefix = "campaigns.sms_state."
+
+[[components.columns]]
+field = "sentAt"
+label = "campaigns.field.sent_at"
+format = "datetime"
+
+[[components.columns]]
+field = "version"
+label = "campaigns.field.version"
+format = "number"
+
+
+# Registry evidence, never the recipient's old boolean as proof (spec 201).
+[[components]]
+id = "iys_card"
+type = "Card"
+parent = "root"
+title = "campaigns.title.iys"
+
+[[components]]
+id = "iys_note"
+type = "Text"
+parent = "iys_card"
+code = "campaigns.text.iys_evidence"
+
+[[components]]
+id = "iys_check"
+type = "Form"
+parent = "iys_card"
+dialog = true
+icon = "history"
+title = "campaigns.action.iys_check"
+submit = "campaigns.check_iys"
+submit_label = "campaigns.action.iys_check"
+after = "screen:campaigns.sms"
+
+[[components]]
+id = "iys_check_phone"
+type = "Field"
+parent = "iys_check"
+field = "phone"
+label = "campaigns.field.phone"
+input = "text"
+example = "+905551112233"
+checks = ["required"]
+
+[[components]]
+id = "iys_import"
+type = "Form"
+parent = "iys_card"
+dialog = true
+icon = "plus"
+title = "campaigns.action.iys_import"
+submit = "campaigns.import_iys_evidence"
+submit_label = "campaigns.action.iys_import"
+after = "screen:campaigns.sms"
+
+[[components]]
+id = "iys_import_phone"
+type = "Field"
+parent = "iys_import"
+field = "phone"
+label = "campaigns.field.phone"
+input = "text"
+example = "+905551112244"
+checks = ["required"]
+
+[[components]]
+id = "iys_import_ref"
+type = "Field"
+parent = "iys_import"
+field = "registryRef"
+label = "campaigns.field.iys_reference"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "iys_import_status"
+type = "Field"
+parent = "iys_import"
+field = "status"
+label = "campaigns.field.iys_status"
+input = "choice"
+options = ["approved", "refused", "withdrawn"]
+option_prefix = "campaigns.iys_status."
+default = "approved"
+checks = ["required"]
+
+[[components]]
+id = "iys_import_checked"
+type = "Field"
+parent = "iys_import"
+field = "checkedAt"
+label = "campaigns.field.iys_checked_at"
+input = "datetime"
+example = "2026-11-21T08:00:00Z"
+checks = ["required"]
+
+[[components]]
+id = "iys_import_valid"
+type = "Field"
+parent = "iys_import"
+field = "validUntil"
+label = "campaigns.field.iys_valid_until"
+input = "datetime"
+example = "2099-01-01T00:00:00Z"
+
+[[components]]
+id = "iys_table"
+type = "Table"
+parent = "iys_card"
+rows = "/evidence"
+
+[[components.columns]]
+field = "phone"
+label = "campaigns.field.phone"
+grow = true
+
+[[components.columns]]
+field = "registryRef"
+label = "campaigns.field.iys_reference"
+
+[[components.columns]]
+field = "status"
+label = "campaigns.field.iys_status"
+enum_prefix = "campaigns.iys_status."
+tones = { approved = "success", refused = "warning", withdrawn = "neutral" }
+
+[[components.columns]]
+field = "checkedAt"
+label = "campaigns.field.iys_checked_at"
+format = "datetime"
+
+[[components.columns]]
+field = "validUntil"
+label = "campaigns.field.iys_valid_until"
+format = "datetime"

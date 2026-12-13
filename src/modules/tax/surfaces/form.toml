@@ -1,0 +1,77 @@
+# A new tax rate (spec 013). Its code, per cent and side are chosen here, once:
+# documents are priced with them, so a changed rate is a new one and the old
+# one is put away. The name and the declaration tag can be corrected later.
+# The tag is a label, not a KDV-1 box (spec 178, A3; spec 186).
+
+surface = "tax.form"
+title = "tax.title.new"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "tax.create"
+submit_label = "action.save"
+after = "screen:tax.list"
+
+[[components]]
+id = "code"
+type = "Field"
+parent = "root"
+field = "code"
+label = "tax.field.code"
+input = "text"
+# The same in every language, so written as it is. The rate before July 2023,
+# so an example is never one of the rates sown on the first day.
+example = "KDV18"
+checks = ["required"]
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "root"
+field = "name"
+label = "tax.field.name"
+input = "text"
+example = "tax.example.name"
+checks = ["required"]
+
+[[components]]
+id = "rate"
+type = "Field"
+parent = "root"
+field = "rate"
+label = "tax.field.rate"
+input = "decimal"
+example = "18"
+checks = ["required"]
+
+[[components]]
+id = "declarationTag"
+type = "Field"
+parent = "root"
+field = "declarationTag"
+label = "tax.field.declaration_tag"
+input = "text"
+example = "tax.example.declaration_tag"
+
+[[components]]
+id = "formula"
+type = "Field"
+parent = "root"
+field = "formula"
+label = "tax.field.formula"
+input = "text"
+example = "tax.example.formula"
+
+[[components]]
+id = "side"
+type = "Field"
+parent = "root"
+field = "side"
+label = "tax.field.side"
+input = "choice"
+options = ["sale", "purchase"]
+option_prefix = "tax.side."
+default = "sale"
+checks = ["required"]

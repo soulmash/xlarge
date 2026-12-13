@@ -1,0 +1,396 @@
+# The schema version and file hashes of every module, so that a change to
+# schema.surql or extends.surql cannot ship without raising schema_version.
+#
+# `just schema-versions` writes this file. The test beside it fails when a
+# file hash moved while its module number did not (blue-green
+# deployment, phase 1, 2026-12-05).
+
+[[module]]
+key = "accounting"
+schema_version = 33
+schema_sha256 = "6a3ac56f69541b0747ba27087b0cd9c3df75b53b0d983d6fee1f76ae9b335092"
+extends_sha256 = "d33969d828d373e43846a5e447071a6ab3b1859bd5026c08cabfc0aaae3b6682"
+
+[[module]]
+key = "appointment"
+schema_version = 1
+schema_sha256 = "90f2614a64e057e975e1d82c104275f1d4b4320352be8cae22380c7dfa367176"
+extends_sha256 = "ba1cf37d703bb7532828e9dea5b8d66bec5d82ca61e8897700c402a6aa3b390d"
+
+[[module]]
+key = "assets"
+schema_version = 2
+schema_sha256 = "1b631190ce8ed6ac3c4f42d6f6fa5bda15c985ca0f86fcc4442d606b83559c9e"
+extends_sha256 = "13ce359cac5b0fa235c22b50f331f9e68d98602241a899e1ea6b821eedb0fe4f"
+
+[[module]]
+key = "attendance"
+schema_version = 8
+schema_sha256 = "cfbdcdac6cae77601f82521d0f94a6b9254cd2d2ac401392e577665a464786e1"
+extends_sha256 = "b5efc6cf27c3e0c3c63a9f6767cb17c456ca740e894eadcfcfd52cd401266e3d"
+
+[[module]]
+key = "bank"
+schema_version = 4
+schema_sha256 = "4e15a5b0a1737df1f814f9e2f36c08919259f16ebcd7654fb5f09a8c0f41415a"
+extends_sha256 = "5c661c29c75f6351b20b43d21243c1d71b558e8a0c7dd964f3bf8555c3600883"
+
+[[module]]
+key = "calibration"
+schema_version = 2
+schema_sha256 = "6c1063002b0ea3a90044f8b3c270721b516cc1319bc51e82bd3eec0fe0809e8b"
+extends_sha256 = "5fce4215aa1d8a84a4b4241a7e9ab4b3b2a014114cba11fe1fb1c022d57b0446"
+
+[[module]]
+key = "campaigns"
+schema_version = 9
+schema_sha256 = "128a133136654c67e2d286b723e3e43e98552047525e2a604b570cf3d47e1519"
+extends_sha256 = "93f6d9939ec5c3ad35d77d99de16c856290e7c3769eca16fc775bc5f92391018"
+
+[[module]]
+key = "communication"
+schema_version = 3
+schema_sha256 = "b21555764e9b9ab12807410beb0a4dfb2676d344d450335e3ead82e113f1811a"
+extends_sha256 = "de4e9a9dcb7acf1709ee5083f64c7ec0103c92f564cc1b5350148e72e8d46314"
+
+[[module]]
+key = "company_events"
+schema_version = 20
+schema_sha256 = "748e63e73a49eaaa02a12e47a86a6440246bebb4c3784e6173fae4395b73afed"
+extends_sha256 = "2d5acd7334c3dcdf02748cad37c92322bdea2bb85e70aa640e6f243c50a30681"
+
+[[module]]
+key = "content_templates"
+schema_version = 2
+schema_sha256 = "6e2dc98e55e7792f2b26f14b8cf1b57152a8a96aa18dbe7573a6acb7e7fcf1c0"
+extends_sha256 = "c497d8c8b608a64c152f214cc98146c8f34d5e348c762cff4deccd74917b53fa"
+
+[[module]]
+key = "country"
+schema_version = 3
+schema_sha256 = "09e563c34aeed7cce1df1da082df36fbe823ed6d06c7dea1b49a5bcee3c45573"
+extends_sha256 = "d1e86899b5a1059ea580563bd0e784e8276d29d45a2776415349f96cb4268932"
+
+[[module]]
+key = "crm"
+schema_version = 12
+schema_sha256 = "6584521c9255cb2e5bfa3697ba778796c3f5753e737b7a415221f92d127caf9e"
+extends_sha256 = "f617063292e62fe5f71860a3e378a3c534dc333bec4a82971ff30182a76567ce"
+
+[[module]]
+key = "currency"
+schema_version = 3
+schema_sha256 = "df6da235190773030c382f4b4af9829e6b1ea47284b36ead76cb0188442c6e0c"
+extends_sha256 = "5d135baf5dbcb5fdc04318a91623816aebfd192aceccde2780adc12006447a0e"
+
+[[module]]
+key = "customer_portal"
+schema_version = 9
+schema_sha256 = "17cd9cc1104a2eb364990b6fbd8ee4c72c2969e312c9668b9c47950f9b804cd8"
+extends_sha256 = "f46b89339e5eca656ee4c2e8374d75c90285e62e370af80fed0869306f0d92c8"
+
+[[module]]
+key = "dealers"
+schema_version = 3
+schema_sha256 = "86ee69e41192e720609b0f6709aafb2af5386eae2310e4f8769454228c733402"
+extends_sha256 = "7df352b955f1a209cc2f6fdfb788532fbc64996468b8afb25eaadfa8a15ea389"
+
+[[module]]
+key = "departments"
+schema_version = 3
+schema_sha256 = "d279137da7ac925b82102e382a1fd25ffac69da4024402d9ddbf82d07f2f1731"
+extends_sha256 = "393066622013cee13e2b3028627b738bc0ebe9e99525915a2b245bd454a9f485"
+
+[[module]]
+key = "documents"
+schema_version = 3
+schema_sha256 = "dc67992263d9e95e1aed555edf0752f7ac3fc671f237d14726ae5d559ee94ac3"
+extends_sha256 = "da2334353a81b5daccb7532fb5506265f97ac4f2f9b9a2443e96532a14ce0323"
+
+[[module]]
+key = "edocument"
+schema_version = 4
+schema_sha256 = "1c7a3a625b83365e5c39aa0dd23a7659cf2b9e04f89f14067e894c84d64227e8"
+extends_sha256 = "bc5a7973b989adef4cf32acdfdf67a22ca42f98db9c0b1d914b1f1154b0f3767"
+
+[[module]]
+key = "emergency"
+schema_version = 1
+schema_sha256 = "a24b45cabdd4f30bf771aad4b41971d7c1211d95bb3bf87fec65fae23b2e5387"
+extends_sha256 = "4ab65f39fc9cb304def17adcea7415c51424c243ebcd0b45fa472c337514f9a6"
+
+[[module]]
+key = "employees"
+schema_version = 8
+schema_sha256 = "631b485720015800d35e405c35961d251c6dbf8afd03d670eeb8b3898cc1da12"
+extends_sha256 = "2dbb9abbe6d626c750d1c68903f99038f4b7b03e78a39c9a6b5f611aa40e5267"
+
+[[module]]
+key = "equipment"
+schema_version = 9
+schema_sha256 = "0f9152ea591aeac3d7b3846299e5aa09631675542b791a7019d516b5f1a82329"
+extends_sha256 = "fbba2300f94ad0bdbdb1c10087c7755b6ce752ca6bf2e19362886fe61683511b"
+
+[[module]]
+key = "esign"
+schema_version = 3
+schema_sha256 = "8f07c0124e17c216210d73e7504c1ae97a76abdb8ce5f49e9566c40710fb3693"
+extends_sha256 = "8cfb310a2ae9622c49c14aacc0219d0e79cf457377336e741f959e719afabaff"
+
+[[module]]
+key = "expense"
+schema_version = 8
+schema_sha256 = "1e9f8c3f2992a21cb05f6a1a254eb5f14033ddc4448bf2afffbed6c2588526d2"
+extends_sha256 = "fad97bf4bafc09f1a53af40f273ce082aef1a0a6f473d53383fe97633fd852df"
+
+[[module]]
+key = "feedback"
+schema_version = 2
+schema_sha256 = "ca8fc1f10241b119ad00b18cb81935c90c043d18752fc8cbdbb4de166c01ec74"
+extends_sha256 = "16a46b91fdea1191b871d2277a0e46ae2982b29d40f107d347ae0e6bc18958aa"
+
+[[module]]
+key = "hello"
+schema_version = 1
+schema_sha256 = "3092bf381b0987df1238e91184bbf23b2545b2a71ad7444140fb78907d68bb5f"
+extends_sha256 = "72cda41ee78f4ab2ae43c5b83d32bf7a19b7069907f71d41365b923dc1e72fcc"
+
+[[module]]
+key = "helpdesk"
+schema_version = 5
+schema_sha256 = "f40e14f826ed78b0744bf5ef4cf6488fbabdbc6f49fa9723fa79930d7d46f5b9"
+extends_sha256 = "f5aa88f5bdfe6abe11fa6451fd5ed42cf836e09334d6d9ff955eb017933dab4c"
+
+[[module]]
+key = "inspection"
+schema_version = 3
+schema_sha256 = "9f84046cc4b5aa78b26336715b40b19d35a3c76ad1baba2f6cf770e71af68a3b"
+extends_sha256 = "91e0b46503eff99a790bed631ee6a61a55ccf3fbbed14c3e7d1e3c2d9aac4a79"
+
+[[module]]
+key = "invoice"
+schema_version = 29
+schema_sha256 = "7a0e7fe88daf6c6180d42dd713b2270ca35f79365c9956acb0972604c33efad9"
+extends_sha256 = "4c83e7343596ba5547c1e14f2b505504592c991a05c3d89b1d3d1e3aa83c0322"
+
+[[module]]
+key = "livechat"
+schema_version = 6
+schema_sha256 = "1e04b52669f063430137f1bd5a99c397e6afe2859808d23a0aee24d071f9f831"
+extends_sha256 = "6231d3d47b51021e3df8a16f2fd6b48b8bd868c01c7bd3bb512954e29d3f3382"
+
+[[module]]
+key = "loyalty"
+schema_version = 4
+schema_sha256 = "6aef5cef7943e64b102eaeff0fec749924eb4649890d7c14f109e486bf4ea0dd"
+extends_sha256 = "6426582f46a77a38e6776085232986edb16c6e5b17252b2ee44b18f69eafda14"
+
+[[module]]
+key = "lunch"
+schema_version = 3
+schema_sha256 = "d23cf21ce6fa33757e852ddc3c11a772396164167c47a92b8ebf2a22b039720d"
+extends_sha256 = "667c2d1583a3e544c3631703179078c656cba17114d0b5b910aae36221431798"
+
+[[module]]
+key = "manufacturing"
+schema_version = 11
+schema_sha256 = "4ece3b0e27de6ee2ec70f2423497c0845a4750c7913477b0a74518e9fad48f50"
+extends_sha256 = "0a9fb403381bca11216f5c91dae24fc44ee074e141511fda620b721f629e13f9"
+
+[[module]]
+key = "meetings"
+schema_version = 4
+schema_sha256 = "e5478db8b61545210d4854b9ccacc8bc53ca644f75801b467fb98ebf904a18bc"
+extends_sha256 = "b96252604500c1a148fd9d8ef85165a929236d886b9a8eadaf8ce1fba25ba473"
+
+[[module]]
+key = "odoo"
+schema_version = 3
+schema_sha256 = "6f4b6c75a801b657444a147a8cdbcd4c851864040317f0b93a31928ceb21d164"
+extends_sha256 = "8bdbabf9e1c66e4863dae5686f8d5782be4f2eb164396d3e8b6233abecfddd60"
+
+[[module]]
+key = "ohs"
+schema_version = 3
+schema_sha256 = "d231abeb5f9019e9b1ca6ad0ef74f95dec75c85549af328cbe35a2df484f1b38"
+extends_sha256 = "0081563f03aaba9ef4f6bffb6ba7f559901f0242abcb1b0767e290bfbfe9edc1"
+
+[[module]]
+key = "okr"
+schema_version = 3
+schema_sha256 = "6400ff90e824f4d26d29cf0988a03e1c0331b21c2a96bdd23402924a49a9bdea"
+extends_sha256 = "49d12b0dd953db04cc42f0b3b05df0e1bcac7d24c715c62dc43825d9a558b615"
+
+[[module]]
+key = "partners"
+schema_version = 12
+schema_sha256 = "1b6cd552695cfa185e1e2568be2c97b4d28ff9038bdbc68cc93b79f0926957c2"
+extends_sha256 = "024ff1d31e83de45db421dde4f5dce053156836f553cbc0ed9b6aa5bb0df9938"
+
+[[module]]
+key = "payment"
+schema_version = 10
+schema_sha256 = "c4424871cec497816a5d9a1f1c3373c638658f8c2c642622940ab8dbdaaf7ba2"
+extends_sha256 = "3753e6bee0a001e22a055dba7fddef74675653400a255049ebb636b8feb8238f"
+
+[[module]]
+key = "payroll"
+schema_version = 6
+schema_sha256 = "f53b39bcde7429c43db0d25f9aac8438c1861c92230f7774eb565f9ca9455902"
+extends_sha256 = "e1a1136b43134ff1e5abc01818df46d40a7d882876a8855132b1cfee429ba81f"
+
+[[module]]
+key = "personnel"
+schema_version = 2
+schema_sha256 = "ff33604a9fb7e352b894eeb9bd95d60e34499ba79e461bec5caa69246c594b4d"
+extends_sha256 = "8497b08512c973998c2888b2fd0635e84d0de2d5fd7e2f96cc092fc04cd0dab6"
+
+[[module]]
+key = "pos"
+schema_version = 15
+schema_sha256 = "f7b4e47a8db5cd35d9fc433e1e5069f74ff74597ca5d6ae64c6e9dc781e90bca"
+extends_sha256 = "4f2a863a2d5a8c2468a4136f8c0e43112ef01595082264cf709a2bc01c1b690d"
+
+[[module]]
+key = "procedures"
+schema_version = 1
+schema_sha256 = "651e7bbeb80b480ff4412d40462186e8cf422606d23e5013fa1e8e07af7848d9"
+extends_sha256 = "31822969b04df050f983ef303a28c04b37492346f64bc1a2d16897cb0f2db9f0"
+
+[[module]]
+key = "products"
+schema_version = 10
+schema_sha256 = "b8c53acdbe4699f0ad40e53a269788844ac384eeb0f699ee106928906ef84510"
+extends_sha256 = "a9947541784363c25fe41da03f229773d51612ff5882af67913f2e2f8a233593"
+
+[[module]]
+key = "project"
+schema_version = 9
+schema_sha256 = "8cf7fb0a0b644efb540d3519822f178602d269c2b136500080e7a10a75656dca"
+extends_sha256 = "2f9e84fa8f2c3932a300196bc437678cd10b1de8915458e61832bb059a0a5ab2"
+
+[[module]]
+key = "purchase"
+schema_version = 24
+schema_sha256 = "1c2beeba3b23b34d3fc57116b6d554c9529707c62e74a9210d885f38e3576fa6"
+extends_sha256 = "a27db16a1371e4834680efdf80b813c66132fb1afbe0fef652dcb0dea7c6f236"
+
+[[module]]
+key = "qms"
+schema_version = 8
+schema_sha256 = "5b5ba1fda47ddcccbfe88c54204bef19037992b0919e856f937802247c9637e4"
+extends_sha256 = "1b2e8b4fe57216a204f648f5ba15d54a8275692e35d66369dd9e99b28aa46c23"
+
+[[module]]
+key = "quality"
+schema_version = 4
+schema_sha256 = "e202717ee1d5a60bc040a749838a9bc1c369f39872cde894124c2b5c38c41c73"
+extends_sha256 = "72824516429526946de64a2669d2923c5cd75325ee46ac82691ac49e2711c6de"
+
+[[module]]
+key = "recall"
+schema_version = 2
+schema_sha256 = "8c795d50a9312ccf71d4849f84d77d00a2307ba75c399fb7fbc29379500b79c9"
+extends_sha256 = "997bdf3071ebe42fb44e953d6273ef950d9f77bc5881f3329d9b276fc4db4114"
+
+[[module]]
+key = "recruitment"
+schema_version = 11
+schema_sha256 = "71d4dc55939f1fc612333ce0e1ae8abb6493bdc6b16b6dcb1960286f93835a5b"
+extends_sha256 = "6d22fc2d2bc7d8363e78a7ae65b78dd367188b8e321fd47720934ca96d276597"
+
+[[module]]
+key = "repair"
+schema_version = 2
+schema_sha256 = "7da9e347044f3611e46b12c676f8672403f0f040a2e477505db8b3cde1171e52"
+extends_sha256 = "c0481db9b1949242b1a6a40bdaed0c9fb14abb4e8f9db7a7603534657731c61e"
+
+[[module]]
+key = "sales"
+schema_version = 20
+schema_sha256 = "76efc81f9911b3303542eb981beae9d8c7425608fc861f0d6ab95657bd1cde1a"
+extends_sha256 = "385c20264557c942951b5fea9b4e95d20918582864af5a9d6d379c4fa1eec287"
+
+[[module]]
+key = "service"
+schema_version = 2
+schema_sha256 = "c4e725ccb07646b91bcb706bd871a0be7dda397bad7bed0c8bcc3df59fab7182"
+extends_sha256 = "5922a5e966e30bde800e00fa0d2859f1326ef22fcbdf877f7d5a6a9d4e5cbe5c"
+
+[[module]]
+key = "stats"
+schema_version = 3
+schema_sha256 = "aaaded91e8fa0a483114af9d8029fa2cce6c9f1fa0727744114d8797ead423c8"
+extends_sha256 = "ab853a71be9e56053ac1631ff6772bdeec05f960c0417fee2d68787a09babb11"
+
+[[module]]
+key = "stock"
+schema_version = 45
+schema_sha256 = "011d77b73acbe871088835ef5f6e4cb61b53b059b4097b59b5fd60a115c43759"
+extends_sha256 = "6cc0d9248b0043f118f767c78c6d7d2cbda81e21f6a5b0bc573470342d789465"
+
+[[module]]
+key = "subcontracting"
+schema_version = 3
+schema_sha256 = "d6c399f0a825fc59c5e7984f9845f8e37e12a10870bdcfa208366bea6fc8483c"
+extends_sha256 = "b89193a374645599c427d35189f6321943a0b432cd8e370a293138dd37574c1b"
+
+[[module]]
+key = "tax"
+schema_version = 4
+schema_sha256 = "397f469aab11f69b93c0f83767ee9b89bb928bf265ad1ef1f6da3137387c03db"
+extends_sha256 = "8f23481044a957c1093d67d0f942189d7376fa123e7e181893cd2d6e502cab1e"
+
+[[module]]
+key = "teams"
+schema_version = 2
+schema_sha256 = "ffc44c8244bf137fac3479c24584e8fe6933cc428a913a3aa8d5e1b3082d5257"
+extends_sha256 = "9dc250ade884cd487759fc56fa8248dcd632aa3b8f72437eb0b5929ac0a51b99"
+
+[[module]]
+key = "trainings"
+schema_version = 10
+schema_sha256 = "fa4914c0361d509327b7646e5dd3ec77cdedf79a64d69df8ad6e7b83670ed2eb"
+extends_sha256 = "421faad77f44541f0021e159e83c2b5395fe2b8df678f58cad8f2d813084fc31"
+
+[[module]]
+key = "uom"
+schema_version = 4
+schema_sha256 = "2a53f1cb0c251aab2a0a7b0866e764ba7a41e9edae515a18a37d988426af3b8c"
+extends_sha256 = "a8058574b53047a95946acf088f0a751ec4de62b2905dcef81860349387bc120"
+
+[[module]]
+key = "vehicles"
+schema_version = 5
+schema_sha256 = "1b7c7ac1d20c06488a508a43653e4b94739670d3d120ae7911ea1edcb3f6eecf"
+extends_sha256 = "69ea9be3dd268660921abe1a48c7fe7afb6e9f848fecaaae0e67a5529847217a"
+
+[[module]]
+key = "visitors"
+schema_version = 1
+schema_sha256 = "0e4fc1a8c228592c9573d571b02e4fbcad3adccd8b17c772f71a91cebb87b95c"
+extends_sha256 = "8c7fe0d5c18453b6ebae02ccc28cf9b9f413fb4bff3cb1bbc7b66e03db084f7b"
+
+[[module]]
+key = "website"
+schema_version = 22
+schema_sha256 = "09ff30e8223f37c30974ef4a4cc8442fbababa46928d19267f2bf36c83110062"
+extends_sha256 = "d2f2bb40a1f3c765ee8b6d33e937037012ac7329433aac90ea833698aa950883"
+
+[[module]]
+key = "weighbridge"
+schema_version = 4
+schema_sha256 = "32a80b68b7e6f5137658eebca54711b0ce53a642863eee5a903611d674d70f80"
+extends_sha256 = "afb895efece426185bdd8173818784d775116f036e2ffe2006514ee10d553294"
+
+[[module]]
+key = "work_orders"
+schema_version = 2
+schema_sha256 = "cad8266d8570295e7a903498a836c8d7c43ef1b8f41d82fc2a11a49424b4758f"
+extends_sha256 = "7786d3f73c2cc777af9fc7a39829d1c2cafda34ade39385b258f34ff8ca46c7c"
+
+[[module]]
+key = "workplace"
+schema_version = 3
+schema_sha256 = "72d7e352305fa7d641fd27dfa22356c0a49ba18c4e5e1781a0a6e0a7f8830e20"
+extends_sha256 = "7f805af92fb62b1cffb4a2f30e6a95196eb4a8f4a33441588fa81eee596b8c86"

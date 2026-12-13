@@ -1,0 +1,112 @@
+# A project's stages and the tags a task can carry (spec 183). A stage folds
+# into to do, doing or done, which stays the task's state.
+
+surface = "project.plan"
+title = "project.title.plan"
+profile = "full"
+
+[query]
+action = "project.stages"
+key = "stages"
+
+[[reads]]
+action = "project.tags"
+key = "tags"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "project.title.plan"
+
+[[components]]
+id = "add_stage"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "project.action.add_stage"
+submit = "project.add_stage"
+submit_label = "project.action.add_stage"
+
+[[components]]
+id = "stage_project"
+type = "Field"
+parent = "add_stage"
+field = "project"
+label = "project.field.name"
+input = "record"
+from = "project.projects"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "stage_name"
+type = "Field"
+parent = "add_stage"
+field = "name"
+label = "project.field.name"
+input = "text"
+example = "REVIEW"
+checks = ["required"]
+
+[[components]]
+id = "stage_fold"
+type = "Field"
+parent = "add_stage"
+field = "fold"
+label = "project.field.fold"
+input = "choice"
+options = ["todo", "doing", "done"]
+option_prefix = "project.task_state."
+default = "todo"
+checks = ["required"]
+
+[[components]]
+id = "add_tag"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "project.action.add_tag"
+submit = "project.add_tag"
+submit_label = "project.action.add_tag"
+
+[[components]]
+id = "tag_name"
+type = "Field"
+parent = "add_tag"
+field = "name"
+label = "project.field.tag"
+input = "text"
+example = "LAB"
+checks = ["required"]
+
+[[components]]
+id = "stages"
+type = "Table"
+parent = "root"
+rows = "/stages"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "project.field.name"
+grow = true
+
+[[components.columns]]
+field = "fold"
+label = "project.field.fold"
+enum_prefix = "project.task_state."
+
+[[components]]
+id = "tags"
+type = "Table"
+parent = "root"
+rows = "/tags"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "project.field.tag"
+grow = true

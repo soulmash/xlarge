@@ -1,0 +1,189 @@
+# One person's leave (spec 112): their requests, newest first, this year's
+# annual balance, and a new request.
+
+surface = "attendance.leave"
+title = "attendance.title.leave"
+profile = "full"
+
+[query]
+action = "attendance.leave"
+key = "leave"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "attendance.title.leave"
+
+[[components]]
+id = "ask"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "attendance.action.ask_leave"
+submit = "attendance.ask_leave"
+submit_label = "attendance.action.ask_leave"
+after = "screen:attendance.leave"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "ask"
+field = "kind"
+label = "attendance.field.leave_kind"
+input = "record"
+from = "attendance.leave_types"
+show = "name"
+value = "key"
+checks = ["required"]
+
+[[components]]
+id = "unit"
+type = "Field"
+parent = "ask"
+field = "unit"
+label = "attendance.field.unit"
+input = "choice"
+options = ["day", "hour"]
+option_prefix = "attendance.unit."
+default = "day"
+
+[[components]]
+id = "from_time"
+type = "Field"
+parent = "ask"
+field = "fromTime"
+label = "attendance.field.from_time"
+input = "text"
+example = "attendance.example.from_time"
+
+[[components]]
+id = "to_time"
+type = "Field"
+parent = "ask"
+field = "toTime"
+label = "attendance.field.to_time"
+input = "text"
+example = "attendance.example.to_time"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "ask"
+field = "from"
+label = "attendance.field.from"
+input = "date"
+example = "attendance.example.from"
+checks = ["required"]
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "ask"
+field = "to"
+label = "attendance.field.to"
+input = "date"
+example = "attendance.example.to"
+checks = ["required"]
+
+[[components]]
+id = "half_first"
+type = "Field"
+parent = "ask"
+field = "halfFirst"
+label = "attendance.field.half_first"
+input = "flag"
+
+[[components]]
+id = "half_last"
+type = "Field"
+parent = "ask"
+field = "halfLast"
+label = "attendance.field.half_last"
+input = "flag"
+
+[[components]]
+id = "note"
+type = "Field"
+parent = "ask"
+field = "note"
+label = "attendance.field.note"
+input = "note"
+
+[[components]]
+id = "delegate"
+type = "Field"
+parent = "ask"
+field = "delegate"
+label = "attendance.field.delegate"
+input = "record"
+from = "approvals.candidates"
+show = "email"
+value = "email"
+example = "attendance.example.delegate"
+when = "/leave/mayDelegate"
+
+[[components]]
+id = "delegate_ends"
+type = "Text"
+parent = "ask"
+code = "attendance.text.delegation_ends_with_it"
+when = "/leave/mayDelegate"
+
+[[components]]
+id = "granted"
+type = "Metric"
+parent = "root"
+label = "attendance.metric.granted"
+value = "/leave/balance/granted"
+format = "decimal"
+icon = "calendar"
+accent = "info"
+
+[[components]]
+id = "left"
+type = "Metric"
+parent = "root"
+label = "attendance.metric.left"
+value = "/leave/balance/left"
+format = "decimal"
+icon = "calendar-clock"
+accent = "teal"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/leave/items"
+row_action = "screen:attendance.request"
+
+[[components.columns]]
+field = "from_day"
+label = "attendance.field.from"
+format = "date"
+
+[[components.columns]]
+field = "to_day"
+label = "attendance.field.to"
+format = "date"
+
+[[components.columns]]
+field = "kind"
+label = "attendance.field.leave_kind"
+enum_prefix = "attendance.kind."
+grow = true
+
+[[components.columns]]
+field = "days"
+label = "attendance.field.days"
+format = "decimal"
+
+[[components.columns]]
+field = "delegate"
+label = "attendance.field.delegate"
+
+[[components.columns]]
+field = "state"
+label = "attendance.field.state"
+enum_prefix = "attendance.state."
+tones = { asked = "info", approved = "success", refused = "danger", withdrawn = "neutral" }

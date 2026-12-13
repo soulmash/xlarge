@@ -1,0 +1,128 @@
+key = "campaigns"
+name = "Campaigns"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "commercial"
+edition = "community"
+schema_version = 9
+# A recipient may be a partner, read through partners' door.
+depends_on = ["partners"]
+# What a campaign brought: the leads and the sales orders naming it, where
+# the workspace has them.
+uses = ["crm", "sales", "communication"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["campaigns.list", "campaigns.get", "campaigns.create", "campaigns.update", "campaigns.add_recipients", "campaigns.schedule", "campaigns.unschedule", "campaigns.cancel", "campaigns.consents", "campaigns.record_consent", "campaigns.withdraw_consent", "campaigns.lists", "campaigns.create_list", "campaigns.update_list", "campaigns.archive_list", "campaigns.add_list_members", "campaigns.segments", "campaigns.create_segment", "campaigns.update_segment", "campaigns.archive_segment", "campaigns.note_bounce", "campaigns.attribute", "campaigns.settings", "campaigns.set_settings", "campaigns.send_due", "campaigns.start_trial", "campaigns.note_open", "campaigns.iys_evidence", "campaigns.check_iys", "campaigns.import_iys_evidence", "campaigns.sms_campaigns", "campaigns.sms_campaign", "campaigns.create_sms_campaign", "campaigns.add_sms_recipients", "campaigns.send_sms_campaign", "campaigns.sweep_retention"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["campaigns.list", "campaigns.campaign", "campaigns.consents", "campaigns.sms"]
+slots = []        # fills this module hangs in other screens' slots (ADR 0025)
+seeds = []
+i18n = ["en", "tr", "de"]
+# read: the campaigns and the consents. write: a campaign written, given its
+# recipients and scheduled, a consent recorded. admin: sending turned on, the
+# owner's alone, the job that sends, and the nightly privacy sweep.
+permissions = ["campaigns.read", "campaigns.write", "campaigns.admin"]
+
+[[extends.nav]]
+surface = "campaigns.list"
+label = "campaigns.nav.campaigns"
+group = "commercial"
+icon = "inbox"
+order = 32
+
+[[extends.nav]]
+surface = "campaigns.consents"
+label = "campaigns.nav.consents"
+group = "commercial"
+icon = "check-circle"
+order = 33
+
+[[extends.nav]]
+surface = "campaigns.sms"
+label = "campaigns.nav.sms"
+group = "commercial"
+icon = "message-circle"
+order = 34
+
+# A recipient's contact fields and message key are personal: erased on request
+# and at the campaign's expiry. Its state and event counts remain anonymous.
+[[personal]]
+table = "campaign_recipient"
+fields = ["address", "name", "partner", "token_hash", "variant"]
+of = "partner"
+
+# A list member's address and name are that person's too.
+[[personal]]
+table = "mailing_list_member"
+fields = ["address", "name", "partner"]
+of = "partner"
+
+# A bounce names the address that bounced, and why the mail server said so.
+[[personal]]
+table = "campaign_bounce"
+fields = ["address", "why"]
+
+[[personal]]
+table = "address_bounce"
+fields = ["address", "why"]
+
+# Erasure removes the address and partner at once and records withdrawal. The
+# digest, dates and how consent was given are the only evidence left; the
+# campaign retention sweep removes that row three years after withdrawal
+# (the Regulation on Commercial Communication, art. 13/2; decided
+# 2026-10-14).
+[[personal]]
+table = "contact_consent"
+fields = ["address", "partner"]
+of = "partner"
+
+# An SMS campaign's number is that person's too.
+[[personal]]
+table = "sms_campaign_recipient"
+fields = ["phone", "name"]
+
+# The digest, registry reference, status and dates remain as the minimum
+# withdrawal evidence; the readable number is erased and the row expires after
+# the same three-year withdrawal period as e-mail consent.
+[[personal]]
+table = "iys_evidence"
+fields = ["phone"]
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's campaigns and their recipient lists. The other rules
+# naming them (339, 906, 907, 908, 979, 1014) are not this edition's to owe;
+# tests/rules.rs tries them all the same.
+legacy_tables = ["campaigns", "campaign_recipients"]
+held = [
+  # One workspace's campaigns, returns and consents are another's never, and
+  # it adds no recipient to another's campaign.
+  358, 1007,
+]
+quantities = [
+  "campaign.cost", "campaign.version", "campaign_day.queued", "contact_consent.version",
+  "campaigns_settings.version", "sms_campaign.version",
+  "campaign_trial.sample", "campaign_trial.wait_hours", "campaign_trial.taken",
+  "campaign_trial.opens_a", "campaign_trial.opens_b", "campaign_trial.version",
+  "mailing_list.version", "mailing_segment.version",
+  "address_bounce.soft",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+
+# What only a person may run here (spec 211 §3): a campaign's mail or SMS
+# leaves the workspace. An agent under a lending is refused it with
+# `agent.needs_the_person`, and a script is never granted it.
+[gates]
+outgoing = ["campaigns.send_due", "campaigns.start_trial", "campaigns.send_sms_campaign"]

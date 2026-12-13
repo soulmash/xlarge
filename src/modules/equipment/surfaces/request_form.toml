@@ -1,0 +1,74 @@
+# Asking for work on an instrument. Routine work is raised by a plan on its
+# day; this is how a repair is asked for.
+
+surface = "equipment.request_form"
+title = "equipment.title.request_form"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Form"
+submit = "equipment.create_request"
+submit_label = "action.save"
+after = "screen:equipment.requests"
+
+[[components]]
+id = "equipment"
+type = "Field"
+parent = "root"
+field = "equipment"
+label = "equipment.field.equipment"
+input = "record"
+from = "equipment.list"
+show = "code"
+value = "code"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "root"
+field = "title"
+label = "equipment.field.title"
+input = "text"
+checks = ["required"]
+
+[[components]]
+id = "description"
+type = "Field"
+parent = "root"
+field = "description"
+label = "equipment.field.description"
+input = "note"
+
+[[components]]
+id = "kind"
+type = "Field"
+parent = "root"
+field = "kind"
+label = "equipment.field.kind"
+input = "choice"
+options = ["corrective", "preventive"]
+option_prefix = "equipment.kind."
+default = "corrective"
+
+[[components]]
+id = "priority"
+type = "Field"
+parent = "root"
+field = "priority"
+label = "equipment.field.priority"
+input = "choice"
+options = ["low", "normal", "high", "urgent"]
+option_prefix = "equipment.priority."
+default = "normal"
+
+[[components]]
+id = "assignee"
+type = "Field"
+parent = "root"
+field = "assignee"
+label = "equipment.field.assignee"
+input = "record"
+from = "employees.directory"
+show = "name"
+value = "id"

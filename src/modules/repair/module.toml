@@ -1,0 +1,74 @@
+key = "repair"
+name = "Repairs"
+group = "commercial"
+edition = "community"
+schema_version = 2
+# A repair is of a product, its parts off one of stock's places, at a VAT
+# rate, in the workspace's currency.
+depends_on = ["partners", "products", "tax", "currency", "stock"]
+# A part's list price where the workspace has sales, and the invoice where it
+# has invoices (spec 081); docs/module-contract.md, rule 10.
+uses = ["sales", "invoice"]
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = ["product"]  # repair_warranty_months: how long a product is under warranty
+actions = [
+  "repair.orders", "repair.order", "repair.open", "repair.update", "repair.confirm",
+  "repair.start", "repair.repair", "repair.cancel", "repair.add_part", "repair.add_labour",
+  "repair.remove_line", "repair.invoice", "repair.quote", "repair.accept_quote",
+  "repair.remove_part", "repair.receive", "repair.return_product",
+  "repair.set_warranty_months", "repair.of_lot", "repair.labels",
+]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["repair.orders", "repair.order", "repair.of_lot", "repair.label"]
+slots = ["repair.of_lot"]  # a batch's or serial's repairs on its screen
+seeds = []
+i18n = ["en", "tr", "de"]
+# Reading is everybody's who reads; orders, their lines and their steps up to
+# repaired the operators' and up; cancelling, invoicing and a product's
+# warranty months a manager's and the owner's.
+permissions = ["repair.read", "repair.write", "repair.admin"]
+
+[[extends.nav]]
+surface = "repair.orders"
+label = "repair.nav.orders"
+group = "commercial"
+icon = "settings"
+order = 31
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+# The previous system's table names this module is the home of; its lines
+# are kept on the order, as `fitted`.
+legacy_tables = ["repair_orders", "repair_lines"]
+held = [
+  # Repairing takes the parts into production and posts their cost; once,
+  # with its moment.
+  215, 417, 1076, 1120,
+  # A draft when new and its moves; one workspace never reads another's.
+  1095, 1108,
+]
+quantities = [
+  "repair_order.priority", "repair_order.version", "repair_order.parts_cost",
+  # What a line used, at what price, at which VAT per cent.
+  "repair_order.fitted.*.qty", "repair_order.fitted.*.price", "repair_order.fitted.*.rate",
+  "repair_quote.version",
+  "repair_removed.qty", "repair_removed.version",
+  "repair_goods.version",
+  # How many months a product is under warranty.
+  "product.repair_warranty_months",
+]
+
+[invariants.later]
+
+[invariants.refuted]
+1073 = "lines change until the order is repaired, under repair too (spec 094, decision 4): what a repair needs is found while repairing it; once repaired, the schema refuses any change"

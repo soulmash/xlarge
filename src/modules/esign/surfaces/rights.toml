@@ -1,0 +1,91 @@
+# Who may sign (spec 098): a kind, a meaning, and a role or a person.
+surface = "esign.rights"
+title = "esign.title.rights"
+profile = "full"
+
+[query]
+action = "esign.rights"
+key = "rights"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "esign.title.rights"
+
+[[components]]
+id = "grant"
+type = "Form"
+parent = "root"
+submit = "esign.grant"
+submit_label = "esign.action.grant"
+confirm = true
+after = "screen:esign.rights"
+
+[[components]]
+id = "document_kind"
+type = "Field"
+parent = "grant"
+field = "documentKind"
+label = "esign.field.document_kind"
+input = "choice"
+options = ["report", "certificate", "review", "validation", "calibration", "notebook"]
+option_prefix = "esign.kind."
+default = "report"
+checks = ["required"]
+
+[[components]]
+id = "meaning"
+type = "Field"
+parent = "grant"
+field = "meaning"
+label = "esign.field.meaning"
+input = "choice"
+options = ["authored", "reviewed", "approved"]
+option_prefix = "esign.meaning."
+default = "reviewed"
+checks = ["required"]
+
+[[components]]
+id = "role"
+type = "Field"
+parent = "grant"
+field = "role"
+label = "esign.field.role"
+input = "choice"
+options = ["owner", "manager", "operator", "accountant", "staff"]
+option_prefix = "esign.role."
+
+[[components]]
+id = "user"
+type = "Field"
+parent = "grant"
+field = "user"
+label = "esign.field.person"
+input = "text"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/rights"
+search = true
+
+[[components.columns]]
+field = "documentKind"
+label = "esign.field.document_kind"
+enum_prefix = "esign.kind."
+
+[[components.columns]]
+field = "meaning"
+label = "esign.field.meaning"
+enum_prefix = "esign.meaning."
+grow = true
+
+[[components.columns]]
+field = "role"
+label = "esign.field.role"
+enum_prefix = "esign.role."
+
+[[components.columns]]
+field = "person"
+label = "esign.field.person"

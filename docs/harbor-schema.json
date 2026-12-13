@@ -1,0 +1,29 @@
+{
+  "harbor": "2026.11.0",
+  "plan": {
+    "type": "object",
+    "description": "What a write tool returns. Nothing has changed yet. apply with this id is what changes the machine.",
+    "required": ["id", "action", "steps", "changes", "undo", "risk", "fingerprint", "expires"],
+    "properties": {
+      "id": { "type": "string" },
+      "action": { "type": "string" },
+      "steps": { "type": "array", "items": { "type": "string" } },
+      "changes": { "type": "string" },
+      "undo": { "type": "string" },
+      "risk": { "type": "string" },
+      "fingerprint": { "type": "string", "description": "The status this plan was made on." },
+      "expires": { "type": "string", "description": "UTC. A plan expires after 15 minutes." }
+    }
+  },
+  "history": {
+    "type": "object",
+    "description": "One line of history.jsonl, one applied write.",
+    "required": ["who", "when", "result", "plan_id"],
+    "properties": {
+      "who": { "type": "string" },
+      "when": { "type": "string" },
+      "result": { "type": "string" },
+      "plan_id": { "type": "string" }
+    }
+  }
+}

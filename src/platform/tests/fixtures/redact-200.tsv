@@ -1,0 +1,209 @@
+# 200 Turkish sentences and the words the model may see (spec 148, test 1).
+# Suffixes: the apostrophe and the suffix go with the name.
+Ahmet Yılmaz'ın açık faturaları	@n1 açık faturaları
+Ahmet Yılmaz'a teklif hazırla	@n1 teklif hazırla
+Ahmet Yılmaz'da kayıtlı telefon	@n1 kayıtlı telefon
+Ahmet Yılmaz'dan gelen ödeme	@n1 gelen ödeme
+Ahmet Yılmaz'la görüşüldü	@n1 görüşüldü
+Ahmet Yılmaz'ınki ödendi	@n1 ödendi
+Ada Kafe'ye üç latte teklifi	@n1 üç latte teklifi
+Ada Kafe'nin açık hesabı	@n1 açık hesabı
+Ada Kafe'deki randevu	@n1 randevu
+Ada Kafe'den alınan sipariş	@n1 alınan sipariş
+Ada Kafe'yle sözleşme	@n1 sözleşme
+Kafe Ada'ya fatura kes	@n1 fatura kes
+Kafe Ada'nın borcu	@n1 borcu
+Kafe Ada'da stok sayımı	@n1 stok sayımı
+Kafe Ada'dan tahsilat	@n1 tahsilat
+Kafe Ada'yla çalışıyoruz	@n1 çalışıyoruz
+Deniz Yılmaz'ın izin günleri	@n1 izin günleri
+Deniz Yılmaz'a vardiya ver	@n1 vardiya ver
+Deniz Yılmaz'da eksik kayıt	@n1 eksik kayıt
+Deniz Yılmaz'dan rapor al	@n1 rapor al
+Deniz Yılmaz'la toplantı	@n1 toplantı
+Mehmet Kaya'nın masrafı	@n1 masrafı
+Mehmet Kaya'ya ödeme yap	@n1 ödeme yap
+Mehmet Kaya'da kayıt yok	@n1 kayıt yok
+Mehmet Kaya'dan teklif	@n1 teklif
+Mehmet Kaya'yla görüş	@n1 görüş
+Acme Ltd'ye sipariş ver	@n1 sipariş ver
+Acme Ltd'nin faturası	@n1 faturası
+Acme Ltd'de stok var	@n1 stok var
+Acme Ltd'den mal al	@n1 mal al
+Acme Ltd'yle anlaşma	@n1 anlaşma
+Ay'ın raporu	@n1 raporu
+Ay'a not yaz	@n1 not yaz
+Ay'da kayıt var	@n1 kayıt var
+Ay'dan haber gel	@n1 haber gel
+Deniz'in hesabı	@n1 hesabı
+Deniz'e teklif	@n1 teklif
+Ada'nın kaydı	@n1 kaydı
+Ada'ya fatura	@n1 fatura
+Ada'da not var	@n1 not var
+# Case and Turkish letters: with and without them, any case.
+ahmet yılmaz için teklif	@n1 için teklif
+AHMET YILMAZ için teklif	@n1 için teklif
+Ahmet Yilmaz için teklif	@n1 için teklif
+ahmet yilmaz için teklif	@n1 için teklif
+AHMET YILMAZ'IN faturası	@n1 faturası
+ahmet yilmaz'in faturasi	@n1 faturasi
+Ahmet  Yılmaz için not	@n1 için not
+Ahmet\nYılmaz için not	@n1 için not
+ada kafe için teklif	@n1 için teklif
+ADA KAFE için teklif	@n1 için teklif
+Ada Kafe icin teklif	@n1 icin teklif
+ada kafe icin teklif	@n1 icin teklif
+kafe ada için teklif	@n1 için teklif
+KAFE ADA için teklif	@n1 için teklif
+Kafe Ada icin teklif	@n1 icin teklif
+deniz yilmaz için vardiya	@n1 için vardiya
+DENIZ YILMAZ için vardiya	@n1 için vardiya
+Deniz Yilmaz için vardiya	@n1 için vardiya
+deniz yilmaz icin vardiya	@n1 icin vardiya
+mehmet kaya için masraf	@n1 için masraf
+MEHMET KAYA için masraf	@n1 için masraf
+Mehmet Kaya icin masraf	@n1 icin masraf
+acme ltd için sipariş	@n1 için sipariş
+ACME LTD için sipariş	@n1 için sipariş
+Acme Ltd icin sipariş	@n1 icin sipariş
+ay'ın raporu	@n1 raporu
+AY'IN raporu	@n1 raporu
+deniz'in hesabı	@n1 hesabı
+DENIZ'IN hesabi	@n1 hesabi
+ada'nın kaydı	@n1 kaydı
+# Two names in one sentence, in the order read.
+Ahmet Yılmaz ve Ada Kafe için teklif	@n1 ve @n2 için teklif
+Ada Kafe'ye ve Ahmet Yılmaz'a teklif	@n1 ve @n2 teklif
+Ahmet Yılmaz ile Kafe Ada arasında	@n1 ile @n2 arasında
+Deniz Yılmaz ve Mehmet Kaya için vardiya	@n1 ve @n2 için vardiya
+Mehmet Kaya'dan Ahmet Yılmaz'a ödeme	@n1 @n2 ödeme
+Acme Ltd ve Ada Kafe'ye sipariş	@n1 ve @n2 sipariş
+Ay ve Deniz için not	@n1 ve @n2 için not
+Deniz'den Ay'a haber	@n1 @n2 haber
+Ada ve Ada Kafe için kayıt	@n1 ve @n2 için kayıt
+Kafe Ada ile Acme Ltd arasında	@n1 ile @n2 arasında
+Ahmet Yılmaz, Ada Kafe ve Deniz Yılmaz için rapor	@n1, @n2 ve @n3 için rapor
+Mehmet Kaya'ya ve Deniz Yılmaz'a ödeme	@n1 ve @n2 ödeme
+Acme Ltd'den Kafe Ada'ya mal	@n1 @n2 mal
+Ay'dan Deniz'e ve Ada'ya not	@n1 @n2 ve @n3 not
+Ahmet Yılmaz için not, Ada Kafe için teklif	@n1 için not, @n2 için teklif
+Deniz Yılmaz'ın ve Mehmet Kaya'nın izni	@n1 ve @n2 izni
+Kafe Ada'nın ve Acme Ltd'nin borcu	@n1 ve @n2 borcu
+Ahmet Yılmaz'la Ada Kafe arasında	@n1 @n2 arasında
+Ada Kafe ve Mehmet Kaya için fatura	@n1 ve @n2 için fatura
+Deniz ve Mehmet Kaya için vardiya	@n1 ve @n2 için vardiya
+# A name that is also a common word: Ay, Deniz, Ada.
+bu ay raporu	bu ay raporu
+Bu ay raporu	Bu ay raporu
+ay raporu	ay raporu
+Ay raporu	@n1 raporu
+Ay'a not	@n1 not
+ay'a not	@n1 not
+deniz kenarı	deniz kenarı
+Deniz kenarı	@n1 kenarı
+deniz'e not	@n1 not
+Deniz'e not	@n1 not
+ada kenarı	ada kenarı
+Ada kenarı	@n1 kenarı
+ada'ya not	@n1 not
+Ada'ya not	@n1 not
+Ay ve deniz	@n1 ve deniz
+Ay ve Deniz	@n1 ve @n2
+deniz ve ada	deniz ve ada
+Deniz ve Ada	@n1 ve @n2
+ay ışığı	ay ışığı
+Ay ışığı	@n1 ışığı
+deniz suyu	deniz suyu
+Deniz suyu	@n1 suyu
+ada rüzgarı	ada rüzgarı
+Ada rüzgarı	@n1 rüzgarı
+Ay'ın ışığı	@n1 ışığı
+Deniz'in suyu	@n1 suyu
+Ada'nın rüzgarı	@n1 rüzgarı
+bu deniz ve bu ada	bu deniz ve bu ada
+Deniz ve Ada için not	@n1 ve @n2 için not
+Ay, Deniz ve Ada için rapor	@n1, @n2 ve @n3 için rapor
+# A name inside a longer name.
+Deniz Yılmaz için vardiya	@n1 için vardiya
+Deniz Yılmaz'a not	@n1 not
+Deniz Yılmaz'ın izni	@n1 izni
+Ada Kafe'ye teklif	@n1 teklif
+Ada Kafe'nin hesabı	@n1 hesabı
+Ada Kafe'de kayıt	@n1 kayıt
+Kafe Ada'ya fatura	@n1 fatura
+Kafe Ada'nın borcu	@n1 borcu
+Kafe Ada'da stok	@n1 stok
+Ahmet Yılmaz'ın faturası	@n1 faturası
+Acme Ltd'ye sipariş	@n1 sipariş
+Mehmet Kaya'ya ödeme	@n1 ödeme
+Deniz Yılmaz ve Deniz için not	@n1 ve @n2 için not
+Ada Kafe ve Ada için teklif	@n1 ve @n2 için teklif
+Kafe Ada ve Ada Kafe için kayıt	@n1 ve @n2 için kayıt
+# Every pattern, valid: e-mail, phone, IBAN, TCKN, tax, plate, card, URL, long number.
+mail ada@example.com	mail @p1
+e-posta ahmet.yilmaz@example.com.tr adresine	e-posta @p1 adresine
+telefon +90 555 010 2030	telefon @p1
+telefon 0555 010 2030	telefon @p1
+telefon 5550102030	telefon @p1
+iban TR33 0006 1005 1978 6457 8413 26	iban @p1
+tckn 10000000146	tckn @p1
+vergi no 1234567890	vergi no @p1
+plaka 34 ABC 123	plaka @p1
+plaka 06 A 1234	plaka @p1
+kart 4111 1111 1111 1111	kart @p1
+kart 5555 5555 5555 4444	kart @p1
+web https://example.com/a	web @p1
+site www.example.com	site @p1
+adres http://example.com/x?y=1	adres @p1
+numara 12345	numara @p1
+numara 987654321	numara @p1
+sipariş no 123456	sipariş no @p1
+takip kodu 123456789012	takip kodu @p1
+mail ada@example.com ve tel +90 555 010 2030	mail @p1 ve tel @p2
+iban TR33 0006 1005 1978 6457 8413 26 ve tckn 10000000146	iban @p1 ve tckn @p2
+plaka 34 ABC 123 ve kart 4111 1111 1111 1111	plaka @p1 ve kart @p2
+web https://example.com/a ve mail ada@example.com	web @p1 ve mail @p2
+telefon +90 (555) 010 2030	telefon @p1
+vergi no 1234567890 ve numara 12345	vergi no @p1 ve numara @p2
+kart 4111111111111111	kart @p1
+iban TR330006100519786457841326	iban @p1
+mail ada@example.com, tel 0555 010 2030	mail @p1, tel @p2
+tckn 10000000146, vergi no 1234567890	tckn @p1, vergi no @p2
+site www.example.com ve numara 12345	site @p1 ve numara @p2
+# Invalid checksums: not that pattern; a bare long number is still a reference.
+mail ada@example	mail ada@example
+iban TR33 0006 1005 1978 6457 8413 27	iban TR33 0006 1005 1978 6457 8413 27
+tckn 10000000147	tckn @p1
+vergi no 1234567891	vergi no @p1
+plaka 99 ABC 123	plaka 99 ABC 123
+kart 4111 1111 1111 1112	kart @p1
+kart 1234 5678 9012 3456	kart @p1
+iban TR330006100519786457841327	iban TR330006100519786457841327
+tckn 00000000146	tckn @p1
+vergi no 0000000000	vergi no @p1
+plaka 34 ABCD 123	plaka 34 ABCD 123
+mail ada@	mail ada@
+mail @example.com	mail @example.com
+web https://	web https://
+iban TR00	iban TR00
+# Dates and amounts stay: they are conditions, not identities.
+tarih 24.10.2026	tarih 24.10.2026
+tarih 2026-10-24	tarih 2026-10-24
+tarih 24/10/2026	tarih 24/10/2026
+tarih 20261024	tarih 20261024
+tarih 2026/10	tarih 2026/10
+tarih 24 Ekim 2026	tarih 24 Ekim 2026
+tarih 1 Ocak 2027	tarih 1 Ocak 2027
+yarınki randevular 25.10.2026	yarınki randevular 25.10.2026
+tutar 1.250,00 TL	tutar 1.250,00 TL
+tutar 12.500 TL	tutar 12.500 TL
+tutar ₺10000	tutar ₺10000
+tutar 10000 TL	tutar 10000 TL
+tutar 1.250,50 USD	tutar 1.250,50 USD
+tutar 12.500,75 EUR	tutar 12.500,75 EUR
+tutar 1250,00 TL	tutar 1250,00 TL
+tutar 1.000.000,00 TL	tutar 1.000.000,00 TL
+tarih 24.10.2026 ve tutar 1.250,00 TL	tarih 24.10.2026 ve tutar 1.250,00 TL
+tarih 2026-10-24, tutar 12.500 TL	tarih 2026-10-24, tutar 12.500 TL
+yüzde 12500	yüzde 12500
+tutar 250.00 USD	tutar 250.00 USD

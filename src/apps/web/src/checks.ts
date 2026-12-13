@@ -1,0 +1,134 @@
+// What a field says about itself before it is sent: `checks` on a `Field`.
+//
+// The server is the authority and refuses whatever this lets through, with the
+// same {code, field} this produces. What this adds is the answer without a
+// round trip, on the box that is wrong, in the reader's language — the
+// browser's own `required` bubble is in the browser's language and says
+// nothing a dictionary controls, which is why the forms carry `novalidate`.
+//
+// Until 2026-09-19 `checks` was written on twenty-one fields and
+// read by nothing. The list below is the catalog's (`xlarge_catalog::check`),
+// and `src/catalog/tests/the_client_speaks_the_catalogs_words.rs` keeps the two
+// the same; the `Record` makes TypeScript refuse a check with no rule.
+
+import { atPath, CHECKS, type AppError, type Component } from "./protocol";
+
+/** A box's default: what it says, or — written as a path, `/_period/from` —
+ *  what the screen holds there (spec 038), so a box can start at the period
+ *  the screen was read for. */
+export function defaultOf(props: Record<string, unknown>, model?: unknown): unknown {
+  const given = props.default;
+  return typeof given === "string" && given.startsWith("/") ? atPath(model, given) ?? undefined : given;
+}
+
+type Check = (typeof CHECKS)[number];
+
+/** Nothing typed. The meaning HTML's own `required` has: spaces are
+ *  something. Whether spaces make a name is the schema's rule — it trims, and
+ *  its refusal lands on the same box (`partners.spec.ts` watches that). */
+function blank(value: unknown): boolean {
+  return value === undefined || value === null || String(value) === "";
+}
+
+/** Each check, as a refusal code or nothing. A check that is not `required`
+ *  has nothing to say about an empty box: an optional address left empty is
+ *  not a bad address. */
+const RULES: Record<Check, (value: unknown) => string | undefined> = {
+  // A required checkbox that was ticked and then cleared is `false`. That is
+  // empty: the box is not agreed. `String(false)` is `"false"`, which would
+  // otherwise count as filled.
+  required: (value) => (value === false || blank(value) ? "field.required" : undefined),
+  // Something, an @, something, and no spaces: what HTML's own `email` input
+  // accepts, which takes `dev@localhost`. A rule that wanted a dot after the @
+  // refused the development account at the door, and every test with it.
+  email: (value) =>
+    blank(value) || /^[^\s@]+@[^\s@]+$/.test(String(value).trim()) ? undefined : "field.not_an_email",
+};
+
+// turkish-on-purpose: the word the dropdown was showing is what was lost.
+/**
+ * Where a box keeps what the person set.
+ *
+ * A flag is keyed by the component. The draft is the screen's, and the pay
+ * screen asks the same three questions on a month, a quarter and a year: keyed
+ * by the field name, ticking one period ticked the other two and turned
+ * their buttons on. The action still receives the field's own name. Every
+ * other box is keyed by that name, which is what the action reads.
+ */
+export function draftKey(field: Component): string {
+  const props = field.properties ?? {};
+  if (props.input === "flag") return field.id;
+  return String(props.field ?? "");
+}
+
+/**
+ * The draft as it is sent: what was typed, and for every box the person left
+ * alone, the `default` that box is showing.
+ *
+ * A control draws `draft[draftKey] ?? default` and only writes to the draft
+ * when somebody changes it, so an untouched dropdown showing "Diğer" sent
+ * nothing at all — and `refusals` below reads the same default, so the
+ * client's own `required` counted it as typed. The server then refused
+ * `action.bad_input` on a box that was visibly filled in, which is the client
+ * telling a person the answer they can see is missing. A default is where the
+ * choice starts, not a picture of one.
+ */
+export function withDefaults(
+  fields: Component[],
+  draft: Record<string, unknown>,
+  model?: unknown,
+): Record<string, unknown> {
+  // Only this form's own boxes: the draft is the screen's, and a second form
+  // on it — recording a meter reading beside striking the last one out
+  // (spec 034) — left its box in what the first one sent, which a server
+  // that refuses a key it does not know rightly refused.
+  const sent: Record<string, unknown> = {};
+  for (const field of fields) {
+    const props = field.properties ?? {};
+    const name = String(props.field);
+    // The same reading as below, so what passes the checks is what is sent.
+    const value = draft[draftKey(field)] ?? defaultOf(props, model);
+    if (value !== undefined) sent[name] = value;
+    if ((props.input === "decimal" || props.input === "money") && name in sent) {
+      sent[name] = asNumber(sent[name]);
+    }
+  }
+  return sent;
+}
+
+/** A number box as the server reads one. A box typed in and then emptied is
+ *  an empty box — `null`, which clears a limit on an edit and is nothing on a
+ *  new record — not the text "", which no number is; and `6,5` is how this
+ *  country writes six and a half, so a lone comma is the decimal point (the
+ *  phase-3 audit). Anything else goes as typed, for the server to judge —
+ *  `1.234,5` could be read two ways and is not guessed at. */
+export function asNumber(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const typed = value.trim();
+  if (typed === "") return null;
+  if (/^-?\d+,\d+$/.test(typed)) return typed.replace(",", ".");
+  return typed;
+}
+
+/** The fields among these components that refuse what is in the draft, by
+ *  field name, the first refusal of each. */
+export function refusals(
+  fields: Component[],
+  draft: Record<string, unknown>,
+  model?: unknown,
+): Record<string, AppError> {
+  const refused: Record<string, AppError> = {};
+  for (const field of fields) {
+    const props = field.properties ?? {};
+    const name = String(props.field);
+    const value = draft[draftKey(field)] ?? defaultOf(props, model);
+    for (const check of (props.checks as Check[] | undefined) ?? []) {
+      const code = RULES[check]?.(value);
+      if (code) {
+        refused[name] = { code, field: name };
+        break;
+      }
+    }
+  }
+  return refused;
+}

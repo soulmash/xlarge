@@ -1,0 +1,26 @@
++++
+id = "invoice.issue"
+module = "invoice"
+lang = "de"
+title = "Eine Rechnung ausstellen"
+screens = ["invoice.invoices", "invoice.invoice", "invoice.identity"]
+asks = ["wie schreibe ich eine Rechnung", "aus einem Auftrag eine Rechnung machen", "falsche Rechnung zurücknehmen"]
++++
+Eine Rechnung sagt dem Kunden, was Sie ihm berechnen. Sie beginnt als Entwurf; ausgestellt erhält sie ihre Nummer und ändert sich nicht mehr.
+
+## So geht es
+1. Öffnen Sie im Menü unter **Kaufmännisch** den Eintrag **Rechnungen**.
+2. Für einen Auftrag klicken Sie auf **Auftrag abrechnen** und wählen den **Kundenauftrag**; Positionen, Währung und Notiz kommen mit. Für eine Rechnung von Hand klicken Sie auf **Neue Rechnung** und geben **Kunde** und **Zahlungsziel (Tage)** ein.
+3. Geben Sie im Entwurf mit **Position hinzufügen** **Produkt**, **Menge**, **Einzelpreis** und **MwSt.** ein.
+4. Ist die Rechnung in einer anderen Währung, tragen Sie den Tageskurs unter **Ankaufskurs der Zentralbank** ein.
+5. Klicken Sie auf **Rechnung ausstellen** und dann auf **Ja, fortfahren**. Die Rechnung erhält eine Nummer wie EAR2026000000001.
+6. Holen Sie die ausgestellte Rechnung mit **Als PDF herunterladen** oder **UBL-TR-Datei herunterladen**.
+
+## Gut zu wissen
+- Die Art wird von selbst gewählt: **e-Fatura** für einen Kunden, der als E-Rechnungs-Empfänger markiert ist (Basis, Handel oder öffentlicher Sektor, am Partner), **Export** für einen Kunden im Ausland, **e-Arşiv** für alle anderen. Das stellen Sie auf der Seite des Partners mit **Empfängt E-Rechnungen**, **e-Fatura-Profil** und **Land** ein. Ein Entwurf mit **Ausfuhrregistriert** ist vom Typ IHRACKAYITLI.
+- Eine Exportrechnung trägt keine MwSt. Die Export-Steuerzuordnung setzt den Nullsatz und füllt den Befreiungscode 301; ein Partner oder ein Land kann eine andere Zuordnung nennen.
+- Eine ausgestellte Rechnung wird nie geändert oder gelöscht. Eine falsche wird mit **Rechnung stornieren** storniert und behält ihre Nummer; Zahlungen oder Rückgaben darauf müssen vorher storniert sein.
+- Eine ausgestellte Rechnung behält den Netto-Betrag, die MwSt. und die Quellensteuer jeder Position so, wie sie beim Ausstellen angezeigt wurden; ob Preise die MwSt. enthalten, die Rundung oder ein Produkt später ändern daran nichts, auch nicht an der erklärten MwSt. Ein Entwurf folgt den heutigen Einstellungen.
+- Ein Entwurf lässt sich mit **Entwurf verwerfen** verwerfen; sein Auftrag kann dann erneut abgerechnet werden.
+- Die Firmenangaben auf den Rechnungen pflegen Inhaber oder Manager unter **System** bei **Rechnungsangaben**.
+- Das Bankkonto, auf das die Peppol-, XRechnung-, CII- und Factur-X-Dateien den Kunden zahlen lassen, ist das eigene Konto der Firma: ihr eines nicht archiviertes Konto in der Währung der Rechnung unter **Bankkonten**, das Inhaber oder Manager mit **Bankkonto hinzufügen** anlegen. Es wird beim Ausstellen auf die Rechnung kopiert und bleibt so, wie es gedruckt wurde, was sich später auch ändert. Ein bei einem Partner erfasstes Konto ist nie das des Verkäufers. Bei zwei solchen Konten in dieser Währung oder keinem nennen die Dateien kein Konto.

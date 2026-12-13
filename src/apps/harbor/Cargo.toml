@@ -1,0 +1,34 @@
+[package]
+name = "xlharbor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+
+[lib]
+name = "xlharbor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "xlarge"
+path = "src/main.rs"
+
+# The previous name, for one release (spec 182, ADR 0049). It prints the new
+# name and runs the same command.
+[[bin]]
+name = "xlharbor"
+path = "src/alias.rs"
+
+[dependencies]
+clap = { workspace = true }
+crossterm = { workspace = true }
+ratatui = { workspace = true }
+# The MCP face turns the core's typed answers into JSON text (spec 147, task 6).
+serde = { workspace = true }
+serde_json = { workspace = true }
+xlarge-harbor = { workspace = true }
+
+[lints]
+workspace = true

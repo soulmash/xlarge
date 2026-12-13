@@ -1,0 +1,82 @@
+# One menu (spec 129): its dishes, how many will eat it, this person's own
+# mark until the day's cut-off, and, for the kitchen, who.
+surface = "workplace.menu"
+title = "workplace.title.menu"
+profile = "full"
+about = "id"
+
+[query]
+action = "workplace.menu"
+key = "menu"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workplace.title.menu"
+heading = "/menu/day"
+subtitle = "/menu/dishes"
+
+[[components]]
+id = "eat"
+type = "Button"
+parent = "root"
+label = "workplace.action.eat"
+action = "workplace.eat"
+when = "/menu/mayMark"
+unless = "/menu/mine"
+after = "screen:workplace.menu"
+icon = "check"
+
+[[components]]
+id = "skip"
+type = "Button"
+parent = "root"
+label = "workplace.action.skip"
+action = "workplace.skip"
+when = "/menu/mine"
+after = "screen:workplace.menu"
+icon = "x"
+
+[[components]]
+id = "closed"
+type = "Text"
+parent = "root"
+code = "workplace.text.marks_closed"
+unless = "/menu/mayMark"
+
+[[components]]
+id = "eaters"
+type = "Metric"
+parent = "root"
+label = "workplace.field.eaters"
+value = "/menu/eaters"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/menu"
+update = "workplace.update_menu"
+rows = [
+  { field = "meal", label = "workplace.field.meal", enum_prefix = "workplace.meal." },
+  { field = "soup", label = "workplace.field.soup", edit = { input = "text" } },
+  { field = "mainCourse", label = "workplace.field.main_course", edit = { input = "text" } },
+  { field = "side", label = "workplace.field.side", edit = { input = "text" } },
+  { field = "dessert", label = "workplace.field.dessert", edit = { input = "text" } },
+  { field = "note", label = "workplace.field.note", edit = { input = "note" } },
+  { field = "marksClose", label = "workplace.field.marks_close" },
+  { field = "mine", label = "workplace.field.mine", format = "flag" },
+]
+
+[[components]]
+id = "who"
+type = "Table"
+parent = "root"
+rows = "/menu/who"
+when = "/menu/who"
+
+[[components.columns]]
+field = "name"
+label = "workplace.field.name"
+grow = true
+

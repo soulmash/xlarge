@@ -1,0 +1,113 @@
+# One task (spec 089): renamed, given, moved and re-planned where it is read,
+# at the version read; its hours, and a line of one's own written here.
+
+surface = "project.task"
+title = "project.title.task"
+profile = "full"
+about = "id"
+
+[query]
+action = "project.task"
+key = "task"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "project.title.task"
+heading = "/task/name"
+subtitle = "/task/projectName"
+state = "/task/state"
+enum_prefix = "project.task_state."
+tones = { todo = "info", doing = "warning", done = "success" }
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/task"
+update = "project.update_task"
+rows = [
+  { field = "name", label = "project.field.task", edit = { input = "text", checks = ["required"] } },
+  { field = "state", label = "project.field.state", enum_prefix = "project.task_state.", edit = { input = "choice", options = ["todo", "doing", "done"], option_prefix = "project.task_state." } },
+  { field = "assignee", label = "project.field.assignee", edit = { input = "record", from = "project.people", show = "email", value = "email" } },
+  { field = "priority", label = "project.field.priority", enum_prefix = "project.priority.", edit = { input = "choice", options = ["0", "1", "2", "3"], option_prefix = "project.priority." } },
+  { field = "planned_hours", label = "project.field.planned_hours", format = "decimal", edit = { input = "decimal", field = "plannedHours", example = "8" } },
+  { field = "logged_hours", label = "project.field.logged_hours", format = "decimal" },
+  { field = "remaining_hours", label = "project.field.remaining_hours", format = "decimal" },
+  { field = "over_hours", label = "project.field.over_hours", format = "decimal" },
+  { field = "cost_kurus", label = "project.field.cost", format = "money" },
+  { field = "deadline", label = "project.field.deadline", format = "date", edit = { input = "date" } },
+  { field = "note", label = "project.field.note", edit = { input = "note" } },
+]
+
+[[components]]
+id = "log"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "project.action.log_hours"
+submit = "project.log_hours"
+submit_label = "project.action.log_hours"
+when = "/task/active"
+after = "screen:project.task"
+
+[[components]]
+id = "log_hours"
+type = "Field"
+parent = "log"
+field = "hours"
+label = "project.field.hours"
+input = "decimal"
+example = "1.5"
+checks = ["required"]
+
+[[components]]
+id = "log_day"
+type = "Field"
+parent = "log"
+field = "day"
+label = "project.field.day"
+input = "date"
+example = "2026-10-12"
+
+[[components]]
+id = "log_text"
+type = "Field"
+parent = "log"
+field = "text"
+label = "project.field.text"
+input = "text"
+example = "project.example.text"
+
+[[components]]
+id = "hours_card"
+type = "Card"
+parent = "root"
+title = "project.title.hours"
+
+[[components]]
+id = "hours"
+type = "Table"
+parent = "hours_card"
+rows = "/task/items"
+row_action = "screen:project.line"
+
+[[components.columns]]
+field = "day"
+label = "project.field.day"
+format = "date"
+
+[[components.columns]]
+field = "person"
+label = "project.field.person"
+grow = true
+
+[[components.columns]]
+field = "hours"
+label = "project.field.hours"
+format = "decimal"
+
+[[components.columns]]
+field = "text"
+label = "project.field.text"

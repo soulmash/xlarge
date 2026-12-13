@@ -1,0 +1,58 @@
+# One payment against an invoice (spec 026): what came in, when, how, and who
+# recorded it. A mistake is voided with a reason by a manager; the payment is
+# never changed or deleted, and a voided one stops counting.
+
+surface = "invoice.payment"
+title = "invoice.title.payment"
+profile = "full"
+about = "id"
+
+[query]
+action = "invoice.payment"
+key = "payment"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "invoice.title.payment"
+heading = "/payment/invoiceNumber"
+subtitle = "/payment/paidOn"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/payment"
+rows = [
+  { field = "invoice_number", label = "invoice.field.number" },
+  { field = "paid_on", label = "invoice.field.paid_on", format = "date" },
+  { field = "amount", label = "invoice.field.amount", format = "money", currency_field = "currency" },
+  { field = "currency", label = "invoice.field.currency" },
+  { field = "method", label = "invoice.field.method", enum_prefix = "invoice.method." },
+  { field = "reference", label = "invoice.field.reference" },
+  { field = "recorded_by", label = "invoice.field.recorded_by" },
+  { field = "voided_at", label = "invoice.field.voided_at", format = "datetime" },
+  { field = "voided_by", label = "invoice.field.voided_by" },
+  { field = "void_reason", label = "invoice.field.void_reason" },
+]
+
+[[components]]
+id = "void"
+type = "Form"
+parent = "root"
+title = "invoice.action.void_payment"
+submit = "invoice.void_payment"
+submit_label = "invoice.action.void_payment"
+version = "/payment/version"
+when = "/payment/live"
+after = "screen:invoice.payment"
+
+[[components]]
+id = "void_reason"
+type = "Field"
+parent = "void"
+field = "voidReason"
+label = "invoice.field.void_reason"
+input = "note"
+example = "invoice.example.void_reason"
+checks = ["required"]

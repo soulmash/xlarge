@@ -1,0 +1,574 @@
+//! What a workspace may use, and what it takes to get more than it was given.
+//!
+//! Four promises are tried here. Granting twice makes one row and not two, a
+//! revoked module drops off the live list, a workspace nobody granted anything
+//! has nothing, one workspace's grants are invisible to the next, and a call
+//! has to get past both gates — the workspace's grant and the person's role —
+//! before a handler runs.
+
+use std::collections::BTreeSet;
+
+use xlarge_platform::context::Ctx;
+use xlarge_platform::db::{Db, Handle, TenantId};
+use xlarge_platform::entitlement;
+use xlarge_platform::error::Result;
+use xlarge_platform::files::Store;
+use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::registry::{ActionDef, ActionKind, ActionResult, Registry};
+use xlarge_platform::tenant::{self, NewTenant};
+
+/// The modules this build ships. Standing in for the catalogue a real one
+/// would seed: what matters is that it is a list somebody hands over twice.
+const CATALOGUE: [&str; 3] = ["partners", "notes", "stock"];
+
+/// Two modules' worth of actions, so that a refusal can be told apart from an
+/// action nobody registered.
+fn registry() -> Registry {
+    fn nothing(_: Ctx, _: serde_json::Value) -> ActionResult {
+        Box::pin(async { Ok(serde_json::json!({ "done": true })) })
+    }
+    let mut registry = Registry::new();
+    registry
+        .add([
+            ActionDef {
+                name: "notes.read",
+                permission: "notes.read",
+                kind: ActionKind::Read,
+                confirm: false,
+                script_safe: true,
+                summary: "Read the notes",
+                personal: &[],
+                handler: nothing,
+            },
+            ActionDef {
+                name: "notes.write",
+                permission: "notes.write",
+                kind: ActionKind::Write,
+                confirm: false,
+                script_safe: true,
+                summary: "Write a note",
+                personal: &[],
+                handler: nothing,
+            },
+            ActionDef {
+                name: "partners.write",
+                permission: "partners.write",
+                kind: ActionKind::Write,
+                confirm: false,
+                script_safe: true,
+                summary: "Write a partner",
+                personal: &[],
+                handler: nothing,
+            },
+        ])
+        .expect("three names, no collision");
+    registry
+}
+
+/// A workspace that exists, with a database and an owner in it.
+///
+/// Nothing is granted here. That is the starting state the rules are about.
+async fn workspace(db: &Db, key: &str) -> Result<Handle> {
+    tenant::create(
+        db,
+        NewTenant {
+            key: key.into(),
+            name: key.into(),
+            timezone: None,
+            base_currency: None,
+            state: None,
+        },
+    )
+    .await?;
+    let handle = db.tenant(&TenantId::parse(key)?).await?;
+    identity::migrate(&handle).await?;
+    // An owner has to exist before anybody else can, or the schema refuses to
+    // leave the workspace without one.
+    identity::create_user(
+        &handle,
+        NewUser {
+            email: "owner@example.com".into(),
+            name: "Owner".into(),
+            role: Role::Owner,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    Ok(handle)
+}
+
+async fn add_person(handle: &Handle, email: &str, role: Role) -> Result<()> {
+    identity::create_user(
+        handle,
+        NewUser {
+            email: email.into(),
+            name: email.into(),
+            role,
+            password: Some("a long enough password".into()),
+        },
+    )
+    .await?;
+    Ok(())
+}
+
+/// A context for somebody in that workspace. Opened after the grants are
+/// settled: a context reads what the workspace may use once, at the door.
+async fn signed_in(db: &Db, handle: &Handle, key: &str, email: &str) -> Result<Ctx> {
+    let grant = identity::sign_in(handle, email, "a long enough password").await?;
+    Ctx::open(db, &Store::in_memory(), key, &grant.token).await
+}
+
+#[tokio::test]
+// invariant 9 11
+async fn granting_the_same_module_twice_leaves_one_row_and_revoking_takes_it_off_the_list()
+-> Result<()> {
+    let db = Db::in_memory().await?;
+    workspace(&db, "acme").await?;
+
+    // Granted once, then granted again with a different note. The second one is
+    // not an error and it is not a second row.
+    entitlement::grant(&db, "acme", "partners", Some("bought it".into()), None).await?;
+    entitlement::grant(&db, "acme", "partners", Some("renewed".into()), None).await?;
+    let rows = entitlement::list(&db, "acme").await?;
+    assert_eq!(rows.len(), 1, "one module, one row: {rows:?}");
+    assert_eq!(rows[0].note.as_deref(), Some("renewed"));
+
+    // The whole catalogue handed over on top of a module that was already
+    // there, twice. Still exactly one entry per module, and no module the
+    // catalogue does not name.
+    for _ in 0..2 {
+        for module in CATALOGUE {
+            entitlement::grant(&db, "acme", module, Some("the catalogue".into()), None).await?;
+        }
+    }
+    let rows = entitlement::list(&db, "acme").await?;
+    assert_eq!(rows.len(), CATALOGUE.len(), "duplicates: {rows:?}");
+    assert_eq!(
+        entitlement::live(&db, "acme").await?,
+        CATALOGUE
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<BTreeSet<_>>()
+    );
+
+    // The index behind it, tried head-on: a second row for the same workspace
+    // and module has to be impossible in the database, not merely avoided by
+    // the deterministic id `grant` picks. Two rows that disagree about whether
+    // a module is enabled is a question with two answers.
+    let platform = db.platform().await?;
+    // The same statement against a pair nobody has taken goes through, so what
+    // refuses the next one is the index and not a typo.
+    platform
+        .conn()
+        .query("CREATE entitlement SET tenant = 'zzz', module = 'partners', enabled = false")
+        .await
+        .and_then(|response| response.check())
+        .expect("a pair nobody has taken");
+    let smuggled = platform
+        .conn()
+        .query("CREATE entitlement SET tenant = 'acme', module = 'partners', enabled = false")
+        .await
+        .and_then(|response| response.check());
+    assert!(
+        smuggled.is_err(),
+        "a second row for one module must be refused"
+    );
+    assert_eq!(entitlement::list(&db, "acme").await?.len(), CATALOGUE.len());
+
+    // Taken away: the row stays, because "this was taken away on that day" is a
+    // question with an answer, but the live list no longer names it.
+    entitlement::revoke(&db, "acme", "partners").await?;
+    let live = entitlement::live(&db, "acme").await?;
+    assert!(
+        !live.contains("partners"),
+        "revoked and still live: {live:?}"
+    );
+    assert!(live.contains("notes"), "and the others are untouched");
+    assert_eq!(
+        entitlement::list(&db, "acme").await?.len(),
+        CATALOGUE.len(),
+        "revoking is not forgetting"
+    );
+
+    // And the door agrees with the list. A context opened now cannot reach the
+    // module that was taken away, however the call arrives.
+    let handle = db.tenant(&TenantId::parse("acme")?).await?;
+    let ctx = signed_in(&db, &handle, "acme", "owner@example.com").await?;
+    let refused = registry()
+        .authorize(&ctx, "partners.write")
+        .expect_err("revoked");
+    assert_eq!(refused.code, "entitlement.not_enabled");
+    registry()
+        .authorize(&ctx, "notes.write")
+        .expect("still granted");
+    Ok(())
+}
+
+#[tokio::test]
+// invariant 10
+async fn a_new_workspace_has_nothing_granted_until_somebody_grants_it() -> Result<()> {
+    let db = Db::in_memory().await?;
+    let handle = workspace(&db, "globex").await?;
+
+    // Nothing. Not "everything until somebody restricts it", which is the
+    // default the previous system had and this one inverts.
+    assert!(entitlement::list(&db, "globex").await?.is_empty());
+    assert!(entitlement::live(&db, "globex").await?.is_empty());
+
+    // And the emptiness bites. The owner of a brand-new workspace — the person
+    // who may do everything — cannot call a module action, because the module
+    // shipping in the binary is not the module being granted.
+    let ctx = signed_in(&db, &handle, "globex", "owner@example.com").await?;
+    assert!(ctx.entitled().is_empty());
+    let refused = registry()
+        .authorize(&ctx, "notes.write")
+        .expect_err("nobody granted notes");
+    assert_eq!(refused.code, "entitlement.not_enabled");
+    assert_eq!(
+        refused.params.get("module").map(String::as_str),
+        Some("notes")
+    );
+
+    // What is not empty is the way in: signing in and being told the workspace
+    // has nothing is not itself something a customer subscribes to.
+    assert!(
+        ctx.may_use("identity.read"),
+        "a workspace with no grants must still be usable enough to say so"
+    );
+
+    // Seeding the catalogue enables exactly the keys it names, and no more.
+    for module in CATALOGUE {
+        entitlement::grant(&db, "globex", module, Some("the catalogue".into()), None).await?;
+    }
+    let after = entitlement::live(&db, "globex").await?;
+    assert_eq!(
+        after,
+        CATALOGUE
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<BTreeSet<_>>(),
+        "exactly the listed keys, nothing else"
+    );
+
+    // Run the same seed again, the way an operator re-running a setup script
+    // would. The count does not move.
+    for module in CATALOGUE {
+        entitlement::grant(&db, "globex", module, Some("the catalogue".into()), None).await?;
+    }
+    assert_eq!(
+        entitlement::list(&db, "globex").await?.len(),
+        CATALOGUE.len()
+    );
+    Ok(())
+}
+
+#[tokio::test]
+// invariant 49
+async fn a_workspace_is_told_only_about_its_own_grants() -> Result<()> {
+    let db = Db::in_memory().await?;
+    let acme = workspace(&db, "acme").await?;
+    let globex = workspace(&db, "globex").await?;
+
+    entitlement::grant(&db, "acme", "partners", Some("acme bought it".into()), None).await?;
+    entitlement::grant(
+        &db,
+        "globex",
+        "stock",
+        Some("globex bought it".into()),
+        None,
+    )
+    .await?;
+
+    // Neither list carries the other's row. Both live in one table in the
+    // platform database, so this is the one place a workspace's grants could
+    // leak, and it is asked from both sides.
+    let acme_rows = entitlement::list(&db, "acme").await?;
+    let globex_rows = entitlement::list(&db, "globex").await?;
+    assert_eq!(acme_rows.len(), 1, "{acme_rows:?}");
+    assert_eq!(globex_rows.len(), 1, "{globex_rows:?}");
+    assert_eq!(acme_rows[0].module, "partners");
+    assert_eq!(globex_rows[0].module, "stock");
+    assert_eq!(globex_rows[0].note.as_deref(), Some("globex bought it"));
+
+    let acme_live = entitlement::live(&db, "acme").await?;
+    let globex_live = entitlement::live(&db, "globex").await?;
+    assert!(
+        !acme_live.contains("stock"),
+        "acme sees globex: {acme_live:?}"
+    );
+    assert!(
+        !globex_live.contains("partners"),
+        "globex sees acme: {globex_live:?}"
+    );
+
+    // Not just the read: the door. An owner at globex holding every role there
+    // is cannot reach the module the workspace next door paid for.
+    let there = signed_in(&db, &globex, "globex", "owner@example.com").await?;
+    let refused = registry()
+        .authorize(&there, "partners.write")
+        .expect_err("that is acme's module");
+    assert_eq!(refused.code, "entitlement.not_enabled");
+    assert_eq!(there.entitled().len(), 1);
+
+    // A workspace nobody granted anything sees neither of them, so this is not
+    // one list being shown to whoever asks first.
+    workspace(&db, "initech").await?;
+    assert!(entitlement::live(&db, "initech").await?.is_empty());
+
+    let here = signed_in(&db, &acme, "acme", "owner@example.com").await?;
+    registry()
+        .authorize(&here, "partners.write")
+        .expect("acme's own module");
+    Ok(())
+}
+
+#[tokio::test]
+// invariant 86
+async fn both_gates_must_pass_the_workspaces_grant_and_the_persons_role() -> Result<()> {
+    let db = Db::in_memory().await?;
+    let handle = workspace(&db, "acme").await?;
+    add_person(&handle, "manager@example.com", Role::Manager).await?;
+    add_person(&handle, "staff@example.com", Role::Staff).await?;
+
+    // Notes is granted. Partners is not, and never is in this test.
+    entitlement::grant(&db, "acme", "notes", Some("bought it".into()), None).await?;
+    let registry = registry();
+
+    // The role alone is not enough. A manager may write, and an owner may do
+    // anything at all, and neither can touch a module the workspace was not
+    // granted. There is no exemption from the entitlement gate: that is the one
+    // thing fail-closed cannot have.
+    for who in ["manager@example.com", "owner@example.com"] {
+        let ctx = signed_in(&db, &handle, "acme", who).await?;
+        assert!(
+            xlarge_platform::permission::allows(ctx.role(), "partners.write"),
+            "{who} may write, as far as the role table is concerned"
+        );
+        let refused = registry
+            .authorize(&ctx, "partners.write")
+            .expect_err("not granted to the workspace");
+        assert_eq!(refused.code, "entitlement.not_enabled", "{who}");
+    }
+
+    // The grant alone is not enough either. Notes is granted to everybody in
+    // the workspace, and a staff member still cannot write one.
+    let staff = signed_in(&db, &handle, "acme", "staff@example.com").await?;
+    assert!(staff.may_use("notes.write"), "the workspace has notes");
+    let refused = registry
+        .authorize(&staff, "notes.write")
+        .expect_err("staff read, staff do not write");
+    assert_eq!(refused.code, "action.not_allowed");
+    registry
+        .authorize(&staff, "notes.read")
+        .expect("reading is what staff may do");
+
+    // Both, and only then. The manager writes a note in the granted module.
+    let manager = signed_in(&db, &handle, "acme", "manager@example.com").await?;
+    registry
+        .call(
+            &manager,
+            "notes.write",
+            serde_json::json!({ "text": "hello" }),
+        )
+        .await?;
+
+    // And taking the grant away closes it again for the same person with the
+    // same role, so it is the grant doing the work and not the role.
+    entitlement::revoke(&db, "acme", "notes").await?;
+    let manager = signed_in(&db, &handle, "acme", "manager@example.com").await?;
+    let refused = registry
+        .authorize(&manager, "notes.write")
+        .expect_err("revoked under them");
+    assert_eq!(refused.code, "entitlement.not_enabled");
+    Ok(())
+}
+
+/// Eight owners at once (spec 081): four switch accounting off while four
+/// switch bank on, which needs it, round after round, with a pause between
+/// each one's check and its write. Bank is never left on without accounting.
+/// Guard: `entitlement::TAKE_TURN`, the workspace's one row every switch
+/// writes first.
+///
+/// Without it, one owner switching off and one switching on leave bank on
+/// with no accounting in every round: measured below, with the switches' own
+/// text and the turn taken out. Two and not eight there, because among eight
+/// the losers' own retries mend what the first two did — the four switching
+/// on go again, find accounting off, and switch it back on — and a race whose
+/// damage is mended by luck would show nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn switching_a_module_off_while_another_needing_it_goes_on_leaves_neither_half() -> Result<()>
+{
+    let guarded = race(true, 8).await?;
+    assert_eq!(
+        guarded, 0,
+        "bank was left on without accounting in {guarded} rounds"
+    );
+    let guarded = race(true, 2).await?;
+    assert_eq!(
+        guarded, 0,
+        "bank was left on without accounting in {guarded} rounds"
+    );
+    let unguarded = race(false, 2).await?;
+    assert!(
+        unguarded > 0,
+        "without the turn no round went wrong, so this race proves nothing about the turn"
+    );
+    Ok(())
+}
+
+/// Rounds of writers on one workspace, half switching accounting off and half
+/// switching bank on, each on a session of its own, all started at once, with
+/// the switches' own text and a pause inside it; the number of rounds that
+/// left bank on without accounting.
+async fn race(with_the_turn: bool, writers: usize) -> Result<usize> {
+    const ROUNDS: usize = 10;
+    let writers_at_once = writers;
+    let db = Db::in_memory().await?;
+    workspace(&db, "acme").await?;
+    let platform = db.platform().await?;
+    // The switches' own text, a pause put between each one's check and its
+    // write, and, for the measure, the turn taken out.
+    assert!(entitlement::SWITCH_ON.starts_with(entitlement::TAKE_TURN));
+    assert!(entitlement::SWITCH_OFF.starts_with(entitlement::TAKE_TURN));
+    let windowed = |body: &str, before: &str| {
+        let body = if with_the_turn {
+            body.to_string()
+        } else {
+            body.replacen(entitlement::TAKE_TURN, "", 1)
+        };
+        let paused = body.replacen(before, &format!("SLEEP 15ms; {before}"), 1);
+        assert_ne!(paused, body, "no pause was put in");
+        paused
+    };
+    let on = windowed(entitlement::SWITCH_ON, "LET $now");
+    let off = windowed(entitlement::SWITCH_OFF, "IF array::len");
+    let accounting = vec!["accounting".to_string()];
+    let both = vec!["accounting".to_string(), "bank".to_string()];
+    let mut broken = 0;
+    for _ in 0..ROUNDS {
+        entitlement::switch_on_in(&platform, "acme", &accounting, "start").await?;
+        entitlement::revoke_in(&platform, "acme", "bank").await?;
+        // A session each, opened before anybody starts: writers sharing one
+        // are queued by the driver and never collide (idiom 12).
+        let mut sessions = Vec::new();
+        for _ in 0..writers_at_once {
+            sessions.push(platform.own_session().await?);
+        }
+        let start = std::sync::Arc::new(tokio::sync::Barrier::new(writers_at_once));
+        let mut writers = Vec::new();
+        for (n, platform) in sessions.into_iter().enumerate() {
+            let (on, off, both, start) = (on.clone(), off.clone(), both.clone(), start.clone());
+            writers.push(tokio::spawn(async move {
+                start.wait().await;
+                // As `switch_off_in` and `switch_on_in` bind them.
+                let _ = if n % 2 == 0 {
+                    platform
+                        .guarded(off)
+                        .bind("tenant", "acme")
+                        .bind("module", "accounting")
+                        .bind("dependents", ["bank"])
+                        .run()
+                        .await
+                } else {
+                    platform
+                        .guarded(on)
+                        .bind("tenant", "acme")
+                        .bind("modules", both)
+                        .bind("note", "race")
+                        .run()
+                        .await
+                };
+            }));
+        }
+        for writer in writers {
+            writer.await.expect("a writer");
+        }
+        let live = entitlement::live(&db, "acme").await?;
+        if live.contains("bank") && !live.contains("accounting") {
+            broken += 1;
+        }
+    }
+    Ok(broken)
+}
+
+/// Giving modules (spec 085): what is asked for ends at the day given, what
+/// it needs is on for good, the note is kept, and a module given again moves
+/// its end.
+#[tokio::test]
+async fn a_module_given_until_a_day_ends_then_and_what_it_needs_does_not() -> Result<()> {
+    let db = Db::in_memory().await?;
+    workspace(&db, "acme").await?;
+    let platform = db.platform().await?;
+    let tonight = chrono::Utc::now() + chrono::Duration::hours(6);
+    let given = entitlement::give_in(
+        &platform,
+        "acme",
+        &["accounting".to_string(), "bank".to_string()],
+        &["bank".to_string()],
+        Some(tonight),
+        "order 7",
+    )
+    .await?;
+    assert_eq!(given, ["accounting", "bank"]);
+    let rows = entitlement::list(&db, "acme").await?;
+    let row = |module: &str| {
+        rows.iter()
+            .find(|row| row.module == module)
+            .cloned()
+            .expect("a row")
+    };
+    assert_eq!(
+        row("bank").until.map(|at| at.timestamp()),
+        Some(tonight.timestamp())
+    );
+    assert_eq!(row("accounting").until, None);
+    assert_eq!(row("bank").note.as_deref(), Some("order 7"));
+    assert!(row("bank").is_live());
+
+    // Given again for good: the end goes.
+    entitlement::give_in(
+        &platform,
+        "acme",
+        &["bank".to_string()],
+        &[],
+        None,
+        "renewed",
+    )
+    .await?;
+    let rows = entitlement::list(&db, "acme").await?;
+    let bank = rows.iter().find(|row| row.module == "bank").expect("a row");
+    assert_eq!(bank.until, None);
+    assert_eq!(bank.note.as_deref(), Some("renewed"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_module_the_server_holds_back_is_live_in_no_workspace_whatever_it_was_granted()
+-> Result<()> {
+    // The counter sale behind `XLARGE_POS` (2026-10-14): held
+    // back, a granted module is not live, so its menu, screens and actions
+    // are not there; given back, it is again. A name no other test uses, so
+    // the server-wide set touches nothing else running beside it.
+    let db = Db::in_memory().await?;
+    workspace(&db, "acme").await?;
+    entitlement::grant(&db, "acme", "held_back_probe", None, None).await?;
+    assert!(
+        entitlement::live(&db, "acme")
+            .await?
+            .contains("held_back_probe")
+    );
+    entitlement::hold_back("held_back_probe", true);
+    assert!(entitlement::is_held_back("held_back_probe"));
+    assert!(
+        !entitlement::live(&db, "acme")
+            .await?
+            .contains("held_back_probe")
+    );
+    entitlement::hold_back("held_back_probe", false);
+    assert!(
+        entitlement::live(&db, "acme")
+            .await?
+            .contains("held_back_probe")
+    );
+    Ok(())
+}

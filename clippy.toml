@@ -1,0 +1,3 @@
+# `unwrap` in a `#[test]` function, a `#[cfg(test)]` module, or a test
+# binary stays allowed. Production code is `unwrap_used = "deny"`.
+allow-unwrap-in-tests = true

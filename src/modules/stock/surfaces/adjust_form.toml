@@ -1,0 +1,74 @@
+# A stocktake difference, asked for. Two steps: what the shelf says, and — before
+# anything is sent — that it will be asked for, not posted: a second person
+# decides, and only their yes reaches the ledger.
+
+surface = "stock.adjust_form"
+title = "stock.title.adjust"
+profile = "full"
+
+[[components]]
+id = "root"
+type = "Wizard"
+submit = "stock.ask_to_adjust"
+submit_label = "stock.action.ask_to_adjust"
+after = "screen:stock.list"
+
+[[components]]
+id = "difference"
+type = "Card"
+parent = "root"
+title = "stock.step.difference"
+
+[[components]]
+id = "sku"
+type = "Field"
+parent = "difference"
+field = "sku"
+label = "stock.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+
+[[components]]
+id = "from"
+type = "Field"
+parent = "difference"
+field = "from"
+label = "stock.field.from"
+input = "record"
+from = "stock.locations"
+show = "code"
+value = "code"
+
+[[components]]
+id = "to"
+type = "Field"
+parent = "difference"
+field = "to"
+label = "stock.field.to"
+input = "record"
+from = "stock.locations"
+show = "code"
+value = "code"
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "difference"
+field = "qty"
+label = "stock.field.qty"
+input = "decimal"
+example = "2"
+
+[[components]]
+id = "asked"
+type = "Card"
+parent = "root"
+title = "stock.step.asked_for"
+
+[[components]]
+id = "explain"
+type = "Text"
+parent = "asked"
+code = "stock.adjust.asked_for"

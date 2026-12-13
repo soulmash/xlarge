@@ -1,0 +1,131 @@
+# One blanket order (spec 178): its period, and a line per product at a price
+# for a total quantity. Opened, a purchase line takes that price.
+
+surface = "purchase.blanket"
+title = "purchase.title.blanket"
+profile = "full"
+about = "id"
+
+[query]
+action = "purchase.blanket"
+key = "blanket"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "purchase.title.blanket"
+heading = "/blanket/code"
+subtitle = "/blanket/partnerName"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/blanket"
+rows = [
+  { field = "partner_name", label = "purchase.field.supplier" },
+  { field = "currency", label = "purchase.field.currency" },
+  { field = "from_on", label = "purchase.field.from_on", format = "date" },
+  { field = "to_on", label = "purchase.field.to_on", format = "date" },
+  { field = "state", label = "purchase.field.state", enum_prefix = "purchase.blanket_state." },
+]
+
+[[components]]
+id = "open"
+type = "Button"
+parent = "root"
+label = "purchase.action.open_blanket"
+action = "purchase.open_blanket"
+version = "/blanket/version"
+when = "/blanket/draft"
+after = "screen:purchase.blanket"
+icon = "check"
+
+[[components]]
+id = "close"
+type = "Button"
+parent = "root"
+label = "purchase.action.close_blanket"
+action = "purchase.close_blanket"
+version = "/blanket/version"
+when = "/blanket/closable"
+after = "screen:purchase.blanket"
+icon = "x"
+
+[[components]]
+id = "add_line"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "purchase.action.add_blanket_line"
+submit = "purchase.add_blanket_line"
+submit_label = "purchase.action.add_blanket_line"
+when = "/blanket/draft"
+
+[[components]]
+id = "product"
+type = "Field"
+parent = "add_line"
+field = "product"
+label = "purchase.field.product"
+input = "record"
+from = "products.list"
+show = "sku"
+value = "sku"
+checks = ["required"]
+
+[[components]]
+id = "qty"
+type = "Field"
+parent = "add_line"
+field = "qty"
+label = "purchase.field.qty"
+input = "decimal"
+example = "10"
+checks = ["required"]
+
+[[components]]
+id = "price"
+type = "Field"
+parent = "add_line"
+field = "unit_price"
+label = "purchase.field.unit_price"
+input = "decimal"
+example = "5.00"
+checks = ["required"]
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/blanket/lines"
+
+[[components.columns]]
+field = "product"
+label = "purchase.field.product"
+
+[[components.columns]]
+field = "product_name"
+label = "purchase.field.description"
+grow = true
+
+[[components.columns]]
+field = "qty"
+label = "purchase.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unit_price"
+label = "purchase.field.unit_price"
+format = "decimal"
+
+[[components.columns]]
+field = "taken"
+label = "purchase.field.taken"
+format = "decimal"
+
+[[components.columns]]
+field = "remaining"
+label = "purchase.field.remaining"
+format = "decimal"

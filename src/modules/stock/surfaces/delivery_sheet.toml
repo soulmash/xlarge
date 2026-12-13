@@ -1,0 +1,48 @@
+# A delivery note as the customer receives it (spec 015): a PDF on the
+# workspace's paper, its number, customer, day and order above its lines.
+
+surface = "stock.delivery_sheet"
+title = "stock.title.delivery"
+profile = "full"
+about = "id"
+
+[query]
+action = "stock.delivery_sheet"
+key = "lines"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stock.title.delivery"
+
+[[components]]
+id = "lines"
+type = "Table"
+parent = "root"
+rows = "/lines"
+
+[[components.columns]]
+field = "position"
+label = "stock.field.position"
+
+[[components.columns]]
+field = "description"
+label = "stock.field.description"
+grow = true
+
+[[components.columns]]
+field = "sku"
+label = "stock.field.sku"
+
+[[components.columns]]
+field = "lot"
+label = "stock.field.lot"
+
+[[components.columns]]
+field = "qty"
+label = "stock.field.qty"
+format = "decimal"
+
+[[components.columns]]
+field = "unit"
+label = "stock.field.unit"

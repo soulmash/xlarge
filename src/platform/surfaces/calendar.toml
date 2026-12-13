@@ -1,0 +1,25 @@
+# One month of every dated thing this person may see (spec 111), from every
+# module the workspace has: events, jobs due, service jobs, deadlines,
+# calibrations due; each opening its own screen. Read again for the month
+# before or after.
+
+surface = "calendar.month"
+title = "calendar.title.month"
+profile = "full"
+period = "this_month"
+
+[query]
+action = "calendar.month"
+key = "calendar"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "calendar.title.month"
+
+[[components]]
+id = "month"
+type = "Calendar"
+parent = "root"
+month = "/calendar"
+screen = "calendar.month"

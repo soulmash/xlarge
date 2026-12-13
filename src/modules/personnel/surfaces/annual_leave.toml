@@ -1,0 +1,150 @@
+# Statutory annual leave: what is due today, previewed catch-up and its history.
+
+surface = "personnel.annual_leave"
+title = "personnel.title.annual_leave"
+profile = "full"
+
+[query]
+action = "personnel.annual_due"
+key = "due"
+
+[[reads]]
+action = "personnel.annual_history"
+key = "history"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "personnel.title.annual_leave"
+
+[[components]]
+id = "explanation"
+type = "Text"
+parent = "root"
+code = "personnel.text.annual_leave"
+
+[[components]]
+id = "run"
+type = "Button"
+parent = "root"
+label = "personnel.action.accrue_annual"
+action = "personnel.accrue_annual"
+variant = "primary"
+icon = "calendar"
+after = "screen:personnel.annual_leave"
+
+[[components]]
+id = "catch_up"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "history"
+title = "personnel.action.preview_annual_catch_up"
+submit = "personnel.preview_annual_catch_up"
+submit_label = "personnel.action.preview_annual_catch_up"
+
+[[components]]
+id = "catch_up_person"
+type = "Field"
+parent = "catch_up"
+field = "person"
+label = "attendance.field.person"
+input = "record"
+from = "personnel.annual_people"
+show = "name"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "catch_up_first"
+type = "Field"
+parent = "catch_up"
+field = "firstAnniversary"
+label = "personnel.field.first_anniversary"
+input = "date"
+example = "2024-01-01"
+checks = ["required"]
+
+[[components]]
+id = "due"
+type = "Table"
+parent = "root"
+title = "personnel.title.annual_due"
+rows = "/due"
+
+[[components.columns]]
+field = "name"
+label = "attendance.field.person"
+grow = true
+
+[[components.columns]]
+field = "state"
+label = "personnel.field.accrual_state"
+enum_prefix = "personnel.annual_due_state."
+
+[[components.columns]]
+field = "anniversary"
+label = "personnel.field.anniversary"
+format = "date"
+
+[[components.columns]]
+field = "completedYears"
+label = "personnel.field.completed_years"
+
+[[components.columns]]
+field = "baseDays"
+label = "personnel.field.base_days"
+
+[[components.columns]]
+field = "ageBand"
+label = "personnel.field.age_band"
+enum_prefix = "attendance.age_band."
+
+[[components.columns]]
+field = "ageMinimumDays"
+label = "personnel.field.age_minimum_days"
+
+[[components.columns]]
+field = "days"
+label = "attendance.field.days"
+
+[[components]]
+id = "history"
+type = "Table"
+parent = "root"
+title = "personnel.title.annual_history"
+rows = "/history"
+row_action = "screen:personnel.annual_accrual"
+search = true
+
+[[components.columns]]
+field = "personName"
+label = "attendance.field.person"
+grow = true
+
+[[components.columns]]
+field = "anniversary"
+label = "personnel.field.anniversary"
+format = "date"
+
+[[components.columns]]
+field = "days"
+label = "personnel.field.original_days"
+
+[[components.columns]]
+field = "effectiveDays"
+label = "personnel.field.effective_days"
+
+[[components.columns]]
+field = "source"
+label = "personnel.field.source"
+enum_prefix = "personnel.accrual_source."
+
+[[components.columns]]
+field = "grantedByName"
+label = "personnel.field.granted_by"
+
+[[components.columns]]
+field = "corrected"
+label = "attendance.field.corrected"
+format = "flag"

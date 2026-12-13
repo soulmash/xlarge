@@ -1,0 +1,483 @@
+/* State, detail and feedback (spec 213, 2C): badges and their tones, the
+ * skeleton, the empty state, the toast, the refusal, the confirmation, Steps,
+ * the page header and a record's details. Only the tokens of index.css: the
+ * colour tokens, the type scale (--text-xl-*), the row and control sizes,
+ * the focus ring and the overlay level. Nothing here moves for longer than
+ * 200 ms: the skeleton is a still bar. */
+
+@layer components {
+  /* A state, as a coloured badge rather than a word. */
+  .xl-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.125rem 0.625rem;
+    border-radius: 9999px;
+    font-size: var(--text-xl-12);
+    font-weight: 600;
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+  .xl-badge::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    flex: none;
+    border-radius: 9999px;
+    background: currentColor;
+  }
+  .xl-tone-neutral {
+    background: var(--color-xl-field);
+    color: var(--color-xl-muted);
+  }
+  .xl-tone-info {
+    background: var(--color-xl-info-tint);
+    color: var(--color-xl-info);
+  }
+  .xl-tone-success {
+    background: var(--color-xl-success-tint);
+    color: var(--color-xl-success);
+  }
+  .xl-tone-warning {
+    background: var(--color-xl-warning-tint);
+    color: var(--color-xl-warning);
+  }
+  .xl-tone-danger {
+    background: var(--color-xl-danger-tint);
+    color: var(--color-xl-danger);
+  }
+
+  /* What stands in for a screen while it is on its way (components/empty.tsx). */
+  /* Still: "nothing moves for more than 200 ms" (spec 213) ruled out the
+     1.4 s shimmer that ran here until 2C. */
+  .xl-skeleton {
+    background: var(--color-xl-stroke);
+    border-radius: 0.5rem;
+  }
+  .xl-skeleton-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  /* Nothing here yet: an icon, one sentence, and the screen's first action
+     when it has one (components/empty.tsx). */
+  .xl-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 2.5rem 1rem;
+    text-align: center;
+  }
+  .xl-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 9999px;
+    background: var(--color-xl-field);
+    color: var(--color-xl-muted);
+  }
+  .xl-empty-words {
+    max-width: 36rem;
+    margin: 0;
+    font-size: var(--text-xl-14);
+    line-height: var(--text-xl-14--line-height);
+    color: var(--color-xl-muted);
+    overflow-wrap: break-word;
+  }
+
+  /* How something went, in its tone and with its icon (components/feedback.tsx).
+     The tone class gives the tint behind and the tone of the words. */
+  .xl-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+    border-radius: 0.5rem;
+    font-size: var(--text-xl-14);
+    line-height: var(--text-xl-14--line-height);
+    font-weight: 500;
+    overflow-wrap: break-word;
+  }
+  .xl-toast-icon {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-top: 0.0625rem;
+  }
+
+  /* "You may not": grey and calm, with who can help (components/feedback.tsx). */
+  .xl-refusal {
+    max-width: 28rem;
+    margin-inline: auto;
+    padding: 2rem;
+    text-align: center;
+  }
+  .xl-refusal-icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    margin-inline: auto;
+    border-radius: 9999px;
+    background: var(--color-xl-field);
+    color: var(--color-xl-muted);
+  }
+  .xl-refusal-words {
+    margin: 1rem 0 0;
+    font-size: var(--text-xl-14);
+    line-height: var(--text-xl-14--line-height);
+    font-weight: 600;
+    color: var(--color-xl-navy);
+    overflow-wrap: break-word;
+  }
+  .xl-refusal-hint {
+    margin: 0.5rem 0 0;
+    font-size: var(--text-xl-14);
+    line-height: var(--text-xl-14--line-height);
+    color: var(--color-xl-muted);
+  }
+  .xl-refusal-action {
+    margin-top: 1.25rem;
+  }
+
+  /* "Are you sure?" beside what is about to happen: a screen's Confirm, and
+     the yes and no a button or a step asks inline (renderer.tsx, Asking). */
+  .xl-confirm {
+    padding: 1.25rem;
+    border: 1px solid color-mix(in srgb, var(--color-xl-warning) 30%, transparent);
+    border-radius: 0.75rem;
+    background: var(--color-xl-warning-tint);
+  }
+  .xl-confirm-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+  }
+  .xl-confirm-words {
+    margin: 0;
+    font-size: var(--text-xl-14);
+    line-height: var(--text-xl-14--line-height);
+    color: var(--color-xl-navy);
+    overflow-wrap: break-word;
+  }
+  .xl-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  /* The page header: the icon chip, the title, a line under it with the
+     record's number and its state, and the main buttons on the right. */
+  .xl-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+  }
+  /* The title keeps a width of its own before the buttons go to the next
+     line; it is a basis, not a size a word must fit. */
+  .xl-page-title {
+    display: flex;
+    flex: 1 1 12rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.125rem 0.75rem;
+    min-width: 0;
+  }
+  /* The heading holds the title and the state, so a screen reader hears
+     both; its box is given up so the title takes the first line and the
+     number, then the state, the line under it. */
+  .xl-page-heading {
+    display: contents;
+    font-size: var(--text-xl-24);
+    line-height: var(--text-xl-24--line-height);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--color-xl-navy);
+  }
+  .xl-page-name {
+    flex: 1 0 100%;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .xl-page-number {
+    order: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--text-xl-14);
+    line-height: var(--text-xl-14--line-height);
+    color: var(--color-xl-muted);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .xl-page-state {
+    display: inline-flex;
+    order: 2;
+    letter-spacing: normal;
+  }
+  .xl-header-actions {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    max-width: 100%;
+  }
+  /* From 640 px every button is in the row and the menu's button is not
+     drawn (components/header.tsx). */
+  .xl-header-more {
+    display: none;
+  }
+  .xl-header-rest {
+    display: contents;
+  }
+
+  /* Steps: a run's stages, one under another where there is no room for a
+     line (a phone), a line of stages where there is. The current stage is a
+     ring around its mark and a bolder name, and aria-current says it. */
+  .xl-steps-frame {
+    container-type: inline-size;
+  }
+  .xl-steps {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .xl-step {
+    position: relative;
+    display: flex;
+    gap: 0.75rem;
+    min-width: 0;
+    padding-bottom: 1rem;
+  }
+  .xl-step:last-child {
+    padding-bottom: 0;
+  }
+  /* The line from one stage to the next. */
+  .xl-step::before {
+    content: "";
+    position: absolute;
+    top: 1.75rem;
+    bottom: 0;
+    left: calc(0.875rem - 1px);
+    width: 2px;
+    background: var(--color-xl-stroke);
+  }
+  .xl-step:last-child::before {
+    display: none;
+  }
+  .xl-step-mark {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid var(--color-xl-stroke);
+    border-radius: 9999px;
+    background: var(--color-xl-card);
+    color: var(--color-xl-muted);
+  }
+  .xl-step[data-state="done"] .xl-step-mark,
+  .xl-step[data-state="taken"] .xl-step-mark {
+    border-color: var(--color-xl-success);
+    background: var(--color-xl-success-tint);
+    color: var(--color-xl-success);
+  }
+  .xl-step[data-state="refused"] .xl-step-mark {
+    border-color: var(--color-xl-danger);
+    background: var(--color-xl-danger-tint);
+    color: var(--color-xl-danger);
+  }
+  .xl-step[data-state="waiting"] .xl-step-mark {
+    border-color: var(--color-xl-warning);
+    background: var(--color-xl-warning-tint);
+    color: var(--color-xl-warning);
+  }
+  /* The current stage: a second ring, a shape and not only a colour. */
+  .xl-step[data-current] .xl-step-mark {
+    box-shadow:
+      0 0 0 2px var(--color-xl-card),
+      0 0 0 4px currentColor;
+  }
+  .xl-step[data-current] .xl-step-name {
+    font-weight: 700;
+  }
+  .xl-step-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 0;
+    padding-top: 0.25rem;
+  }
+  .xl-step-name {
+    font-size: var(--text-xl-14);
+    line-height: var(--text-xl-14--line-height);
+    color: var(--color-xl-navy);
+    overflow-wrap: anywhere;
+  }
+  .xl-step-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .xl-step .xl-badge {
+    white-space: normal;
+  }
+  @container (min-width: 48rem) {
+    .xl-steps {
+      flex-direction: row;
+    }
+    .xl-step {
+      flex: 1 1 0;
+      flex-direction: column;
+      padding-right: 0.75rem;
+      padding-bottom: 0;
+    }
+    .xl-step::before {
+      top: calc(0.875rem - 1px);
+      right: 0;
+      bottom: auto;
+      left: 2.25rem;
+      width: auto;
+      height: 2px;
+    }
+    .xl-step-body {
+      padding-top: 0;
+    }
+  }
+
+  /* A record's details: the key facts in a strip, then the rest as a list,
+     two pairs a line where the card is wide enough from 1024 px. */
+  .xl-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    container-type: inline-size;
+  }
+  .xl-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2rem;
+    margin: 0;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--color-xl-stroke);
+  }
+  .xl-fact {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .xl-fact-label {
+    font-size: var(--text-xl-12);
+    line-height: var(--text-xl-12--line-height);
+    font-weight: 500;
+    color: var(--color-xl-muted);
+  }
+  .xl-fact-value {
+    margin: 0;
+    font-size: var(--text-xl-14);
+    line-height: var(--text-xl-14--line-height);
+    font-weight: 600;
+    color: var(--color-xl-navy);
+    overflow-wrap: anywhere;
+  }
+  .xl-detail-list {
+    display: grid;
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+    column-gap: 1.5rem;
+    margin: 0;
+    font-size: var(--text-xl-14);
+    line-height: var(--text-xl-14--line-height);
+  }
+  .xl-detail-label {
+    min-width: 8rem;
+    padding: 0.625rem 0;
+    border-bottom: 1px dashed var(--color-xl-stroke);
+    color: var(--color-xl-muted);
+  }
+  .xl-detail-value {
+    min-width: 0;
+    margin: 0;
+    padding: 0.5rem 0;
+    border-bottom: 1px dashed var(--color-xl-stroke);
+    font-weight: 500;
+    color: var(--color-xl-navy);
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 1024px) {
+    @container (min-width: 48rem) {
+      .xl-detail-list {
+        grid-template-columns: fit-content(22%) minmax(0, 1fr) fit-content(22%) minmax(0, 1fr);
+      }
+    }
+  }
+
+  /* A phone, under 640 px: the header's first button, and the rest folded
+     into one menu behind a button, each 44 px high (WCAG 2.5.8 and rule 15). */
+  @media (max-width: 639.98px) {
+    .xl-header-actions .xl-button {
+      min-height: 2.75rem;
+    }
+    /* With a menu, the buttons take a line of their own under the title: the
+       first one as wide as is left, its words wrapping in a long language,
+       and the menu's button beside it. */
+    .xl-header-actions:has(> .xl-header-more) {
+      flex: 1 1 100%;
+      flex-wrap: nowrap;
+    }
+    .xl-header-actions:has(> .xl-header-more) > [data-component] > .xl-button {
+      flex: 1 1 0;
+      min-width: 0;
+      white-space: normal;
+    }
+    .xl-header-more {
+      flex: none;
+    }
+    .xl-header-more {
+      display: inline-flex;
+    }
+    .xl-header-rest {
+      display: none;
+    }
+    .xl-header-rest[data-open="true"] {
+      position: absolute;
+      top: calc(100% + 0.25rem);
+      right: 0;
+      z-index: var(--xl-z-overlay);
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.25rem;
+      min-width: 100%;
+      width: max-content;
+      max-width: calc(100vw - 2rem);
+      padding: 0.375rem;
+      border: 1px solid var(--color-xl-stroke);
+      border-radius: 0.75rem;
+      background: var(--color-xl-overlay);
+      box-shadow: var(--shadow-xl-overlay);
+    }
+    .xl-header-rest .xl-button {
+      justify-content: flex-start;
+      width: 100%;
+      white-space: normal;
+      text-align: start;
+    }
+  }
+}

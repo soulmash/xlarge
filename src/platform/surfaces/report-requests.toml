@@ -1,0 +1,43 @@
+# Every report request (spec 038): the owner's and the managers', the newest
+# first. A row opens the request, to fulfil it or refuse it.
+
+surface = "reports.requests"
+title = "reports.title.requests"
+profile = "full"
+
+[query]
+action = "reports.requests"
+key = "requests"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "reports.title.requests"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/requests"
+row_action = "screen:reports.request"
+
+[[components.columns]]
+field = "title"
+label = "reports.field.title"
+grow = true
+
+[[components.columns]]
+field = "askedByName"
+label = "reports.field.asked_by"
+
+[[components.columns]]
+field = "askedAt"
+label = "reports.field.asked_at"
+format = "datetime"
+
+[[components.columns]]
+field = "state"
+label = "reports.field.state"
+enum_prefix = "reports.state."
+tones = { pending = "info", fulfilled = "success", refused = "neutral" }

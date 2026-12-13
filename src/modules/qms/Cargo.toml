@@ -1,0 +1,40 @@
+[package]
+name = "xlarge-module-qms"
+description = "Corrective and preventive actions, and the audits, reviews and risks around them (specs 100 and 101)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+# One test binary, tests/it.rs, not one per file in tests/.
+autotests = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+surrealdb = { workspace = true }
+chrono = { workspace = true }
+xlarge-platform = { workspace = true }
+# A CAPA follows quality's records through quality's published door (ADR
+# 0027, contract rule 10).
+xlarge-module-quality = { path = "../quality" }
+# The annual report is signed with the workspace key (spec 098) and reads a
+# year's trainings through that module's door (spec 120).
+xlarge-module-esign = { path = "../esign" }
+xlarge-module-trainings = { path = "../trainings" }
+
+[dev-dependencies]
+tokio = { workspace = true }
+rust_decimal = { workspace = true }
+# The screen test parses the surfaces the way the server does.
+xlarge-catalog = { workspace = true }
+xlarge-module-partners = { path = "../partners" }
+xlarge-module-employees = { path = "../employees" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

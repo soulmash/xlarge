@@ -1,0 +1,110 @@
+# Energy (spec 127): the meters of electricity, gas or water; what each used
+# between its readings, this month and over twelve months, read when shown.
+surface = "equipment.energy"
+title = "equipment.title.energy"
+profile = "full"
+
+[query]
+action = "equipment.energy"
+key = "energy"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "equipment.title.energy"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "meters"
+submit_label = "equipment.action.show"
+
+[[components]]
+id = "unit"
+type = "Field"
+parent = "filter"
+field = "unit"
+label = "equipment.field.energy_unit"
+input = "choice"
+options = ["kwh", "gas_m3", "water_m3"]
+option_prefix = "equipment.meter_unit."
+default = "kwh"
+
+[[components]]
+id = "cut"
+type = "Text"
+parent = "root"
+code = "equipment.text.energy_cut"
+when = "/energy/cut"
+
+[[components]]
+id = "trend"
+type = "Chart"
+parent = "root"
+kind = "bars"
+data = "/energy/months"
+label = "equipment.title.energy_by_month"
+format = "decimal"
+
+[[components]]
+id = "meters"
+type = "Table"
+parent = "root"
+rows = "/energy/items"
+
+[[components.columns]]
+field = "code"
+label = "equipment.field.code"
+
+[[components.columns]]
+field = "name"
+label = "equipment.field.name"
+grow = true
+
+[[components.columns]]
+field = "last"
+label = "equipment.field.last_reading"
+format = "decimal"
+
+[[components.columns]]
+field = "thisMonth"
+label = "equipment.field.this_month"
+format = "decimal"
+
+[[components]]
+id = "used_card"
+type = "Card"
+parent = "root"
+title = "equipment.title.energy_used"
+
+[[components]]
+id = "used"
+type = "Table"
+parent = "used_card"
+rows = "/energy/used"
+
+[[components.columns]]
+field = "day"
+label = "equipment.field.day"
+format = "date"
+
+[[components.columns]]
+field = "code"
+label = "equipment.field.code"
+
+[[components.columns]]
+field = "from"
+label = "equipment.field.from_reading"
+format = "decimal"
+
+[[components.columns]]
+field = "to"
+label = "equipment.field.to_reading"
+format = "decimal"
+
+[[components.columns]]
+field = "amount"
+label = "equipment.field.used"
+format = "decimal"
+grow = true

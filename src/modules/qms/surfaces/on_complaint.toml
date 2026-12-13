@@ -1,0 +1,50 @@
+# Offered on a complaint (spec 100, decision 2).
+
+surface = "qms.on_complaint"
+title = "qms.title.one"
+fills = "quality.complaint#capa"
+order = 10
+
+[[reads]]
+action = "qms.for_source"
+key = "capa"
+about = "id"
+with = { kind = "complaint" }
+
+[[components]]
+id = "root"
+type = "Card"
+title = "qms.title.one"
+
+[[components]]
+id = "absent"
+type = "Text"
+parent = "root"
+code = "qms.text.absent"
+when = "/capa/absent"
+
+[[components]]
+id = "number"
+type = "Text"
+parent = "root"
+text = "/capa/number"
+when = "/capa/present"
+
+[[components]]
+id = "open"
+type = "Button"
+parent = "root"
+label = "qms.action.open"
+variant = "primary"
+action = "qms.open_from_complaint"
+when = "/capa/absent"
+icon = "plus"
+
+[[components]]
+id = "see"
+type = "Button"
+parent = "root"
+label = "qms.action.see"
+action = "qms.open_from_complaint"
+when = "/capa/present"
+icon = "clipboard-list"

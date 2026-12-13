@@ -1,0 +1,68 @@
+# A customer's own ticket in the portal (spec 121): its thread without the
+# workspace's internal notes; written on, and reopened within the days.
+
+surface = "helpdesk.portal_ticket"
+title = "helpdesk.title.ticket"
+profile = "full"
+about = "id"
+
+[query]
+action = "helpdesk.portal_ticket"
+key = "ticket"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "helpdesk.title.ticket"
+heading = "/ticket/code"
+subtitle = "/ticket/title"
+state = "/ticket/state"
+enum_prefix = "helpdesk.state."
+
+[[components]]
+id = "write"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "message-circle"
+title = "helpdesk.action.portal_write"
+submit = "helpdesk.portal_write"
+submit_label = "helpdesk.action.portal_write"
+after = "screen:helpdesk.portal_ticket"
+
+[[components]]
+id = "write_body"
+type = "Field"
+parent = "write"
+field = "body"
+label = "helpdesk.field.body"
+input = "note"
+example = "helpdesk.example.reply"
+checks = ["required"]
+
+[[components]]
+id = "reopen"
+type = "Button"
+parent = "root"
+label = "helpdesk.action.reopen"
+action = "helpdesk.portal_reopen"
+version = "/ticket/version"
+when = "/ticket/mayReopen"
+after = "screen:helpdesk.portal_ticket"
+icon = "history"
+
+[[components]]
+id = "thread"
+type = "Table"
+parent = "root"
+rows = "/ticket/items"
+
+[[components.columns]]
+field = "createdAt"
+label = "helpdesk.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "body"
+label = "helpdesk.field.body"
+grow = true

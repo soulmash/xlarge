@@ -1,0 +1,75 @@
+# One capability study (spec 109). The indices are read, never stored.
+surface = "stats.capability"
+title = "stats.title.capability"
+profile = "full"
+about = "id"
+
+[query]
+action = "stats.capability"
+key = "capability"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "stats.title.capability"
+heading = "/capability/name"
+subtitle = "/capability/characteristic"
+
+[[components]]
+id = "about"
+type = "Text"
+parent = "root"
+code = "stats.text.capability"
+
+[[components]]
+id = "facts"
+type = "Detail"
+parent = "root"
+record = "/capability"
+rows = [
+  { field = "code", label = "stats.field.code" },
+  { field = "lsl", label = "stats.field.lsl" },
+  { field = "usl", label = "stats.field.usl" },
+  { field = "mean", label = "stats.field.mean" },
+  { field = "within", label = "stats.field.within" },
+  { field = "overall", label = "stats.field.overall" },
+  { field = "cp", label = "stats.field.cp" },
+  { field = "cpk", label = "stats.field.cpk" },
+  { field = "pp", label = "stats.field.pp" },
+  { field = "ppk", label = "stats.field.ppk" },
+]
+
+[[components]]
+id = "histogram"
+type = "Table"
+parent = "root"
+rows = "/capability/histogram"
+
+[[components.columns]]
+field = "from"
+label = "stats.field.from"
+
+[[components.columns]]
+field = "to"
+label = "stats.field.to"
+
+[[components.columns]]
+field = "count"
+label = "stats.field.count"
+format = "number"
+
+[[components]]
+id = "readings"
+type = "Table"
+parent = "root"
+rows = "/capability/readings"
+
+[[components.columns]]
+field = "subgroup"
+label = "stats.field.subgroup"
+format = "number"
+
+[[components.columns]]
+field = "value"
+label = "stats.field.value"
+grow = true

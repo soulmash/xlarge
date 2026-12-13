@@ -1,0 +1,48 @@
+# The directory: who works here and how to reach them. Everybody in the
+# workspace may open it, so it shows exactly what `employees.directory` answers
+# and nothing more — no dates, no account.
+
+surface = "employees.directory"
+title = "employees.title.directory"
+profile = "full"
+
+[query]
+action = "employees.directory"
+key = "directory"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "employees.title.directory"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/directory"
+search = true
+# A row opens the person's card for whoever may read cards; for everybody
+# else the directory is a list to read, and its rows are not clickable.
+row_action = "screen:employees.card"
+
+[[components.columns]]
+field = "name"
+label = "employees.field.name"
+grow = true
+
+[[components.columns]]
+field = "phone"
+label = "employees.field.phone"
+
+[[components.columns]]
+field = "position"
+label = "employees.field.position"
+
+[[components.columns]]
+field = "department"
+label = "employees.field.department"
+
+[[components.columns]]
+field = "manager"
+label = "employees.field.manager"

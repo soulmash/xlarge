@@ -1,0 +1,45 @@
+{
+  "checks": [
+    {
+      "id": "os",
+      "level": "pass",
+      "detail": "Debian GNU/Linux 13"
+    },
+    {
+      "id": "cpu",
+      "level": "pass",
+      "detail": "4 cores"
+    },
+    {
+      "id": "ram",
+      "level": "pass",
+      "detail": "8.0 GiB"
+    },
+    {
+      "id": "disk",
+      "level": "pass",
+      "detail": "50.0 GiB"
+    },
+    {
+      "id": "docker",
+      "level": "pass",
+      "detail": "docker 28.0.1, compose 2.39.1"
+    },
+    {
+      "id": "ports",
+      "level": "pass",
+      "detail": "80 and 443 are free"
+    },
+    {
+      "id": "clock",
+      "level": "pass",
+      "detail": "2026"
+    },
+    {
+      "id": "dns",
+      "level": "pass",
+      "detail": "203.0.113.10"
+    }
+  ],
+  "harbor": "2026.11.0"
+}

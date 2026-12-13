@@ -1,0 +1,17 @@
+# A ready takeout as a file (spec 082): the export route asks this screen's
+# action, which names the takeout, and hands the file over, written in the
+# chain. Nobody opens this screen; `workspace.takeout`'s button reaches it.
+
+surface = "workspace.takeout_file"
+title = "workspace.title.takeout"
+profile = "full"
+about = "id"
+
+[query]
+action = "workspace.takeout_file"
+key = "rows"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "workspace.title.takeout"

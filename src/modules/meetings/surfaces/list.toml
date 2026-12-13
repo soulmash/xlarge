@@ -1,0 +1,120 @@
+# The meetings (spec 124): the latest first, by state, searched; one planned
+# here, one opened.
+surface = "meetings.list"
+title = "meetings.title.list"
+profile = "full"
+
+[query]
+action = "meetings.list"
+key = "meetings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "meetings.title.list"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "meetings.action.create"
+submit = "meetings.create"
+submit_label = "meetings.action.create"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "meetings.field.title"
+input = "text"
+example = "meetings.example.title"
+checks = ["required"]
+
+[[components]]
+id = "starts_at"
+type = "Field"
+parent = "create"
+field = "startsAt"
+label = "meetings.field.starts_at"
+input = "datetime"
+checks = ["required"]
+
+[[components]]
+id = "ends_at"
+type = "Field"
+parent = "create"
+field = "endsAt"
+label = "meetings.field.ends_at"
+input = "datetime"
+
+[[components]]
+id = "place"
+type = "Field"
+parent = "create"
+field = "place"
+label = "meetings.field.place"
+input = "text"
+example = "meetings.example.place"
+
+[[components]]
+id = "agenda"
+type = "Field"
+parent = "create"
+field = "agenda"
+label = "meetings.field.agenda"
+input = "note"
+example = "meetings.example.agenda"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "meetings.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "meetings.field.state"
+input = "choice"
+options = ["all", "planned", "held", "cancelled"]
+option_prefix = "meetings.state."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/meetings"
+search = true
+row_action = "screen:meetings.meeting"
+
+[[components.columns]]
+field = "code"
+label = "meetings.field.code"
+
+[[components.columns]]
+field = "title"
+label = "meetings.field.title"
+grow = true
+
+[[components.columns]]
+field = "startsAt"
+label = "meetings.field.starts_at"
+format = "datetime"
+
+[[components.columns]]
+field = "openActions"
+label = "meetings.field.open_actions"
+format = "number"
+
+[[components.columns]]
+field = "state"
+label = "meetings.field.state"
+enum_prefix = "meetings.state."
+tones = { planned = "info", held = "success", cancelled = "neutral" }

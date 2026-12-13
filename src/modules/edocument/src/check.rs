@@ -1,0 +1,293 @@
+//! A check of the UBL-TR 1.2 file `invoice` already writes (spec 184).
+//!
+//! This module does not number an invoice again and it does not write
+//! `invoice`'s tables. It reads the file: the profile, the type, the parties'
+//! amounts, and the lines of an incoming one.
+
+use chrono::NaiveDate;
+use rust_decimal::Decimal;
+use rust_decimal::RoundingStrategy;
+use rust_decimal::prelude::ToPrimitive;
+use serde::Serialize;
+use std::str::FromStr;
+
+use xlarge_platform::error::{AppError, Result};
+
+/// Profiles the invoice file writes.
+const PROFILES: [&str; 5] = [
+    "TEMELFATURA",
+    "TICARIFATURA",
+    "KAMU",
+    "IHRACAT",
+    "EARSIVFATURA",
+];
+
+/// Types the invoice file writes.
+const TYPES: [&str; 6] = [
+    "SATIS",
+    "IADE",
+    "TEVKIFAT",
+    "TEVKIFATIADE",
+    "ISTISNA",
+    "IHRACKAYITLI",
+];
+
+/// What a check of a file answers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Checked {
+    pub customization: String,
+    pub profile: String,
+    pub type_code: String,
+    pub number: String,
+    pub uuid: String,
+    pub day: String,
+}
+
+/// One line read off an incoming file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IncomingLine {
+    pub position: i64,
+    pub name: String,
+    pub qty: Decimal,
+    pub net_kurus: i64,
+    pub vat_kurus: i64,
+}
+
+/// An incoming file, as a draft can keep it. The bytes are not part of this.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Incoming {
+    pub header: Checked,
+    pub supplier_name: String,
+    pub supplier_tax: Option<String>,
+    pub currency: String,
+    pub net_kurus: i64,
+    pub vat_kurus: i64,
+    pub lines: Vec<IncomingLine>,
+}
+
+/// Check the file. A profile or a type the invoice file does not write is
+/// refused. The day is not compared with today: a check is of the file.
+pub fn check(xml: &str) -> Result<Checked> {
+    header(xml)
+}
+
+/// Read an incoming file into the parts a draft keeps. A day after `today`
+/// is refused. A file with no line is refused.
+pub fn read_incoming(xml: &str, today: NaiveDate) -> Result<Incoming> {
+    let header = header(xml)?;
+    let day = NaiveDate::parse_from_str(&header.day, "%Y-%m-%d")
+        .map_err(|_| AppError::new("edocument.bad_day").on_field("day"))?;
+    if day > today {
+        return Err(AppError::new("edocument.bad_day").on_field("day"));
+    }
+    let supplier = between(
+        xml,
+        "<cac:AccountingSupplierParty>",
+        "</cac:AccountingSupplierParty>",
+    )
+    .ok_or_else(|| AppError::new("edocument.bad_file"))?;
+    let supplier_name = first_text(supplier, "Name")
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| AppError::new("edocument.bad_file").on_field("supplierName"))?;
+    let supplier_tax = first_text(supplier, "ID").filter(|tax| !tax.is_empty());
+    let before_lines = slice_before(xml, "<cac:InvoiceLine").unwrap_or(xml);
+    let (currency, net_text) = tagged(before_lines, "TaxExclusiveAmount")
+        .ok_or_else(|| AppError::new("edocument.bad_money").on_field("net"))?;
+    let (_, vat_text) = tagged(before_lines, "TaxAmount")
+        .ok_or_else(|| AppError::new("edocument.bad_money").on_field("vat"))?;
+    let net_kurus =
+        kurus(&net_text).map_err(|_| AppError::new("edocument.bad_money").on_field("net"))?;
+    let vat_kurus =
+        kurus(&vat_text).map_err(|_| AppError::new("edocument.bad_money").on_field("vat"))?;
+    let lines = lines_of(xml)?;
+    if lines.is_empty() {
+        return Err(AppError::new("edocument.bad_file").on_field("lines"));
+    }
+    Ok(Incoming {
+        header,
+        supplier_name,
+        supplier_tax,
+        currency,
+        net_kurus,
+        vat_kurus,
+        lines,
+    })
+}
+
+fn header(xml: &str) -> Result<Checked> {
+    let head = slice_before(xml, "<cac:AccountingSupplierParty>")
+        .ok_or_else(|| AppError::new("edocument.bad_file"))?;
+    let customization = required(head, "CustomizationID")?;
+    if customization != "TR1.2" {
+        return Err(AppError::new("edocument.bad_file").on_field("customization"));
+    }
+    let profile = required(head, "ProfileID")?;
+    if !PROFILES.contains(&profile.as_str()) {
+        return Err(AppError::new("edocument.bad_profile").on_field("profile"));
+    }
+    let type_code = required(head, "InvoiceTypeCode")?;
+    if !TYPES.contains(&type_code.as_str()) {
+        return Err(AppError::new("edocument.bad_type").on_field("type"));
+    }
+    let number = required(head, "ID")?;
+    let uuid = required(head, "UUID")?;
+    let day = required(head, "IssueDate")?;
+    if NaiveDate::parse_from_str(&day, "%Y-%m-%d").is_err() {
+        return Err(AppError::new("edocument.bad_day").on_field("day"));
+    }
+    Ok(Checked {
+        customization,
+        profile,
+        type_code,
+        number,
+        uuid,
+        day,
+    })
+}
+
+fn required(xml: &str, tag: &str) -> Result<String> {
+    first_text(xml, tag)
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
+        .ok_or_else(|| AppError::new("edocument.bad_file").on_field(tag))
+}
+
+fn lines_of(xml: &str) -> Result<Vec<IncomingLine>> {
+    let mut rest = xml;
+    let mut lines = Vec::new();
+    let mut index = 0i64;
+    while let Some(at) = rest.find("<cac:InvoiceLine") {
+        let from = &rest[at..];
+        let Some(end) = from.find("</cac:InvoiceLine>") else {
+            return Err(AppError::new("edocument.bad_file").on_field("lines"));
+        };
+        let body = &from[..end];
+        index += 1;
+        let position = first_text(body, "ID")
+            .and_then(|text| text.parse::<i64>().ok())
+            .unwrap_or(index);
+        let name = first_text(body, "Name")
+            .map(|name| name.trim().to_string())
+            .filter(|name| !name.is_empty())
+            .ok_or_else(|| AppError::new("edocument.bad_file").on_field("name"))?;
+        let qty_text = first_text(body, "InvoicedQuantity")
+            .ok_or_else(|| AppError::new("edocument.bad_file").on_field("qty"))?;
+        let qty = Decimal::from_str_exact(qty_text.trim())
+            .map_err(|_| AppError::new("edocument.bad_file").on_field("qty"))?;
+        if qty.is_sign_negative() {
+            return Err(AppError::new("edocument.bad_file").on_field("qty"));
+        }
+        let (_, net_text) = tagged(body, "LineExtensionAmount")
+            .ok_or_else(|| AppError::new("edocument.bad_money").on_field("net"))?;
+        let net_kurus =
+            kurus(&net_text).map_err(|_| AppError::new("edocument.bad_money").on_field("net"))?;
+        let vat_kurus = match tagged(body, "TaxAmount") {
+            Some((_, text)) => {
+                kurus(&text).map_err(|_| AppError::new("edocument.bad_money").on_field("vat"))?
+            }
+            None => 0,
+        };
+        lines.push(IncomingLine {
+            position,
+            name,
+            qty,
+            net_kurus,
+            vat_kurus,
+        });
+        rest = &from[end + "</cac:InvoiceLine>".len()..];
+    }
+    Ok(lines)
+}
+
+/// Whole kuruş, half up at two places. A negative amount is refused.
+fn kurus(text: &str) -> std::result::Result<i64, ()> {
+    let amount = Decimal::from_str(text.trim()).map_err(|_| ())?;
+    if amount.is_sign_negative() {
+        return Err(());
+    }
+    let rounded = amount.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
+    let minor = rounded * Decimal::from(100);
+    minor.to_i64().ok_or(())
+}
+
+fn slice_before<'a>(xml: &'a str, marker: &str) -> Option<&'a str> {
+    xml.find(marker).map(|at| &xml[..at])
+}
+
+fn between<'a>(xml: &'a str, start: &str, end: &str) -> Option<&'a str> {
+    let at = xml.find(start)?;
+    let from = &xml[at + start.len()..];
+    let stop = from.find(end)?;
+    Some(&from[..stop])
+}
+
+fn first_text(xml: &str, tag: &str) -> Option<String> {
+    let open = format!("<cbc:{tag}");
+    let at = xml.find(&open)?;
+    let rest = &xml[at + open.len()..];
+    let boundary = rest
+        .chars()
+        .next()
+        .is_some_and(|c| c == '>' || c.is_whitespace() || c == '/');
+    if !boundary {
+        return None;
+    }
+    let gt = rest.find('>')?;
+    if rest.as_bytes().get(gt.wrapping_sub(1)) == Some(&b'/') {
+        return Some(String::new());
+    }
+    let body = &rest[gt + 1..];
+    let close = format!("</cbc:{tag}>");
+    let end = body.find(&close)?;
+    Some(unescape(body[..end].trim()))
+}
+
+fn tagged(xml: &str, tag: &str) -> Option<(String, String)> {
+    let open = format!("<cbc:{tag}");
+    let at = xml.find(&open)?;
+    let rest = &xml[at + open.len()..];
+    let gt = rest.find('>')?;
+    let head = &rest[..gt];
+    let body = &rest[gt + 1..];
+    let close = format!("</cbc:{tag}>");
+    let end = body.find(&close)?;
+    let text = unescape(body[..end].trim());
+    let currency = head
+        .split("currencyID=\"")
+        .nth(1)
+        .and_then(|after| after.split('"').next())
+        .filter(|code| !code.is_empty())
+        .unwrap_or("TRY")
+        .to_string();
+    Some((currency, text))
+}
+
+fn unescape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        let after = &rest[at..];
+        let (decoded, skip) = if let Some(stripped) = after.strip_prefix("&amp;") {
+            ("&", after.len() - stripped.len())
+        } else if let Some(stripped) = after.strip_prefix("&lt;") {
+            ("<", after.len() - stripped.len())
+        } else if let Some(stripped) = after.strip_prefix("&gt;") {
+            (">", after.len() - stripped.len())
+        } else if let Some(stripped) = after.strip_prefix("&quot;") {
+            ("\"", after.len() - stripped.len())
+        } else if let Some(stripped) = after.strip_prefix("&apos;") {
+            ("'", after.len() - stripped.len())
+        } else {
+            out.push('&');
+            rest = &rest[at + 1..];
+            continue;
+        };
+        out.push_str(decoded);
+        rest = &after[skip..];
+    }
+    out.push_str(rest);
+    out
+}

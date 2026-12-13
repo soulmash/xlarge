@@ -1,0 +1,153 @@
+# The appointment types (spec 125), and whether customers may book them in
+# the portal: the owner's switch.
+surface = "appointment.types"
+title = "appointment.title.types"
+profile = "full"
+
+[query]
+action = "appointment.types"
+key = "types"
+
+[[reads]]
+action = "appointment.settings"
+key = "settings"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "appointment.title.types"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "appointment.action.create_type"
+submit = "appointment.create_type"
+submit_label = "appointment.action.create_type"
+
+[[components]]
+id = "name"
+type = "Field"
+parent = "create"
+field = "name"
+label = "appointment.field.name"
+input = "text"
+example = "appointment.example.name"
+checks = ["required"]
+
+[[components]]
+id = "minutes"
+type = "Field"
+parent = "create"
+field = "minutes"
+label = "appointment.field.minutes"
+input = "number"
+example = "30"
+checks = ["required"]
+
+[[components]]
+id = "capacity"
+type = "Field"
+parent = "create"
+field = "capacity"
+label = "appointment.field.capacity"
+input = "number"
+example = "1"
+
+[[components]]
+id = "weekdays"
+type = "Field"
+parent = "create"
+field = "weekdays"
+label = "appointment.field.weekdays"
+input = "text"
+example = "appointment.example.weekdays"
+
+[[components]]
+id = "opens"
+type = "Field"
+parent = "create"
+field = "opens"
+label = "appointment.field.opens"
+input = "text"
+example = "09:00"
+checks = ["required"]
+
+[[components]]
+id = "closes"
+type = "Field"
+parent = "create"
+field = "closes"
+label = "appointment.field.closes"
+input = "text"
+example = "12:00"
+checks = ["required"]
+
+[[components]]
+id = "bookable"
+type = "Field"
+parent = "create"
+field = "bookable"
+label = "appointment.field.bookable"
+input = "flag"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/types"
+search = true
+row_action = "screen:appointment.type"
+
+[[components.columns]]
+field = "name"
+label = "appointment.field.name"
+grow = true
+
+[[components.columns]]
+field = "minutes"
+label = "appointment.field.minutes"
+format = "number"
+
+[[components.columns]]
+field = "capacity"
+label = "appointment.field.capacity"
+format = "number"
+
+[[components.columns]]
+field = "weekdays"
+label = "appointment.field.weekdays"
+
+[[components.columns]]
+field = "hours"
+label = "appointment.field.hours"
+
+[[components.columns]]
+field = "bookable"
+label = "appointment.field.bookable"
+format = "flag"
+
+[[components]]
+id = "portal_card"
+type = "Card"
+parent = "root"
+title = "appointment.title.portal"
+
+[[components]]
+id = "portal_text"
+type = "Text"
+parent = "portal_card"
+code = "appointment.text.portal"
+
+[[components]]
+id = "portal"
+type = "Detail"
+parent = "portal_card"
+record = "/settings"
+update = "appointment.set_settings"
+rows = [
+  { field = "portalOn", label = "appointment.field.portal_on", format = "flag", edit = { input = "flag" } },
+  { field = "cancelHours", label = "appointment.field.cancel_hours", format = "number", edit = { input = "number", example = "24" } },
+]

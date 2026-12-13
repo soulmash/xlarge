@@ -1,0 +1,96 @@
+# One's own expense claims (spec 113): newest first, by state, searched by
+# number and title; a new one written here, and one opened.
+
+surface = "expense.list"
+title = "expense.title.list"
+profile = "full"
+
+[query]
+action = "expense.list"
+key = "claims"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "expense.title.list"
+
+[[components]]
+id = "create"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "expense.action.create"
+submit = "expense.create"
+submit_label = "expense.action.create"
+
+[[components]]
+id = "title"
+type = "Field"
+parent = "create"
+field = "title"
+label = "expense.field.title"
+input = "text"
+example = "expense.example.title"
+checks = ["required"]
+
+[[components]]
+id = "period"
+type = "Field"
+parent = "create"
+field = "period"
+label = "expense.field.period"
+input = "text"
+example = "2026-10"
+
+[[components]]
+id = "filter"
+type = "Form"
+parent = "root"
+filters = "table"
+submit_label = "expense.action.show"
+
+[[components]]
+id = "state"
+type = "Field"
+parent = "filter"
+field = "state"
+label = "expense.field.state"
+input = "choice"
+options = ["all", "draft", "refused", "submitted", "approved", "paid"]
+option_prefix = "expense.state."
+default = "all"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/claims"
+search = true
+row_action = "screen:expense.claim"
+
+[[components.columns]]
+field = "code"
+label = "expense.field.code"
+
+[[components.columns]]
+field = "title"
+label = "expense.field.title"
+grow = true
+
+[[components.columns]]
+field = "period"
+label = "expense.field.period"
+
+[[components.columns]]
+field = "gross"
+label = "expense.field.gross"
+format = "money"
+currency_field = "currency"
+
+[[components.columns]]
+field = "standing"
+label = "expense.field.state"
+enum_prefix = "expense.state."
+tones = { draft = "info", refused = "danger", submitted = "warning", approved = "success", paid = "neutral" }

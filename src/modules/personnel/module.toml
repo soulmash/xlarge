@@ -1,0 +1,70 @@
+key = "personnel"
+name = "Personnel card"
+# The area it belongs to (docs/module-contract.md, "What the folder holds").
+group = "organisation"
+edition = "community"
+schema_version = 2
+# Each personnel card is a staff card's; annual leave also uses attendance's door.
+depends_on = ["employees", "attendance"]
+uses = []
+
+# All ten extension points, declared even where empty, so a reader never has
+# to wonder whether this module reaches into something.
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = ["personnel.of_card", "personnel.mine", "personnel.update", "personnel.add_school", "personnel.remove_school", "personnel.set_photo", "personnel.birthdays", "personnel.tidy", "personnel.annual_people", "personnel.annual_due", "personnel.accrue_annual", "personnel.preview_annual_catch_up", "personnel.catch_up_annual", "personnel.annual_catch_up", "personnel.annual_history", "personnel.annual_accrual", "personnel.correct_annual"]
+hooks = []        # other modules' actions this one runs before or after
+events = []       # domain events this module subscribes to
+approvals = []  # this module's actions that wait on somebody else's yes
+surfaces = ["personnel.of_card", "personnel.birthdays_card", "personnel.mine", "personnel.annual_leave", "personnel.annual_catch_up", "personnel.annual_accrual"]
+slots = ["personnel.of_card", "personnel.birthdays_card"]
+seeds = []
+i18n = ["en", "tr", "de"]
+# own: one's own personnel card, read and changed, which everybody who signs
+# in may. read: the coming week's birthdays, by day and month. admin: anybody's
+# card, its notes and a birth day's year — managers and the owner. Annual-leave
+# runs use attendance.admin, also managers and the owner.
+permissions = ["personnel.own", "personnel.read", "personnel.admin", "attendance.admin"]
+
+[[extends.nav]]
+surface = "personnel.mine"
+label = "personnel.nav.mine"
+group = "daily_work"
+icon = "id-card"
+order = 61
+
+[[extends.nav]]
+surface = "personnel.annual_leave"
+label = "personnel.nav.annual_leave"
+group = "organisation"
+icon = "calendar"
+order = 36
+
+# The decision of 2026-09-18 kept these off the staff card for a
+# module with an access rule and a retention of its own: each is the person's,
+# erased with their staff card and in their takeout; the emergency contact,
+# another person's data, is cleared once they have left (`personnel.tidy`).
+[[personal]]
+table = "personnel_card"
+fields = ["work_email", "birth_day", "emergency_name", "emergency_relation", "emergency_phone", "notes", "photo"]
+of = "employee"
+
+[[personal]]
+table = "personnel_school"
+fields = ["school", "field", "year"]
+of = "employee"
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+fields = []
+
+[invariants]
+legacy_tables = []
+held = []
+quantities = ["personnel_card.version", "personnel_school.year"]
+
+[invariants.later]
+
+[invariants.refuted]

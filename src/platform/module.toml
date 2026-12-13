@@ -1,0 +1,677 @@
+key = "platform"
+name = "Platform"
+group = "platform"
+edition = "community"
+schema_version = 1
+depends_on = []
+
+# The platform is not a module and is never granted, but it owns tables that
+# rules name — the approval tables above all — and a crate whose rules are owed
+# by nobody is exactly the hole this block exists to close. It declares the same
+# things a module does; the extension points are empty because the platform is
+# what the extension points extend.
+[extends]
+schema = []
+actions = []
+hooks = []
+events = []
+surfaces = []
+seeds = []
+i18n = ["en", "tr", "de"]
+permissions = []
+
+# What an agent's tool list leaves out (spec 148, test 3). A model is offered
+# what answers a question about records: the reads and the confirm actions of
+# the modules a workspace has, `report.run` and `<module>.similar`. These are
+# the product's own navigation, catalogs and configuration: they answer "where
+# is the screen" or "what does the setting say", never "which records". The
+# door's help actions are here too because the platform owns the shell they
+# sit in; `help.search` stays, because "how do I" is a question a person asks.
+[agent]
+not_a_tool = [
+  "help.home", "help.article",
+  "shell.describe", "shell.metrics", "shell.overview", "shell.opened", "shell.set_mode",
+  "shell.set_company", "shell.set_stars", "shell.seen_tour",
+  "reports.ask", "reports.deliver", "reports.forget", "reports.fulfil",
+  "reports.mine", "reports.pause_schedule", "reports.refuse",
+  "reports.remove_schedule", "reports.request", "reports.requests",
+  "reports.resume_schedule", "reports.schedule", "reports.schedules",
+  "reports.sendable", "reports.write_schedule",
+  "alerts.evaluate", "alerts.put_rule", "alerts.rules",
+  "rules.add_row", "rules.add_table", "rules.change_row", "rules.change_table",
+  "rules.remove_row", "rules.remove_table", "rules.rows", "rules.table",
+  "rules.tables", "rules.try",
+  "fields.change", "fields.define", "fields.defined", "fields.field",
+  "fields.kinds", "fields.of", "fields.remove", "fields.set",
+  "filters.read", "filters.save", "filters.drop", "filters.publish",
+  "identity.password_policy", "identity.set_password_policy",
+  "dashboards.list", "dashboards.show", "dashboards.save", "dashboards.drop",
+  "identity.ldap", "identity.set_ldap", "identity.remove_ldap",
+  "identity.set_ldap_group", "identity.remove_ldap_group",
+  "identity.link_ldap_account",
+  "calendar.month",
+  "approvals.add_policy", "approvals.candidates", "approvals.decide",
+  "approvals.delegations", "approvals.end_delegation", "approvals.inbox",
+  "approvals.lend", "approvals.policies", "approvals.policy",
+  "approvals.remove_policy", "approvals.subjects", "approvals.update_policy",
+  "imports.cancel", "imports.commit", "imports.list", "imports.problems",
+  "imports.rejected", "imports.start", "imports.targets",
+  "jobs.list", "jobs.run_now",
+  "mail.again", "mail.correct", "mail.forget", "mail.list", "mail.one",
+  "mail.remove_server", "mail.send", "mail.send_draft", "mail.server",
+  "mail.set_reply_to", "mail.set_server", "mail.standing", "mail.try_server",
+  "mail.box", "mail.set_box", "mail.remove_box", "mail.fetch",
+  "mail.aliases", "mail.set_alias", "mail.remove_alias", "mail.receive",
+  "mail.groups", "mail.save_group", "mail.post_group", "mail.remove_group",
+  "platform.recycle", "platform.recycle_preview", "platform.recycle_rules",
+  "platform.remove_recycle", "platform.save_recycle",
+  "module_notes.list", "module_notes.modules", "module_notes.note",
+  "module_notes.remove", "module_notes.write",
+  "links.list", "links.create",
+  "rating.ask", "rating.report",
+  "activities.schedule", "activities.done", "activities.reschedule", "activities.cancel",
+  "automation.rules", "automation.put", "automation.set", "automation.remove",
+  "automation.due",
+  "presence.beat", "presence.leave", "presence.who",
+  "gamification.put", "gamification.board", "gamification.compute",
+  "activities.mine", "activities.one", "activities.add_mine",
+  "activities.plans", "activities.plan", "activities.add_plan",
+  "activities.add_line", "activities.launch", "activities.of",
+  "notify.all", "notify.broadcast", "notify.guest_ticket", "notify.list",
+  "notify.messages", "notify.open", "notify.read", "notify.read_all",
+  "notify.prepare_push", "notify.subscribe", "notify.unsubscribe",
+  "series.list", "series.one", "series.update",
+  "files.attach", "files.get", "files.list", "files.remove",
+  "branding.get", "branding.set_logo",
+  "talk.about", "talk.accept_rule", "talk.forget", "talk.mine", "talk.on",
+  "talk.people", "talk.seen", "talk.set_years", "talk.take_back", "talk.write",
+  "talk.write_to", "talk.years",
+  "talk.add_to_channel", "talk.channel", "talk.channel_seen", "talk.channel_write",
+  "talk.channel_years", "talk.channels", "talk.create_channel", "talk.join_channel",
+  "talk.leave_channel", "talk.react", "talk.react_on", "talk.set_channel_years",
+  "workspace.apply", "workspace.ask_for", "workspace.ask_quarter",
+  "workspace.ask_to_buy", "workspace.ask_year",
+  "workspace.buy", "workspace.everything_on", "workspace.give",
+  "workspace.receive_transfer",
+  "workspace.group", "workspace.group_figures", "workspace.keep_app",
+  "workspace.menu", "workspace.module", "workspace.modules",
+  "workspace.order_menu", "workspace.preset", "workspace.reset_menu",
+  "workspace.set_billing", "workspace.set_menu_mode", "workspace.set_plan", "workspace.subscription",
+  "workspace.switch_app", "workspace.switch_off", "workspace.switch_on",
+  "workspace.take_back", "workspace.takeout", "workspace.takeout_ask",
+  "workspace.takeout_file", "workspace.takeouts",
+]
+
+# What this crate does with the rules the previous system enforced on its
+# tables (docs/invariants.md). `just module check platform` reads this.
+
+# The people this crate holds (spec 030). An account is erased by deleting it,
+# which its person does (spec 014) and which keeps the id every record names;
+# an erasure request refuses it and says so.
+[[personal]]
+table = "app_user"
+fields = ["email", "name"]
+erased_by = "auth.delete_account"
+
+# An account's binding to a single sign-on provider's subject (spec 074):
+# deleted with the account.
+[[personal]]
+table = "sso_binding"
+fields = ["subject"]
+erased_by = "auth.delete_account"
+
+# A person's name in a directory and the lasting id it keeps for them
+# (spec 178, B53): deleted with the account. Nothing else about them in the
+# directory is stored.
+[[personal]]
+table = "ldap_person"
+fields = ["dn", "uid"]
+erased_by = "auth.delete_account"
+
+# An owner's word that the next directory sign-in with an address opens an
+# account (spec 178, B53): deleted with the account.
+[[personal]]
+table = "ldap_link"
+fields = ["address"]
+erased_by = "auth.delete_account"
+
+# A browser this person asked to be told on (spec 178, B47): the address and
+# the browser's public key go with the account.
+[[personal]]
+table = "push_subscription"
+fields = ["endpoint", "p256dh"]
+erased_by = "auth.delete_account"
+
+# The browser's auth secret, sealed (spec 178, B47). The subscribe action
+# calls it `auth`. It is deleted with the account, with the subscription.
+[[personal]]
+table = "push_auth"
+fields = ["sealed"]
+erased_by = "auth.delete_account"
+
+# Which menu this person chose (spec 153): theirs, deleted with the account.
+# The workspace's default is not a person and stays.
+[[personal]]
+table = "menu_choice"
+fields = ["mode"]
+erased_by = "auth.delete_account"
+
+# How often this person opened each screen (spec 153): theirs, deleted with
+# the account. The number is not a log and does not leave with a request.
+[[personal]]
+table = "screen_open"
+fields = ["person", "screen", "times"]
+erased_by = "auth.delete_account"
+
+# The screens this person starred (spec 153): theirs, deleted with the account.
+# The list is the menu's own surface ids, not a log.
+[[personal]]
+table = "menu_star"
+fields = ["screens"]
+erased_by = "auth.delete_account"
+
+# That this person was shown the tour (spec 153): theirs, deleted with the
+# account. It is a mark, not a log of what they did.
+[[personal]]
+table = "menu_tour"
+fields = ["seen"]
+erased_by = "auth.delete_account"
+
+# Who sent a notice, and the name its words carry (spec 075): cleared from the
+# notices a person sent when their account is deleted, which stay, said by
+# nobody; the notices to them go with them.
+[[personal]]
+table = "notification"
+fields = ["sender", "params"]
+erased_by = "auth.delete_account"
+
+# The address a mail went to, and an address held back (spec 076): cleared 90
+# days after the mail was sent or given up, and the hold let go after 90 days;
+# a mail's address is cleared at once when the person it is for is erased
+# (`for_whom`, in the erasure's own statement).
+[[personal]]
+table = "mail"
+fields = ["address"]
+erased_by = "mail.forget"
+
+[[personal]]
+table = "mail_held"
+fields = ["address"]
+erased_by = "mail.forget"
+
+# The addresses on a mailing list (spec 178). The actions call the list
+# `members`. Each address is a row, and removing the list removes them.
+[[personal]]
+table = "mail_group_member"
+fields = ["address"]
+erased_by = "mail.remove_group"
+
+# Moderators and banned addresses are named per list (spec 178). The actions
+# call them `moderators` and `banned`. Removing the list removes them.
+[[personal]]
+table = "mail_group_moderator"
+fields = ["address"]
+erased_by = "mail.remove_group"
+
+[[personal]]
+table = "mail_group_ban"
+fields = ["address"]
+erased_by = "mail.remove_group"
+
+# A post waiting for a moderator keeps the sender's address (spec 178).
+[[personal]]
+table = "mail_group_post"
+fields = ["sender"]
+erased_by = "mail.remove_group"
+
+# The addresses a report is sent to on a schedule (spec 133): typed by a
+# leader, kept while the schedule is, and gone with it.
+[[personal]]
+table = "report_schedule"
+fields = ["recipients"]
+erased_by = "reports.remove_schedule"
+
+# What people wrote to each other (spec 077). On a record, the words are the
+# work's record and go with the night's sweep once past the records' years;
+# the writer is cleared when their account is deleted, and so is what a
+# screen called the record. Between two people, the whole conversation goes
+# with either account (A33).
+[[personal]]
+table = "talk_message"
+fields = ["by", "text"]
+erased_by = "talk.forget"
+
+[[personal]]
+table = "talk"
+fields = ["label"]
+erased_by = "talk.forget"
+
+[[personal]]
+table = "chat_message"
+fields = ["by", "text"]
+erased_by = "auth.delete_account"
+
+# A group channel's messages are work between colleagues: the writer and the
+# words go with their account, and the night's sweep deletes them past the
+# retention an admin set.
+[[personal]]
+table = "channel_message"
+fields = ["by", "text", "mentions"]
+erased_by = "auth.delete_account"
+
+# What a person wrote to the team (spec 036): their conversations are deleted
+# with their account.
+[[personal]]
+table = "support_message"
+fields = ["text"]
+erased_by = "auth.delete_account"
+
+# What another module may read of these rows through a link, as
+# "<table>.<field>" (contract rule 10). Everything else is this module's
+# to change without telling anybody.
+[publishes]
+# A person's name, as a report signs with it (spec 038).
+fields = ["app_user.email", "app_user.name"]
+
+[invariants]
+legacy_tables = [
+  "approval_requests",
+  "approval_rules",
+  "approval_delegations",
+  "workflow_instances",
+  "workflow_steps",
+  "audit_log",
+  "users",
+  "organizations",
+  "org_modules",
+  "org_signing_keys",
+  "user_module_permissions",
+  "notifications",
+  "import_jobs",
+]
+# Enforced here today. Each has a test that tries to break it, marked
+# `// invariant <n>`.
+held = [
+  9, 10, 11, 21, 29, 31, 49, 53, 63, 64,
+  70, 71, 72, 74, 84, 86, 88, 92, 93, 100,
+  101, 102, 103, 106, 107, 109, 111, 117, 118, 122,
+  124, 158, 159, 160, 164, 165, 167, 168, 173, 178,
+  # Loading a spreadsheet (src/platform/tests/imports.rs).
+  2, 12, 32, 36, 54, 58,
+  # Placed at the end of phase 3, when these still waited for P2 or P3: the
+  # approval primitive, a workspace made as one, the server for many, and
+  # the isolation of what phase 2 added. The tests are in src/platform/tests
+  # and, through the door, in src/apps/server.
+  16, 18, 127, 128, 129, 130, 135, 136, 140, 141, 142, 143, 144, 145, 147, 148, 150, 151, 154, 175,
+  # The chain read back for a person (spec 008): a record's history by kind
+  # and id, the audit log's filters, newest first, and what each entry
+  # changed. The tests are in src/platform/tests/audit.rs.
+  112, 113, 114, 119, 120, 121, 123,
+  # Marking everything read says how many, and twice changes nothing (spec
+  # 008; src/platform/tests/notify.rs).
+  170,
+  # The approval tiers the owner sets on a screen (spec 009;
+  # src/platform/tests/tiers.rs): a tier removed can be defined again, and a
+  # second tier for the same subject at the same amount is refused.
+  156, 157,
+  # Lent approval authority (spec 025; src/platform/tests/delegation.rs): the
+  # higher of one's own role and a lender's while their delegation runs,
+  # checked by the database when a step is decided, and nobody of another
+  # workspace nameable.
+  131, 132, 133, 153,
+]
+# Every number this crate stores. Nothing derivable is stored, said positively.
+quantities = [
+  # How many old rows a table's guard kept from a new field's default, per
+  # field, when the schema step filled the rest (schema::defaults).
+  "_default_filled.kept",
+  # A module note's own guard (spec 131).
+  "module_note.version",
+  # An activity's own guard, and how many days a type waits before it is due
+  # (spec 178). The state a screen shows is not stored.
+  "activity.version",
+  "activity_type.default_days",
+  # A plan's guard, and where each of its steps sits (spec 178).
+  "activity_plan.version",
+  "activity_plan_line.offset_days",
+  "activity_plan_line.position",
+  # A rule's own guard, how often it runs, and the hour it runs at (spec 178).
+  # Where one of its actions sits is the same kind of number.
+  "automation_rule.version",
+  "automation_rule.every_seconds",
+  "automation_rule.at_hour",
+  "automation_action.position",
+  # A goal's target and the score a challenge holds (spec 178). Both are
+  # whole numbers. A badge is given once and is not a number.
+  "goal.target",
+  "score.value",
+  # Spec 133: a series' and a document's words' guards; a scheduled report's
+  # hour, day of the week and day of the month, its guard, and the bytes a run
+  # kept.
+  "number_series.version",
+  "document_words.version",
+  "report_schedule.hour",
+  "report_schedule.weekday",
+  "report_schedule.day",
+  "report_schedule.version",
+  "report_run.bytes",
+  "tenant.version",
+  # The assistant's (spec 095): the version of the workspace's instructions,
+  # the one a turn ran under, and how many days a conversation is kept.
+  "agent_instructions.number",
+  "agent_turn.instructions",
+  "agent_keeping.days",
+  # Search by meaning (spec 148, part E): how many numbers a stored vector
+  # has, which is part of the model's identity and never an amount.
+  "meaning_vector.dimension",
+  # A company's own guard (spec 189). It is a counter, not an amount.
+  "company.version",
+  # The company model's counts (spec 148): how many asks, tokens each way and
+  # refusals by a limit, a workspace a day, a person an hour. Shape only, and
+  # taken before a call, so a pass racing another cannot both find room.
+  "company_model_usage.asks",
+  "company_model_usage.tokens_in",
+  "company_model_usage.tokens_out",
+  "company_model_usage.refusals",
+  # How many times a workspace's modules were switched (spec 081): a counter,
+  # written by every switch so two at once meet on one key.
+  "entitlement_turn.turns",
+  # How many sign-ups the hosted service reserved (spec 084): a counter,
+  # written by every reservation so two at once meet on one key.
+  "sign_up_turn.turns",
+  # An owner's takeout (spec 082): its size and how many files it carried,
+  # measured when it was made, and how many times it was downloaded.
+  "owner_takeout.bytes",
+  "owner_takeout.files",
+  "owner_takeout.downloads",
+  # The menu's order (spec 081): the counter a write at a version moves.
+  "menu_order.version",
+  # How many times one person opened one screen (spec 153). Stored, not a
+  # log: nothing else writes an opening down, and the number stays here.
+  "screen_open.times",
+  # The outbox (spec 076): how many times a mail was tried, its version, and
+  # how many mails went in an hour, a month and the server's day. Stored, not
+  # derivable: a count is taken before the mail is sent, so a pass racing
+  # another cannot both find room for the last one.
+  "mail.attempts",
+  "mail.version",
+  "mail_count.sent",
+  "mail_day.sent",
+  # A mail server the owner entered (spec 076): its port, a number the
+  # connection is made to, and its version.
+  "mail_server.port",
+  "mail_server.version",
+  # A workspace mailbox read over IMAP (spec 178): the port the connection
+  # is made to, and the version a save moves.
+  "mail_box.port",
+  "mail_box.version",
+  # How many days a recycle rule waits before a row is old (spec 178).
+  # Stored: the night's job reads it, and a dry run reads the same number.
+  "recycle_rule.days",
+  # People talking (spec 077): which wording of the rule a person accepted,
+  # and how many years each kind of conversation is kept.
+  "chat_rule.version",
+  "talk_setting.years",
+  "app_user.failed_attempts",
+  "app_user.trying",
+  "app_user.version",
+  "login_code.attempts",
+  "join_code.attempts",
+  # How often a forgotten password was asked for in one hour (spec 178).
+  # Stored, not derivable: the requests it counts are not written anywhere else.
+  "password_reset_count.count",
+  "password_reset_count.since_ns",
+  # How many times the door turned one caller away in one quarter of an hour.
+  # Stored, not derivable: a refusal it counts is exactly one it did not write
+  # anywhere else once the caller is shut out (`door.rs`).
+  "door_count.refused",
+  "door_count.since_ns",
+  # How many letters one sender posted in one hour (spec 195). Stored, not
+  # derivable: the letters it counts are not written anywhere else, and the
+  # thirty-first is refused.
+  "inbound_count.sent",
+  # How many calls one stranger or one guest made in one quarter of an hour
+  # (spec 032). Stored, not derivable: the calls it counts are reads nothing
+  # else writes down.
+  "call_count.calls",
+  "call_count.since_ns",
+  # The model's settings row moves one version at a time (spec 033).
+  "agent_model.version",
+  # How many calls a lending may spend an hour, copied from its set when it is
+  # lent, and how many it spent in one (spec 033). Stored: nothing else
+  # writes the calls down.
+  "lending.rate",
+  "lending_use.calls",
+  # The owner's switch for agents outside moves one version at a time
+  # (spec 036).
+  "connector_setting.version",
+  # The owner's requirement of the second step moves one version at a time
+  # (spec 035).
+  "second_step_setting.version",
+  # The workspace's single sign-on provider moves one version at a time
+  # (spec 074).
+  "sso_provider.version",
+  # The directory people sign in with moves one version at a time (spec 178, B53).
+  "ldap_server.version",
+  "audit.seq",
+  # The proposal's own chain entry, by its number (spec 211 §3).
+  "proposal.entry",
+  "number_series.padding",
+  "number_series.next",
+  "job.every_seconds",
+  "job.at_hour",
+  "job.at_minute",
+  "job.runs",
+  "job.failures",
+  # Nanoseconds of a datetime a range scans (ADR 0043). Stored, though
+  # derived, because a datetime index drops trailing zeros and is not time
+  # order. The companion is what the index holds.
+  "job.next_run_ns",
+  "mail.next_ns",
+  "webhook_delivery.next_ns",
+  "report_schedule.next_ns",
+  "retry_key.at_ns",
+  "talk_message.at_ns",
+  "chat_message.at_ns",
+  "channel_message.at_ns",
+  "tenant.expires_ns",
+  "demo_lead.at_ns",
+  "erasure_copy.at_ns",
+  "attachment.size",
+  # How many times a subscriber has been asked for this event. Stored, not
+  # derivable: nothing else records that an attempt was made, and after five of
+  # them the event is set aside rather than retried for ever.
+  "_outbox.attempts",
+  # How many rows a seed sowed, kept so that a person can see what a module gave
+  # a workspace without reading the module. Stored, not derivable: the rows have
+  # been edited since.
+  "_seeded.rows",
+  # Which version of a module's schema this workspace carries. The one number
+  # the whole migration turns on.
+  "_schema_version.version",
+  # The tier a policy starts at: an adjustment above this much needs that
+  # policy's approvers. Stored because it is a decision somebody made, not a
+  # figure derived from anything.
+  "approval_policy.from_amount",
+  # The version a tier was read at, now that the owner changes tiers on a
+  # screen (spec 009). A counter, listed because a counter is a number.
+  "approval_policy.version",
+  # A field of the workspace's own and a rule table (spec 134): where a field
+  # sits, and the version each was read at. Counters, listed because a
+  # counter is a number. A row's place is the order the owner put it in.
+  "custom_field.position",
+  "custom_field.version",
+  "custom_value.version",
+  "rule_table.version",
+  "rule_row.position",
+  "rule_row.version",
+  # A workspace's own scripts (spec 135): the version of the script, the
+  # version number of a draft, the ceilings the owner may lower, and a run's
+  # duration.
+  "script.version",
+  "script_version.n",
+  "script_version.operations",
+  "script_version.wall_ms",
+  "script_version.calls",
+  "script_run.n",
+  "script_run.elapsed_ms",
+  "_outbox.script_depth",
+  # A report request is decided at the version it was read at (spec 038).
+  "report_request.version",
+  # What the thing being approved is worth, as the module that asked reported
+  # it. Stored on the request rather than read back from the module's row,
+  # because the tier has to be the one that applied when it was asked — a price
+  # that moves afterwards must not change who was allowed to approve it.
+  "approval_request.amount",
+  # Where a step sits in the order. Stored: the order is the policy's decision.
+  "approval_step.position",
+  # A spreadsheet row's number, as the spreadsheet shows it: how a person finds
+  # the row that did not go in. Stored: the file it came from is removed.
+  "import_row.n",
+  # How many times a webhook delivery was tried (spec 023). Stored, not
+  # derivable: no log of tries is kept, and the fifth is the last.
+  "webhook_delivery.attempts",
+  # The HTTP status the address last answered with: what the owner reads to
+  # see why a delivery failed. A code, kept as a number because it is one.
+  "webhook_delivery.last_status",
+  # The version an endpoint was read at, for a change made on its screen.
+  "webhook_endpoint.version",
+  # An erasure's number (spec 030): what an erased name reads, `Erased #12`,
+  # and the entry it points at. Stored, not derivable: entries are kept three
+  # years and then may go, and a number is never given twice. The counter is
+  # the last one given, and the copy outside the workspace carries the same.
+  "erasure_log.number",
+  "erasure_counter.last",
+  "erasure_copy.number",
+  # How many years a workspace keeps a kind of person: a decision its owner
+  # made (spec 030).
+  "erasure_retention.years",
+  # The thirty-second step an authenticator's code was last taken for, so a
+  # code is taken once, and the wrong codes a waiting sign-in was given
+  # (spec 031). Stored, not derivable: nothing else records either.
+  "authenticator.last_step",
+  "session.wrong_codes",
+  # A passkey authenticator's signature counter (spec 206). Stored so a
+  # non-zero value moving backwards can be refused as possible cloning.
+  "passkey.counter",
+  # A price list's version and its caps (spec 146, spec 171). Amounts are
+  # minor units the operator set, not a figure derived from a rate. The
+  # quarter and the year are derived from the month and are not stored.
+  "price_list.version",
+  "price_list.cap_usd",
+  "price_list.cap_lira",
+  "price_list.cap_eur",
+  "price_line.version",
+  "price_line.usd",
+  "price_line.lira",
+  "price_line.eur",
+  "price_history.version",
+  "workspace_billing.price_version",
+  "hosted_payment.amount_kurus",
+  "transfer_request.amount_kurus",
+  # How many times a short link was opened (spec 178). One number on the
+  # link. Who opened it is not stored.
+  "short_link.clicks",
+  # A rating's score, from 1 to 5 (spec 178). One number. Who gave it is not stored.
+  "rating.score",
+  # A saved filter's own guard (spec 178). A counter, listed because a counter
+  # is a number. Sharing it moves the counter.
+  "saved_filter.version",
+  # A workspace's password policy (spec 178): the shortest password, how long
+  # a quiet session stays open, and the row's own guard.
+  "password_policy.least",
+  "password_policy.idle_minutes",
+  "password_policy.version",
+  # A dashboard this person built (spec 178). A counter, listed because a
+  # counter is a number. The cards are the spec, not a second number.
+  "saved_dashboard.version",
+]
+
+# Rule number to the phase that will hold it, or to the module it belongs to.
+[invariants.later]
+4 = "P6"   # There is no report_request or export-request table in the rewrite yet (a grep of src finds none), and the roadmap brings report requests with the P6 laboratory performance reports; the private legacy feature map also places them in 'P6 reports'.
+52 = "P4"   # A logo exists (src/platform/src/branding.rs, one row per workspace database) and the workspace name cannot be changed, but no test changes one workspace's branding and checks another's. The only branding test (in http.rs) sets a logo in a single workspace. The workspace-settings and logo work placed in P4 'the look of the product' is where that cross-workspace test belongs.
+80 = "P6"   # There is still no sign-out-other-devices action: the auth verbs are sign_in, request_code, sign_in_with_code, sign_out and change_password. The roadmap puts 'ending one or all others' of a person's sessions in P6.
+108 = "P8"   # No self-serve sign-up exists. The demo sandbox (demo.rs make) creates the workspace and its owner in separate steps, not as one unit, and tenant create --owner is also two steps. The only roadmap line that places sign-up is the deferred public-demo item quoted here, which names no P4 to P7 phase, so the maintainer should pin a phase for it.
+126 = "purchase"   # an approved purchase order names the delegate, and a waiting one is a pool a delegate may take: held by purchase with a delegation (spec 025).
+137 = "P8"   # The legacy count belongs to the workspace-wide crisis centre (emergency module), which the private legacy feature map line 408 places in year two; today's dashboard only counts per person (waitingForMe, myPending), so the workspace-wide pending count is not built.
+138 = "P6"   # The inbox already shows the requester's e-mail by following request.requested_by.email from a record<app_user> link, but no Rust test checks that, and no approval screen shows the decider at all; showing both on a sensitive-action request arrives with four eyes on sensitive actions in P6. A small Rust test on the inbox's requestedBy would cover the requester half now.
+161 = "purchase"   # an approved purchase order names the delegate, and a waiting one is a pool a delegate may take: held by purchase with a delegation (spec 025).
+162 = "P4"   # purchase orders open in P4; the tier that will send one to approval is the primitive's, built this phase.
+169 = "lims"   # the reminder the P3 lab job sends is raised once per test, per person and per three days, by the notification_once index; the laboratory's results module tests it in xlarge-lims (a_test_given_to_somebody_is_theirs_and_reminds_them), since spec 207 step 2.5.
+179 = "P8"   # a controlled-document table with a review date belongs to qms, which the roadmap puts in year two; the alert rule row, its level and its lin
+180 = "P6"   # The P3 reminder jobs remind about waiting tests and kept samples, but report requests do not exist yet. The roadmap brings them in P6, and a reminder about a pending one can only be written then.
+325 = "P4"   # purchase orders open with the commercial modules in P4.
+488 = "P8"   # the suggestion box is part of hr, which the roadmap's year-two backlog keeps for P8.
+490 = "P8"   # badges and awards are explicitly out of this phase (spec 003, Not doing) and part of hr in year two.
+491 = "employees"   # the rule is the employees module's to keep: its card links created_by to the app_user this crate supplies.
+655 = "lims"   # The verify-before-approve chain is the laboratory's results module's, held in xlarge-lims since spec 207 step 2.5: its held list contains 655, and its test nothing_is_approved_unchecked_or_approved_twice carries '// invariant 644 645 655'. That test asserts approval is refused until the result is verified, then succeeds.
+1069 = "P8"   # checklists belong to the qms depth the roadmap holds for year two.
+1102 = "P8"   # The crisis-center summary belongs to the private legacy emergency module, which the legacy feature map and the roadmap place in the year-two backlog; the P2 dashboard only counts approvals and has no crisis summary.
+1125 = "stock"   # The rule is about stock adjustments and is already in the stock module's held list, proven by src/modules/stock/tests/four_eyes.rs (for example a_stocktake_difference_reaches_the_ledger_only_when_a_second_person_says_so, which carries the // invariant 1125 marker), so the platform should hand it to stock.
+
+# Rule number to why it does not apply. A reason, never a phase.
+[invariants.refuted]
+146 = "The rewrite has no separate 'executed' state: the request's state is only pending, approved or rejected, and the approved request's effect runs inside the same transaction that approves it, so there is no approved-but-not-executed request for a mark_executed step to move."
+149 = "This rule is about the previous system's row-level security, where an unset or empty organisation session variable decided which rows counted; here each workspace is its own database, so there is no tenant context variable that could be missing, the same reasoning already used to refute rules 34, 97 and 98."
+1 = "about a job per call. A job here is one load of one file: the check that starts it and every step that carries it on belong to it, and each call is still in the audit chain, where every write through the registry lands. A job per call would make resuming a question of which of several jobs a file belongs to."
+22 = "about a job's state derived from its rows as committed or failed. A job with refused rows is not a failed job, since spec 003 says a uniqueness violation is reported by code and field and not as a failed job, and a job stores no state at all: its counts per row state are worked out when it is read (contract rule 3)."
+34 = "about the previous system's row-level security with no organisation set. Here a workspace is a database: there is no session variable that could be unset and no shared table it would open. tenant_boundary.rs measures the seam; an_import_is_this_workspace_s_alone proves another workspace's import is invisible."
+5 = "patron_notes was an iOS-only legacy screen with no use in the web application at all (the private legacy module-catalog notes: 'still open — 0 hits in web; iOS only'), and no module in the rewrite owns it, so there is no note whose author could be resolved."
+17 = "navigation order is declared by each module in [extends].nav.order in its module.toml and read from the build; there is no per-tenant home-screen order column anywhere, and entitlement::list returns grants ORDER BY module ASC. The legacy kept a per-tenant ordering the rewrite does not store."
+19 = "the takeout is a whole, replayable copy of one workspace's database (tenant::export dumps the database, tenant::import replays it), not a curated extract. Dropping the password hashes would restore a workspace nobody could sign in to, which is the promise import exists to keep."
+20 = "same reversal: the rewrite's export is a backup, so sessions, login codes and every other tenant table travel with it; what protects them is that they are digests, that the dump is one workspace's own database, and that surql::safe_to_replay refuses a takeout that would write anywhere else."
+56 = "there is no partial-update door in the rewrite: an action names exactly what it changes, so 'omitted' has no meaning, and the legacy's asymmetry — an omitted name keeps, an omitted logo clears — was an artefact of one PATCH handler rather than a rule anybody decided."
+65 = "there is no per-user module table. What a person may reach is the workspace's live grants narrowed by their role in Registry::authorize, so for most roles it is deliberately smaller than the full granted set, never equal to it."
+66 = "the rewrite binds an owner too: Registry::authorize asks ctx.may_use before it asks the role, so a module the workspace has not been granted is refused to an owner exactly as to anybody else. An exemption from the entitlement gate is the one thing fail-closed cannot have."
+67 = "an additive whitelist does not exist; authority is a role (permission.rs, five roles and one verb table) and reach is an entitlement row. Restricting one person to a subset of modules is not something the rewrite can express, deliberately: it was the legacy's second authorization model alongside roles."
+68 = "this is the fail-open default the rewrite inverts. No row means denied here (entitlement.rs, 'no row means denied'), where the legacy read no rows as unrestricted access to everything."
+75 = "there is no separate e-mail-verification timestamp. An invitation is accepted by signing in with a code sent to that address — proving the address is the same act as using it (identity::sign_in_with_code moves state from invited to active once, WHERE state = 'invited'), so there is no second recording to be idempotent about."
+76 = "there are no whitelist rows to replace; the module a person may reach is decided at the call by Registry::authorize, not written down per person."
+78 = "nothing is deleted: an account is closed with identity::set_state and kept for the audit trail. A verb aimed at somebody who is not here answers identity.user_not_found by the error contract (ADR 0011, {code, params, field}) rather than reporting a silent zero."
+79 = "there is no platform-wide index from an e-mail to a workspace. People live inside a tenant database and the same address in two workspaces is two accounts (tenant.surql says so and names the price), so the query this rule constrains cannot be written at all."
+85 = "same: no cross-workspace lookup by e-mail exists to be careful with. What this rule was protecting is kept elsewhere by construction — identity::request_code answers an unknown address exactly like a known one and makes no code."
+91 = "the rewrite reads an empty grant as denied, not as unrestricted. Reverting to a role default by removing rows is precisely the fail-open shape entitlement.rs was written to refuse."
+97 = "there is no whitelist table, and isolation here is not a row-level predicate on a shared table: a handle is opened against exactly one tenant's database (db.rs), so there is no context variable that could be empty and no fail-open state to test for."
+98 = "same table does not exist; and the mechanism the rule describes — the same rows visible or not depending on a session variable — is the 243 hand-written isolation predicates the rewrite replaced with a database boundary."
+105 = "deliberately reversed: app_user_email_unique is per tenant database, so one address can hold an account in two workspaces and they are two people. tenant.surql names the trade — the cost is two accounts for one person, the gain is an isolation nobody has to remember."
+115 = "the entry keeps the e-mail it was written with: audit.actor_email is a READONLY column covered by the entry's hash (audit.rs digest_of). Resolving it at read time would rename history when somebody changes their address, and leave an entry anonymous once that person is gone."
+116 = "explicitly the opposite decision, and it came from a phase-end audit finding: without actor and actor_email inside the hash a copy of the database could name somebody else and still verify as whole. The chain must be checkable by anybody holding the database, with no join to the user table."
+125 = "an artefact of SQL's LIKE, where the underscore is a single-character wildcard. The rewrite matches an action name with = or string::starts_with, neither of which gives any character a special meaning, so there is no escaping rule to get wrong."
+134 = "this is the legacy's fail-open default and the rewrite inverts it: a gated subject with no policy is blocked, not free (spec 003, a_gated_subject_with_no_policy_is_blocked_not_free). Reading an absent rule as 'no approval needed' is the hole phase 3's three-stage release would otherwise reopen."
+476 = "an artefact of a nullable created_by: the legacy had to guess a creator out of the audit log because the column could be empty. In the rewrite the platform writes the creator and the column is not nullable — see attachment.created_by, TYPE string READONLY — so there is nothing to fall back from, and the audit chain is a ledger rather than a lookup table."
+484 = "surveys is one of the legacy's ghost tables, named in the roadmap's out-of-scope list for year one; the rewrite builds no survey feature, so there is no creator identity to join at read time."
+487 = "kb_articles is likewise a dormant legacy table in the roadmap's out-of-scope list, and the knowledge-base screen is marked dropped; nothing in the rewrite writes or reads one."
+857 = "dealer links are in the roadmap's on-demand list, outside year one. The principle the rule protects is already structural here: a workspace's name is read from the tenant record (tenant::get) and no caller can supply it, so there is no claiming caller to distrust."
+
+# What an automation rule may name of the platform's own (spec 178): an
+# activity, of the company of the record it is about.
+[[automation]]
+table = "activity"
+about = true
+
+[automation.writes]
+due_on = "activities.reschedule"
+
+# What only a person may run of the platform's own (spec 211 §3): each sends
+# mail out of the workspace. An agent under a lending only proposes it, a
+# person approves, and a script is never granted it. An automation rule runs
+# as its author's standing word and may mail out on every later write, so
+# saving one, or turning one back on, is the same decision.
+[gates]
+outgoing = [
+  "automation.put",
+  "automation.set",
+  "mail.send",
+  "mail.send_draft",
+  "mail.again",
+  "mail.try_server",
+  "mail.post_group",
+  "mail.decide_group",
+  "rating.ask",
+  "reports.deliver",
+  "reports.write_schedule",
+  "reports.resume_schedule",
+  "auth.send_digest",
+  "identity.invite",
+]

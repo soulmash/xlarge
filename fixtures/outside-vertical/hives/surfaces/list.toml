@@ -1,0 +1,26 @@
+# The hives, as data. A component named here must exist in the catalog.
+
+surface = "hives.list"
+title = "hives.title.list"
+profile = "full"
+
+[query]
+action = "hives.list"
+page_size = 50
+
+[[components]]
+id = "root"
+type = "Card"
+title = "hives.title.list"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/hives"
+search = true
+
+[[components.columns]]
+field = "name"
+label = "hives.field.name"
+grow = true

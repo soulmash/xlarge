@@ -1,0 +1,68 @@
+# Active deals by pipeline and stage, and won and lost apart (spec 174).
+# Counted as they are read. The lead figures stay on crm.pipeline.
+
+surface = "crm.figures"
+title = "crm.title.figures"
+profile = "full"
+
+[query]
+action = "crm.figures"
+key = "figures"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "crm.title.figures"
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/figures/stages"
+
+[[components.columns]]
+field = "pipelineName"
+label = "crm.field.pipeline"
+enum_prefix = ""
+
+[[components.columns]]
+field = "stageName"
+label = "crm.field.stage"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "deals"
+label = "crm.field.deals"
+
+[[components.columns]]
+field = "amount"
+label = "crm.field.amount"
+format = "money"
+
+[[components]]
+id = "outcomes_card"
+type = "Card"
+parent = "root"
+title = "crm.title.outcomes"
+
+[[components]]
+id = "outcomes"
+type = "Table"
+parent = "outcomes_card"
+rows = "/figures/outcomes"
+
+[[components.columns]]
+field = "state"
+label = "crm.field.state"
+enum_prefix = "crm.state."
+grow = true
+
+[[components.columns]]
+field = "deals"
+label = "crm.field.deals"
+
+[[components.columns]]
+field = "amount"
+label = "crm.field.amount"
+format = "money"

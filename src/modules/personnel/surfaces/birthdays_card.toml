@@ -1,0 +1,42 @@
+# The coming week's birthdays on the first screen (spec 118): how many, and
+# whose on which day; never the year anybody was born.
+
+surface = "personnel.birthdays_card"
+title = "personnel.title.birthdays"
+fills = "shell.dashboard#cards"
+
+[[reads]]
+action = "personnel.birthdays"
+key = "birthdays"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "personnel.title.birthdays"
+
+[[components]]
+id = "count"
+type = "Metric"
+parent = "root"
+label = "personnel.metric.birthdays"
+value = "/birthdays/count"
+format = "number"
+icon = "calendar"
+accent = "info"
+
+[[components]]
+id = "who"
+type = "Table"
+parent = "root"
+rows = "/birthdays/items"
+when = "/birthdays/count"
+
+[[components.columns]]
+field = "name"
+label = "personnel.field.name"
+grow = true
+
+[[components.columns]]
+field = "on"
+label = "personnel.field.on"
+format = "month_day"

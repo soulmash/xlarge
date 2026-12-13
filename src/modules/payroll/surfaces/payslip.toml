@@ -1,0 +1,94 @@
+# One payslip (spec 130): every line of its working, to the cent; what is
+# typed beside the wage while its run is a draft.
+surface = "payroll.payslip"
+title = "payroll.title.payslip"
+profile = "full"
+about = "id"
+
+[query]
+action = "payroll.payslip"
+key = "payslip"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "payroll.title.payslip"
+heading = "/payslip/employeeName"
+subtitle = "/payslip/month"
+
+[[components]]
+id = "warning"
+type = "Text"
+parent = "root"
+code = "payroll.text.check_with_accountant"
+
+[[components]]
+id = "change"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "payroll.action.change_line"
+submit = "payroll.change_line"
+submit_label = "payroll.action.change_line"
+when = "/payslip/mayChange"
+after = "screen:payroll.payslip"
+
+[[components]]
+id = "change_extra"
+type = "Field"
+parent = "change"
+field = "extra"
+label = "payroll.field.extra"
+input = "money"
+example = "payroll.example.extra"
+
+[[components]]
+id = "change_meal_days"
+type = "Field"
+parent = "change"
+field = "mealDays"
+label = "payroll.field.meal_days"
+input = "number"
+example = "payroll.example.meal_days"
+
+[[components]]
+id = "net"
+type = "Metric"
+parent = "root"
+label = "payroll.field.net"
+value = "/payslip/net"
+format = "money"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/payslip"
+rows = [
+  { field = "days", label = "payroll.field.days", format = "number" },
+  { field = "mealDays", label = "payroll.field.meal_days", format = "number" },
+  { field = "gross", label = "payroll.field.gross", format = "money" },
+  { field = "extra", label = "payroll.field.extra", format = "money" },
+  { field = "mealCash", label = "payroll.field.meal_cash", format = "money" },
+  { field = "travelCash", label = "payroll.field.travel_cash", format = "money" },
+  { field = "totalPay", label = "payroll.field.total_pay", format = "money" },
+  { field = "sgkBase", label = "payroll.field.sgk_base", format = "money" },
+  { field = "employeeSgk", label = "payroll.field.employee_sgk", format = "money" },
+  { field = "employeeUnemployment", label = "payroll.field.employee_unemployment", format = "money" },
+  { field = "taxExemptAllowances", label = "payroll.field.tax_exempt_allowances", format = "money" },
+  { field = "disabilityDeduction", label = "payroll.field.disability_deduction", format = "money" },
+  { field = "taxBase", label = "payroll.field.tax_base", format = "money" },
+  { field = "cumulativeBefore", label = "payroll.field.cumulative_before", format = "money" },
+  { field = "incomeTaxWorked", label = "payroll.field.income_tax_worked", format = "money" },
+  { field = "minWageTaxExemption", label = "payroll.field.min_wage_tax_exemption", format = "money" },
+  { field = "incomeTax", label = "payroll.field.income_tax", format = "money" },
+  { field = "stampTaxWorked", label = "payroll.field.stamp_tax_worked", format = "money" },
+  { field = "stampTaxExemption", label = "payroll.field.stamp_tax_exemption", format = "money" },
+  { field = "stampTax", label = "payroll.field.stamp_tax", format = "money" },
+  { field = "net", label = "payroll.field.net", format = "money" },
+  { field = "employerSgk", label = "payroll.field.employer_sgk", format = "money" },
+  { field = "employerUnemployment", label = "payroll.field.employer_unemployment", format = "money" },
+  { field = "treasuryDiscount", label = "payroll.field.treasury_discount", format = "money" },
+  { field = "employerCost", label = "payroll.field.employer_cost", format = "money" },
+]

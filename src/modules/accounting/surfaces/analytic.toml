@@ -1,0 +1,108 @@
+# Analytic plans and accounts (spec 178). A plan is added here, then an
+# account on it. The invoice hangs the distribution on its own card.
+
+surface = "accounting.analytic"
+title = "accounting.title.analytic"
+profile = "full"
+
+[query]
+action = "accounting.analytic_accounts"
+key = "accounts"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "accounting.title.analytic"
+
+[[components]]
+id = "add_plan"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "accounting.action.add_plan"
+submit = "accounting.add_analytic_plan"
+submit_label = "accounting.action.add_plan"
+after = "screen:accounting.analytic"
+
+[[components]]
+id = "plan_code"
+type = "Field"
+parent = "add_plan"
+field = "code"
+label = "accounting.field.code"
+input = "text"
+example = "PROJ"
+checks = ["required"]
+
+[[components]]
+id = "plan_name"
+type = "Field"
+parent = "add_plan"
+field = "name"
+label = "accounting.field.name"
+input = "text"
+example = "accounting.example.analytic_plan"
+checks = ["required"]
+
+[[components]]
+id = "add_account"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "plus"
+title = "accounting.action.add_analytic_account"
+submit = "accounting.add_analytic_account"
+submit_label = "accounting.action.add_analytic_account"
+after = "screen:accounting.analytic"
+
+[[components]]
+id = "plan"
+type = "Field"
+parent = "add_account"
+field = "plan"
+label = "accounting.field.plan"
+input = "record"
+from = "accounting.analytic_plans"
+show = "code"
+value = "id"
+checks = ["required"]
+
+[[components]]
+id = "account_code"
+type = "Field"
+parent = "add_account"
+field = "code"
+label = "accounting.field.code"
+input = "text"
+example = "SITE"
+checks = ["required"]
+
+[[components]]
+id = "account_name"
+type = "Field"
+parent = "add_account"
+field = "name"
+label = "accounting.field.name"
+input = "text"
+example = "accounting.example.analytic_account"
+checks = ["required"]
+
+[[components]]
+id = "table"
+type = "Table"
+parent = "root"
+rows = "/accounts"
+
+[[components.columns]]
+field = "code"
+label = "accounting.field.code"
+
+[[components.columns]]
+field = "name"
+label = "accounting.field.name"
+grow = true
+
+[[components.columns]]
+field = "plan"
+label = "accounting.field.plan"

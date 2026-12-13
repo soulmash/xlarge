@@ -1,0 +1,278 @@
+# One applicant (spec 119): moved to the next stage one at a time, rejected
+# with a reason or hired from the last into a staff card; their moves kept.
+
+surface = "recruitment.applicant"
+title = "recruitment.title.applicant"
+profile = "full"
+about = "id"
+
+[query]
+action = "recruitment.applicant"
+key = "applicant"
+
+# What the candidate can do (spec 178), from the skill catalogue.
+[[reads]]
+action = "recruitment.applicant_skills"
+key = "skills"
+about = "id"
+
+[[components]]
+id = "root"
+type = "Card"
+title = "recruitment.title.applicant"
+heading = "/applicant/name"
+subtitle = "/applicant/openingTitle"
+
+[[components]]
+id = "advance"
+type = "Button"
+parent = "root"
+label = "recruitment.action.advance"
+action = "recruitment.advance"
+variant = "primary"
+version = "/applicant/version"
+when = "/applicant/mayAdvance"
+after = "screen:recruitment.applicant"
+icon = "chevron-right"
+
+[[components]]
+id = "hire"
+type = "Button"
+parent = "root"
+label = "recruitment.action.hire"
+action = "recruitment.hire"
+variant = "primary"
+version = "/applicant/version"
+when = "/applicant/mayHire"
+after = "screen:recruitment.applicant"
+icon = "user-check"
+
+[[components]]
+id = "reject"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "x"
+title = "recruitment.action.reject"
+submit = "recruitment.reject"
+submit_label = "recruitment.action.reject"
+version = "/applicant/version"
+when = "/applicant/mayReject"
+after = "screen:recruitment.applicant"
+
+[[components]]
+id = "reject_reason"
+type = "Field"
+parent = "reject"
+field = "reason"
+label = "recruitment.field.reason"
+input = "note"
+example = "recruitment.example.reason"
+checks = ["required"]
+
+[[components]]
+id = "pool"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "user-check"
+title = "recruitment.action.pool_consent"
+submit = "recruitment.pool_consent"
+submit_label = "recruitment.action.pool_consent"
+version = "/applicant/version"
+when = "/applicant/mayPool"
+after = "screen:recruitment.applicant"
+
+[[components]]
+id = "pool_given_on"
+type = "Field"
+parent = "pool"
+field = "givenOn"
+label = "recruitment.field.pool_consent_on"
+input = "date"
+checks = ["required"]
+
+[[components]]
+id = "pool_how"
+type = "Field"
+parent = "pool"
+field = "how"
+label = "recruitment.field.pool_consent_how"
+input = "text"
+example = "recruitment.example.pool_consent_how"
+checks = ["required"]
+
+[[components]]
+id = "pool_withdraw"
+type = "Button"
+parent = "root"
+label = "recruitment.action.pool_withdraw"
+action = "recruitment.pool_withdraw"
+version = "/applicant/version"
+when = "/applicant/pooled"
+after = "screen:recruitment.applicant"
+icon = "user-x"
+
+[[components]]
+id = "reply"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "inbox"
+title = "recruitment.action.reply"
+submit = "recruitment.reply"
+submit_label = "recruitment.action.reply"
+when = "/applicant/mayReply"
+after = "screen:recruitment.applicant"
+
+[[components]]
+id = "reply_body"
+type = "Field"
+parent = "reply"
+field = "body"
+label = "recruitment.field.reply"
+input = "note"
+example = "recruitment.example.reply"
+checks = ["required"]
+
+[[components]]
+id = "replies_card"
+type = "Card"
+parent = "root"
+title = "recruitment.title.replies"
+
+[[components]]
+id = "replies"
+type = "Table"
+parent = "replies_card"
+rows = "/applicant/replies"
+
+[[components.columns]]
+field = "at"
+label = "recruitment.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "body"
+label = "recruitment.field.reply"
+grow = true
+
+[[components.columns]]
+field = "by"
+label = "recruitment.field.by"
+
+[[components]]
+id = "details"
+type = "Detail"
+parent = "root"
+record = "/applicant"
+rows = [
+  { field = "stageLabel", label = "recruitment.field.stage", enum_prefix = "" },
+  { field = "openingCode", label = "recruitment.field.opening" },
+  { field = "email", label = "recruitment.field.email" },
+  { field = "phone", label = "recruitment.field.phone" },
+  { field = "notes", label = "recruitment.field.notes" },
+  { field = "reason", label = "recruitment.field.reason" },
+  { field = "rejectedOn", label = "recruitment.field.rejected_on", format = "date" },
+  { field = "poolConsentOn", label = "recruitment.field.pool_consent_on", format = "date" },
+  { field = "poolConsentHow", label = "recruitment.field.pool_consent_how" },
+  { field = "poolWithdrawnOn", label = "recruitment.field.pool_withdrawn_on", format = "date" },
+  { field = "surveyScore", label = "recruitment.field.survey_score", format = "number" },
+  { field = "surveyStageLabel", label = "recruitment.field.survey_stage", enum_prefix = "" },
+  { field = "surveyPassed", label = "recruitment.field.survey_passed", format = "flag" },
+  { field = "surveyAnsweredAt", label = "recruitment.field.survey_answered_at", format = "datetime" },
+]
+
+[[components]]
+id = "add_skill"
+type = "Form"
+parent = "root"
+dialog = true
+icon = "star"
+title = "recruitment.action.set_applicant_skill"
+submit = "recruitment.set_applicant_skill"
+submit_label = "recruitment.action.set_applicant_skill"
+version = "/applicant/version"
+after = "screen:recruitment.applicant"
+
+[[components]]
+id = "skill"
+type = "Field"
+parent = "add_skill"
+field = "skillCode"
+label = "recruitment.field.skill"
+input = "text"
+example = "employees.example.skill_code"
+checks = ["required"]
+
+[[components]]
+id = "skill_level"
+type = "Field"
+parent = "add_skill"
+field = "level"
+label = "recruitment.field.level"
+input = "number"
+example = "3"
+checks = ["required"]
+
+[[components]]
+id = "skill_note"
+type = "Field"
+parent = "add_skill"
+field = "note"
+label = "recruitment.field.notes"
+input = "note"
+
+[[components]]
+id = "skills_card"
+type = "Card"
+parent = "root"
+title = "recruitment.title.skills"
+
+[[components]]
+id = "skills"
+type = "Table"
+parent = "skills_card"
+rows = "/skills"
+
+[[components.columns]]
+field = "skillName"
+label = "recruitment.field.skill"
+grow = true
+
+[[components.columns]]
+field = "level"
+label = "recruitment.field.level"
+format = "number"
+
+[[components]]
+id = "moves_card"
+type = "Card"
+parent = "root"
+title = "recruitment.title.moves"
+
+[[components]]
+id = "moves"
+type = "Table"
+parent = "moves_card"
+rows = "/applicant/items"
+
+[[components.columns]]
+field = "at"
+label = "recruitment.field.at"
+format = "datetime"
+
+[[components.columns]]
+field = "fromStage"
+label = "recruitment.field.from_stage"
+enum_prefix = ""
+
+[[components.columns]]
+field = "toStage"
+label = "recruitment.field.to_stage"
+enum_prefix = ""
+grow = true
+
+[[components.columns]]
+field = "by"
+label = "recruitment.field.by"

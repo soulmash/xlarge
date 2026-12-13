@@ -1,0 +1,22 @@
++++
+id = "agents.assistant"
+module = "agents"
+lang = "tr"
+title = "Asistana iş yaptırmak"
+screens = ["agents.assistant", "agents.lendings"]
+asks = ["yapay zekaya iş yaptırmak mümkün mü", "asistana yetki nasıl verilir", "yapay zekanın erişimini kapatmak istiyorum"]
++++
+**Asistan**, sizin yerinize bir işi sözle yapar: "Ahmet Kimya için iki numune ziyaretlik bir teklif taslağı hazırla" gibi. Yalnız sizin ödünç verdiğiniz yetkiyle çalışır ve çalışma alanının sahibi bir model tanımladıysa görünür.
+
+## Nasıl yapılır
+1. Önce **Hesap** grubundan **Asistana ödünç verdiklerim**'i açın, **Asistanın yapabilecekleri** alanından bir yetki kümesi seçip **Ödünç ver** deyin.
+2. **Ana iş süreçleri** grubundan **Asistan**'ı açın, **Ne yapsın?** kutusuna isteğinizi yazın ve **Sor** deyin.
+3. Asistanın yaptığı her adımı listede görürsünüz; oluşturduğu kayda **Aç** ile gidin.
+4. Onay isteyen bir adım varsa asistan onu yapmaz, size bırakır: kontrol edip **Yap** deyin.
+
+## Bilmeniz gerekenler
+- Asistan sizin yapamayacağınız hiçbir şeyi yapamaz; yalnız ödünç verdiğiniz kümedeki işleri yapar ve saatte belli sayıda çağrıyla sınırlıdır.
+- Ödüncü **Geri al** ile istediğiniz an geri alırsınız; asistan hemen durur.
+- Asistanın yaptığı her iş, sizin adınıza ve ödüncün adıyla denetim günlüğüne yazılır.
+- Asistanın yazdığı bir otomasyon kuralı, siz onaylamadan kaydedilmez.
+- Asistan, kayıt atan, ödeme yapan ya da dışarıya gönderen zamanlanmış bir işin hemen çalışmasını isteyemez; o işi bir kişi başlatır.

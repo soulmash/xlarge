@@ -1,0 +1,108 @@
+key = "calibration"
+name = "Calibration"
+group = "master_data"
+edition = "community"
+schema_version = 2
+# A programme is for an instrument of the register, named by its code through
+# equipment's published door, and the gate walks up the parts tree there.
+depends_on = ["equipment"]
+
+[extends]
+schema = []       # fields this module adds to another module's tables
+actions = [
+    "calibration.lock_status",
+    "calibration.list",
+    "calibration.usable",
+    "calibration.get",
+    "calibration.readings",
+    "calibration.enrol",
+    "calibration.update",
+    "calibration.retire",
+    "calibration.record",
+    "calibration.reissue",
+    "calibration.due",
+    "calibration.due_in_bookings",
+    "calibration.figures",
+    "calibration.overview", "calibration.calendar"]
+# A booking that starts on a day the lock denies is refused (spec 034).
+hooks = ["calibration.a_booking_starts_in_date"]
+events = []       # domain events this module subscribes to
+approvals = []    # this module's actions that wait on somebody else's yes
+surfaces = ["calibration.list", "calibration.enrol_form", "calibration.record_form", "calibration.due", "calibration.due_in_bookings", "calibration.figures_card", "calibration.overview_card"]
+# What falls due inside a coming booking, on equipment's bookings screen; and
+# the instruments by calibration state on the first screen (spec 038).
+slots = ["calibration.due_in_bookings", "calibration.figures_card", "calibration.overview_card"]
+# The alerts that a reading in force has run past its day, and that it will
+# within a week.
+seeds = ["calibration.overdue_alert", "calibration.due_soon_alert"]
+i18n = ["en", "tr", "de"]
+# read: the list and the gate, for everybody. write: recording a reading, the
+# laboratory's daily work. admin: putting an instrument under control, changing
+# its interval, correcting a certificate and retiring — owners and managers.
+permissions = ["calibration.read", "calibration.write", "calibration.admin"]
+
+# What this module puts on the month (spec 111).
+[[calendar]]
+action = "calibration.calendar"
+label = "calibration.calendar.due"
+
+# Calibration is quality's measuring resources (ISO 9001 7.1.5). It sat under
+# the laboratory's heading until the laboratory left the core (spec 207 step
+# 2.5), whose words are its vertical's.
+[[extends.nav]]
+surface = "calibration.list"
+label = "calibration.nav.calibrations"
+group = "quality"
+icon = "calendar-clock"
+order = 72
+
+[[extends.nav]]
+surface = "calibration.due"
+label = "calibration.nav.due"
+group = "quality"
+icon = "alarm-clock"
+order = 73
+
+# What phase 3's result entry reads through its link to a reading, to hold the
+# gate inside its own transaction (`the_lock.rs`,
+# `a_caller_s_own_event_can_hold_the_lock_through_the_fields_calibration_publishes`).
+[publishes]
+fields = [
+    "calibration.equipment",
+    "calibration.state",
+    "calibration.current",
+    "calibration_record.calibration",
+    "calibration_record.calibrated_on",
+    "calibration_record.due_on",
+    "calibration_record.outcome",
+    "calibration_record.revision",
+]
+
+[invariants]
+legacy_tables = ["calibrations"]
+# 791  a programme records who put the instrument under control, from the session.
+# 792  a due day left out is the calibration day plus the interval.
+# 796  the state never changes through the general update.
+# 800  the instrument is this workspace's.
+# 804  a retired programme takes no new reading, including while it is being
+#      retired.
+# 805  a new reading brings an overdue instrument back into use. The legacy's
+#      stored "valid" is not kept: whether a reading is in date is asked of the
+#      day, when somebody needs to know.
+# 806  a transition from the wrong state changes nothing.
+# 809, 810  one workspace's calibrations are nobody else's.
+# 812  the gate: missing and overdue block alike, a stale "valid" cannot exist
+#      to block wrongly, and a current reading is allowed with its identity to
+#      be recorded. The half that records it on the result is phase 3's.
+# 813  a due day is never before the calibration day.
+# 814  the interval is at least a day.
+held = [791, 792, 796, 800, 804, 805, 806, 809, 810, 812, 813, 814]
+quantities = ["calibration.interval_days", "calibration.version", "calibration_record.revision"]
+
+[invariants.later]
+# Laboratory performance reports need samples and tests: P6 (spec 005).
+706 = "P6"
+# Instrument channels are the year-two instruments module, which points here.
+815 = "instruments"
+
+[invariants.refuted]
