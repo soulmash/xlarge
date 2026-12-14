@@ -3366,3 +3366,7 @@ UPDATE mail_fetched SET done = true WHERE done = NONE;
 UPDATE mail_fetched SET done = false, review = 'unsure'
     WHERE done = true AND landed = NONE AND claim = NONE AND record = NONE
         AND review = NONE AND target IN ["channel", "lead", "ticket", "opening"];
+
+-- Version 106 (ADR 0043): write the companion explicitly on old messages
+-- so the unread range can see them. Later upgrades skip the filled rows.
+UPDATE channel_message SET at_ns = fn::at_ns(at) WHERE at_ns = NONE;
