@@ -1,3 +1,6 @@
+-- purchase, schema version 26: an intercompany bill's line keeps the
+-- withholding code and fraction of the invoice line it copies. Versions 1 to 25 stay.
+--
 -- purchase, schema version 25: a supplier's invoice keeps what it would have
 -- asked at the order's prices (`at_price`, `at_rates`), and a return that names
 -- it comes off it at the invoice's own prices. Versions 1 to 24 stay.
@@ -844,6 +847,13 @@ DEFINE FIELD OVERWRITE unit_price ON intercompany_bill_line TYPE decimal READONL
 DEFINE FIELD OVERWRITE vat_rate ON intercompany_bill_line TYPE decimal READONLY;
 DEFINE FIELD OVERWRITE discount ON intercompany_bill_line TYPE decimal READONLY
     ASSERT $value >= 0dec AND $value <= 100dec;
+-- The code and the fraction of the line's VAT the buyer withholds, as the
+-- source invoice's line holds them (schema version 26). A line that withholds
+-- nothing, and a line written before these fields, has neither. A bill with
+-- one is not posted until the withheld part has an account.
+DEFINE FIELD OVERWRITE withholding_code ON intercompany_bill_line TYPE option<string> READONLY;
+DEFINE FIELD OVERWRITE withholding_fraction ON intercompany_bill_line TYPE option<decimal> READONLY
+    ASSERT $value = NONE OR ($value > 0dec AND $value <= 1dec);
 DEFINE INDEX OVERWRITE intercompany_bill_line_place ON intercompany_bill_line
     FIELDS bill, position UNIQUE;
 
