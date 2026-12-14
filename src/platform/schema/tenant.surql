@@ -3334,6 +3334,7 @@ UPDATE webhook_delivery WHERE next_ns = NONE;
 UPDATE mail WHERE next_ns = NONE;
 UPDATE talk_message WHERE at_ns = NONE;
 UPDATE chat_message WHERE at_ns = NONE;
+UPDATE channel_message WHERE at_ns = NONE;
 UPDATE report_schedule WHERE next_ns = NONE;
 -- Version 84: a list written before moderation has neither flag. A bool
 -- cannot be NONE, so a later write of the row was refused.

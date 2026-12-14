@@ -311,6 +311,53 @@ async fn channel_messages_have_no_end_until_an_admin_sets_one() -> Result<()> {
     Ok(())
 }
 
+/// A channel message written before `at_ns` existed has no nanosecond
+/// companion, and `channels` ranges on it: the row is not counted until the
+/// schema's recompute fills it (ADR 0043).
+#[tokio::test]
+async fn a_channel_message_from_before_at_ns_is_counted_after_the_recompute() -> Result<()> {
+    let w = workspace("2026-10-01T09:00:00Z").await?;
+    let channel = talk::create_channel(&w.handle, &w.ayse, "Operations", None, "team").await?;
+    talk::join(&w.handle, &channel.id, &w.mehmet).await?;
+
+    // The row is written while the field is not in the schema.
+    w.handle
+        .conn()
+        .query("REMOVE FIELD at_ns ON channel_message")
+        .await?
+        .check()?;
+    talk::write_channel(&w.handle, &w.ayse, &channel.id, "The truck left.", &[]).await?;
+    let missing: Vec<serde_json::Value> = w
+        .handle
+        .conn()
+        .query("SELECT at_ns FROM channel_message WHERE at_ns = NONE")
+        .await?
+        .take(0)?;
+    assert_eq!(missing.len(), 1);
+
+    // Behind this build, the way a workspace that has been running is.
+    w.handle
+        .conn()
+        .query(format!(
+            "UPDATE type::record('{table}', 'identity')
+             SET version = $before, fingerprint = NONE",
+            table = xlarge_platform::schema::VERSION_TABLE
+        ))
+        .bind(("before", identity::SCHEMA_VERSION - 1))
+        .await?
+        .check()?;
+    assert!(identity::migrate(&w.handle).await?);
+
+    let his = talk::channels(&w.handle, &w.mehmet)
+        .await?
+        .into_iter()
+        .find(|row| row.id == channel.id)
+        .expect("the channel");
+    assert_eq!(his.unread, 1);
+    assert_eq!(his.last.as_deref(), Some("The truck left."));
+    Ok(())
+}
+
 /// The list used to read membership, the last message and the unread counts
 /// once per channel. That holds the door's allowance for the whole list.
 #[test]
