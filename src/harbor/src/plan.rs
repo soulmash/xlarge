@@ -4,7 +4,7 @@
 //! types, which is why the wizard can be tested with no release and no
 //! terminal (spec 147, task 2).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -144,14 +144,22 @@ impl Answers {
         if !is_email(self.email.trim()) {
             errors.push(field_error(Field::Email, "email.invalid"));
         }
-        if !self.install_dir.is_absolute() {
+        if !is_full_path(&self.install_dir) {
             errors.push(field_error(Field::InstallDir, "path.relative"));
         }
-        if !self.backup_dir.is_absolute() {
+        if !is_full_path(&self.backup_dir) {
             errors.push(field_error(Field::BackupDir, "path.relative"));
         }
         errors
     }
+}
+
+/// Whether `path` names one place from the root down. The stack lives on a
+/// Unix host, so `/opt/yerly-xl` is a full path even where the machine running
+/// this code is Windows, and `Path::is_absolute` there wants a drive letter.
+/// On Unix this is exactly `is_absolute`.
+pub fn is_full_path(path: &Path) -> bool {
+    path.is_absolute() || path.has_root()
 }
 
 fn field_error(field: Field, code: &str) -> FieldError {
@@ -189,8 +197,16 @@ mod tests {
     fn a_default_plan_is_absolute_and_mail_shaped() {
         let answers = Answers::default();
         assert!(answers.validate().is_empty());
-        assert!(answers.install_dir.is_absolute());
-        assert!(answers.backup_dir.is_absolute());
+        assert!(is_full_path(&answers.install_dir));
+        assert!(is_full_path(&answers.backup_dir));
+    }
+
+    #[test]
+    fn a_rooted_unix_path_is_a_full_path_on_every_host() {
+        assert!(is_full_path(Path::new("/opt/yerly-xl")));
+        assert!(is_full_path(Path::new(DEFAULT_INSTALL_DIR)));
+        assert!(!is_full_path(Path::new("opt/yerly-xl")));
+        assert!(!is_full_path(Path::new("")));
     }
 
     #[test]
