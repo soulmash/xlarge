@@ -131,3 +131,87 @@ fn the_public_opener_is_not_given_the_connection() {
         assert!(!source.contains(word), "{word} is named in the opener");
     }
 }
+
+fn page_of(limit: u32, cursor: Option<String>) -> Page {
+    Page {
+        cursor,
+        limit: Some(limit),
+        query: None,
+    }
+}
+
+#[tokio::test]
+async fn the_list_reaches_a_row_past_five_hundred() -> Result<()> {
+    let handle = ready().await?;
+    let mut made = Vec::new();
+    for n in 0..502 {
+        let url = format!("https://example.com/{n}");
+        made.push(links::create(&handle, link(&url, None)).await?.id);
+    }
+    let mut seen = Vec::new();
+    let mut cursor = None;
+    loop {
+        let listed = links::list(&handle, &page_of(200, cursor)).await?;
+        seen.extend(listed.rows.into_iter().map(|row| row.id));
+        cursor = listed.next_cursor;
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!(seen.len(), 502, "every link is on some page");
+    let mut unique = seen.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), 502, "no link is on two pages");
+    for id in &made {
+        assert!(seen.contains(id), "{id} was never listed");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_link_made_between_two_pages_does_not_repeat_a_row() -> Result<()> {
+    let handle = ready().await?;
+    for n in 0..5 {
+        let url = format!("https://example.com/{n}");
+        links::create(&handle, link(&url, None)).await?;
+    }
+    let first = links::list(&handle, &page_of(2, None)).await?;
+    assert_eq!(first.rows.len(), 2);
+    links::create(&handle, link("https://example.com/new", None)).await?;
+    let second = links::list(&handle, &page_of(2, first.next_cursor.clone())).await?;
+    let third = links::list(&handle, &page_of(2, second.next_cursor.clone())).await?;
+    let mut ids: Vec<String> = first
+        .rows
+        .iter()
+        .chain(&second.rows)
+        .chain(&third.rows)
+        .map(|row| row.id.clone())
+        .collect();
+    assert_eq!(ids.len(), 5, "the five that existed, each once");
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), 5, "no row repeats");
+    assert!(third.next_cursor.is_none());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_search_finds_by_code_address_or_title_and_skips_a_link_without_a_title() -> Result<()> {
+    let handle = ready().await?;
+    links::create(&handle, link("https://example.com/plain", None)).await?;
+    links::create(&handle, link("https://example.com/b", Some("Spring Offer"))).await?;
+    let page = Page {
+        query: Some("spring".into()),
+        limit: Some(10),
+        cursor: None,
+    };
+    assert_eq!(links::list(&handle, &page).await?.rows.len(), 1);
+    let page = Page {
+        query: Some("example.com/plain".into()),
+        limit: Some(10),
+        cursor: None,
+    };
+    assert_eq!(links::list(&handle, &page).await?.rows.len(), 1);
+    Ok(())
+}
