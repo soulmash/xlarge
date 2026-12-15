@@ -21,6 +21,9 @@ use xlarge_platform::manifest::ModuleManifest;
 use xlarge_platform::registry::{HookDef, SubjectDef};
 use xlarge_platform::schema;
 
+/// The version `schema::apply` records for this app's schema; `module.toml` says the same number
+/// and `src/platform/tests/schema_versions.rs` hashes the text beside it.
+pub const SCHEMA_VERSION: u32 = 1;
 const SCHEMA: &str = include_str!("../schema.surql");
 const EXTENDS: &str = include_str!("../extends.surql");
 const SURFACES: &[(&str, &str)] = &[
@@ -99,7 +102,7 @@ impl ExtraModule for Qualified {
     fn migrate<'a>(&'a self, handle: &'a Handle) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
             let manifest = self.manifest()?;
-            schema::apply(handle, &manifest.key, manifest.schema_version, SCHEMA).await
+            schema::apply(handle, &manifest.key, SCHEMA_VERSION, SCHEMA).await
         })
     }
 
@@ -236,7 +239,7 @@ mod tests {
             .expect("a database");
         let tenant = xlarge_platform::db::TenantId::parse("acme").expect("a tenant id");
         let handle = db.tenant(&tenant).await.expect("a workspace");
-        schema::apply(&handle, "qualified", 1, SCHEMA)
+        schema::apply(&handle, "qualified", SCHEMA_VERSION, SCHEMA)
             .await
             .expect("the schema applies");
         handle
@@ -261,6 +264,10 @@ mod tests {
     #[test]
     fn the_manifest_is_enterprise_and_the_help_parses() {
         let manifest = ModuleManifest::parse(include_str!("../module.toml")).expect("module.toml");
+        assert_eq!(
+            manifest.schema_version, SCHEMA_VERSION,
+            "module.toml and SCHEMA_VERSION agree"
+        );
         assert_eq!(manifest.key, "qualified");
         assert_eq!(manifest.edition, Edition::Enterprise);
         assert!(manifest.extends.nav.is_empty());
@@ -362,7 +369,7 @@ mod tests {
             None,
         )
         .await?;
-        schema::apply(&handle, "qualified", 1, SCHEMA).await?;
+        schema::apply(&handle, "qualified", SCHEMA_VERSION, SCHEMA).await?;
         // An owner has to exist before anybody else can.
         identity::create_user(
             &handle,

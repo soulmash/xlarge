@@ -672,7 +672,7 @@ raised number says never go back past this. A change to `schema.surql` or
 `extends.surql` raises the module `schema_version` by one, and
 `src/platform/tests/schema_versions.rs` refuses a file whose hash moved while
 its number did not. `just schema-versions` writes the table it compares with;
-after a refusal, raise the number in `module.toml` and run it.
+after a refusal, raise the number in `module.toml` and run it. The table also covers the three schemas applied outside `src/modules` ("platform", "identity" and the signing app's "qualified"), whose number is a named `SCHEMA_VERSION` beside the text.
 
 **A schema change only adds.** A change may add a field (optional or with a
 default), a new table or a new index. Removing, renaming or tightening a

@@ -162,6 +162,11 @@ schema_sha256 = "f40e14f826ed78b0744bf5ef4cf6488fbabdbc6f49fa9723fa79930d7d46f5b
 extends_sha256 = "f5aa88f5bdfe6abe11fa6451fd5ed42cf836e09334d6d9ff955eb017933dab4c"
 
 [[module]]
+key = "identity"
+schema_version = 104
+schema_sha256 = "42fa7801bd4386a43f66498297f621f08e4e3c1f66fc9561f0d6ffe0869e3fc1"
+
+[[module]]
 key = "inspection"
 schema_version = 3
 schema_sha256 = "9f84046cc4b5aa78b26336715b40b19d35a3c76ad1baba2f6cf770e71af68a3b"
@@ -246,6 +251,11 @@ schema_sha256 = "ff33604a9fb7e352b894eeb9bd95d60e34499ba79e461bec5caa69246c594b4
 extends_sha256 = "8497b08512c973998c2888b2fd0635e84d0de2d5fd7e2f96cc092fc04cd0dab6"
 
 [[module]]
+key = "platform"
+schema_version = 22
+schema_sha256 = "47a99b0df1975c8b29a44905b01ebd17177bc121c9320c12d50b174f32f4685a"
+
+[[module]]
 key = "pos"
 schema_version = 15
 schema_sha256 = "f7b4e47a8db5cd35d9fc433e1e5069f74ff74597ca5d6ae64c6e9dc781e90bca"
@@ -280,6 +290,12 @@ key = "qms"
 schema_version = 8
 schema_sha256 = "5b5ba1fda47ddcccbfe88c54204bef19037992b0919e856f937802247c9637e4"
 extends_sha256 = "1b2e8b4fe57216a204f648f5ba15d54a8275692e35d66369dd9e99b28aa46c23"
+
+[[module]]
+key = "qualified"
+schema_version = 1
+schema_sha256 = "1613643af5c6d4c93245080f9d5ddf2290ee83676604bd20d8b7073a097229e1"
+extends_sha256 = "155f38b52c4b51a21ca2d27042f833d2ab4241f670ca71f1aa1fadbc6b60537c"
 
 [[module]]
 key = "quality"

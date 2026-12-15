@@ -41,6 +41,9 @@ struct Entry {
 
 fn hash(path: &Path) -> String {
     let bytes = std::fs::read(path).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+    // A Windows checkout may carry CRLF; the committed text is LF, and the
+    // table must say the same on both.
+    let bytes: Vec<u8> = bytes.into_iter().filter(|byte| *byte != b'\r').collect();
     hex::encode(sha2::Sha256::digest(bytes))
 }
 
@@ -59,33 +62,59 @@ fn module_folders() -> Vec<PathBuf> {
         })
         .collect();
     folders.push(root().join("docs/examples/module-hello"));
+    // The signing app declares a module and applies it from its own crate.
+    folders.push(root().join("src/apps/sign"));
     folders.sort();
     folders
 }
 
+/// The two schemas the platform applies itself, each a named
+/// `SCHEMA_VERSION` beside its text: no module folder, no manifest.
+fn platform_entries() -> Vec<Entry> {
+    [
+        (
+            "platform",
+            xlarge_platform::tenant::SCHEMA_VERSION,
+            "src/platform/schema/platform.surql",
+        ),
+        (
+            "identity",
+            xlarge_platform::identity::SCHEMA_VERSION,
+            "src/platform/schema/tenant.surql",
+        ),
+    ]
+    .into_iter()
+    .map(|(key, schema_version, file)| Entry {
+        key: key.to_string(),
+        folder: file.to_string(),
+        schema_version,
+        schema_sha256: hash(&root().join(file)),
+        extends_sha256: None,
+    })
+    .collect()
+}
+
 fn current() -> Vec<Entry> {
-    module_folders()
-        .into_iter()
-        .map(|folder| {
-            let manifest_path = folder.join("module.toml");
-            let text = std::fs::read_to_string(&manifest_path)
-                .unwrap_or_else(|err| panic!("{}: {err}", manifest_path.display()));
-            let manifest = xlarge_platform::ModuleManifest::parse(&text)
-                .unwrap_or_else(|err| panic!("{}: {err:?}", manifest_path.display()));
-            let extends = folder.join("extends.surql");
-            Entry {
-                key: manifest.key,
-                folder: folder
-                    .strip_prefix(root())
-                    .unwrap_or(&folder)
-                    .display()
-                    .to_string(),
-                schema_version: manifest.schema_version,
-                schema_sha256: hash(&folder.join("schema.surql")),
-                extends_sha256: extends.exists().then(|| hash(&extends)),
-            }
-        })
-        .collect()
+    let modules = module_folders().into_iter().map(|folder| {
+        let manifest_path = folder.join("module.toml");
+        let text = std::fs::read_to_string(&manifest_path)
+            .unwrap_or_else(|err| panic!("{}: {err}", manifest_path.display()));
+        let manifest = xlarge_platform::ModuleManifest::parse(&text)
+            .unwrap_or_else(|err| panic!("{}: {err:?}", manifest_path.display()));
+        let extends = folder.join("extends.surql");
+        Entry {
+            key: manifest.key,
+            folder: folder
+                .strip_prefix(root())
+                .unwrap_or(&folder)
+                .display()
+                .to_string(),
+            schema_version: manifest.schema_version,
+            schema_sha256: hash(&folder.join("schema.surql")),
+            extends_sha256: extends.exists().then(|| hash(&extends)),
+        }
+    });
+    modules.chain(platform_entries()).collect()
 }
 
 fn parse(text: &str) -> Vec<Entry> {
@@ -161,8 +190,13 @@ fn changes_without_a_raise(recorded: &[Entry], current: &[Entry]) -> Vec<String>
         }
         if old.schema_sha256 != entry.schema_sha256 || old.extends_sha256 != entry.extends_sha256 {
             out.push(format!(
-                "raise schema_version in {}/module.toml and update the table with: {UPDATE}",
-                entry.folder
+                "raise schema_version for \"{}\" ({}) and update the table with: {UPDATE}",
+                entry.key,
+                if entry.folder.ends_with(".surql") {
+                    format!("SCHEMA_VERSION beside {}", entry.folder)
+                } else {
+                    format!("{}/module.toml", entry.folder)
+                }
             ));
         }
     }
