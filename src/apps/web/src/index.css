@@ -168,7 +168,7 @@
 
 /* Safir layout (safir.mjs) */
 :root {
-  --safir-space: 4px;
+  --safir-space: 0.25rem;
   --safir-gap: 18px;
   --safir-inset: 22px;
   --safir-edge: clamp(22px, 2.25vw, 42px);
@@ -317,6 +317,7 @@ body {
   :is(.xl-topbar, #xl-menu-panel, #xl-menu-drawer) :is(button, select),
   .xl-topbar nav a,
   .xl-form-footer a,
+  .xl-helper-panel button,
   .xl-icon-button,
   .xl-button {
     min-inline-size: var(--safir-touch);
