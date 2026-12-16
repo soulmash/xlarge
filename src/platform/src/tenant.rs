@@ -22,6 +22,8 @@ use crate::error::{AppError, Result};
 
 /// The schema of the platform database itself.
 pub const SCHEMA: &str = include_str!("../schema/platform.surql");
+/// Raised with every change to `platform.surql` (checked by `tests/schema_versions.rs`).
+pub const SCHEMA_VERSION: u32 = 22;
 
 /// Where a tenant is in its life. The database enforces which move is allowed;
 /// this type only names them.
@@ -188,7 +190,7 @@ pub async fn migrate(db: &Db) -> Result<bool> {
     // database that has been running since last week to take the new
     // statements; the statements themselves are written so that applying them
     // twice changes nothing.
-    crate::schema::apply(&handle, "platform", 22, SCHEMA).await
+    crate::schema::apply(&handle, "platform", SCHEMA_VERSION, SCHEMA).await
 }
 
 /// Reserve a fresh demo slot before any of its slow work begins. Unlike
