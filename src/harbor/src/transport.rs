@@ -422,7 +422,7 @@ impl Local<RealSystem, ComposeEngine, SystemFirewall> {
 impl<S: System, D: Docker, F: Firewall> Local<S, D, F> {
     fn manifest_path(&self, value: &str) -> PathBuf {
         let path = PathBuf::from(value);
-        if path.is_absolute() {
+        if crate::plan::is_full_path(&path) {
             path
         } else {
             // A slash cannot be sent over ssh. A bare name is a file in the

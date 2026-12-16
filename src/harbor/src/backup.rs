@@ -158,7 +158,9 @@ pub struct BackupPlan {
 impl BackupPlan {
     /// Plan a backup for the moment `system`'s clock says.
     pub fn new(request: &BackupRequest, system: &dyn System) -> Result<Self, Error> {
-        if !request.backup_dir.is_absolute() || !request.install_dir.is_absolute() {
+        if !crate::plan::is_full_path(&request.backup_dir)
+            || !crate::plan::is_full_path(&request.install_dir)
+        {
             return Err(Error::Plan(
                 "the install and backup folders must be full paths".into(),
             ));
