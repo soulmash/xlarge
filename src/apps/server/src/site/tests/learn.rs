@@ -161,6 +161,28 @@ impl Site {
         (status, String::from_utf8_lossy(&bytes).to_string())
     }
 
+    async fn gets(&self, path: &str, cookie: Option<&str>) -> (u16, String) {
+        let mut builder = Request::builder()
+            .method("GET")
+            .uri(path)
+            .header("host", HOST)
+            .header("accept-language", "en");
+        if let Some(cookie) = cookie {
+            builder = builder.header("cookie", cookie);
+        }
+        let response = self
+            .app
+            .clone()
+            .oneshot(builder.body(Body::empty()).expect("a request"))
+            .await
+            .expect("a response");
+        let status = response.status().as_u16();
+        let bytes = axum::body::to_bytes(response.into_body(), 1 << 20)
+            .await
+            .expect("a body");
+        (status, String::from_utf8_lossy(&bytes).to_string())
+    }
+
     async fn rows(&self, table: &str) -> usize {
         let mut response = self
             .handle
@@ -346,8 +368,6 @@ async fn learn_is_not_there_without_trainings() {
     assert!(codes.is_empty(), "{codes:?}");
 }
 
-/// Past its address's cap an ask is answered as every ask is, after the same
-/// floor, and mails nothing: the code mailed last still signs in.
 /// While trainings is read-only the site course pages still read, and take
 /// no new sign-in, enrolment, answer or payment. While only payment is
 /// read-only the priced course does not open, and the free one still does.
@@ -356,6 +376,10 @@ async fn a_read_only_trainings_takes_nothing_new_from_the_site() {
     let courses = courses().await;
     let site = &courses.site;
     let platform = site.db.platform().await.expect("the platform");
+    let code = outside::request_code(&site.ctx, "new@example.com", None)
+        .await
+        .expect("a code")
+        .expect("a code to mail");
     xlarge_platform::entitlement::mark_read_only(&platform, "acme", &["trainings".to_string()])
         .await
         .expect("read-only");
@@ -366,6 +390,13 @@ async fn a_read_only_trainings_takes_nothing_new_from_the_site() {
         &[],
     );
     assert_ne!(not_now, "trainings.outside.not_now");
+    let payment_not_now = xlarge_platform::i18n::say_from(
+        xlarge_module_trainings::dictionary,
+        "en",
+        "trainings.outside.payment_not_now",
+        &[],
+    );
+    assert_ne!(payment_not_now, "trainings.outside.payment_not_now");
 
     let (status, body) = site
         .posts(
@@ -407,16 +438,28 @@ async fn a_read_only_trainings_takes_nothing_new_from_the_site() {
     assert_eq!(status, 200, "{body}");
     assert!(body.contains(&not_now), "{body}");
 
+    let (secret, body) = site
+        .sends(&[("email", "new@example.com"), ("one_time_code", &code.code)])
+        .await;
+    assert_eq!(secret, None, "{body}");
+    assert!(body.contains(&not_now), "{body}");
+
     for table in [
         "course_payment",
         "course_progress",
         "course_attempt",
         "course_certificate",
-        "course_learner_code",
         "payment_transaction",
     ] {
         assert_eq!(site.rows(table).await, 0, "{table}");
     }
+    assert_eq!(site.rows("course_learner_code").await, 1, "code kept");
+    assert_eq!(site.rows("course_learner").await, 1, "a new learner");
+    assert_eq!(
+        site.rows("course_learner_session").await,
+        1,
+        "a new session"
+    );
     let (status, _, body) = send(&site.app, "GET", HOST, "/learn/fire-1", "en").await;
     assert_eq!(status, 200, "{body}");
     assert!(body.contains("Fire safety"), "{body}");
@@ -436,7 +479,8 @@ async fn a_read_only_trainings_takes_nothing_new_from_the_site() {
         )
         .await;
     assert_eq!(status, 200, "{body}");
-    assert!(body.contains(&not_now), "{body}");
+    assert!(body.contains(&payment_not_now), "{body}");
+    assert!(!body.contains(&not_now), "{body}");
     assert_eq!(
         site.rows("payment_transaction").await,
         0,
@@ -453,6 +497,36 @@ async fn a_read_only_trainings_takes_nothing_new_from_the_site() {
     assert_eq!(site.rows("course_payment").await, 1, "free course seat");
 }
 
+/// A learner already enrolled in a free course who only opens its page while
+/// trainings is read-only reads it without the not-now notice.
+#[tokio::test]
+async fn a_read_only_course_page_read_by_an_enrolled_learner_shows_no_notice() {
+    let courses = courses().await;
+    let site = &courses.site;
+    let (status, body) = site
+        .posts("/learn/fire-1", Some(&courses.cookie), &[])
+        .await;
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("Leave the building"), "{body}");
+    let platform = site.db.platform().await.expect("the platform");
+    xlarge_platform::entitlement::mark_read_only(&platform, "acme", &["trainings".to_string()])
+        .await
+        .expect("read-only");
+    let not_now = xlarge_platform::i18n::say_from(
+        xlarge_module_trainings::dictionary,
+        "en",
+        "trainings.outside.not_now",
+        &[],
+    );
+    assert_ne!(not_now, "trainings.outside.not_now");
+    let (status, body) = site.gets("/learn/fire-1", Some(&courses.cookie)).await;
+    assert_eq!(status, 200, "{body}");
+    assert!(!body.contains(&not_now), "{body}");
+    assert!(body.contains("Leave the building"), "{body}");
+}
+
+/// Past its address's cap an ask is answered as every ask is, after the same
+/// floor, and mails nothing: the code mailed last still signs in.
 #[tokio::test]
 async fn an_address_past_its_cap_is_answered_alike_and_its_code_stands() {
     let site = site().await;
