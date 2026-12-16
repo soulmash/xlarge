@@ -280,9 +280,11 @@ fn restrict_to_current_user(path: &Path) -> std::io::Result<()> {
     const SE_FILE_OBJECT: i32 = 1;
     const DACL_SECURITY_INFORMATION: u32 = 0x0000_0004;
     const PROTECTED_DACL_SECURITY_INFORMATION: u32 = 0x8000_0000;
-    // FILE_GENERIC_READ | FILE_GENERIC_WRITE. AddAccessAllowedAce does not
-    // map GENERIC_READ, so these are the specific rights 0600 names.
-    const FILE_READ_WRITE: u32 = 0x1200_89 | 0x1201_16;
+    // FILE_ALL_ACCESS for the one user the folder is kept for, nobody else.
+    // Read and write alone left the owner unable to move a finished backup
+    // folder into place (a rename needs DELETE) or to remove one, which is
+    // what Unix lets the owner of a 0700 folder do.
+    const FILE_OWNER_ALL: u32 = 0x1F_01FF;
 
     unsafe extern "system" {
         fn GetCurrentProcess() -> *mut std::ffi::c_void;
@@ -358,7 +360,7 @@ fn restrict_to_current_user(path: &Path) -> std::io::Result<()> {
         if InitializeAcl(acl.as_mut_ptr(), acl_len, ACL_REVISION) == 0 {
             return Err(std::io::Error::last_os_error());
         }
-        if AddAccessAllowedAce(acl.as_mut_ptr(), ACL_REVISION, FILE_READ_WRITE, sid) == 0 {
+        if AddAccessAllowedAce(acl.as_mut_ptr(), ACL_REVISION, FILE_OWNER_ALL, sid) == 0 {
             return Err(std::io::Error::last_os_error());
         }
         let status = SetNamedSecurityInfoW(
@@ -659,7 +661,7 @@ mod tests {
     fn a_good_plan_is_made_from_the_defaults() {
         let plan = InstallPlan::new(Answers::default(), manifest()).expect("valid");
         assert_eq!(plan.answers.domain, DEFAULT_DOMAIN);
-        assert!(plan.answers.install_dir.is_absolute());
+        assert!(crate::plan::is_full_path(&plan.answers.install_dir));
     }
 
     #[test]
@@ -809,6 +811,18 @@ mod tests {
         assert!(source.contains(concat!("fn restrict_", "to_current_user")));
         assert!(source.contains(concat!("#[cfg(", "unix)]")));
         assert!(source.contains(concat!("#[cfg(", "windows)]")));
+    }
+
+    #[test]
+    fn the_owner_of_a_private_folder_can_still_move_and_remove_it() {
+        let folder = temp_folder("private-move");
+        let part = folder.join(".part");
+        private_folder(&folder).expect("outer");
+        private_folder(&part).expect("inner");
+        std::fs::write(part.join("file"), "x").expect("file");
+        let moved = folder.join("done");
+        std::fs::rename(&part, &moved).expect("rename");
+        std::fs::remove_dir_all(&folder).expect("remove");
     }
 
     #[test]
