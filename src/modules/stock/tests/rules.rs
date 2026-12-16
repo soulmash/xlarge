@@ -833,6 +833,213 @@ async fn an_expired_lot_is_not_sent_to_a_customer_from_the_places_a_workspace_st
     Ok(())
 }
 
+/// A customer or production place an older build wrote without the flag, and
+/// without a warehouse, is brought to the floor by the upgrade. The event that
+/// refuses such a row is defined again before the recompute, so the warehouse
+/// pass that rewrites the row would otherwise be refused and stop the upgrade,
+/// and the place would keep taking expired batches until somebody fixed it.
+// invariant 1127
+#[tokio::test]
+async fn an_old_customer_or_production_place_is_brought_to_the_floor_on_upgrade() -> Result<()> {
+    let db = Db::in_memory().await?;
+    let (handle, who) = migrated(&db, "acme").await?;
+    assert!(
+        xlarge_module_stock::seed(&handle).await?.is_some(),
+        "the first seed runs"
+    );
+    xlarge_module_products::actions::create(
+        &handle,
+        xlarge_module_products::model::NewRecord {
+            sku: "ACID-1".into(),
+            name: "Sulphuric acid".into(),
+            barcode: None,
+            customs_code: None,
+            unit: "KG".into(),
+            kind: None,
+        },
+    )
+    .await?;
+    let acid = product(&handle).await?;
+    lot_tracked(&handle, &acid).await?;
+    actions::find_or_create_lot(
+        &handle,
+        NewLot {
+            sku: "ACID-1".into(),
+            code: "OLD".into(),
+            produced_on: None,
+            expires_on: Some("2026-09-17".into()),
+        },
+    )
+    .await?;
+    let carrying = |from: &str, to: &str| Moving {
+        sku: "ACID-1".into(),
+        lot: Some("OLD".into()),
+        from: from.into(),
+        to: to.into(),
+        qty: "1".parse().expect("a number"),
+        unit: None,
+        value: None,
+        reference: None,
+    };
+    actions::move_stock(
+        &handle,
+        &who,
+        "receipt",
+        carrying("SUPPLIER", "STOCK"),
+        "2026-09-01",
+    )
+    .await?;
+
+    // What a build before the floor could leave behind.
+    handle
+        .conn()
+        .query(
+            "REMOVE EVENT stock_location_of_these_kinds_issues_to_work ON TABLE stock_location;
+             CREATE stock_location SET code = 'CUST2', name = 'A second customer',
+                 kind = 'customer', issues_to_work = false;
+             CREATE stock_location SET code = 'LINE2', name = 'A second line',
+                 kind = 'production', issues_to_work = false;
+             UPDATE _schema_version:stock SET fingerprint = NONE;",
+        )
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+
+    xlarge_module_stock::migrate(&handle).await?;
+
+    #[derive(serde::Deserialize, Debug, PartialEq)]
+    struct Place {
+        code: String,
+        issues_to_work: bool,
+        warehouse: Option<String>,
+        version: i64,
+    }
+    let read = || async {
+        let rows: Vec<serde_json::Value> = handle
+            .conn()
+            .query(
+                "SELECT code, issues_to_work, version,
+                     IF warehouse != NONE THEN <string> warehouse END AS warehouse
+                 FROM stock_location WHERE code IN ['CUST2', 'LINE2'] ORDER BY code",
+            )
+            .await
+            .map_err(AppError::from)?
+            .take(0)
+            .map_err(AppError::from)?;
+        let rows: Vec<Place> =
+            serde_json::from_value(serde_json::Value::Array(rows)).expect("the places as read");
+        Result::<Vec<Place>>::Ok(rows)
+    };
+    let upgraded = read().await?;
+    assert_eq!(upgraded.len(), 2, "{upgraded:?}");
+    for place in &upgraded {
+        assert!(place.issues_to_work, "not brought to the floor: {place:?}");
+        assert!(place.warehouse.is_some(), "no warehouse: {place:?}");
+    }
+
+    let refused = actions::move_stock(&handle, &who, "issue", carrying("STOCK", "CUST2"), TODAY)
+        .await
+        .expect_err("a batch past its day, sold to an old customer place");
+    assert_eq!(refused.code, "stock.lot_expired", "{refused:?}");
+
+    // A second run finds nothing below the floor and writes nothing.
+    handle
+        .conn()
+        .query("UPDATE _schema_version:stock SET fingerprint = NONE;")
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    xlarge_module_stock::migrate(&handle).await?;
+    assert_eq!(read().await?, upgraded, "the second run wrote a place");
+    Ok(())
+}
+
+/// The floor's own `UPDATE … SET issues_to_work` takes the flag out of the
+/// filling of missing fields for the whole table, so the upgrade fills it
+/// itself on the other kinds: an internal or supplier place an older build
+/// wrote without it reads as not issuing to work, and one written as issuing
+/// to work keeps it.
+// invariant 1127
+#[tokio::test]
+async fn an_old_place_of_another_kind_without_the_flag_is_given_false_on_upgrade() -> Result<()> {
+    let db = Db::in_memory().await?;
+    let (handle, _who) = migrated(&db, "acme").await?;
+    assert!(
+        xlarge_module_stock::seed(&handle).await?.is_some(),
+        "the first seed runs"
+    );
+
+    // What a build before the flag could leave behind: rows with no flag at
+    // all, on places that already have their warehouse and usage, and one
+    // internal place that was set to issue to work.
+    handle
+        .conn()
+        .query(
+            "CREATE stock_location SET code = 'LINE3', name = 'A line shelf',
+                 kind = 'internal', usage = 'internal', warehouse = stock_warehouse:ana,
+                 issues_to_work = true;
+             REMOVE FIELD issues_to_work ON TABLE stock_location;
+             CREATE stock_location SET code = 'DOCK2', name = 'A second dock',
+                 kind = 'internal', usage = 'internal', warehouse = stock_warehouse:ana;
+             CREATE stock_location SET code = 'VEND2', name = 'A second supplier',
+                 kind = 'supplier', usage = 'supplier', warehouse = stock_warehouse:ana;
+             UPDATE _schema_version:stock SET fingerprint = NONE;",
+        )
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+
+    xlarge_module_stock::migrate(&handle).await?;
+
+    let read = || async {
+        let rows: Vec<serde_json::Value> = handle
+            .conn()
+            .query(
+                "SELECT code, issues_to_work, version FROM stock_location
+                 WHERE code IN ['DOCK2', 'LINE3', 'VEND2'] ORDER BY code",
+            )
+            .await
+            .map_err(AppError::from)?
+            .take(0)
+            .map_err(AppError::from)?;
+        Result::<Vec<serde_json::Value>>::Ok(rows)
+    };
+    let upgraded = read().await?;
+    let flags: Vec<(String, serde_json::Value)> = upgraded
+        .iter()
+        .map(|row| {
+            (
+                row["code"].as_str().unwrap_or_default().to_string(),
+                row["issues_to_work"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        flags,
+        [
+            ("DOCK2".to_string(), serde_json::json!(false)),
+            ("LINE3".to_string(), serde_json::json!(true)),
+            ("VEND2".to_string(), serde_json::json!(false)),
+        ],
+        "{upgraded:?}"
+    );
+
+    // A second run finds nothing missing and writes nothing.
+    handle
+        .conn()
+        .query("UPDATE _schema_version:stock SET fingerprint = NONE;")
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    xlarge_module_stock::migrate(&handle).await?;
+    assert_eq!(read().await?, upgraded, "the second run wrote a place");
+    Ok(())
+}
+
 // ───────────────────── counted in another unit (ADR 0020) ─────────────────────
 
 /// ACID-1 is kept in KG. With a litre weighing `formula` of it, when given.
