@@ -13,6 +13,7 @@ it is published.
 
 ### Added
 
+- The general demo opens on a working day: 25 customers and 10 suppliers, 36 products with prices, three months of sales and purchase invoices with payments, stock with two products running low, five offers in different states, a week of appointments, two approvals waiting for the owner and three activities due today, all written through the product's own actions. The demo also opens with accounting, CRM and appointments; a business that signs up as general is given the same modules as before. The workspace is named in the visitor's language.
 - A public site can open a private demo directly through `/start`, with a chosen kind, sample language and extra apps or modules. The demo server prepares up to four workspaces in advance. Each visitor gets the full ten minutes from handoff, or an hour with the e-mail code.
 - A form can take its boxes from a read. `boxes = "/<read key>"` names what the screen read, one `{ name, label, input, example, checks }` per box; the client draws a `Field` for each and sends what it holds under the row `name`, so a formula names its typed inputs at run time instead of the surface writing one field for every input it might need. The catalog refuses a path no read of that screen fills.
 - Hosted sign-up accepts personal email, checks mail routing and requires a tax number. Each business gets one trial and can open further workspaces on the free plan.
@@ -126,6 +127,7 @@ it is published.
 
 ### Fixed
 
+- An assistant's question was sometimes held back for no reason: the request's own byte count or session code happened to hold the same characters as a record. Those two headers now pass only when they hold exactly what the product wrote there; anything else under their names is checked as before.
 - A VAT refusal on a sales quote, order, template or published quote line marks the `vatCode` field, the VAT box on the form, instead of `vat` (#42).
 - A series declaration that lost a write race no longer answers `db.conflict`: `series::ensure` now runs its create through the guarded transaction, and quality takes the series turn before numbering a nonconformity, incident or complaint, so eight simultaneous deliveries of one laboratory result open one nonconformity without a conflict error.
 - The money on a stock move carries its quantity's sign. A receipt with a negative value, or goods sent back to a supplier with a positive one, was accepted and left the shelf at an average nobody paid, below zero at worst. Both are now refused on the value's field (`stock.value_against_the_quantity`); a receipt of zero and a return of a negative value go through as before. Moves already written stay as they are. A workspace whose stock already stands at a negative average can still receive a transfer in transit: the goods arrive at the average of that moment instead of carrying a negative cost. The help page says the rule in Turkish, English and German (stock schema 47).
