@@ -42,9 +42,17 @@ struct Entry {
 fn hash(path: &Path) -> String {
     let bytes = std::fs::read(path).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
     // A Windows checkout may carry CRLF; the committed text is LF, and the
-    // table must say the same on both.
-    let bytes: Vec<u8> = bytes.into_iter().filter(|byte| *byte != b'\r').collect();
-    hex::encode(sha2::Sha256::digest(bytes))
+    // table must say the same on both. Only a `\r` that ends a line is
+    // dropped; one anywhere else is part of the schema and changes the hash.
+    let mut lf = Vec::with_capacity(bytes.len());
+    let mut rest = bytes.iter().peekable();
+    while let Some(&byte) = rest.next() {
+        if byte == b'\r' && rest.peek() == Some(&&b'\n') {
+            continue;
+        }
+        lf.push(byte);
+    }
+    hex::encode(sha2::Sha256::digest(lf))
 }
 
 /// Every module whose schema a workspace applies, plus the contract worked
