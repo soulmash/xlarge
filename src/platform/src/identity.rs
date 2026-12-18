@@ -181,7 +181,8 @@ pub const SCHEMA: &str = include_str!("../schema/tenant.surql");
 /// waiting letter whose address moved or went away waits for the owner too,
 /// and a letter remembers the channel or opening its address named
 /// (`alias_record`).
-pub const SCHEMA_VERSION: u32 = 105;
+/// 106 fills the nanosecond timestamp on channel messages written without it.
+pub const SCHEMA_VERSION: u32 = 106;
 
 /// The identity schema that first stores an approval request's company.
 pub const APPROVAL_COMPANY_VERSION: u32 = 102;
