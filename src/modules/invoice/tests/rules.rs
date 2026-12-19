@@ -1090,6 +1090,61 @@ async fn an_invoice_created_already_issued_is_as_whole_as_an_issued_one() -> Res
     Ok(())
 }
 
+#[tokio::test]
+async fn a_fiscal_tax_mapping_marks_an_invalid_source_vat_code() -> Result<()> {
+    refused_fiscal_tax_codes("fromCode").await
+}
+
+#[tokio::test]
+async fn a_fiscal_tax_mapping_marks_an_invalid_destination_vat_code() -> Result<()> {
+    refused_fiscal_tax_codes("toCode").await
+}
+
+async fn refused_fiscal_tax_codes(field: &str) -> Result<()> {
+    use xlarge_module_invoice::fiscal::{self as positions, PositionInput, TaxMapInput};
+
+    let world = ready().await?;
+    let position = positions::save(
+        &world.handle,
+        PositionInput {
+            id: None,
+            version: None,
+            name: "Germany".into(),
+            country: Some(Some("DE".into())),
+            abroad: Some(false),
+            exemption_code: None,
+            archived: None,
+        },
+    )
+    .await?;
+    let mut fields = Vec::new();
+    for (invalid, code) in [
+        ("NO_SUCH_VAT", "invoice.no_such_vat"),
+        ("KDV20A", "invoice.vat_not_for_selling"),
+    ] {
+        let (from, to) = if field == "fromCode" {
+            (invalid, "KDV0")
+        } else {
+            ("KDV20", invalid)
+        };
+        let err = positions::map_tax(
+            &world.handle,
+            TaxMapInput {
+                position: position.id.clone(),
+                from_code: from.into(),
+                to_code: to.into(),
+                exemption_code: None,
+            },
+        )
+        .await
+        .expect_err("an invalid selling rate must be refused");
+        assert_eq!(err.code, code);
+        fields.push(err.field);
+    }
+    assert_eq!(fields, [Some(field.to_string()), Some(field.to_string())]);
+    Ok(())
+}
+
 /// A position for a country wins over the export one. A position the partner
 /// names wins over both, including at home (spec 178).
 #[tokio::test]

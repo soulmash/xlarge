@@ -413,8 +413,8 @@ pub async fn save(handle: &Handle, input: PositionInput) -> Result<Position> {
 pub async fn map_tax(handle: &Handle, input: TaxMapInput) -> Result<Position> {
     ensure(handle).await?;
     let position = get(handle, input.position.trim()).await?;
-    let from = sale_rate(handle, &input.from_code).await?;
-    let to = sale_rate(handle, &input.to_code).await?;
+    let from = sale_rate_for_field(handle, &input.from_code, "fromCode").await?;
+    let to = sale_rate_for_field(handle, &input.to_code, "toCode").await?;
     let exemption = match &input.exemption_code {
         None => position
             .taxes
@@ -659,17 +659,25 @@ fn account_code(value: &str, field: &'static str) -> Result<String> {
 }
 
 async fn sale_rate(handle: &Handle, code: &str) -> Result<xlarge_module_tax::published::RateRef> {
+    sale_rate_for_field(handle, code, "vatCode").await
+}
+
+async fn sale_rate_for_field(
+    handle: &Handle,
+    code: &str,
+    field: &str,
+) -> Result<xlarge_module_tax::published::RateRef> {
     let rate = xlarge_module_tax::published::by_code(handle, code.trim())
         .await?
         .ok_or_else(|| {
             AppError::not_found("invoice.no_such_vat")
                 .with("vat", code.trim())
-                .on_field("vatCode")
+                .on_field(field)
         })?;
     if rate.side != "sale" || rate.archived {
         return Err(AppError::new("invoice.vat_not_for_selling")
             .with("vat", &rate.code)
-            .on_field("vatCode"));
+            .on_field(field));
     }
     Ok(rate)
 }
