@@ -21,8 +21,9 @@ use xlarge_platform::manifest::ModuleManifest;
 use xlarge_platform::registry::{HookDef, SubjectDef};
 use xlarge_platform::schema;
 
-/// The version `schema::apply` records for this app's schema; `module.toml` says the same number
-/// and `src/platform/tests/schema_versions.rs` hashes the text beside it.
+/// The schema version the tests in this crate apply. `migrate` reads `module.toml`, the one source
+/// at run time; `the_manifest_is_enterprise_and_the_help_parses` fails if the two numbers differ,
+/// and `src/platform/tests/schema_versions.rs` hashes the schema beside it.
 pub const SCHEMA_VERSION: u32 = 1;
 const SCHEMA: &str = include_str!("../schema.surql");
 const EXTENDS: &str = include_str!("../extends.surql");
@@ -102,7 +103,7 @@ impl ExtraModule for Qualified {
     fn migrate<'a>(&'a self, handle: &'a Handle) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
             let manifest = self.manifest()?;
-            schema::apply(handle, &manifest.key, SCHEMA_VERSION, SCHEMA).await
+            schema::apply(handle, &manifest.key, manifest.schema_version, SCHEMA).await
         })
     }
 
