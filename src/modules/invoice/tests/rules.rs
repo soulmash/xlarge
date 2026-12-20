@@ -549,6 +549,31 @@ async fn a_confirmed_order_is_drafted_once_and_issued_it_changes_no_more() -> Re
     Ok(())
 }
 
+// invariant 389
+#[tokio::test]
+async fn an_issued_invoice_without_a_number_is_refused() -> Result<()> {
+    let world = ready().await?;
+    let draft = a_draft(&world, &world.customer, None, &[("1", "100", "KDV20")]).await?;
+    let invoice = issued(&world, &draft, None).await?;
+    assert_eq!(invoice.row.number.as_deref(), Some("EAR2026000000001"));
+
+    let draft = a_draft(&world, &world.customer, None, &[("1", "100", "KDV20")]).await?;
+    for statement in [
+        "UPDATE type::record('invoice', $id) SET state = 'issued',
+             profile = 'earsiv', issued_on = '2026-09-30', version = version + 1",
+        "UPDATE type::record('invoice', $id) SET state = 'issued',
+             number = 'EAR2026000000090', issued_on = '2026-09-30', version = version + 1",
+        "UPDATE type::record('invoice', $id) SET state = 'issued',
+             number = 'EAR2026000000090', profile = 'earsiv', version = version + 1",
+    ] {
+        refused_with(
+            direct(&world.handle, statement, &draft.row.id).await,
+            "invoice.not_numbered",
+        );
+    }
+    Ok(())
+}
+
 /// The city, the tax office and whether the buyer is an e-invoice user are
 /// printed on the file. The rate's kind is part of the exchange snapshot.
 /// A direct write after issue meets the same wall as the note (invariant 393).
