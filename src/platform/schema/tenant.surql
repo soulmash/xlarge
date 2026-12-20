@@ -2987,6 +2987,9 @@ DEFINE FIELD OVERWRITE claimed_at ON mail_fetched TYPE option<datetime>;
 DEFINE FIELD OVERWRITE review ON mail_fetched TYPE option<string>
     ASSERT $value = NONE OR $value IN ["unsure", "moved", "gone", "approved", "left"];
 DEFINE FIELD OVERWRITE alias_record ON mail_fetched TYPE option<string>;
+-- Version 107: compare moves against the last claimed route. Once a record
+-- exists, target keeps naming its table even if the owner approves a move.
+DEFINE FIELD OVERWRITE alias_target ON mail_fetched TYPE option<string>;
 
 -- One row per person per emoji on a channel message (spec 195, schema 93).
 -- The same emoji again clears that one. Another emoji stays beside it.
@@ -3366,3 +3369,7 @@ UPDATE mail_fetched SET done = true WHERE done = NONE;
 UPDATE mail_fetched SET done = false, review = 'unsure'
     WHERE done = true AND landed = NONE AND claim = NONE AND record = NONE
         AND review = NONE AND target IN ["channel", "lead", "ticket", "opening"];
+
+-- Version 106 (ADR 0043): write the companion explicitly on old messages
+-- so the unread range can see them. Later upgrades skip the filled rows.
+UPDATE channel_message SET at_ns = fn::at_ns(at) WHERE at_ns = NONE;
