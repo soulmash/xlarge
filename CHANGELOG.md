@@ -148,6 +148,7 @@ it is published.
 - A course sign-in code used before trainings schema 9 can no longer sign a learner in again after an upgrade. Trainings schema 11 removes those spent codes and keeps unused codes valid until they expire (#222).
 
 - Sales orders now reserve only the size ordered, including lines added after confirmation. Existing reservations inherit the size on their order line without changing quantities (stock schema 50).
+- The sales "no such product" refusal from the order grid and from a combo on a quote or order names the product code it could not find, instead of leaving the sentence's product blank (#43).
 - The accounting budgets list reads in the order of the budget names, then account code and cost centre. It ordered by a path the query did not select, which SurrealDB ignores, so budgets written as D, C, B were listed as D, C, B instead of B, C, D (#41).
 - The fiscal position form now marks the source or destination VAT box when its selling rate is refused.
 - An old customer or production place is brought to the expiry floor on upgrade. A place an older build wrote as not issuing to work is marked as issuing to work before the warehouse pass, so an expired batch is refused there, and the upgrade no longer stops at that place. A place of another kind that an older build wrote without the flag is given "not issuing to work"; one written as issuing to work keeps it (stock schema 49).
