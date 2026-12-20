@@ -145,6 +145,8 @@ it is published.
 
 ### Fixed
 
+- A course sign-in code used before trainings schema 9 can no longer sign a learner in again after an upgrade. Trainings schema 11 removes those spent codes and keeps unused codes valid until they expire (#222).
+
 - Sales orders now reserve only the size ordered, including lines added after confirmation. Existing reservations inherit the size on their order line without changing quantities (stock schema 50).
 - The accounting budgets list reads in the order of the budget names, then account code and cost centre. It ordered by a path the query did not select, which SurrealDB ignores, so budgets written as D, C, B were listed as D, C, B instead of B, C, D (#41).
 - The fiscal position form now marks the source or destination VAT box when its selling rate is refused.
