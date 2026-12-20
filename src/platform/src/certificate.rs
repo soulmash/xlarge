@@ -638,4 +638,33 @@ mod tests {
         assert_eq!(expiry_day(not_after, "UTC"), "2027-01-01");
         assert_eq!(reminder_day(not_after, "UTC").unwrap(), "2026-12-02");
     }
+
+    /// East of UTC the local day starts before UTC's: in Berlin the last
+    /// second before midnight and midnight itself, on the night before the
+    /// clocks go forward, land on different days.
+    #[test]
+    fn local_midnight_east_of_utc_moves_both_days() {
+        let before = at("2026-03-28T22:59:59Z");
+        assert_eq!(expiry_day(before, "Europe/Berlin"), "2026-03-28");
+        assert_eq!(reminder_day(before, "Europe/Berlin").unwrap(), "2026-02-26");
+        let midnight = at("2026-03-28T23:00:00Z");
+        assert_eq!(expiry_day(midnight, "Europe/Berlin"), "2026-03-29");
+        assert_eq!(
+            reminder_day(midnight, "Europe/Berlin").unwrap(),
+            "2026-02-27"
+        );
+    }
+
+    /// The reminder counts back calendar days from the local expiry day.
+    /// Counting back 720 hours from the instant first would cross the
+    /// autumn change in New York and land on the wrong day.
+    #[test]
+    fn the_reminder_counts_calendar_days_across_the_autumn_change() {
+        let not_after = at("2026-11-02T04:30:00Z");
+        assert_eq!(expiry_day(not_after, "America/New_York"), "2026-11-01");
+        assert_eq!(
+            reminder_day(not_after, "America/New_York").unwrap(),
+            "2026-10-02"
+        );
+    }
 }
