@@ -145,6 +145,7 @@ it is published.
 
 ### Fixed
 
+- A newly stored certificate takes its expiry day, shown in the reminder, and the reminder's due day from the workspace time zone instead of UTC, so a certificate ending at 00:30 UTC on 1 January expires on 31 December in New York, and the reminder still falls 30 calendar days before it (#29).
 - A course sign-in code used before trainings schema 9 can no longer sign a learner in again after an upgrade. Trainings schema 11 removes those spent codes and keeps unused codes valid until they expire (#222).
 
 - Sales orders now reserve only the size ordered, including lines added after confirmation. Existing reservations inherit the size on their order line without changing quantities (stock schema 50).
