@@ -161,9 +161,9 @@ pub fn free_bytes(path: &Path) -> std::io::Result<u64> {
     }
 }
 
-#[cfg(unix)]
 // unsafe_code: statvfs is a C call; std does not report a volume's free space.
 #[allow(unsafe_code)]
+#[cfg(unix)]
 fn unix_free_bytes(path: &Path) -> std::io::Result<u64> {
     let bytes = std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str());
     let c_path = std::ffi::CString::new(bytes)
@@ -193,9 +193,9 @@ fn free_count(count: impl Into<u64>) -> u64 {
 
 /// `lpFreeBytesAvailableToCaller`: the bytes this user can still write,
 /// which is what `f_bavail` is on Unix.
-#[cfg(windows)]
 // unsafe_code: GetDiskFreeSpaceExW is a Win32 call; std does not report a volume's free space.
 #[allow(unsafe_code)]
+#[cfg(windows)]
 fn windows_free_bytes(path: &Path) -> std::io::Result<u64> {
     use std::os::windows::ffi::OsStrExt;
     let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
