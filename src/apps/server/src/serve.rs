@@ -399,9 +399,10 @@ pub(crate) async fn serve(
     let (stop, stopping) = stopping();
     listen_for_signals(stop);
     let bound = shutdown_bound();
-    if let Some(demo) = &demo {
-        demo.start_pool(&db, &store).await?;
-    }
+    let pool = match &demo {
+        Some(demo) => Some(demo.start_pool(&db, &store, stopping.clone()).await?),
+        None => None,
+    };
     let jobs = start_the_jobs(
         db.clone(),
         store.clone(),
@@ -414,12 +415,11 @@ pub(crate) async fn serve(
     start_idle_workspaces(db.clone());
     // The vectors behind `.similar` (spec 148, part E), made again in the
     // background when the model changes or a record is new.
-    start_meaning(db.clone(), served.clone());
+    let meaning = start_meaning(db.clone(), served.clone(), stopping.clone());
     // The owners' own takeouts (spec 082), made one at a time on a loop of
     // their own, where the server offers them.
-    if takeout::offered() {
-        takeout::start(db.clone(), store.clone());
-    }
+    let takeouts =
+        takeout::offered().then(|| takeout::start(db.clone(), store.clone(), stopping.clone()));
     let mut company_door = None;
     if let Some((company_port, key_digest_file, console, commit)) = company {
         let door = xlarge_door::company::router_with(
@@ -496,6 +496,13 @@ pub(crate) async fn serve(
             let _ = door.await;
         }
         let _ = jobs.await;
+        let _ = meaning.await;
+        if let Some(takeouts) = takeouts {
+            let _ = takeouts.await;
+        }
+        if let Some(pool) = pool {
+            let _ = pool.await;
+        }
         tracing::info!("stopped");
         Ok(())
     };
