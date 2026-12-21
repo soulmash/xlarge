@@ -40,6 +40,8 @@ pub struct Target {
     pub fields: Vec<String>,
 }
 
+const MISSING_TABLE: &str = r#"THROW '{"code":"erasure.missing_table"}'"#;
+
 impl Catalog {
     /// The SurrealQL that erases one record, `$t` (`{ table, id }`), writing
     /// `$label` where text has to stay, and marks its ordinary files for the
@@ -61,11 +63,17 @@ impl Catalog {
             }
             sets.join(", ")
         };
+        // A restore may predate the target table. Still clear any copies
+        // that the restored workspace holds. Live approval requires the
+        // target before numbering the erasure (run_body).
         let mut out = String::new();
         for personal in self.erasable() {
             let table = &personal.table;
             out.push_str(&format!(
-                "IF $t.table = '{table}' {{\n    UPDATE type::record('{table}', $t.id) SET {};\n",
+                "IF $t.table = '{table}' {{
+    IF schema::table::exists('{table}') {{
+        UPDATE type::record('{table}', $t.id) SET {};
+    }};\n",
                 sets(personal)
             ));
             // A row the law keeps stays as it is when its person goes.
@@ -75,10 +83,18 @@ impl Catalog {
             {
                 let link = &with.of.as_ref().expect("going with a link").field;
                 out.push_str(&format!(
-                    "    FOR $with IN (SELECT VALUE id FROM {} WHERE {link} = \
-                     type::record('{table}', $t.id)) {{\n        UPDATE $with SET {};\n    }};\n",
-                    with.table,
-                    sets(with)
+                    "    IF schema::table::exists('{related}') {{
+        FOR $with IN (SELECT VALUE id FROM {related} WHERE {link} = type::record('{table}', $t.id)) {{
+            UPDATE $with SET {};
+        }};
+    }} ELSE IF (type::record('{versions}', '{module}').version ?? 0) >= {since} {{
+        {MISSING_TABLE}
+    }};\n",
+                    sets(with),
+                    versions = crate::schema::VERSION_TABLE,
+                    module = with.module,
+                    since = with.since_schema,
+                    related = with.table,
                 ));
             }
             out.push_str("};\n");
@@ -107,6 +123,7 @@ impl Catalog {
     fn run_body(&self) -> String {
         format!(
             "FOR $t IN $input.targets {{
+    IF !schema::table::exists($t.table) {{ {MISSING_TABLE} }};
     UPSERT erasure_counter:only SET last += 1;
     LET $n = (SELECT VALUE last FROM ONLY erasure_counter:only);
     LET $label = 'Erased #' + <string> $n;
@@ -181,7 +198,10 @@ pub(super) async fn which<'c>(
     id: &str,
     kind: Option<&str>,
 ) -> crate::error::Result<&'c Personal> {
+    use crate::company::READ_AND;
     use crate::error::AppError;
+    use crate::schema::VERSION_TABLE;
+
     if let Some(kind) = kind
         && let Some(personal) = catalog.table(kind)
         && let Some(action) = &personal.erased_by
@@ -195,36 +215,38 @@ pub(super) async fn which<'c>(
         if kind.is_some_and(|kind| kind != personal.table) {
             continue;
         }
-        let exists = if crate::company::TAGGED.contains(&personal.table.as_str()) {
-            use crate::company::READ_AND;
-
-            let (open, companies) = crate::company::bound(handle);
-            let mut response = handle
-                .conn()
-                .query(format!(
-                    "SELECT VALUE record::id(id) FROM type::table($table)
-                     WHERE id = type::record($table, $id) {READ_AND}"
-                ))
-                .bind(("table", personal.table.clone()))
-                .bind(("id", id.to_string()))
-                .bind(("xl_open", open))
-                .bind(("xl_companies", companies))
-                .await
-                .map_err(AppError::from)?;
-            let visible: Vec<String> = response.take(0).map_err(AppError::from)?;
-            !visible.is_empty()
-        } else {
-            let mut response = handle
-                .conn()
-                .query("RETURN record::exists(type::record($table, $id))")
-                .bind(("table", personal.table.clone()))
-                .bind(("id", id.to_string()))
-                .await
-                .map_err(AppError::from)?;
-            let exists: Option<bool> = response.take(0).map_err(AppError::from)?;
-            exists == Some(true)
-        };
-        if exists {
+        // A disabled module may still hold data. Only a missing table
+        // needs the workspace's history to tell whether it should exist.
+        let (open, companies) = crate::company::bound(handle);
+        let mut response = handle
+            .conn()
+            .query(format!(
+                "IF !schema::table::exists($table) {{
+                     IF (type::record('{VERSION_TABLE}', $module).version ?? 0) >= $since {{
+                         {MISSING_TABLE}
+                     }};
+                     false
+                 }} ELSE IF $tagged {{
+                     array::len((SELECT VALUE id FROM type::table($table)
+                         WHERE id = type::record($table, $id) {READ_AND})) > 0
+                 }} ELSE {{
+                     record::exists(type::record($table, $id))
+                 }}"
+            ))
+            .bind(("table", personal.table.clone()))
+            .bind(("module", personal.module.clone()))
+            .bind(("since", personal.since_schema))
+            .bind(("id", id.to_string()))
+            .bind((
+                "tagged",
+                crate::company::TAGGED.contains(&personal.table.as_str()),
+            ))
+            .bind(("xl_open", open))
+            .bind(("xl_companies", companies))
+            .await
+            .map_err(AppError::from)?;
+        let exists: Option<bool> = response.take(0).map_err(AppError::from)?;
+        if exists == Some(true) {
             found.push(personal);
         }
     }
