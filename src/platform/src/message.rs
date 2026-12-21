@@ -15,6 +15,7 @@
 use std::fmt;
 use std::str::FromStr;
 
+use icu_decimal::DecimalFormatter;
 use icu_decimal::input::Decimal as Digits;
 use icu_plurals::{PluralCategory, PluralOperands, PluralRules};
 use rust_decimal::Decimal;
@@ -47,7 +48,14 @@ pub enum MessageError {
     MissingArgument { argument: String, at: usize },
     /// Something other than what the syntax needs at that byte.
     Malformed { expected: &'static str, at: usize },
+    /// A plural or select nested deeper than `MOST_NESTING`, refused before
+    /// the parser's own recursion could run out of stack.
+    TooDeep { at: usize },
 }
+
+/// How many plurals and selects may sit inside one another. No dictionary
+/// line needs more than a few; past this a pattern is refused, not parsed.
+pub const MOST_NESTING: usize = 32;
 
 impl fmt::Display for MessageError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -76,6 +84,10 @@ impl fmt::Display for MessageError {
                 "argument `{argument}` at byte {at} has no value to choose a branch by"
             ),
             Self::Malformed { expected, at } => write!(f, "expected {expected} at byte {at}"),
+            Self::TooDeep { at } => write!(
+                f,
+                "the argument at byte {at} is nested more than {MOST_NESTING} deep"
+            ),
         }
     }
 }
@@ -88,12 +100,13 @@ impl std::error::Error for MessageError {}
 /// before this left it. The whole pattern is read before anything is chosen,
 /// so a broken branch is refused even when the value would not reach it.
 pub fn format(tag: &str, pattern: &str, params: &[(&str, &str)]) -> Result<String, MessageError> {
-    let parts = Parser { pattern, at: 0 }.parts(None, false)?;
+    let parts = Parser { pattern, at: 0 }.parts(None, false, 0)?;
     let mut out = String::with_capacity(pattern.len());
     Renderer {
         tag,
         params,
         rules: None,
+        numbers: None,
     }
     .render(&parts, None, &mut out)?;
     Ok(out)
@@ -160,11 +173,13 @@ impl<'a> Parser<'a> {
 
     /// Text and arguments to the end of the pattern, or, for a branch opened
     /// at `opened`, to the `}` that closes it. A `}` outside every branch is
-    /// text, as it was to the plain replace.
+    /// text, as it was to the plain replace. `depth` is how many plurals and
+    /// selects these parts sit inside.
     fn parts(
         &mut self,
         opened: Option<usize>,
         in_plural: bool,
+        depth: usize,
     ) -> Result<Vec<Part<'a>>, MessageError> {
         let mut parts = Vec::new();
         let mut text = String::new();
@@ -179,7 +194,7 @@ impl<'a> Parser<'a> {
                 '\'' => self.apostrophe(&mut text, in_plural),
                 '{' => {
                     flush(&mut text, &mut parts);
-                    parts.push(self.argument(in_plural)?);
+                    parts.push(self.argument(in_plural, depth)?);
                 }
                 '}' if opened.is_some() => {
                     self.bump();
@@ -242,7 +257,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn argument(&mut self, in_plural: bool) -> Result<Part<'a>, MessageError> {
+    fn argument(&mut self, in_plural: bool, depth: usize) -> Result<Part<'a>, MessageError> {
         let at = self.at;
         self.bump();
         let (name, end) = self.field(at)?;
@@ -265,6 +280,9 @@ impl<'a> Parser<'a> {
                 });
             }
         };
+        if depth >= MOST_NESTING {
+            return Err(MessageError::TooDeep { at });
+        }
         let mut branches = Vec::new();
         if end == ',' {
             loop {
@@ -305,7 +323,7 @@ impl<'a> Parser<'a> {
                 }
                 let opened = self.at;
                 self.bump();
-                let parts = self.parts(Some(opened), plural || in_plural)?;
+                let parts = self.parts(Some(opened), plural || in_plural, depth + 1)?;
                 branches.push(Branch { key, parts });
             }
         }
@@ -358,6 +376,8 @@ struct Renderer<'p> {
     params: &'p [(&'p str, &'p str)],
     /// The language's cardinal rules, read the first time a plural needs them.
     rules: Option<Option<PluralRules>>,
+    /// The language's number format for `#`, read the first time one is shown.
+    numbers: Option<Option<DecimalFormatter>>,
 }
 
 impl<'p> Renderer<'p> {
@@ -379,6 +399,20 @@ impl<'p> Renderer<'p> {
         rules.as_ref().map_or(PluralCategory::Other, |rules| {
             rules.category_for(PluralOperands::from(digits))
         })
+    }
+
+    /// `#`'s number as the language writes it (`1,234.5` in English,
+    /// `1.234,5` in German and Turkish), as `cldr::number` writes one. A
+    /// format that cannot load leaves the number as it was given.
+    fn shown(&mut self, digits: &Digits, value: &str) -> String {
+        let tag = self.tag;
+        let formatter = self.numbers.get_or_insert_with(|| {
+            DecimalFormatter::try_new(locale_of(tag).into(), Default::default()).ok()
+        });
+        formatter.as_ref().map_or_else(
+            || value.to_string(),
+            |formatter| formatter.format(digits).to_string(),
+        )
     }
 
     fn render(
@@ -408,6 +442,7 @@ impl<'p> Renderer<'p> {
                     };
                     let value = value.trim();
                     let other = || branches.iter().find(|branch| branch.key.is_other());
+                    let shown: String;
                     let (chosen, number) = if *plural {
                         let digits =
                             Digits::try_from_str(value).map_err(|_| MessageError::NotANumber {
@@ -431,7 +466,8 @@ impl<'p> Renderer<'p> {
                                     .or_else(other)
                             }
                         };
-                        (chosen, Some(value))
+                        shown = self.shown(&digits, value);
+                        (chosen, Some(shown.as_str()))
                     } else {
                         let chosen = branches
                             .iter()
@@ -659,6 +695,68 @@ mod tests {
                 at: 0,
             })
         );
+    }
+
+    /// `count` selects, each inside the last, around one word.
+    fn nested(count: usize) -> String {
+        format!(
+            "{}deep{}",
+            "{k, select, other {".repeat(count),
+            "}}".repeat(count)
+        )
+    }
+
+    #[test]
+    fn nesting_up_to_the_cap_renders_and_one_more_is_refused() {
+        let params = [("k", "x")];
+        assert_eq!(
+            format("en", &nested(MOST_NESTING), &params),
+            Ok("deep".to_string())
+        );
+        let error = format("en", &nested(MOST_NESTING + 1), &params).expect_err("refused");
+        assert_eq!(
+            error,
+            MessageError::TooDeep {
+                at: MOST_NESTING * "{k, select, other {".len()
+            },
+            "the refusal names the first argument past the cap"
+        );
+        assert_eq!(
+            error.to_string(),
+            "the argument at byte 608 is nested more than 32 deep"
+        );
+    }
+
+    #[test]
+    fn ten_thousand_levels_are_refused_without_a_crash() {
+        assert!(matches!(
+            format("en", &nested(10_000), &[("k", "x")]),
+            Err(MessageError::TooDeep { .. })
+        ));
+    }
+
+    /// `#` is written as the language writes 1234.5. Each expected string is
+    /// what ICU4X 2.4.0's compiled CLDR data gave when this test was written,
+    /// not a guess, and each is checked again against `cldr::number`, the
+    /// platform's own ICU4X number format, so the two cannot drift apart.
+    /// \u{a0} is a no-break space. Egyptian Arabic writes Arabic-Indic digits
+    /// (\u{660} to \u{669}) with its own group and decimal marks, \u{66c} and
+    /// \u{66b}.
+    #[test]
+    fn the_pound_sign_is_written_as_the_language_writes_numbers() {
+        let pattern = "{n, plural, other {#}}";
+        for (tag, expected) in [
+            ("en", "1,234.5"),
+            ("de", "1.234,5"),
+            ("ru", "1\u{a0}234,5"),
+            ("tr", "1.234,5"),
+            ("ar-EG", "\u{661}\u{66c}\u{662}\u{663}\u{664}\u{66b}\u{665}"),
+        ] {
+            let shown = format(tag, pattern, &[("n", "1234.5")]).expect("renders");
+            assert_eq!(shown, expected, "{tag}");
+            let icu = crate::cldr::number(tag, Decimal::from_str("1234.5").expect("a decimal"));
+            assert_eq!(shown, icu, "{tag} as cldr::number writes it");
+        }
     }
 
     #[test]

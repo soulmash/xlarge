@@ -156,12 +156,17 @@ fn say_along(
         let table: toml::Table = toml::from_str(text).ok()?;
         table.get(code)?.as_str().map(str::to_string)
     });
-    let mut text = found.unwrap_or_else(|| code.to_string());
-    // An ICU message (issue #23); a line it refuses is filled the plain way,
-    // so a bad dictionary line still says something.
-    if let Ok(said) = crate::message::format(language, &text, params) {
+    // An ICU message (issue #23), and only a line the dictionary has: a key
+    // it does not have is the code itself, filled the plain way as before.
+    // A line `format` refuses is filled the plain way too, so a bad
+    // dictionary line still says something.
+    if let Some(said) = found
+        .as_deref()
+        .and_then(|line| crate::message::format(language, line, params).ok())
+    {
         return said;
     }
+    let mut text = found.unwrap_or_else(|| code.to_string());
     for (name, value) in params {
         text = text.replace(&format!("{{{name}}}"), value);
     }
@@ -655,6 +660,26 @@ status = "beta"
             say_along(&fixture, dictionary, "en", "broken", &[("name", "Ada")]),
             "{n, plural, one {# file}} for Ada",
             "a line with no `other` falls back to the plain fill"
+        );
+    }
+
+    /// Only a line the dictionary has is read as an ICU message: a key it
+    /// does not have is the code, filled the plain way as before.
+    #[test]
+    fn a_missing_key_is_its_code_filled_the_plain_way() {
+        fn dictionary(_language: &str) -> &'static str {
+            "files = \"{n, plural, one {# file} other {# files}}\""
+        }
+        let fixture = fixture();
+        let code = "no.such.{n, plural, other {# x}}";
+        assert_eq!(
+            say_along(&fixture, dictionary, "en", code, &[("n", "3")]),
+            code,
+            "the code is not parsed as a pattern"
+        );
+        assert_eq!(
+            say_along(&fixture, dictionary, "en", "no.such.{n}", &[("n", "3")]),
+            "no.such.3"
         );
     }
 }
