@@ -7,17 +7,32 @@ use super::*;
 /// idle server is idle.
 pub(crate) const TICK_SECONDS: u64 = 15;
 
+/// The next beat of the work that runs by itself, or `false` once the server
+/// is stopping (#32).
+pub(crate) async fn next_beat(beat: &mut tokio::time::Interval, stopping: &Stopping) -> bool {
+    if stopping.asked() {
+        return false;
+    }
+    tokio::select! {
+        _ = beat.tick() => !stopping.asked(),
+        () = stopping.clone().wait() => false,
+    }
+}
+
 /// The work that runs by itself, and the rules that decide what people are told.
 ///
 /// Declared here rather than in a module, because the alert engine belongs to
-/// the platform: a module ships rules, and this is what runs them.
+/// the platform: a module ships rules, and this is what runs them. Once the
+/// server is stopping, no new pass starts; the passes already running finish,
+/// and then the loop ends (#32).
 pub(crate) async fn start_the_jobs(
     db: Db,
     store: Store,
     served: workspaces::Served,
     registry: xlarge_platform::registry::Registry,
     demo: Option<demo::Demo>,
-) -> Result<()> {
+    stopping: Stopping,
+) -> Result<tokio::task::JoinHandle<()>> {
     // A server for one workspace declares its work before it answers anything,
     // and says so at the terminal if it cannot. A server for many declares each
     // workspace's the first time its tick reaches it.
@@ -28,10 +43,9 @@ pub(crate) async fn start_the_jobs(
     }
 
     let runner = jobs::runner_name();
-    tokio::spawn(async move {
+    let work = tokio::spawn(async move {
         let mut beat = tokio::time::interval(std::time::Duration::from_secs(TICK_SECONDS));
-        loop {
-            beat.tick().await;
+        while next_beat(&mut beat, &stopping).await {
             // Sandboxes whose day is over go first, so no pass is run in a
             // workspace that is about to be removed.
             if matches!(served, workspaces::Served::ByHost { .. })
@@ -76,6 +90,10 @@ pub(crate) async fn start_the_jobs(
             // outboxes.
             let mut passes = Vec::new();
             for tenant in tenants {
+                // A stopping server starts no new pass; those started finish.
+                if stopping.asked() {
+                    break;
+                }
                 let timezone = match declared.get(tenant.as_str()) {
                     Some(timezone) => timezone.clone(),
                     None => match declare_the_jobs(&db, &tenant).await {
@@ -106,8 +124,9 @@ pub(crate) async fn start_the_jobs(
                 let _ = pass.await;
             }
         }
+        tracing::info!("the work that runs by itself has stopped");
     });
-    Ok(())
+    Ok(work)
 }
 
 /// The platform's own work in one workspace, declared again as a declaration
