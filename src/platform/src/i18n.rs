@@ -157,6 +157,11 @@ fn say_along(
         table.get(code)?.as_str().map(str::to_string)
     });
     let mut text = found.unwrap_or_else(|| code.to_string());
+    // An ICU message (issue #23); a line it refuses is filled the plain way,
+    // so a bad dictionary line still says something.
+    if let Ok(said) = crate::message::format(language, &text, params) {
+        return said;
+    }
     for (name, value) in params {
         text = text.replace(&format!("{{{name}}}"), value);
     }
@@ -619,6 +624,38 @@ status = "beta"
         assert_eq!(say_along(&fixture, portuguese, "pt-BR", "a", &[]), "a en");
         let order = in_every_language_from(dictionary, "a", &[]);
         assert_eq!(order, "a tr\n\n---\n\na en\n\n---\n\na de");
+    }
+
+    /// A dictionary line may be an ICU plural (issue #23), found along the
+    /// chain like any word; a line of `{name}` holes alone reads exactly as it
+    /// did, and a line `message::format` refuses is filled the old way rather
+    /// than shown as nothing.
+    #[test]
+    fn a_plural_line_renders_and_a_plain_one_is_unchanged() {
+        fn dictionary(language: &str) -> &'static str {
+            match language {
+                "pt" => "files = \"{n, plural, one {# arquivo} other {# arquivos}}\"",
+                _ => concat!(
+                    "files = \"{n, plural, one {# file} other {# files}}\"\n",
+                    "hello = \"Hello {name}, {name}! { id: input.id } {missing}\"\n",
+                    "broken = \"{n, plural, one {# file}} for {name}\"\n",
+                ),
+            }
+        }
+        let fixture = fixture();
+        let files = |language, n| say_along(&fixture, dictionary, language, "files", &[("n", n)]);
+        assert_eq!(files("en", "1"), "1 file");
+        assert_eq!(files("en", "3"), "3 files");
+        assert_eq!(files("pt-BR", "2"), "2 arquivos");
+        assert_eq!(
+            say_along(&fixture, dictionary, "en", "hello", &[("name", "Ada")]),
+            "Hello Ada, Ada! { id: input.id } {missing}"
+        );
+        assert_eq!(
+            say_along(&fixture, dictionary, "en", "broken", &[("name", "Ada")]),
+            "{n, plural, one {# file}} for Ada",
+            "a line with no `other` falls back to the plain fill"
+        );
     }
 }
 
