@@ -283,8 +283,13 @@ impl Table {
     /// numbers was unreachable for exactly the columns it was written for.
     pub fn sheet_cell(&self, row: &serde_json::Value, column: &Column) -> Cell {
         match row.get(&column.field) {
+            // A JSON fraction is a float already, so only a whole number can round.
+            Some(serde_json::Value::Number(fraction)) if fraction.is_f64() => {
+                Cell::Number(fraction.as_f64().unwrap_or_default())
+            }
             Some(serde_json::Value::Number(number)) => {
-                Cell::Number(number.as_f64().unwrap_or_default())
+                let text = number.to_string();
+                as_a_sheet_number(&text).map_or(Cell::Text(text), Cell::Number)
             }
             Some(serde_json::Value::Bool(yes)) => Cell::Flag(*yes),
             _ => {
@@ -1085,6 +1090,30 @@ mod tests {
     fn a_missing_value_is_empty_rather_than_the_word_null() {
         let csv = to_csv(&partners());
         assert!(!csv.contains("null"), "{csv}");
+    }
+
+    #[test]
+    fn a_json_number_that_would_round_stays_text() {
+        let table = partners();
+        let cell = |value| {
+            let row = serde_json::json!({ "balance": value });
+            table.sheet_cell(&row, &table.columns[2])
+        };
+        for value in [
+            serde_json::json!(9_007_199_254_740_993_i64),
+            serde_json::json!(-9_007_199_254_740_993_i64),
+            serde_json::json!(u64::MAX),
+        ] {
+            assert_eq!(cell(value.clone()), Cell::Text(value.to_string()));
+        }
+        assert_eq!(
+            cell(serde_json::json!(9_007_199_254_740_992_i64)),
+            Cell::Number(9_007_199_254_740_992.0)
+        );
+        // A JSON fraction is a float already, so writing it as one changes nothing.
+        for value in [12.5, 0.1 + 0.2, 1e-7, 1e21, 1e300] {
+            assert_eq!(cell(serde_json::json!(value)), Cell::Number(value));
+        }
     }
 
     /// A quantity, an amount and a rate are decimals, and a decimal is a string
