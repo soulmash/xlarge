@@ -8,7 +8,9 @@ export type Language = {
 
 async function registry(): Promise<Language[]> {
   try {
-    const response = await fetch(toServer("/api/v1/languages"));
+    // The whole client waits for this answer before its first paint, so a
+    // server that accepts and then stalls must not leave a blank page.
+    const response = await fetch(toServer("/api/v1/languages"), { signal: AbortSignal.timeout(3000) });
     if (response.ok) {
       const { languages } = await response.json();
       if (Array.isArray(languages) && languages.length && languages.every((entry) =>
@@ -17,7 +19,7 @@ async function registry(): Promise<Language[]> {
       )) return languages;
     }
   } catch {
-    // Offline or on an older server, keep the three shipped languages available.
+    // Offline, on an older server or past the limit: keep the three shipped languages available.
   }
   return [
     // turkish-on-purpose: the picker shows each language's own name.

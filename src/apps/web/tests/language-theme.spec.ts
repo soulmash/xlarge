@@ -194,6 +194,14 @@ test("an unavailable registry leaves the shipped languages in Settings", async (
   expect(await listedCodes(page, text("shell.settings"), text("shell.language"))).toEqual(["tr", "en", "de"]);
 });
 
+test("a registry that never answers leaves the shipped languages in Settings", async ({ page }) => {
+  // The route is left hanging: the client's own limit must end the wait.
+  await page.route("**/api/v1/languages", () => {});
+  await page.goto("/");
+  const text = await labels(page);
+  expect(await listedCodes(page, text("shell.settings"), text("shell.language"))).toEqual(["tr", "en", "de"]);
+});
+
 test("the full device tag survives a reload with another device language", async ({ page }) => {
   const languages = await registry(page);
   languages.push({ tag: "de-CH", endonym: "Schweizer Hochdeutsch", direction: "ltr" });
