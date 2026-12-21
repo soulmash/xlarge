@@ -181,6 +181,8 @@ pub(crate) fn quiet_databases(
 /// that build returns 0. The bytes that matter there are the ones never
 /// allocated (spec 154). None of these calls report a byte count except
 /// macOS, so the others return 0 after asking.
+// unsafe_code: returning free pages to the system is a C call into the allocator.
+#[allow(unsafe_code)]
 fn release_unused_pages() -> usize {
     // The host build, unless `just check-linux` is typechecking the glibc path
     // in its place. That path is `target_env = "gnu"`, which neither the development machine
@@ -240,6 +242,8 @@ fn release_unused_pages() -> usize {
 /// leak from pages the allocator kept after free (spec 154). A rehearsal
 /// reads the pair at after-idle next to RSS (spec 151).
 #[must_use]
+// unsafe_code: the allocator and Windows memory counters are C calls; std has neither.
+#[allow(unsafe_code)]
 pub fn allocator_held() -> (usize, usize) {
     #[cfg(target_os = "macos")]
     {
