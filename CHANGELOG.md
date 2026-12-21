@@ -523,6 +523,7 @@ first told the customer the wrong thing (invariant 859).
   gives SurrealDB a minute to close before Docker's SIGKILL.
 - Restores, takeouts and mounted upgrades wait for the partner schema instead
   of racing it.
+- Each company can load the same bank statement once. Simultaneous starts with overlapping company access create one job, and people without a company cannot claim a statement. Shared records and earlier imports still count across the workspace.
 - Invoices issued after the draft day now count payment days, installments and early discounts from the issue day, including automatic posting and mirrored bills. Previously issued invoices keep their dates.
 
 ### Security
