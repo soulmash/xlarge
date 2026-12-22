@@ -28,7 +28,7 @@ source = "github:rust-lang/rust"
 # as implementing Iterator. No language or compiler change; the floor stays
 # 1.97.1, and the workspace is built and tested on it.
 pin = "1.100.1"
-why = "the whole product is one Rust binary; deploy/Dockerfile names this exact toolchain (rust-toolchain.toml deliberately says `stable` and is kept out of the image by .dockerignore), and Cargo.toml separately declares 1.97.1 as the floor every dependency stands on"
+why = "the whole product is one Rust binary; deploy/Dockerfile names this exact toolchain (rust-toolchain.toml deliberately says `stable` and is kept out of the image by .dockerignore), and Cargo.toml separately declares 1.98 as the floor every dependency stands on"
 check = "whether the release notes hold anything this product should know, and whether any dependency now needs a newer toolchain than we declare — then move deploy/Dockerfile's FROM and the version in .github/actions/rust/action.yml, which CI installs and holds with RUSTUP_TOOLCHAIN (and Cargo.toml's rust-version if the floor rises)"
 
 [[watch]]
@@ -473,7 +473,12 @@ check = "whether Client::login, select and fetch of BODY.PEEK[] still return the
 [[watch]]
 name = "mail-parser"
 source = "crates:mail-parser"
-pin = "0.11.9"
+# Moved from 0.11.9 to 1.0.6 on 2026-12-22: read-only view API, lazy body
+# decoding, RFC 8621 parseStructure attachment classification, encodify-backed
+# transfer/RFC 2047 decoding, and default header limits (max_headers,
+# max_header_size, max_header_values). Requires Rust 1.98, which moved the
+# workspace floor from 1.97.1 to 1.98.
+pin = "1.0.6"
 pinned_in = "src/platform/Cargo.toml"
 why = "an incoming message is read for its sender, subject, body and attachments (spec 178; decided 2026-11-13: mail-parser 0.11)"
 check = "whether MessageParser::parse still yields from, to, subject, message_id, body_text and attachments; the pin is exact and `default-features = false` in Cargo.toml"

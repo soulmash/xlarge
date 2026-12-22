@@ -96,6 +96,7 @@ it is published.
 
 ### Changed
 
+- Building from source now requires Rust 1.98 or newer (`mail-parser` 1.0.6).
 - The server and Rust client use SurrealDB 4.1.2. A store written by 3.3.5
   moves by a takeout on 3.3.5 imported into a new 4.1 store, never by the
   engine's one-way conversion: harbor's update does it and rolls back onto the
