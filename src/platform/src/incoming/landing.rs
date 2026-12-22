@@ -440,6 +440,19 @@ fn file_name(raw: &str) -> String {
     }
 }
 
+/// The body as it was written, when it is base64 with a character that is not
+/// base64 in it. The parser skips that character; when it stood in for a good
+/// one, every bit after it moves, so the decoded bytes are another file. A
+/// damaged quoted-printable escape moves nothing and is decoded as usual.
+fn damaged_base64<'m>(part: &mail_parser::MessagePart<'m>) -> Option<&'m [u8]> {
+    let damaged = part.encoding() == mail_parser::Encoding::Base64
+        && part
+            .decoded_checked()
+            .1
+            .contains(mail_parser::DecodeProblems::MALFORMED_TRANSFER_ENCODING);
+    damaged.then(|| part.raw_body())
+}
+
 fn part_bytes(part: mail_parser::MessagePart<'_>) -> Option<(String, String, Vec<u8>)> {
     let name = file_name(part.attachment_name().unwrap_or("attachment"));
     let content_type = part
@@ -451,11 +464,15 @@ fn part_bytes(part: mail_parser::MessagePart<'_>) -> Option<(String, String, Vec
         .unwrap_or_else(|| "application/octet-stream".to_string());
     let content_type: String = content_type.chars().take(200).collect();
     let bytes = match part.kind() {
-        mail_parser::PartKind::Text | mail_parser::PartKind::Html => {
-            part.text()?.into_owned().into_bytes()
-        }
+        mail_parser::PartKind::Text | mail_parser::PartKind::Html => match damaged_base64(&part) {
+            Some(written) => written.to_vec(),
+            None => part.text()?.into_owned().into_bytes(),
+        },
         mail_parser::PartKind::Binary | mail_parser::PartKind::InlineBinary => {
-            part.decoded().into_owned()
+            match damaged_base64(&part) {
+                Some(written) => written.to_vec(),
+                None => part.decoded().into_owned(),
+            }
         }
         _ => return None,
     };
@@ -831,7 +848,7 @@ mod parsing {
 
     #[test]
     fn every_file_of_a_letter_is_kept_and_a_nested_letter_is_skipped() {
-        // Explicit base64 attachment (unpadded quantum + stray char), RFC 2231
+        // Explicit base64 attachment (unpadded quantum), RFC 2231
         // folded filename, inline image in multipart/related (kept), inline
         // image in multipart/mixed (kept, though RFC 8621 lists it as body), and
         // nested message/rfc822 (skipped by part_bytes).
@@ -867,7 +884,7 @@ mod parsing {
             " filename*1*=ort.pdf\r\n",
             "Content-Transfer-Encoding: base64\r\n",
             "\r\n",
-            "JVBE-Ri0xLjQK\r\n",
+            "JVBERi0xLjQK\r\n",
             "--mix\r\n",
             "Content-Type: text/plain; charset=utf-8\r\n",
             "Content-Disposition: inline;\r\n",
@@ -911,5 +928,43 @@ mod parsing {
                 ("named.txt", "text/plain", &b"hello"[..]),
             ]
         );
+    }
+
+    #[test]
+    fn a_damaged_base64_file_is_kept_as_it_was_written() {
+        let kept = |kind: &str, encoding: &str, body: &str| {
+            let raw = format!(
+                "From: Ada <ada@example.com>\r\nMIME-Version: 1.0\r\n\
+                 Content-Type: multipart/mixed; boundary=\"mix\"\r\n\r\n\
+                 --mix\r\nContent-Type: {kind}\r\n\
+                 Content-Disposition: attachment; filename=\"a.bin\"\r\n\
+                 Content-Transfer-Encoding: {encoding}\r\n\r\n{body}\r\n--mix--\r\n"
+            );
+            let message = mail_parser::MessageParser::default()
+                .parse(raw.as_bytes())
+                .expect("message");
+            let mut files = incoming_files(&message);
+            assert_eq!(files.len(), 1, "{kind} {encoding} {body}");
+            files.remove(0).bytes
+        };
+        for kind in ["application/pdf", "text/csv; charset=utf-8"] {
+            // One character replaced, and a body that is not base64 at all.
+            for body in ["SGVs!G8gd29ybGQh", "***###"] {
+                assert_eq!(kept(kind, "base64", body), body.as_bytes(), "{kind}");
+            }
+            // Not damaged: no padding, and padded pieces one after another.
+            assert_eq!(kept(kind, "base64", "SGVsbG8"), b"Hello", "{kind}");
+            assert_eq!(
+                kept(kind, "base64", "SGVsbG8=\r\nIHdvcmxk"),
+                b"Hello world",
+                "{kind}"
+            );
+            // A damaged escape leaves the good ones decoded.
+            assert_eq!(
+                kept(kind, "quoted-printable", "a=C3=A9b=ZZc"),
+                "a\u{e9}b=ZZc".as_bytes(),
+                "{kind}"
+            );
+        }
     }
 }
