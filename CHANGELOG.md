@@ -296,6 +296,7 @@ it is published.
   included: the sale line, receipt and loyalty discounts are carried onto the
   draft, so the invoice, receipt, Z report, payment and ledger agree.
 - A refund of a settled invoice payment reopens the invoice and reverses the posting: the payment is lowered by a part or voided in full in the same guarded write, and the posting intake `to_post` reverses what it posted.
+- After a restart, the backup service retries the workspace list for up to ten minutes so a slow database start need not cost a day of backups.
 - A server installed by the guide keeps its root database password and backups
   from other local users, and Harbor creates the first workspace and owner for
   the admin password it prints. Backup folders are mode 0700 and takeouts and
