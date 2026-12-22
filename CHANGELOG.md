@@ -276,6 +276,7 @@ it is published.
   again at 23:00 when the clocks go back, and 08:00 stays 08:00 after they
   go forward.
 - An automation schedule with `at_hour` runs at that hour where the workspace is and keeps its local hour across daylight saving, and a date rule reads a stored instant as the workspace day rather than its UTC prefix.
+- Erasure requests and the monthly retention job now work in workspaces where some modules were never switched on. Both stop if a table that should exist is missing, so a lost invoice table cannot shorten a customer's retention period (#243, #280).
 - A read of the assistant's name index is tried again when it fails, so a
   collision or a busy database no longer costs an ask its display names. An ask
   that lost them sends the person's words as they were typed, and a name a tool
