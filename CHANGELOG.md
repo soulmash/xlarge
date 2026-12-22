@@ -762,4 +762,6 @@ first told the customer the wrong thing (invariant 859).
 - `invoice` splits `collections.rs` into submodules under `collections/` for payments, returns, the receivables book and the salesperson month, each under 800 lines, moving code only.
 - Restoring a workspace keeps cleared unit symbols empty and still offers tours to people who haven’t seen them.
 
+- Harbor's backup and restore code is split into submodules under `src/harbor/src/backup/`, each under 800 lines, with no behavior change.
+
 [0.1.0]: https://github.com/yerly-tech/xlarge/releases/tag/v0.1.0
