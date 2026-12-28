@@ -286,6 +286,50 @@ there stops the apply before the fingerprint is written, so a fold that makes
 two rows collide leaves the workspace refusing to come up to date and naming
 them, rather than holding a duplicate nobody can see.
 
+**A repair after the schema.** When a module needs Rust to finish an
+upgrade, call `schema::backfill(handle, &manifest, 1, work)` after applying
+its file. One module has one pass. Raise the pass number when its work
+changes. Two servers can both start the pass, so each write must be safe
+to repeat, including after a partial failure. A pass that can leave work
+for a later boot, such as copying names from records still missing, must
+keep checking those rows.
+
+Only a successful pass over the whole workspace can set the mark on
+`_schema_version`. Its schema application and import epoch must still match
+when it finishes. Replacing the schema clears the mark. A takeout leaves
+marks out on replay, and restore replaces the version table before opening
+the workspace.
+
+Wrap a batch that loads rows in `schema::importing(handle, work)`. It clears
+marks and advances the epoch before the first write and again on success
+or error. The same transactions create and remove a durable note for that
+batch. While any note remains, a pass runs but cannot record success. Row
+writes need no extra work. Spreadsheet steps, ERP commits and demo edits
+use this path.
+
+A cancelled batch leaves its note behind. On startup a pass removes notes
+older than 24 hours and resets the marks in the same transaction. The door
+cuts requests at 30 seconds. Even outside the door a batch ends within
+23 hours, leaving an hour for outstanding writes before recovery. Takeouts
+leave these process-specific notes behind.
+Intercompany bills use their own tables and post through accounting.
+
+Cache a pass only if the schema prevents an old writer from undoing it,
+or use `schema::backfill_checked` to test the result on every start.
+Accounting compares two indexed counts in one transaction. Its
+`backfill_indexes.surql` has the pass number and its own schema row.
+Include that file in the product's schema texts for restore. Raise the
+pass number when changing its indexes. A build without the pass still
+sees the same accounting schema fingerprint.
+
+Each ordinary base needs one mirror, and a unique base link allows at most
+one. Adjustments and their reversals stay in one book. A lone entry from a server still
+running an older build makes the counts differ even if its date is old.
+The next start or `admin schema apply --all` repairs it.
+
+To force every pass after an out-of-band load, run
+`xlarge-server admin schema apply --tenant KEY`.
+
 **Index upgrades.** On the first application after a 3.x upgrade, the
 platform runs a separate `REBUILD INDEX` for each index a module's file
 defines, written `OVERWRITE`, `IF NOT EXISTS` or plain, unless the database
