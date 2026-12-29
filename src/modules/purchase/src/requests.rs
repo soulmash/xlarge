@@ -6,8 +6,16 @@
 //! stamped with its time and the decision with who made it (475). An approved
 //! request becomes a draft purchase order once, its line priced at what the
 //! product was last bought for, or at nought for a person to fill in.
+//!
+//! A request is one company's (spec 189): the one its asker works in, or the
+//! one of the order it was raised for. That company's people read it, and the
+//! purchase order written from it is that company's.
+
+use std::collections::BTreeMap;
 
 use rust_decimal::Decimal;
+use surrealdb::types::SurrealValue;
+use xlarge_platform::company::{self, READ_IN};
 use xlarge_platform::context::Ctx;
 use xlarge_platform::db::Handle;
 use xlarge_platform::error::{AppError, Result};
@@ -55,14 +63,18 @@ fn view(request: Request) -> RequestView {
     }
 }
 
-/// One request.
+/// One request, in a company this request reads: another company's is answered
+/// as one that is not there.
 pub async fn get(handle: &Handle, id: &str) -> Result<RequestView> {
+    let (open, companies) = company::bound(handle);
     let mut response = handle
         .conn()
         .query(format!(
-            "SELECT {FIELDS} FROM type::record('material_request', $id)"
+            "SELECT {FIELDS} FROM type::record('material_request', $id) WHERE {READ_IN}"
         ))
         .bind(("id", id.trim().to_string()))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies))
         .await
         .map_err(AppError::from)?;
     let found: Option<Request> = response.take(0).map_err(AppError::from)?;
@@ -73,8 +85,9 @@ pub async fn get(handle: &Handle, id: &str) -> Result<RequestView> {
 
 /// A page of requests, newest first, by state and by who asked.
 pub async fn list(handle: &Handle, page: Page, filter: RequestFilter) -> Result<Listing<Request>> {
-    let mut conditions: Vec<&'static str> = Vec::new();
+    let mut conditions: Vec<&'static str> = vec![READ_IN];
     let mut binds = page.query_binds();
+    company::extend_binds(handle, &mut binds);
     if let Some(state) = tidy(filter.state).filter(|state| state != "all") {
         conditions.push("state = $state");
         binds.push(("state", serde_json::json!(state)));
@@ -89,7 +102,9 @@ pub async fn list(handle: &Handle, page: Page, filter: RequestFilter) -> Result<
               OR fn::fold_key(product.name) CONTAINS fn::fold_key($query))",
         );
     }
-    xlarge_platform::page::read(
+    // Who asked is a name no company session reads, so the page stays on the
+    // editor connection, behind the same predicate.
+    xlarge_platform::page::read_editor(
         handle,
         xlarge_platform::page::Source {
             table: "material_request",
@@ -106,9 +121,20 @@ pub async fn list(handle: &Handle, page: Page, filter: RequestFilter) -> Result<
     .await
 }
 
-/// Ask for something.
+/// Ask for something, in the company worked in.
 pub async fn raise(ctx: &Ctx, input: NewRequest) -> Result<RequestView> {
+    raise_in(ctx, input, None).await
+}
+
+/// [`raise`] for a record that has a company: the request is that company's,
+/// whichever one the person has open.
+pub(crate) async fn raise_in(
+    ctx: &Ctx,
+    input: NewRequest,
+    company: Option<&str>,
+) -> Result<RequestView> {
     let handle = ctx.handle();
+    let company = company::write_company(handle, company)?;
     if input.qty <= Decimal::ZERO {
         return Err(AppError::new("purchase.quantity_must_be_positive").on_field("qty"));
     }
@@ -136,12 +162,14 @@ pub async fn raise(ctx: &Ctx, input: NewRequest) -> Result<RequestView> {
         .guarded(format!(
             "{take}
              CREATE type::record('material_request', $id) SET
+                 company = type::record('company', $company),
                  code = $code, requester = type::record('app_user', $by),
                  product = type::record('product', $product), qty = type::decimal($qty),
                  unit = $unit ?? NONE, note = $note ?? NONE, needed_by = $needed_by ?? NONE,
                  state = 'pending';"
         ))
         .bind("id", id.clone())
+        .bind("company", company)
         .bind("by", ctx.principal().user.clone())
         .bind("product", product.id)
         .bind("qty", input.qty.to_string())
@@ -151,6 +179,73 @@ pub async fn raise(ctx: &Ctx, input: NewRequest) -> Result<RequestView> {
         .run()
         .await?;
     get(handle, &id).await
+}
+
+/// The company of the requests from before they kept one, given once: their
+/// order's, or the one [`where_asked`] tells from their people.
+pub(crate) async fn give_old_requests_a_company(handle: &Handle) -> Result<()> {
+    #[derive(serde::Deserialize, SurrealValue)]
+    struct People {
+        asker: String,
+        decider: String,
+    }
+    let mut given: BTreeMap<String, String> = BTreeMap::new();
+    if xlarge_platform::registry::tells_companies_apart(handle).await? {
+        let mut response = handle
+            .conn()
+            .query(
+                "SELECT record::id(requester) AS asker,
+                     IF decided_by = NONE THEN '' ELSE record::id(decided_by) END AS decider
+                 FROM material_request WHERE company = NONE AND purchase_order = NONE
+                 GROUP BY asker, decider",
+            )
+            .await
+            .map_err(AppError::from)?;
+        let found: Vec<People> = response.take(0).map_err(AppError::from)?;
+        let mut companies: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for person in found.iter().flat_map(|of| [&of.asker, &of.decider]) {
+            if !person.is_empty() && !companies.contains_key(person) {
+                let of = xlarge_platform::identity::companies_of(handle, person).await?;
+                companies.insert(person.clone(), of);
+            }
+        }
+        let of = |person: &str| companies.get(person).map_or(&[][..], Vec::as_slice);
+        for People { asker, decider } in &found {
+            if let Some(company) = where_asked(of(asker), of(decider)) {
+                given.insert(format!("{asker}/{decider}"), company.to_string());
+            }
+        }
+    }
+    handle
+        .guarded(
+            "UPDATE material_request SET
+                 company = type::record('company', (IF purchase_order != NONE
+                     THEN record::id(purchase_order.company ?? type::record('company', 'the'))
+                     ELSE $given[string::concat(record::id(requester), '/',
+                         IF decided_by = NONE THEN '' ELSE record::id(decided_by) END)]
+                     END) ?? 'the'),
+                 version = version + 1
+                 WHERE company = NONE;",
+        )
+        .bind("given", given)
+        .run()
+        .await?;
+    Ok(())
+}
+
+/// The company of an old request, from who asked and who decided: one both are
+/// in, so that both still read it; without one the asker's, or the decider's
+/// where the asker is in none. Of several, the first company if it is there.
+fn where_asked<'a>(asker: &'a [String], decider: &'a [String]) -> Option<&'a str> {
+    let both: Vec<&String> = asker.iter().filter(|one| decider.contains(one)).collect();
+    [both, asker.iter().collect(), decider.iter().collect()]
+        .into_iter()
+        .find(|some| !some.is_empty())
+        .and_then(|some| {
+            let first = some.iter().find(|one| one.as_str() == "the").copied();
+            first.or_else(|| some.first().copied())
+        })
+        .map(String::as_str)
 }
 
 /// A material request past the day it was needed by and not delivered or
@@ -214,8 +309,9 @@ async fn step(handle: &Handle, at: At, state: &str, by: &str) -> Result<RequestV
     if found.request.version != at.version {
         return Err(AppError::conflict("purchase.stale").on_field("version"));
     }
+    let (open, companies) = company::bound(handle);
     handle
-        .guarded(
+        .guarded(format!(
             "LET $changed = (UPDATE type::record('material_request', $id) SET state = $state,
                  decided_by = IF $state IN ['approved', 'rejected']
                               THEN type::record('app_user', $by) ELSE decided_by END,
@@ -225,9 +321,11 @@ async fn step(handle: &Handle, at: At, state: &str, by: &str) -> Result<RequestV
                  ready_at = IF $state = 'ready' THEN time::now() ELSE ready_at END,
                  delivered_at = IF $state = 'delivered' THEN time::now() ELSE delivered_at END,
                  version = version + 1
-             WHERE version = $version RETURN VALUE id);
-             IF array::len($changed) = 0 { THROW '{\"code\":\"purchase.stale\",\"field\":\"version\"}' };",
-        )
+             WHERE version = $version AND {READ_IN} RETURN VALUE id);
+             IF array::len($changed) = 0 {{ THROW '{{\"code\":\"purchase.stale\",\"field\":\"version\"}}' }};"
+        ))
+        .bind("xl_open", open)
+        .bind("xl_companies", companies)
         .bind("id", found.request.id.clone())
         .bind("state", state.to_string())
         .bind("by", by.to_string())
@@ -237,15 +335,23 @@ async fn step(handle: &Handle, at: At, state: &str, by: &str) -> Result<RequestV
     get(handle, &found.request.id).await
 }
 
-/// An approved request as a draft purchase order with a supplier, once. Its
-/// line is priced at what the product was last bought for, or at nought.
+/// An approved request as a draft purchase order with a supplier, once, in the
+/// request's company. Its line is priced at what that company last bought the
+/// product for, or at nought.
 pub async fn order(ctx: &Ctx, input: Ordering) -> Result<crate::model::Order> {
     let handle = ctx.handle();
     let found = get(handle, &input.id).await?;
     if !found.orderable {
         return Err(AppError::new("purchase.request_not_orderable").on_field("state"));
     }
-    let created = crate::orders::create(
+    let company = crate::wall::company_of(
+        handle,
+        "material_request",
+        &found.request.id,
+        "purchase.no_such_request",
+    )
+    .await?;
+    let created = crate::orders::create_in(
         ctx,
         crate::model::NewOrder {
             partner: input.partner,
@@ -255,12 +361,13 @@ pub async fn order(ctx: &Ctx, input: Ordering) -> Result<crate::model::Order> {
                 found.request.code, found.request.requester
             )),
         },
+        Some(&company),
     )
     .await?;
     let product = xlarge_module_products::published::by_sku(handle, &found.request.product)
         .await?
         .ok_or_else(|| AppError::not_found("purchase.no_such_product").on_field("product"))?;
-    let price = crate::orders::last_price(handle, &product.id)
+    let price = crate::orders::last_price(&handle.only_in(&company)?, &product.id)
         .await?
         .unwrap_or(Decimal::ZERO);
     let added = crate::orders::add_line(
@@ -287,11 +394,15 @@ pub async fn order(ctx: &Ctx, input: Ordering) -> Result<crate::model::Order> {
     {
         return Err(err);
     }
+    let (open, companies) = company::bound(handle);
     handle
-        .guarded(
+        .guarded(format!(
             "UPDATE type::record('material_request', $id) SET
-                 purchase_order = type::record('purchase_order', $order), version = version + 1;",
-        )
+                 purchase_order = type::record('purchase_order', $order), version = version + 1
+             WHERE {READ_IN};"
+        ))
+        .bind("xl_open", open)
+        .bind("xl_companies", companies)
         .bind("id", found.request.id.clone())
         .bind("order", created.row.id.clone())
         .run()
