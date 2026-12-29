@@ -8,6 +8,10 @@ name it (spec 020).
 - A down payment creates its draft, line and `invoice_down_payment` record
   together. The payment ID is the record key. Overlapping runs share one
   invoice, and a retry can issue a draft left before numbering.
+  The payment and order currencies must match before issue. A new advance
+  pays this invoice once, so the printed payment code disappears. A return
+  or credit note alone leaves a missing receipt due.
+  The final invoice deducts the advance once even after a refund.
 
 - **Invoices** (`invoice`, `invoice_line`): a draft written by hand for a
   customer, once from a confirmed sales order, or, where the counter is on,

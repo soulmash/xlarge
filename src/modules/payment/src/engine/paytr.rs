@@ -42,6 +42,9 @@ const MOST_AT_ONCE: usize = 20;
 /// The most payments left half way one pass finishes. They are drawn at
 /// random, so one that never fits does not keep another waiting.
 const MOST_LEFT: usize = 100;
+/// How long a down payment's fee that could not be posted is tried again: past
+/// a closed month, and not back to a time before the accounting was opened.
+const FEE_DAYS: u64 = 45;
 /// The most lines the seller's list shows.
 const MOST_LISTED: usize = 50;
 
@@ -724,10 +727,12 @@ async fn placing(ctx: &Ctx, payment: &str, test: bool, day: &str) -> Result<Plac
     }
     row.test = Some(test);
     row.done_on = Some(day.to_string());
-    Ok(match invoice_payment_for(ctx, &row).await {
-        Ok((id, written)) => Placing::Payment(id, written),
-        Err(err) => Placing::Refused(err.code),
-    })
+    Ok(
+        match invoice_payment_for(ctx, &row, &row.document_id).await {
+            Ok((id, written)) => Placing::Payment(id, written),
+            Err(err) => Placing::Refused(err.code),
+        },
+    )
 }
 
 /// PayTR took the money for this order. The order is paid, the payment goes
@@ -813,6 +818,7 @@ impl Settling<'_> {
                  LET $went = (UPDATE type::record('payment_transaction', $id) SET
                      state = 'done', done_on = $day, provider_ref = $order, test = $test,
                      invoice_payment = $payment ?? NONE, unrecorded = $refused ?? NONE,
+                     advance_due = IF document_kind = 'order' THEN true ELSE NONE END,
                      version = version + 1
                  WHERE state = 'pending' AND !$given_back RETURN VALUE id);
                  IF array::len($went) > 0 {{ {statement} }};
@@ -899,8 +905,8 @@ pub struct AskedAbout {
     pub lapsed: usize,
     /// Still not known, or asked only whether more was given back.
     pub waiting: usize,
-    /// Payments that were done and on no invoice, or whose credits were not
-    /// given or whose order was not confirmed, and now are.
+    /// Payments for which this pass recorded a receipt, granted credits,
+    /// confirmed an order or posted an outstanding fee.
     pub finished: usize,
     /// The same, that still do not fit: the row now says why.
     pub marked: usize,
@@ -1015,18 +1021,21 @@ async fn credits_not_given(handle: &Handle) -> Result<Vec<String>> {
     xlarge_module_partners::published::payment::purchases_waiting(handle, paid).await
 }
 
-/// A previous build could stop after confirmation with the refusal still
-/// on the payment. Clear those marks without reissuing anything or waiting
-/// for a turn in the bounded queue of unfinished work.
+/// Orders settled by a build that did not mark their advance, whose money is
+/// there and whose confirmation is not. They are confirmed and nothing is
+/// recorded on their invoice. A reason that build left on a confirmed one is
+/// cleared here, without waiting for a turn in the bounded queue.
 async fn orders_not_confirmed(ctx: &Ctx, came_to: &mut AskedAbout) -> Result<Vec<String>> {
     let handle = ctx.handle();
     let mut response = handle
         .conn()
         .query(format!(
             "SELECT VALUE document_id FROM payment_transaction
-             WHERE document_kind = 'order' AND {CAN_FINISH};
+             WHERE document_kind = 'order' AND advance_due = NONE
+                   AND (invoice_payment ?? '') = '' AND {CAN_FINISH};
              SELECT VALUE document_id FROM payment_transaction
-             WHERE document_kind = 'order' AND unrecorded != NONE AND {CAN_FINISH}"
+             WHERE document_kind = 'order' AND advance_due = NONE
+                   AND unrecorded != NONE AND {CAN_FINISH}"
         ))
         .await
         .map_err(AppError::from)?;
@@ -1038,8 +1047,9 @@ async fn orders_not_confirmed(ctx: &Ctx, came_to: &mut AskedAbout) -> Result<Vec
             let mut cleared = handle
                 .guarded(format!(
                     "UPDATE payment_transaction SET unrecorded = NONE, version += 1
-                 WHERE document_kind = 'order' AND document_id IN $received
-                   AND unrecorded != NONE AND {CAN_FINISH} RETURN VALUE record::id(id)"
+                     WHERE document_kind = 'order' AND document_id IN $received
+                       AND advance_due = NONE AND unrecorded != NONE AND {CAN_FINISH}
+                     RETURN VALUE record::id(id)"
                 ))
                 .bind("received", received)
                 .run()
@@ -1053,14 +1063,15 @@ async fn orders_not_confirmed(ctx: &Ctx, came_to: &mut AskedAbout) -> Result<Vec
     xlarge_module_sales::published::prepayments_due(handle, paid).await
 }
 
-/// Done payments whose second half is missing. Any provider's: only PayTR's
-/// settlement is one write, and a row an older build left may be anybody's.
-/// Money a person has dealt with, or that PayTR gave back, is not taken up.
+/// Pick up unfinished payments from any provider. Only advances marked at
+/// settlement can be recorded automatically, even after order confirmation.
 async fn finish_what_is_left(ctx: &Ctx, came_to: &mut AskedAbout) -> Result<()> {
     #[derive(Deserialize, SurrealValue)]
     struct Left {
         id: String,
         unrecorded: Option<String>,
+        // A fee alone is finished only if posting it moved the row.
+        fee_version: Option<i64>,
     }
     // Nothing is given while the partners' wallet is read-only: it waits here.
     let credits = if ctx.is_read_only("partners") {
@@ -1068,26 +1079,38 @@ async fn finish_what_is_left(ctx: &Ctx, came_to: &mut AskedAbout) -> Result<()> 
     } else {
         credits_not_given(ctx.handle()).await?
     };
-    let orders = orders_not_confirmed(ctx, came_to).await?;
+    let unconfirmed = orders_not_confirmed(ctx, came_to).await?;
+    let orders = !ctx.is_read_only("invoice") && !ctx.is_read_only("sales");
     let mut response = ctx
         .handle()
         .conn()
         .query(format!(
-            "SELECT record::id(id) AS id, unrecorded FROM payment_transaction
+            "SELECT record::id(id) AS id, unrecorded,
+                    IF invoice_payment != NONE OR advance_due = false THEN version END AS fee_version
+             FROM payment_transaction
              WHERE {CAN_FINISH}
                    AND ((document_kind = 'invoice' AND (invoice_payment ?? '') = '')
+                        OR ($fees AND fee_posted = false AND fee_kurus > 0 AND fee_profile != NONE
+                            AND document_kind = 'order' AND (done_on ?? '') >= $fees_since
+                            AND (invoice_payment != NONE OR advance_due = false))
                         OR (document_kind = 'credit' AND document_id IN $credits)
-                        OR (document_kind = 'order' AND document_id IN $orders))
+                        OR (document_kind = 'order' AND $orders AND (invoice_payment ?? '') = ''
+                            AND (advance_due = true OR (advance_due = NONE AND document_id IN $unconfirmed))))
              ORDER BY RAND() LIMIT {MOST_LEFT}"
         ))
+        .bind(("fees", ctx.workspace_has("accounting") && !ctx.is_read_only("accounting")))
+        .bind(("fees_since", (ctx.today().date - chrono::Days::new(FEE_DAYS)).to_string()))
         .bind(("orders", orders))
+        .bind(("unconfirmed", unconfirmed))
         .bind(("credits", credits))
         .await
         .map_err(AppError::from)?;
     let left: Vec<Left> = response.take(0).map_err(AppError::from)?;
     for one in left {
         match finish(ctx, &one.id).await {
-            Ok(now) if now.unrecorded.is_none() => came_to.finished += 1,
+            Ok(now) if now.unrecorded.is_none() && Some(now.version) != one.fee_version => {
+                came_to.finished += 1
+            }
             Ok(now) if now.unrecorded != one.unrecorded => came_to.marked += 1,
             Ok(_) => {}
             // It stays in the list, and the next pass takes it up again.
@@ -1198,6 +1221,7 @@ impl LookRow {
                 "invoice.no_rate_for_the_day" => "payment.unrecorded.no_rate",
                 "invoice.pays_more_than_open" => "payment.unrecorded.more_than_open",
                 "invoice.not_issued" => "payment.unrecorded.not_issued",
+                "payment.order_currency" => "payment.order_currency",
                 GIVEN_BACK => GIVEN_BACK,
                 NOT_YET => NOT_YET,
                 CREDITS_NOT_GIVEN => CREDITS_NOT_GIVEN,
@@ -1278,7 +1302,7 @@ async fn listed(ctx: &Ctx, typed: &str, closable: bool, most: usize) -> Result<V
                    AND string::contains(string::uppercase(provider_ref ?? record::id(id)), $typed)
                    AND (!$closable OR unrecorded != NONE)
                    AND (unrecorded != NONE
-                        OR (state = 'done' AND document_kind = 'invoice'
+                        OR (state = 'done' AND (document_kind = 'invoice' OR advance_due = true)
                             AND (invoice_payment ?? '') = ''))
              ORDER BY created_at DESC, `order` DESC LIMIT $most;
              SELECT provider_ref ?? record::id(id) AS order, amount_kurus, currency,
