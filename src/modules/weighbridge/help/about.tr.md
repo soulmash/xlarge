@@ -13,6 +13,6 @@ asks = ["bir kamyonu tart", "kamyon ne taşıdı", "iki kez tartılan fişi sil"
 2. Araç yeniden tartılınca fişi açıp **İkinci tartım**ı bir kez yazın. **Net**, ağır olandan hafif olanın farkıdır.
 
 ## Bilmekte yarar var
-- Yanlışlıkla tartılan fişi bir yönetici nedeniyle **Fişi sil** ile siler; fiş okunabilir kalır, numarası bir daha kullanılmaz.
-- Fişteki tartımlar gram ya da kilogram olarak yazılır ve tam gram olarak saklanır. **Teraziyi oku**, bu makinedeki kantarı okur.
+- Yanlışlıkla açılan bir fiş için sahip ya da yönetici **Fişi sil**'e basar, nedeni girip onaylar. Fiş listeden kalkar ama gerekçesiyle saklanır. Bu işlem geri alınamaz ve numara yeniden kullanılmaz.
+- **Teraziyi oku** için kantarın bağlı olması gerekir. Ekranda sonuç görünmez, fiş kendiliğinden dolmaz. Ağırlığı kantardan okuyun. Her iki tartımı da fişte seçtiğiniz birimde, tam gram ya da tam kilogram olarak girin.
 - İş ortağı ve ürün, fişin yazıldığı gündeki adlarıyla durur. Sonradan yeniden adlandırmak fişi değiştirmez.

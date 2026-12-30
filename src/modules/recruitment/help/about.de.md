@@ -11,15 +11,15 @@ Eine **Stelle** sagt, wen Sie suchen und wie viele; ihre **Bewerber** gehen Ihre
 ## So geht es
 1. Öffnen Sie **Stellen** in der Gruppe **Organisation** und klicken Sie auf **Neue Stelle**. Geben Sie **Titel**, nach Wunsch **Abteilung** und **Position**, wie viele **Gesucht** werden und eine **Beschreibung** an.
 2. Auf der Stelle **Bewerber hinzufügen** mit **Name**, **E-Mail**, **Telefon**, **Lebenslauf** und **Notizen**. Sie beginnen in der ersten Stufe.
-3. Öffnen Sie den Bewerber und klicken Sie auf **Zur nächsten Stufe**; **Absagen** geht aus jeder Stufe mit Grund.
-4. Aus der letzten Stufe **Einstellen**: Die Mitarbeiterkarte entsteht in Abteilung und Position der Stelle. Sind so viele eingestellt wie gesucht, schließt sich die Stelle selbst; **Stelle schließen** schließt sie von Hand.
+3. Um die Bewerbung weiterzuleiten, öffnen Sie sie und klicken Sie auf **Zur nächsten Stufe**. Ist dieser Stufe eine Umfrage zugeordnet und eine E-Mail-Adresse hinterlegt, wird die Umfrage sofort zum Versand vorgemerkt. Für eine Absage klicken Sie in einer offenen Stufe auf **Absagen**, geben den Grund an und bestätigen.
+4. Auf der letzten Stufe einer offenen Stelle kann eine Führungskraft oder der Inhaber **Einstellen** wählen. Die Mitarbeiterkarte übernimmt Abteilung und Position der Stelle. Sind alle Plätze besetzt, schließt die Stelle. Eine Führungskraft oder der Inhaber kann auch **Stelle schließen** wählen.
 
 ## Gut zu wissen
-- Die Stufen gehören Ihnen: **Bewerbungsstufen** unter **System** benennt sie um, ändert die Reihenfolge und fügt neue hinzu. Beworben, Vorauswahl, Gespräch und Angebot sind vorbereitet.
+- Unter **System** kann eine Führungskraft oder der Inhaber in **Bewerbungsstufen** Stufen ergänzen, umbenennen und neu ordnen. Vorgegeben sind Bewerbung, Vorauswahl, Gespräch und Angebot.
 - Eingestellt wird einmal: Klicken zwei Personen gleichzeitig auf **Einstellen**, entsteht eine Mitarbeiterkarte.
-- Bewerber sind personenbezogene Daten. Nach einer Ablehnung oder dem Schließen ihrer Stelle werden sie so viele Tage aufbewahrt wie unter **Wie lange Bewerber aufbewahrt werden** steht (30, oder weniger, wenn der Inhaber es sagt), dann nachts gelöscht, mit ihrem Lebenslauf.
+- Die Frist unter **Wie lange Bewerber aufbewahrt werden** beginnt mit der Ablehnung oder dem Schließen der Stelle. Der Inhaber kann die 30 Tage verkürzen. Nur mit erfasster Zustimmung zum Bewerberpool bleiben die Daten länger gespeichert. Sonst löscht XL nach Fristablauf nachts die persönlichen Angaben und den Lebenslauf.
 - Wird ein Bewerber gelöscht, verlieren seine Antworten und Umfrage-E-Mails unter **Gesendete E-Mails** ebenfalls Adresse und Text; die Zeilen bleiben für die Zählungen.
-- Wer zustimmt, für spätere Stellen aufbewahrt zu werden, wird mit **Stimmt dem Bewerberpool zu** erfasst: der Tag und wie. Nur diese Person wird länger aufbewahrt, bis **Aus dem Pool zurückgezogen**. Der **Talentpool** listet die abgelehnten Bewerber, die zugestimmt haben.
-- Eine Stelle nennt ihre Gesprächspartner. Ein Gespräch ist eine Zeit im Kalender, und jeder Gesprächspartner bewertet es einmal, von 1 bis 5. Ein Bewerber trägt Herkunft, Schlagwörter, einen Abschluss und ein erwartetes und ein angebotenes Gehalt in ganzen Kuruş.
+- Halten Sie mit **Stimmt dem Bewerberpool zu** fest, wann und wie die Zustimmung erfolgte. **Talentpool** zeigt abgelehnte Bewerber mit gültiger Zustimmung. Nach **Aus dem Pool zurückgezogen** beginnt die Aufbewahrungsfrist erneut.
+- Gespräche lassen sich am Bildschirm noch nicht planen oder mit 1 bis 5 Punkten bewerten. Herkunft, Schlagwörter, Abschluss und Gehalt lassen sich Bewerbern dort noch nicht zuordnen.
 - Die Stellen sieht jeder; die Bewerber nur, wer die Einstellung betreut.
-- Eine Stelle hat eine Postadresse. Eine Nachricht an sie wird ein Bewerber, und eine Datei daran ist der Lebenslauf. **Antworten** schickt diese Antwort an die Adresse, von der die Nachricht kam. Schließt die Stelle, endet die Adresse.
+- Bei eingerichtetem Posteingang legt eine Nachricht an die Stellenadresse einen Bewerber an. Der erste passende Anhang wird zum Lebenslauf. Beim Absenden mit **Antworten** wird die Nachricht ohne weitere Bestätigung zum Versand an die E-Mail-Adresse des Bewerbers vorgemerkt. Mit dem Schließen endet der Bewerbungseingang dort.

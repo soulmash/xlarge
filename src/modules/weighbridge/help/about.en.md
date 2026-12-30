@@ -13,6 +13,6 @@ A **weighing ticket** is numbered (KNT-2026-0001) and holds a vehicle's **Plate*
 2. When the vehicle is weighed again, open the ticket and type its **Second weight**, once. The **Net** is the heavier less the lighter.
 
 ## Good to know
-- A ticket weighed by mistake is deleted by a manager with **Delete the ticket** and the reason; it stays readable, and its number is never used again.
-- Weights on the ticket are typed in grams or kilograms and stored as whole grams. **Read the scale** reads the scale on this machine.
+- For a ticket made by mistake, the owner or a manager can select **Delete the ticket**, enter a reason and confirm. The ticket leaves the list but stays on record with the reason. This cannot be undone and the number stays reserved.
+- **Read the scale** needs a connected scale. It does not show the reading or fill in the ticket. Read the weight on the scale itself. Enter both weights in the ticket's unit, in whole grams or whole kilograms.
 - The partner and the product are the names from the day the ticket was written. Renaming them later does not change the ticket.

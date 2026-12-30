@@ -6,15 +6,14 @@ title = "Geri çağırma"
 screens = ["recall.recalls", "recall.recall", "recall.packs", "recall.pack"]
 asks = ["geri çağırma açmak", "müşteriye bir kez yazmak", "izlenebilirlik paketi istemek"]
 +++
-Bir **geri çağırma**, bir lotun ya da bir standardın değdiği sonuçları ve sertifikaları, açıldığı andaki halleriyle saklar. Her müşteriye bir kez yazılır.
+Geri çağırma açtığınızda lota ya da standarda bağlı sonuçlar ve sertifikalar o anki halleriyle saklanır. Açtığınız anda, ayrıca onay sorulmadan, listede e-posta adresi olan her müşteri için bir ileti sıraya alınır. Aynı geri çağırma için bir müşteriye ikinci kez yazılmaz.
 
 ## Nasıl yapılır
-1. **Geri çağırma aç** düğmesine basın. Lotu seçin. Tür lot ya da standarttır.
-2. Saklananları ve kime yazıldığını okuyun. Henüz yazılmamış biri için **Müşterilere yaz** düğmesine basın.
-3. **İzlenebilirlik** menüsünden bir paket isteyin. Paket arka planda hazırlanır. Bağlantı yedi gün durur.
+1. **Geri çağırma aç** düğmesine basın. Lotu seçin. **Tür** alanında **Lot** ya da **Standart**'ı seçin.
+2. Listede ad ve e-posta adresini görürsünüz. Teslim durumu gösterilmez. **Müşterilere yaz** kalan iletileri sıraya alır. Listede adresi olmayanlara sonradan adres ekleseniz de bu geri çağırma için ileti gitmez. Bu müşterilere kendiniz haber verin.
+3. **İzlenebilirlik** ekranında **Paket iste**'ye basıp lotu seçin. Durumu ve son geçerlilik tarihini görmek için satırı açın. Bağlantı yedi gün geçerlidir ancak bu ekranda görünmez.
 
 ## Bilmekte yarar var
 - Saklanan kopya, sonradan değişen sonucu izlemez.
-- Aynı müşteriye aynı geri çağırma için ikinci kez yazılmaz.
 - Yedi gün geçince paketin dosyaları silinir.
-- Sonuçlar ve sertifikalar lotları test eden bir uygulamadan gelir. Böyle bir uygulama yoksa geri çağırma ve paket lotu yalnızca stok, satın alma, üretim ve teslimatlar üzerinden izler.
+- Bağlı bir test uygulaması yoksa geri çağırmada sonuç, sertifika ya da bildirim yapılacak müşteri bulunmaz. Paket yine de stok, satın alma, üretim ve teslimatları gösterir.
