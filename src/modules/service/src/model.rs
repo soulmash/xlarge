@@ -76,6 +76,11 @@ pub struct Job {
     pub in_progress: bool,
     pub done: bool,
     pub invoiceable: bool,
+    pub can_work: bool,
+    pub can_start: bool,
+    pub can_complete: bool,
+    pub can_reassign: bool,
+    pub time_only: bool,
 }
 
 /// A job planned for a customer.
@@ -104,6 +109,9 @@ pub struct Rescheduling {
     pub version: i64,
     #[serde(default)]
     pub planned_at: Option<String>,
+    /// Local time on the existing day, from the technician's form.
+    #[serde(default)]
+    pub planned_time: Option<String>,
     #[serde(default, deserialize_with = "xlarge_platform::wire::mentioned")]
     pub technician: Option<Option<String>>,
 }

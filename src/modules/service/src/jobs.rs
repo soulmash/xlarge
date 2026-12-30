@@ -91,9 +91,9 @@ async fn person(handle: &Handle, email: &str) -> Result<String> {
 }
 
 /// The instant a person meant, typed where the workspace is, and its day.
-fn when(ctx: &Ctx, typed: &str) -> Result<(String, String)> {
+fn when(ctx: &Ctx, typed: &str, field: &str) -> Result<(String, String)> {
     let at = xlarge_platform::clock::instant(typed, ctx.timezone())
-        .ok_or_else(|| AppError::new("service.bad_time").on_field("plannedAt"))?;
+        .ok_or_else(|| AppError::new("service.bad_time").on_field(field))?;
     let day = xlarge_platform::clock::LocalDay::of(at, ctx.timezone())
         .date
         .format("%Y-%m-%d")
@@ -157,16 +157,28 @@ pub fn totals(lines: &[Used], places: u32) -> (Vec<UsedView>, Decimal, Decimal, 
     (views, net, vat, charged)
 }
 
+fn has_invoice(ctx: &Ctx) -> bool {
+    ctx.workspace_has("invoice")
+}
+
 /// A job, its lines and their totals.
 pub async fn job(ctx: &Ctx, id: &str) -> Result<Job> {
     let row = job_row(ctx.handle(), id).await?;
     let (views, net, vat, charged) = totals(&row.used, places(ctx).await?);
+    let open = still_open(&row).is_ok();
+    let can_work = open && may_work(ctx, &row).is_ok();
     Ok(Job {
-        open: ["planned", "in_progress"].contains(&row.state.as_str()),
+        open,
+        can_work,
+        can_start: can_work && row.state == "planned",
+        can_complete: can_work && row.state == "in_progress",
+        can_reassign: open && admin(ctx),
+        time_only: can_work && !admin(ctx),
         planned: row.state == "planned",
         in_progress: row.state == "in_progress",
         done: row.state == "done",
-        invoiceable: row.state == "done"
+        invoiceable: has_invoice(ctx)
+            && row.state == "done"
             && row.invoice.is_none()
             && row.used.iter().any(|line| line.chargeable),
         views,
@@ -255,7 +267,7 @@ pub async fn plan(ctx: &Ctx, input: NewJob) -> Result<JobRow> {
             .collect();
         (!parts.is_empty()).then(|| parts.join(", "))
     });
-    let (at, day) = when(ctx, &input.planned_at)?;
+    let (at, day) = when(ctx, &input.planned_at, "plannedAt")?;
     let technician = match tidy(input.technician) {
         Some(email) => Some(person(handle, &email).await?),
         None => None,
@@ -349,13 +361,17 @@ pub async fn reschedule(ctx: &Ctx, input: Rescheduling) -> Result<JobRow> {
         return Err(stale(&input.id));
     }
     still_open(&before)?;
-    let planned = match input
-        .planned_at
+    let (planned_at, typed_in) = match (input.planned_at, tidy(input.planned_time)) {
+        (at, None) => (at, "plannedAt"),
+        (None, Some(time)) => (Some(format!("{}T{time}", before.planned_on)), "plannedTime"),
+        _ => return Err(AppError::new("service.bad_time").on_field("plannedTime")),
+    };
+    let planned = match planned_at
         .as_deref()
         .map(str::trim)
         .filter(|t| !t.is_empty())
     {
-        Some(typed) => Some(when(ctx, typed)?),
+        Some(typed) => Some(when(ctx, typed, typed_in)?),
         None => None,
     };
     let technician = match input.technician.map(tidy) {
@@ -364,7 +380,7 @@ pub async fn reschedule(ctx: &Ctx, input: Rescheduling) -> Result<JobRow> {
         None => None,
     };
     if !admin(ctx) {
-        let theirs = before.technician_id.as_deref() == Some(ctx.principal().user.as_str());
+        let theirs = may_work(ctx, &before).is_ok();
         let same_day = planned
             .as_ref()
             .is_none_or(|(_, day)| *day == before.planned_on);
@@ -469,7 +485,7 @@ pub async fn cancel(ctx: &Ctx, input: Cancelling) -> Result<JobRow> {
 /// A done job's chargeable lines as an invoice draft for its customer, once.
 pub async fn invoice(ctx: &Ctx, at: At) -> Result<Invoiced> {
     let handle = ctx.handle();
-    if !ctx.workspace_has("invoice") {
+    if !has_invoice(ctx) {
         return Err(AppError::new("service.no_invoice"));
     }
     let job = job_row(handle, &at.id).await?;

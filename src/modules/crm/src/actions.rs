@@ -30,6 +30,42 @@ mod subjects;
 
 pub use subjects::SUBJECTS;
 
+fn with_unfinished<T: Serialize>(
+    card: &T,
+    items: &[crate::model::Activity],
+) -> Result<serde_json::Value> {
+    let mut answer = out(card)?;
+    let choices: Vec<_> = items
+        .iter()
+        .filter(|a| !a.done)
+        .map(|a| {
+            serde_json::json!({
+                "id": a.id,
+                "text": a.text,
+                "selection": format!("{}:{}", a.id, a.version),
+            })
+        })
+        .collect();
+    answer["unfinished"] = choices.into();
+    Ok(answer)
+}
+
+// A card sends the activity as one choice. Direct callers send both fields.
+fn selected_activity(input: serde_json::Value) -> Result<At> {
+    read(activity_named(input))
+}
+
+fn activity_named(mut input: serde_json::Value) -> serde_json::Value {
+    if input.get("version").is_none()
+        && let Some((id, version)) = input["id"].as_str().and_then(|v| v.rsplit_once(':'))
+        && let Ok(version) = version.parse::<i64>()
+    {
+        input["id"] = id.to_owned().into();
+        input["version"] = version.into();
+    }
+    input
+}
+
 fn out<T: Serialize>(value: &T) -> Result<serde_json::Value> {
     serde_json::to_value(value).map_err(|_| AppError::internal("action.bad_output"))
 }
@@ -61,6 +97,20 @@ pub fn definitions() -> Vec<ActionDef> {
 use xlarge_platform::registry::{WriteCompany, record_company};
 
 const WRITE_COMPANIES: &[WriteCompany] = &[
+    // The choice of a card is taken apart before the record is looked for.
+    WriteCompany {
+        action: "crm.done_activity",
+        fields: &["id"],
+        resolve: |ctx, input| {
+            Box::pin(async move {
+                let input = activity_named(input);
+                match named(&input, &[("id", "crm_activity")]) {
+                    Some((field, kind, id)) => record_company(ctx.handle(), kind, id, field).await,
+                    None => Ok(None),
+                }
+            })
+        },
+    },
     // After another stage, or at the end of a pipeline; the first pipeline of
     // the current company when neither is named.
     WriteCompany {
@@ -123,7 +173,6 @@ pub const COMPANIES: xlarge_platform::registry::WriteCompanies =
             ("crm.archive_reveal_rule", "id", "crm_reveal_rule"),
             ("crm.archive_stage", "id", "crm_stage"),
             ("crm.create", "stage", "crm_stage"),
-            ("crm.done_activity", "id", "crm_activity"),
             ("crm.merge", "id", "crm_lead"),
             ("crm.open_deal", "pipeline", "crm_pipeline"),
             ("crm.quote", "id", "crm_lead"),

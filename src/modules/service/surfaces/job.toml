@@ -29,7 +29,7 @@ label = "service.action.start"
 action = "service.start"
 variant = "primary"
 version = "/job/version"
-when = "/job/planned"
+when = "/job/canStart"
 after = "screen:service.job"
 icon = "check"
 
@@ -88,21 +88,34 @@ title = "service.action.reschedule"
 submit = "service.reschedule"
 submit_label = "service.action.reschedule"
 version = "/job/version"
-when = "/job/open"
+when = "/job/canWork"
 after = "screen:service.job"
 
 [[components]]
 id = "new_time"
 type = "Field"
 parent = "reschedule"
+when = "/job/canReassign"
 field = "plannedAt"
 label = "service.field.planned_at"
 input = "datetime"
 
 [[components]]
+id = "same_day"
+type = "Field"
+parent = "reschedule"
+field = "plannedTime"
+label = "service.field.time"
+input = "text"
+example = "16:30"
+when = "/job/timeOnly"
+checks = ["required"]
+
+[[components]]
 id = "new_technician"
 type = "Field"
 parent = "reschedule"
+when = "/job/canReassign"
 field = "technician"
 label = "service.field.technician"
 input = "record"
@@ -120,7 +133,7 @@ title = "service.action.add_part"
 submit = "service.add_part"
 submit_label = "service.action.add_part"
 version = "/job/version"
-when = "/job/open"
+when = "/job/canWork"
 after = "screen:service.job"
 
 [[components]]
@@ -145,6 +158,24 @@ default = "1"
 checks = ["required"]
 
 [[components]]
+id = "part_price"
+type = "Field"
+parent = "add_part"
+field = "price"
+label = "service.field.price"
+input = "decimal"
+example = "100"
+
+[[components]]
+id = "part_vat"
+type = "Field"
+parent = "add_part"
+field = "vat"
+label = "service.field.vat"
+input = "text"
+example = "KDV20"
+
+[[components]]
 id = "part_chargeable"
 type = "Field"
 parent = "add_part"
@@ -163,7 +194,7 @@ title = "service.action.add_labour"
 submit = "service.add_labour"
 submit_label = "service.action.add_labour"
 version = "/job/version"
-when = "/job/open"
+when = "/job/canWork"
 after = "screen:service.job"
 
 [[components]]
@@ -267,7 +298,7 @@ title = "service.action.remove_line"
 submit = "service.remove_line"
 submit_label = "service.action.remove_line"
 version = "/job/version"
-when = "/job/open"
+when = "/job/canWork"
 after = "screen:service.job"
 
 [[components]]
@@ -302,7 +333,7 @@ title = "service.action.complete"
 submit = "service.complete"
 submit_label = "service.action.complete"
 version = "/job/version"
-when = "/job/inProgress"
+when = "/job/canComplete"
 after = "screen:service.job"
 
 [[components]]
