@@ -45,42 +45,83 @@ Wanted: every listed dealer in use can be reached. Look at how the public site a
 
 Tests: 501 listed dealers in one city, an early one archived: the last by name can be reached and the archived one never shows.
 
-## Reading tasks: rules
+## Fix tasks from the reports: rules
 
-Tasks 5 to 12 change no code. Each reads the modules it names in full, with their schema, surfaces, tests and callers, and looks for ordinary correctness bugs: a list that stops at a limit without a word, a second look-alike of a defect a recent commit fixed elsewhere, "today" from the server clock where the workspace's day is meant, rounding of money, tax or quantity, an error swallowed so that the person sees success, two people doing it at the same moment, a form that lacks a choice its action needs, help text that is wrong about the screen.
+Each task below fixes one finding of the reading reports. `N.M` is finding M of `report.md` on the branch `report/modules-N`; its place in the code, its failing test and its fix size stand there. All the rules for every task hold.
 
-Try to refute every candidate and drop what the code does not show. If you can, prove it with a failing test and quote the test. Security weaknesses do not go into the file: tell me in the chat, because the fork is public.
+- Read the finding, check it again on the newest `main`, and make its test part of the module's own tests in that module's style.
+- The smallest fix that removes the cause. No refactoring, no new option, no second finding, unless the task names it. If it grows past about 80 changed lines outside tests, or needs a decision about how the product should behave, push nothing and tell me what the decision is.
+- Look for the same defect in the callers and the sibling functions of the same module; name what you saw in the commit message, and do not fix it there.
+- A text a person sees exists in every language of its catalogue.
 
-The result is one new file, `report.md`, on the branch named, made from the branch `work-queue`, not from `main`. For each finding: title; file:line; what a user does and what goes wrong; the code (six lines at most); how you tried to refute it; size of the fix; the test that proves it; confidence. End with the dropped ones, one line each.
+## Task 5: fix/transfer-line-while-sending
 
-## Task 5: report/modules-1
+Finding 2.3.
 
-Modules: _template, communication, country, equipment, erp_import, invoice, livechat, personnel, work_orders.
+## Task 6: fix/pick-list-kit-parts
 
-## Task 6: report/modules-2
+Finding 2.1.
 
-Modules: bank, departments, helpdesk, lunch, meetings, project, stats, stock.
+## Task 7: fix/amounts-shown-hundred-times
 
-## Task 7: report/modules-3
+Finding 2.30. Take 2.42 (lunch) and 8.14 (credits) with it: one defect in three modules. Then look at every other `format = "money"` in `src/**/surfaces/*.toml` and fix each one whose value is whole minor units. A guard test that keeps it from coming back is welcome if it stays short.
 
-Modules: company_events, emergency, inspection, products, subcontracting, teams, vehicles, website.
+## Task 8: fix/final-invoice-keeps-advance
 
-## Task 8: report/modules-4
+Finding 1.2. Refuse to remove such a line, or free the advance in the same transaction; pick the one that fits how a whole draft is thrown away.
 
-Modules: campaigns, content_templates, crm, ohs, partners, quality, recall, workplace.
+## Task 9: fix/quote-order-keeps-loyalty
 
-## Task 9: report/modules-5
+Finding 6.2.
 
-Modules: accounting, calibration, currency, expense, manufacturing, qms, repair, uom.
+## Task 10: fix/split-bill-keeps-discount
 
-## Task 10: report/modules-6
+Finding 8.8.
 
-Modules: appointment, dealers, employees, esign, feedback, sales, trainings, weighbridge.
+## Task 11: fix/purchase-line-variant-price
 
-## Task 11: report/modules-7
+Finding 7.3.
 
-Modules: attendance, customer_portal, edocument, okr, payroll, purchase, service, visitors.
+## Task 12: fix/payslip-bonus-with-overtime
 
-## Task 12: report/modules-8
+Finding 7.23. If the code does not show what was meant, refuse with a clear message rather than drop the amount.
 
-Modules: assets, documents, loyalty, payment, pos, procedures, recruitment, tax.
+## Task 13: fix/budget-refusal-stops-posting
+
+Finding 5.1. A database fault must still stop the run.
+
+## Task 14: fix/budget-reversal-gives-back
+
+Finding 5.7. If the event changes, follow the repository's rule for a schema version. Mention in the commit message what happens to entries already counted.
+
+## Task 15: fix/planning-two-active-bills
+
+Finding 5.28.
+
+## Task 16: fix/reserve-twice-at-once
+
+Finding 2.8.
+
+## Task 17: fix/invoice-line-turns
+
+Finding 1.6.
+
+## Task 18: fix/waiting-list-cancel
+
+Finding 3.21.
+
+## Task 19: fix/document-publish-at-once
+
+Finding 8.27. Documents already stuck: say in the commit message what they need; do not write a migration for them without saying so.
+
+## Task 20: fix/partner-mail-log-answer
+
+Finding 1.10.
+
+## Task 21: fix/sms-setting-saved-alone
+
+Finding 1.13.
+
+## Task 22: fix/campaign-bounces-past-newest
+
+Finding 4.4.
