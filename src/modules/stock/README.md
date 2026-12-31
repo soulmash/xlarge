@@ -11,7 +11,7 @@ arrive here as a move.
 | Edition | community |
 | Group | master data |
 | Depends on | products, uom, sales, partners |
-| Schema version | 56 |
+| Schema version | 58 |
 
 ## What it holds
 
@@ -93,7 +93,9 @@ arrive here as a move.
   document `delivery:<id>`) with what its shelf lines cost at the moving
   average of their moment. Goods moved by hand to a customer's place, or back
   from one onto a shelf, tell it the same way (`delivery.cost` or
-  `return.cost`, document `stock_move:<id>` of the shelf line). Nothing names
+  `return.cost`, document `stock_move:<id>` of the shelf line). Every such
+  event names the company whose shelf the goods left or reached, a stocktake's
+  and an approved difference's as well. Nothing names
   the ledger: whichever module keeps the books listens. The note also
   downloads a file (spec 163). Its UUID is the note's id, so the same note
   downloads as the same bytes. Its number is the fiscal series: three
@@ -253,9 +255,12 @@ A batch's screen (`stock.lot`) with its places, events and moves, and its
 label (`stock.lot_label`, a QR code of its code). The places (`stock.places`,
 `stock.place`). Stock's card on a product's screen (`stock.product_stock`). A
 daily job (`stock.tell_low`) tells the managers of every product at or below
-its reorder point, once a fall (spec 117): the day it fell is kept on its item
-while it stays low, and risen above, falling again rings again; and an alert rule of every batch expiring within thirty
-days. The scan answer carries what the shelves hold.
+its reorder point; each company that has it, or buys, sells or works with it,
+is counted for itself, and its own managers are told. Once a fall (spec 117):
+the day it fell is kept on its item for each company while it stays low there,
+and risen above, falling again rings again. Two alert rules tell of every batch
+past its day and of every one near it, each to the company whose shelf it is
+on. The scan answer carries what the shelves hold.
 
 A sales order's card (`stock.order_delivery`, hung on the order's screen):
 each line ordered, held, shipped and still to ship, the pick list, the delivery
@@ -276,7 +281,12 @@ hold. None is no limit. A **putaway rule** (`stock_putaway_rule`) sends one
 product, or every product of one category, to a shelf inside the place a
 receipt was headed. A product rule wins over a category rule. A shelf that
 cannot take the quantity is skipped, and with nowhere that fits the goods
-stay where the route sent them (spec 181).
+stay where the route sent them (spec 181). A shelf restricted to one product
+checks every line of a package, including when it starts empty. A shelf that
+must be empty takes a whole delivery at once. Arrivals on either kind of
+shelf write its version so a competing delivery checks again. A warehouse
+transfer checks the destination before sending. Goods already in transit
+can always be received if the shelf fills up.
 
 A shelf's **removal** strategy, or the product category's `stock_removal` which
 wins, orders the lots a reservation picks. `fifo` opens the oldest lot,
@@ -285,8 +295,8 @@ With none set, the pick list stays the soonest expiry first.
 
 A **package type** is a box or a pallet, with a size in millimetres and the
 most it may weigh, in grams. A **package** sits on one shelf and lists what
-was packed into it. The package changes shelves in the same transaction
-that moves its lines through the ledger. Moving it again to the same shelf
+was packed into it. A pallet, its boxes and all their contents change shelves
+in one transaction. Moving it again to the same shelf
 also checks its children.
 Its SSCC is eighteen digits: extension digit 0, this workspace's own serial,
 and the GS1 check digit. There is no company prefix in it (spec 181).
@@ -295,6 +305,13 @@ A confirmed sales line marked for the supplier to ship goes nowhere near a
 shelf. Stock stores a `dropship` procurement and one ledger move from the
 supplier place to the customer place, with no value, so 153 is not touched
 (spec 178, C18). The purchase order itself is raised through the fulfil port.
+
+What a confirmed order asks to be bought, made or moved is hung from a
+warehouse of the order's own company: the main one when it is that company's,
+otherwise its first by code. When the company has none, the order is confirmed,
+nothing is asked for, and whoever confirmed it is told
+(`stock.told.no_warehouse`). The purchase order and the making order raised for
+it belong to the company that sold.
 
 A **reorder rule** names a minimum and a maximum. Below the minimum, the
 replenishment report proposes enough to reach the maximum, and planning's
@@ -305,6 +322,7 @@ company that has a warehouse.
 
 A **kit** (`stock_kit`) lists the components a phantom bill names for a
 product. A sale reserves all components of a kit together and ships them.
+Reservations count deliveries again when writing the hold.
 The order line counts the kits, and the shelves cover as many kits as the
 shortest component does.
 
