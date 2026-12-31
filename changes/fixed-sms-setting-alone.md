@@ -1,0 +1,1 @@
+- Saving one SMS setting keeps the others. Before, changing only the sender turned SMS off, and entering only a new key ended in a server error.

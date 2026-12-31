@@ -55,6 +55,7 @@ parent = "settings"
 field = "open"
 label = "communication.field.sms_open"
 input = "flag"
+default = "/settings/open"
 
 [[components]]
 id = "provider"
@@ -65,6 +66,7 @@ label = "communication.field.sms_provider"
 input = "choice"
 options = ["netgsm", "iletimerkezi", "twilio"]
 option_prefix = "communication.sms_provider."
+default = "/settings/provider"
 
 [[components]]
 id = "sender"
@@ -74,6 +76,7 @@ field = "sender"
 label = "communication.field.sms_sender"
 input = "text"
 example = "communication.example.sms_sender"
+default = "/settings/sender"
 
 [[components]]
 id = "key"

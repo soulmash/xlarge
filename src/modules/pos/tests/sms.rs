@@ -43,8 +43,8 @@ async fn a_completed_sale_receipt_goes_by_sms() -> Result<()> {
     xlarge_module_communication::sms::set_settings(
         &world.owner,
         xlarge_module_communication::sms::Setting {
-            open: true,
-            provider: "netgsm".into(),
+            open: Some(true),
+            provider: Some("netgsm".into()),
             sender: Some("ACME".into()),
             key: Some("user\npass".into()),
             version: None,

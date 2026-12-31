@@ -383,3 +383,46 @@ async fn a_long_sms_and_a_long_subject_are_refused() -> Result<()> {
     );
     Ok(())
 }
+
+/// A change saves what it names: a new sender leaves the switch on, a new key
+/// alone keeps the switch, the provider and the sender, and an emptied sender
+/// is taken off. The form opens with what is stored.
+#[tokio::test]
+async fn one_sms_setting_saved_alone_keeps_the_others() -> Result<()> {
+    let ready = configured().await?;
+    let save = |input: serde_json::Value| {
+        ready
+            .registry
+            .call(&ready.owner, "communication.set_sms_settings", input)
+    };
+    let kept = |shown: &serde_json::Value| {
+        serde_json::json!([shown["open"], shown["provider"], shown["sender"]])
+    };
+    let after = save(serde_json::json!({ "sender": "ACME LTD", "version": 1 })).await?;
+    assert_eq!(
+        kept(&after),
+        serde_json::json!([true, "netgsm", "ACME LTD"])
+    );
+    let after = save(serde_json::json!({ "key": "user\nnewpass", "version": 2 })).await?;
+    assert_eq!(
+        kept(&after),
+        serde_json::json!([true, "netgsm", "ACME LTD"])
+    );
+    let after = save(serde_json::json!({ "sender": " ", "open": false, "version": 3 })).await?;
+    assert_eq!(kept(&after), serde_json::json!([false, "netgsm", null]));
+
+    let screen = xlarge_catalog::SurfaceDef::parse(include_str!("../surfaces/sms.toml"))
+        .expect("the SMS screen");
+    for field in ["open", "provider", "sender"] {
+        let one = screen
+            .components
+            .iter()
+            .find(|c| c.id == field)
+            .expect("the field");
+        assert_eq!(
+            one.properties["default"].as_str(),
+            Some(format!("/settings/{field}").as_str())
+        );
+    }
+    Ok(())
+}

@@ -57,13 +57,16 @@ pub struct Shown {
     pub version: i64,
 }
 
-/// What the owner sends to turn the channel on or change it.
+/// What the owner sends to turn the channel on or change it. A field that is
+/// not sent keeps what is stored.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Setting {
     #[serde(default)]
-    pub open: bool,
-    pub provider: String,
+    pub open: Option<bool>,
+    #[serde(default)]
+    pub provider: Option<String>,
+    /// Empty takes the sender off.
     #[serde(default)]
     pub sender: Option<String>,
     /// The new key. Empty keeps the one already sealed.
@@ -253,12 +256,15 @@ pub async fn set_settings(ctx: &Ctx, asked: Setting) -> Result<Shown> {
     if ctx.role() != Role::Owner {
         return Err(AppError::forbidden("communication.owner_sets_this"));
     }
-    let provider = sms::provider(&asked.provider)
-        .ok_or_else(|| AppError::new("communication.sms_bad_provider").on_field("provider"))?;
-    let sender = asked
-        .sender
-        .map(|text| text.trim().to_string())
-        .filter(|text| !text.is_empty());
+    let provider = asked
+        .provider
+        .map(|named| {
+            sms::provider(&named)
+                .map(|known| known.to_string())
+                .ok_or_else(|| AppError::new("communication.sms_bad_provider").on_field("provider"))
+        })
+        .transpose()?;
+    let sender = asked.sender.map(|text| text.trim().to_string());
     let typed = asked
         .key
         .map(|text| text.trim().to_string())
@@ -267,7 +273,7 @@ pub async fn set_settings(ctx: &Ctx, asked: Setting) -> Result<Shown> {
         return Err(AppError::new("communication.sms_no_sealing_key").on_field("key"));
     }
     let has_key = open_secret(ctx.handle()).await?.is_some();
-    if asked.open && !has_key && typed.is_none() {
+    if asked.open == Some(true) && !has_key && typed.is_none() {
         return Err(AppError::new("communication.sms_needs_key").on_field("key"));
     }
     let (sealed, key_id) = match typed {
@@ -286,14 +292,17 @@ pub async fn set_settings(ctx: &Ctx, asked: Setting) -> Result<Shown> {
             "LET $was = type::record('sms_settings', 'the').*;
              IF $was != NONE AND $version != $was.version {{ THROW '{STALE}' }};
              UPSERT type::record('sms_settings', 'the') SET
-                 open = $open, provider = $provider, sender = $sender,
+                 open = $open ?? $was.open ?? false,
+                 provider = $provider ?? $was.provider ?? 'netgsm',
+                 sender = IF ($sender ?? NONE) = NONE THEN $was.sender
+                          ELSE IF $sender = '' THEN NONE ELSE $sender END,
                  version = ($was.version ?? 0) + 1;
              IF $sealed {{ UPSERT type::record('sms_secret', 'the') SET
                  sealed = $sealed, key_id = $key_id }};"
         ))
         .bind("version", asked.version.unwrap_or(0))
         .bind("open", asked.open)
-        .bind("provider", provider.to_string())
+        .bind("provider", provider)
         .bind("sender", sender)
         .bind("sealed", sealed)
         .bind("key_id", key_id)

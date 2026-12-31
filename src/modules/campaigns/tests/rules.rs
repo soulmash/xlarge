@@ -620,8 +620,8 @@ async fn an_sms_campaign_sends_only_consented_numbers_and_honours_opt_out() -> R
     xlarge_module_communication::sms::set_settings(
         &owner,
         xlarge_module_communication::sms::Setting {
-            open: true,
-            provider: "netgsm".into(),
+            open: Some(true),
+            provider: Some("netgsm".into()),
             sender: Some("ACME".into()),
             key: Some("user\npass".into()),
             version: None,
@@ -717,8 +717,8 @@ async fn send_one_number(lose_charge: bool) -> Result<()> {
     xlarge_module_communication::sms::set_settings(
         &owner,
         xlarge_module_communication::sms::Setting {
-            open: true,
-            provider: "netgsm".into(),
+            open: Some(true),
+            provider: Some("netgsm".into()),
             sender: Some("ACME".into()),
             key: Some("user\npass".into()),
             version: None,
@@ -902,8 +902,8 @@ async fn an_sms_without_a_registry_or_evidence_never_reaches_the_provider() -> R
     xlarge_module_communication::sms::set_settings(
         &owner,
         xlarge_module_communication::sms::Setting {
-            open: true,
-            provider: "netgsm".into(),
+            open: Some(true),
+            provider: Some("netgsm".into()),
             sender: Some("ACME".into()),
             key: Some("user\npass".into()),
             version: None,
