@@ -383,3 +383,37 @@ async fn a_long_sms_and_a_long_subject_are_refused() -> Result<()> {
     );
     Ok(())
 }
+
+/// A mail logged on a partner is answered with what was kept, once; a partner
+/// that is not there is named as the reason, and nothing is kept.
+#[tokio::test]
+async fn a_logged_mail_is_answered_and_no_partner_is_named() -> Result<()> {
+    let ready = ready().await?;
+    ready
+        .handle
+        .conn()
+        .query("CREATE partner:acme SET code = 'P-1', name = 'Acme', kind = 'customer'")
+        .await?
+        .check()?;
+    let log = |partner: &str| {
+        ready.registry.call(
+            &ready.owner,
+            "communication.log_mail",
+            serde_json::json!({ "partner": partner, "subject": "Offer", "from": "Ada@Example.com" }),
+        )
+    };
+    let logged = log("acme").await?;
+    assert_eq!(logged["partnerName"], "Acme");
+    assert_eq!(logged["fromAddress"], "ada@example.com");
+    let refused = log("nobody").await.expect_err("no such partner");
+    assert_eq!(refused.code, "communication.mail_no_partner");
+    assert_eq!(refused.field.as_deref(), Some("partner"));
+    let kept: Option<i64> = ready
+        .handle
+        .conn()
+        .query("RETURN count(SELECT id FROM logged_mail)")
+        .await?
+        .take(0)?;
+    assert_eq!(kept, Some(1));
+    Ok(())
+}

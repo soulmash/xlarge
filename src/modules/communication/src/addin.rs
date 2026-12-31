@@ -75,9 +75,11 @@ pub async fn log(ctx: &Ctx, entry: Entry) -> Result<Logged> {
         .bind(("note", entry.note.map(|note| note.trim().to_string())))
         .bind(("by", ctx.principal().user.clone()))
         .await
+        .and_then(|response| response.check())
         .map_err(AppError::from)?;
+    // The CREATE is the third statement, after the LET and the IF.
     found
-        .take::<Option<Logged>>(0)
+        .take::<Option<Logged>>(2)
         .map_err(AppError::from)?
         .ok_or_else(|| AppError::internal("communication.mail_not_logged"))
 }

@@ -1,0 +1,1 @@
+- Logging a mail on a partner from the mail add-in answers with the logged mail. Before, it answered an error after keeping the mail, so a second try kept it twice. A partner that does not exist is now named as the reason.
