@@ -21,7 +21,7 @@ pub use write::{add_line, create, from_quote, line, remove_line, update, update_
 
 pub(crate) use read::{lines_of, priced};
 pub(crate) use write::{
-    add_lines, create_with_id, lines_added, prepare_line, required_vat, the_series,
+    add_all, add_lines, create_with_id, lines_added, prepare_line, required_vat, the_series,
 };
 
 /// The order number series: SIP-2026-0001, counted again each year.

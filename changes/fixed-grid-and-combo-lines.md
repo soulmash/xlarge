@@ -1,0 +1,1 @@
+- Quantities typed on an order's grid, and the parts of a combo on a quote or an order, are added all together or not at all. Before, a refused one left those above it on the document.

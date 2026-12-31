@@ -113,9 +113,8 @@ pub async fn add_quote(ctx: &Ctx, input: AddCombo) -> Result<Quote> {
         &input.choices,
     )
     .await?;
-    for part in &chosen {
-        actions::add_line(ctx, line(&quote.row.id, part)).await?;
-    }
+    let lines = chosen.iter().map(|part| line(&quote.row.id, part));
+    actions::add_all(ctx, lines.collect()).await?;
     actions::get(ctx.handle(), &quote.row.id).await
 }
 
@@ -130,9 +129,8 @@ pub async fn add_order(ctx: &Ctx, input: AddCombo) -> Result<Order> {
         &input.choices,
     )
     .await?;
-    for part in &chosen {
-        orders::add_line(ctx, line(&order.row.id, part)).await?;
-    }
+    let lines = chosen.iter().map(|part| line(&order.row.id, part));
+    orders::add_all(ctx, &order.row.id, lines.collect()).await?;
     orders::get(ctx, &order.row.id).await
 }
 

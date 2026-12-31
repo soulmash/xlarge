@@ -27,6 +27,7 @@ pub(crate) use items::{
     Item, a_discount, a_price, a_quantity, item_named, listed, listed_price, named_variants,
     panels_here, price_key, vat_named,
 };
+pub(crate) use lines::add_all;
 pub(crate) use lines::line_row;
 pub use lines::{add_line, line, line_price, remove_line, update_line};
 pub(crate) use price::loyalty_discount_statement;

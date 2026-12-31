@@ -259,6 +259,17 @@ pub async fn add_line(ctx: &Ctx, input: NewLine) -> Result<OrderLineView> {
     line(ctx, &prepared.id).await
 }
 
+/// Several lines of one order, written together: one that is refused leaves
+/// none of them.
+pub(crate) async fn add_all(ctx: &Ctx, order: &str, lines: Vec<NewLine>) -> Result<()> {
+    let mut prepared = Vec::with_capacity(lines.len());
+    for line in lines {
+        prepared.push(prepare_line(ctx, line).await?);
+    }
+    add_lines(ctx.handle(), &prepared).run().await?;
+    lines_added(ctx, order).await
+}
+
 #[derive(serde::Serialize)]
 pub(crate) struct PreparedLine {
     pub id: String,

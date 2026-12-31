@@ -291,3 +291,60 @@ async fn a_missing_product_is_named_in_the_refusal() -> Result<()> {
     assert_eq!(refused.params["product"], "GONE-SKU");
     Ok(())
 }
+
+/// A grid with a cell that is refused adds none of its lines, so the grid
+/// corrected and sent again does not double the others.
+#[tokio::test]
+async fn a_refused_cell_leaves_no_line_of_the_grid() -> Result<()> {
+    let world = rules::ready().await?;
+    cloth(&world).await?;
+    let grid = matrix::order_matrix(
+        &world.ctx,
+        MatrixAsk {
+            product: "TSHIRT".into(),
+        },
+    )
+    .await?;
+    let (medium, large) = (&grid.rows.values[0].id, &grid.rows.values[1].id);
+    let red = &grid.columns.values[0].id;
+    let gone = product_variants::add_variant(
+        &world.handle,
+        NewVariant {
+            product: grid.product.clone(),
+            code: Some("TS-LR".into()),
+            barcode: None,
+            values: vec![large.clone(), red.clone()],
+            price_extra: None,
+            cost: None,
+        },
+    )
+    .await?;
+    product_variants::archive_variant(&world.handle, &gone.id, gone.version).await?;
+    let order = orders::create(
+        &world.ctx,
+        NewOrder {
+            partner: world.customer.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    let cell = |size: &str| MatrixCell {
+        values: vec![size.to_string(), red.clone()],
+        qty: d("2"),
+    };
+    let asked = |cells: Vec<MatrixCell>| ApplyMatrix {
+        id: order.row.id.clone(),
+        product: "TSHIRT".into(),
+        cells,
+    };
+    let refused = matrix::apply_matrix(&world.ctx, asked(vec![cell(medium), cell(large)]))
+        .await
+        .expect_err("an archived variant");
+    assert_eq!(refused.code, "products.variant_archived");
+    let after = orders::get(&world.ctx, &order.row.id).await?;
+    assert!(after.lines.is_empty(), "a refused grid left a line");
+    let written = matrix::apply_matrix(&world.ctx, asked(vec![cell(medium)])).await?;
+    assert_eq!(written.lines.len(), 1);
+    Ok(())
+}

@@ -1,4 +1,5 @@
 use rust_decimal::Decimal;
+use surrealdb::types::SurrealValue;
 use xlarge_module_tax::published::RateRef;
 use xlarge_platform::context::Ctx;
 use xlarge_platform::db::Handle;
@@ -113,8 +114,51 @@ pub async fn line_price(ctx: &Ctx, input: NewLine) -> Result<LinePrice> {
 /// with the line; the quote's screen is read again after it.
 pub async fn add_line(ctx: &Ctx, input: NewLine) -> Result<LineView> {
     const ACTION: &str = "sales.add_line";
-    let handle = ctx.handle();
-    let line_id = ids::new_id();
+    let (row, shown) = prepared(ctx, input).await?;
+    // The values of the row are the ones written, so what the person read on
+    // an assistant's card is held to them and not to a second reading.
+    review::agree(ACTION, &shown)?;
+    let id = row.id.clone();
+    write_lines(ctx.handle(), vec![row]).await.map_err(|err| {
+        if err.code == "sales.stale" && review::is_pressed(ACTION) {
+            review::moved()
+        } else {
+            err
+        }
+    })?;
+    line(ctx.handle(), &id).await
+}
+
+/// Several lines of one draft quote, written together: one that is refused
+/// leaves none of them.
+pub(crate) async fn add_all(ctx: &Ctx, lines: Vec<NewLine>) -> Result<()> {
+    let mut rows = Vec::with_capacity(lines.len());
+    for line in lines {
+        rows.push(prepared(ctx, line).await?.0);
+    }
+    write_lines(ctx.handle(), rows).await
+}
+
+/// A line worked out and checked, not yet written.
+#[derive(SurrealValue)]
+struct PreparedLine {
+    id: String,
+    quote: String,
+    currency: String,
+    panel: Option<String>,
+    product: Option<String>,
+    variant: Option<String>,
+    description: String,
+    qty: Decimal,
+    unit: Option<String>,
+    unit_price: Decimal,
+    discount: Decimal,
+    vat_code: String,
+    vat_rate: Decimal,
+}
+
+/// The row of a line, and its words for a person.
+async fn prepared(ctx: &Ctx, input: NewLine) -> Result<(PreparedLine, LinePrice)> {
     let (quote, item) = offered(ctx, &input).await?;
     let description = tidy(input.description.clone())
         .or_else(|| {
@@ -128,15 +172,31 @@ pub async fn add_line(ctx: &Ctx, input: NewLine) -> Result<LineView> {
     let vat = vat_of(ctx, &input, item.as_ref())
         .await?
         .ok_or_else(|| AppError::new("sales.vat_required").on_field("vatCode"))?;
-    // The values below are the ones written, so what the person read on an
-    // assistant's card is held to them and not to a second reading.
     let shown = shown_as(&quote, item.as_ref(), &input, Some(&vat), Some(unit_price));
-    review::agree(ACTION, &shown)?;
     let (panel, product, variant) = match &item {
         Some(item) if item.panel => (Some(item.id.clone()), None, None),
         Some(item) => (None, Some(item.id.clone()), item.variant.clone()),
         None => (None, None, None),
     };
+    let row = PreparedLine {
+        id: ids::new_id(),
+        quote: quote.id,
+        currency: quote.currency,
+        panel,
+        product,
+        variant,
+        description,
+        qty: input.qty,
+        unit: shown.unit.clone(),
+        unit_price,
+        discount,
+        vat_code: vat.code,
+        vat_rate: vat.rate,
+    };
+    Ok((row, shown))
+}
+
+async fn write_lines(handle: &Handle, lines: Vec<PreparedLine>) -> Result<()> {
     handle
         .conn()
         .query(
@@ -145,50 +205,32 @@ pub async fn add_line(ctx: &Ctx, input: NewLine) -> Result<LineView> {
             // another amount.
             // `math::max` of nothing is -Infinity, not NONE (measured on
             // surrealdb 3.3.0), so an empty quote is asked about first.
-            "{
-                 IF type::record('quote', $quote).currency != $currency {
+            "FOR $line IN $lines {
+                 LET $quote = $line.quote;
+                 IF type::record('quote', $quote).currency != $line.currency {
                      THROW '{\"code\":\"sales.stale\",\"status\":409}'
                  };
                  LET $taken = SELECT VALUE position FROM quote_line
                      WHERE quote = type::record('quote', $quote);
                  LET $next = IF array::len($taken) = 0 THEN 1 ELSE math::max($taken) + 1 END;
-                 CREATE type::record('quote_line', $id) SET
+                 CREATE type::record('quote_line', $line.id) SET
                      quote = type::record('quote', $quote), position = $next,
-                     panel = IF $panel = NONE THEN NONE
-                             ELSE type::record('test_panel', $panel) END,
-                     product = IF $product = NONE THEN NONE
-                               ELSE type::record('product', $product) END,
-                     variant = IF $variant = NONE THEN NONE
-                               ELSE type::record('product_variant', $variant) END,
-                     description = $description, qty = $qty, unit = $unit,
-                     unit_price = $unit_price, discount = $discount,
-                     vat_code = $vat_code, vat_rate = $vat_rate, optional = false;
+                     panel = IF $line.panel = NONE THEN NONE
+                             ELSE type::record('test_panel', $line.panel) END,
+                     product = IF $line.product = NONE THEN NONE
+                               ELSE type::record('product', $line.product) END,
+                     variant = IF $line.variant = NONE THEN NONE
+                               ELSE type::record('product_variant', $line.variant) END,
+                     description = $line.description, qty = $line.qty, unit = $line.unit,
+                     unit_price = $line.unit_price, discount = $line.discount,
+                     vat_code = $line.vat_code, vat_rate = $line.vat_rate, optional = false;
              };",
         )
-        .bind(("id", line_id.clone()))
-        .bind(("quote", quote.id.clone()))
-        .bind(("currency", quote.currency.clone()))
-        .bind(("panel", panel))
-        .bind(("product", product))
-        .bind(("variant", variant))
-        .bind(("description", description))
-        .bind(("qty", input.qty))
-        .bind(("unit", shown.unit))
-        .bind(("unit_price", unit_price))
-        .bind(("discount", discount))
-        .bind(("vat_code", vat.code))
-        .bind(("vat_rate", vat.rate))
+        .bind(("lines", lines))
         .await
         .and_then(|done| done.check())
-        .map_err(|err| {
-            let err = AppError::from(err);
-            if err.code == "sales.stale" && review::is_pressed(ACTION) {
-                review::moved()
-            } else {
-                err
-            }
-        })?;
-    line(handle, &line_id).await
+        .map_err(AppError::from)?;
+    Ok(())
 }
 
 pub(crate) async fn line_row(handle: &Handle, id: &str) -> Result<LineRow> {

@@ -252,3 +252,86 @@ async fn a_missing_combo_is_named_in_the_refusal() -> Result<()> {
     assert_eq!(refused.params["product"], "GONE-COMBO");
     Ok(())
 }
+
+/// A combo whose second part is refused adds none of its parts, on a quote
+/// and on an order.
+#[tokio::test]
+async fn a_refused_part_leaves_no_line_of_the_combo() -> Result<()> {
+    let world = rules::ready().await?;
+    let meal = product(&world, "MEAL").await?;
+    let cola = product(&world, "COLA").await?;
+    let fries = product(&world, "FRIES").await?;
+    // The combo has no VAT rate and the fries have none either.
+    for (id, price, vat) in [(&meal.id, "10.00", None), (&cola.id, "4.00", Some("KDV20"))] {
+        xlarge_module_sales::actions::set_price(
+            &world.ctx,
+            SettingPrice {
+                id: format!("product:{id}"),
+                version: None,
+                price: Some(Some(d(price))),
+                vat: vat.map(|code| Some(code.to_string())),
+            },
+        )
+        .await?;
+    }
+    let group = |name: &str, product: &str| GroupDraft {
+        name: name.into(),
+        pick: Some(1),
+        products: vec![product.into()],
+    };
+    let saved = xlarge_module_products::combos::set(
+        &world.handle,
+        ComboDraft {
+            product: meal.id.clone(),
+            version: meal.version,
+            groups: vec![group("Drink", &cola.id), group("Side", &fries.id)],
+        },
+    )
+    .await?;
+    let asked = |id: &str| AddCombo {
+        id: id.into(),
+        combo: meal.id.clone(),
+        choices: [(0, &cola.id), (1, &fries.id)]
+            .map(
+                |(at, product)| xlarge_module_products::published::ComboPick {
+                    group: saved.groups[at].id.clone(),
+                    products: vec![product.clone()],
+                },
+            )
+            .to_vec(),
+    };
+    let quote = xlarge_module_sales::actions::create(
+        &world.ctx,
+        NewQuote {
+            partner: world.customer.clone(),
+            currency: None,
+            valid_until: None,
+            note: None,
+            prepayment_percent: None,
+        },
+    )
+    .await?;
+    let refused = combos::add_quote(&world.ctx, asked(&quote.row.id))
+        .await
+        .expect_err("fries have no VAT rate");
+    assert_eq!(refused.code, "sales.vat_required");
+    let quote = xlarge_module_sales::actions::get(&world.handle, &quote.row.id).await?;
+    assert!(quote.lines.is_empty(), "a refused combo left a line");
+
+    let order = xlarge_module_sales::orders::create(
+        &world.ctx,
+        NewOrder {
+            partner: world.customer.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    let refused = combos::add_order(&world.ctx, asked(&order.row.id))
+        .await
+        .expect_err("fries have no VAT rate");
+    assert_eq!(refused.code, "sales.vat_required");
+    let order = xlarge_module_sales::orders::get(&world.ctx, &order.row.id).await?;
+    assert!(order.lines.is_empty(), "a refused combo left a line");
+    Ok(())
+}

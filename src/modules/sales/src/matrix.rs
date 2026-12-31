@@ -65,26 +65,26 @@ pub async fn apply_matrix(ctx: &Ctx, input: ApplyMatrix) -> Result<Order> {
     // attribute adds nothing.
     products::matrix_of(handle, &product).await?;
     let wanted = filled(&input.cells)?;
+    // Every line is worked out first and all are written together, so a cell
+    // that is refused leaves none of the others on the order.
+    let mut lines = Vec::with_capacity(wanted.len());
     for cell in wanted {
         let variant = products::variant_on_use(handle, &product.id, cell.values).await?;
-        orders::add_line(
-            ctx,
-            NewLine {
-                id: input.id.clone(),
-                version: None,
-                panel: None,
-                product: Some(product.sku.clone()),
-                variant: Some(variant.id),
-                description: None,
-                qty: cell.qty,
-                unit: None,
-                unit_price: None,
-                discount: None,
-                vat_code: None,
-            },
-        )
-        .await?;
+        lines.push(NewLine {
+            id: input.id.clone(),
+            version: None,
+            panel: None,
+            product: Some(product.sku.clone()),
+            variant: Some(variant.id),
+            description: None,
+            qty: cell.qty,
+            unit: None,
+            unit_price: None,
+            discount: None,
+            vat_code: None,
+        });
     }
+    orders::add_all(ctx, &input.id, lines).await?;
     orders::get(ctx, &input.id).await
 }
 
