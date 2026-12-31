@@ -6,9 +6,15 @@ use super::*;
 pub(super) struct ResellerFilter {
     #[serde(default)]
     city: String,
+    /// Where the page before stopped.
+    after: Option<String>,
 }
 
-/// Listed resellers, filtered by city when the query names one. No map.
+/// How many resellers one public page lists.
+const RESELLERS_A_PAGE: u32 = 100;
+
+/// Listed resellers a page at a time, filtered by city when the query names
+/// one. No map.
 pub(super) async fn resellers_index(
     State(api): State<Api>,
     Query(filter): Query<ResellerFilter>,
@@ -18,10 +24,17 @@ pub(super) async fn resellers_index(
     let Some((handle, theme, language)) = opened(&api, tenant.as_ref(), &headers).await else {
         return missing_page(&headers);
     };
-    let Ok(rows) = xlarge_module_dealers::directory::list(&handle, &filter.city).await else {
+    let page = xlarge_platform::page::Page {
+        cursor: filter.after,
+        limit: Some(RESELLERS_A_PAGE),
+        query: None,
+    };
+    let Ok(found) = xlarge_module_dealers::directory::list(&handle, &filter.city, &page).await
+    else {
         return missing_page(&headers);
     };
-    let shown: Vec<xlarge_module_website::draw::ResellerShown> = rows
+    let shown: Vec<xlarge_module_website::draw::ResellerShown> = found
+        .rows
         .iter()
         .map(|row| xlarge_module_website::draw::ResellerShown {
             id: row.id.as_str(),
@@ -33,7 +46,13 @@ pub(super) async fn resellers_index(
     document(
         StatusCode::OK,
         HTML,
-        xlarge_module_website::draw::reseller_list(&theme, language, &filter.city, &shown),
+        xlarge_module_website::draw::reseller_list(
+            &theme,
+            language,
+            &filter.city,
+            &shown,
+            found.next_cursor.as_deref(),
+        ),
     )
 }
 

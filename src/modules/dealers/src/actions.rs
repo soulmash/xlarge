@@ -200,8 +200,9 @@ pub fn definitions() -> Vec<ActionDef> {
             personal: &[],
             handler: |ctx, input| {
                 Box::pin(async move {
+                    let page: Page = read(input.clone())?;
                     let query: DirectoryQuery = read(input)?;
-                    out(&directory::list(ctx.handle(), &query.city).await?)
+                    out(&directory::list(ctx.handle(), &query.city, &page).await?)
                 })
             },
         },

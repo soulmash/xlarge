@@ -16,12 +16,27 @@ fn tier_word(language: &str, tier: &str) -> String {
     word(language, &format!("website.reseller.tier.{tier}"))
 }
 
-/// The reseller list. A city filter and no map. A price is not drawn.
+/// A value inside a link's query: every byte but a letter, a digit and `-._~`
+/// is written as `%XX`.
+fn in_a_query(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                char::from(byte).to_string()
+            }
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
+}
+
+/// The reseller list. A city filter and no map. A price is not drawn. `next`
+/// is where this page stopped, when there are more.
 pub fn reseller_list(
     theme: &str,
     language: &str,
     city: &str,
     rows: &[ResellerShown<'_>],
+    next: Option<&str>,
 ) -> String {
     let title = word(language, "website.reseller.title");
     let empty = word(language, "website.reseller.empty");
@@ -52,6 +67,13 @@ pub fn reseller_list(
                             " "
                             span { (tier_word(language, row.tier)) }
                         }
+                    }
+                }
+            }
+            @if let Some(next) = next {
+                p {
+                    a rel="next" href=(format!("/resellers?city={}&after={}", in_a_query(city), in_a_query(next))) {
+                        (word(language, "website.reseller.more"))
                     }
                 }
             }

@@ -1,0 +1,1 @@
+- The public reseller page lists a hundred resellers and has a link to the ones after them, also inside one city, so a reseller past the first 500 is no longer missing. The `dealers.directory` action answers a page with a cursor instead of a bare list.

@@ -12,6 +12,7 @@ use xlarge_platform::db::{Db, Handle, TenantId};
 use xlarge_platform::error::{AppError, Result};
 use xlarge_platform::files::Store;
 use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::page::Page;
 use xlarge_platform::tenant;
 
 pub(super) struct World {
@@ -880,12 +881,18 @@ async fn a_listed_dealer_is_on_the_city_list_and_its_page_shows_the_tier() -> Re
         },
     )
     .await?;
-    let all = directory::list(&world.handle, "").await?;
+    let all = directory::list(&world.handle, "", &Page::default())
+        .await?
+        .rows;
     let names: Vec<&str> = all.iter().map(|row| row.name.as_str()).collect();
     assert_eq!(names, ["Pier Supply", "Quiet Supply"]);
-    let city = directory::list(&world.handle, " kadikoy ").await?;
+    let city = directory::list(&world.handle, " kadikoy ", &Page::default())
+        .await?
+        .rows;
     assert_eq!(city.len(), 2);
-    let one_city = directory::list(&world.handle, "Besiktas").await?;
+    let one_city = directory::list(&world.handle, "Besiktas", &Page::default())
+        .await?
+        .rows;
     assert!(one_city.is_empty(), "an unlisted dealer is not in its city");
     let page = directory::one(&world.handle, &pier.id).await?;
     assert_eq!(page.tier, "gold");
@@ -916,9 +923,73 @@ async fn a_listed_dealer_is_on_the_city_list_and_its_page_shows_the_tier() -> Re
         "an archived dealer leaves the list"
     );
     xlarge_module_partners::actions::archive(&world.handle, &quiet.id, quiet.version).await?;
-    let left = directory::list(&world.handle, "Kadikoy").await?;
+    let left = directory::list(&world.handle, "Kadikoy", &Page::default())
+        .await?
+        .rows;
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].name, "Pier Supply");
+    Ok(())
+}
+
+/// The list is read to its end: with 501 dealers listed in one city and an
+/// early one archived, every other one is on exactly one page, by name, the
+/// archived one on none, and equal names do not lose a row between pages.
+#[tokio::test]
+async fn every_listed_dealer_is_reached_page_by_page() -> Result<()> {
+    let world = ready().await?;
+    world
+        .handle
+        .conn()
+        .query(
+            "FOR $n IN 1000..1501 {
+                 CREATE type::record('partner', 'r' + <string> $n) SET code = 'R-' + <string> $n,
+                     name = IF $n >= 1095 AND $n < 1105 THEN 'Reseller 1095'
+                            ELSE 'Reseller ' + <string> $n END,
+                     kind = 'customer', city = 'Kadikoy', archived = $n = 1003;
+                 CREATE type::record('dealer', 'r' + <string> $n) SET
+                     partner = type::record('partner', 'r' + <string> $n), listed = true,
+                     created_by = type::record('app_user', $by);
+             };
+             CREATE partner:elsewhere SET code = 'R-1', name = 'Reseller 1200', kind = 'customer',
+                 city = 'Besiktas';
+             CREATE dealer:elsewhere SET partner = partner:elsewhere, listed = true,
+                 created_by = type::record('app_user', $by);",
+        )
+        .bind(("by", world.owner.principal().user.clone()))
+        .await?
+        .check()?;
+    let wanted: Vec<String> = (1000..1501)
+        .filter(|n| *n != 1003)
+        .map(|n| format!("r{n}"))
+        .collect();
+    let mut page = Page {
+        limit: Some(100),
+        ..Default::default()
+    };
+    let mut met = Vec::new();
+    loop {
+        let found = directory::list(&world.handle, "kadikoy", &page).await?;
+        assert!(found.rows.len() == 100 && met.len() < 500, "a full page");
+        met.extend(found.rows.into_iter().map(|row| row.id));
+        if found.next_cursor.is_none() {
+            break;
+        }
+        page.cursor = found.next_cursor;
+    }
+    assert_eq!(met, wanted);
+
+    let other = directory::list(&world.handle, "Besiktas", &Page::default()).await?;
+    assert_eq!(other.rows.len(), 1);
+    assert!(other.next_cursor.is_none());
+    let made_up = Page {
+        cursor: Some("1:".into()),
+        ..Default::default()
+    };
+    let refused = directory::list(&world.handle, "", &made_up).await;
+    assert_eq!(
+        code(&refused.expect_err("no such place")),
+        "page.bad_cursor"
+    );
     Ok(())
 }
 
