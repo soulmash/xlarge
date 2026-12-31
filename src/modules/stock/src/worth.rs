@@ -4,7 +4,8 @@
 //! (`stock_move_costs` in `schema.surql`): every line at a shelf leaves a
 //! `stock_move_cost` row with what that company held of the product right
 //! after it and what that was worth. A day's value is the company's last such
-//! row of the day, so nothing is folded again here. FIFO is a report beside it,
+//! row of the day, so nothing is folded again here. Each size of a product
+//! keeps its own row, and the product is worth its sizes together. FIFO is a report beside it,
 //! from the receipts' own layers: the books stay on the average, since the
 //! warehouse issues by expiry (ADR 0019).
 
@@ -40,6 +41,21 @@ pub struct Worth {
     pub unvalued: Decimal,
 }
 
+impl Worth {
+    /// Another size of the same product, held by the same company.
+    fn take_in(&mut self, size: &Worth) {
+        self.qty += size.qty;
+        self.value += size.value;
+        self.fifo += size.fifo;
+        self.unvalued += size.unvalued;
+        self.average = self.average.or(size.average).map(|_| self.value / self.qty);
+    }
+}
+
+/// What a running balance is kept by: the product, the company and the size,
+/// none for the product's default.
+type Key = (String, String, Option<String>);
+
 /// A day's totals.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -66,6 +82,7 @@ pub fn day_of(period: Option<&serde_json::Value>, today: NaiveDate) -> NaiveDate
 struct Held {
     product: String,
     company: String,
+    variant: Option<String>,
     sku: Option<String>,
     name: Option<String>,
 }
@@ -74,6 +91,7 @@ struct Held {
 struct Closing {
     product: String,
     company: String,
+    variant: Option<String>,
     last: Last,
 }
 
@@ -92,6 +110,7 @@ struct Last {
 struct Added {
     product: String,
     company: String,
+    variant: Option<String>,
     value: Decimal,
     posted_at: String,
 }
@@ -118,6 +137,7 @@ fn added_after(last: &Last, added: &[Added], product: &str, company: &str) -> De
 struct Layer {
     product: String,
     company: String,
+    variant: Option<String>,
     qty: Decimal,
     value: Decimal,
 }
@@ -142,15 +162,17 @@ pub async fn on_day(handle: &Handle, day: NaiveDate, timezone: &str) -> Result<V
         .company_read()
         .conn()
         .query(format!(
-            // Pick the last line per product and company in one pass.
+            // Pick the last line per product, size and company in one pass.
             // The pair (at, id) breaks ties as ORDER BY at DESC, id DESC
             // did, without a separate query for each running balance.
             "SELECT record::id(product) AS product,
                     record::id(company ?? type::record('company', 'the')) AS company,
+                    IF variant = NONE THEN NONE ELSE record::id(variant) END AS variant,
                     product.sku AS sku, product.name AS name
                  FROM stock_cost WHERE {READ_IN} {timeout};
              SELECT record::id(product) AS product,
                     record::id(company ?? type::record('company', 'the')) AS company,
+                    IF variant = NONE THEN NONE ELSE record::id(variant) END AS variant,
                     array::max([at, id, {{
                         on_hand_qty: on_hand_qty, on_hand_value: on_hand_value,
                         average: average, unvalued: unvalued, at: time::format(at, '%+')
@@ -158,12 +180,13 @@ pub async fn on_day(handle: &Handle, day: NaiveDate, timezone: &str) -> Result<V
                  FROM stock_move_cost
                  WHERE ((moved_on IS NOT NONE AND moved_on <= $day) OR (moved_on IS NONE AND at < type::datetime($day_end)))
                    {READ_AND}
-                 GROUP BY product, company {timeout};
+                 GROUP BY product, company, variant {timeout};
              LET $internal = (SELECT VALUE id FROM stock_location WHERE kind = 'internal' {timeout});
              -- The layers FIFO keeps: every priced line onto a shelf, newest
              -- first, up to that day.
              SELECT record::id(product) AS product,
                     record::id(company ?? type::record('company', 'the')) AS company,
+                    IF variant = NONE THEN NONE ELSE record::id(variant) END AS variant,
                     qty, <decimal>value AS value
                  FROM stock_move
                  WHERE location IN $internal AND value != NONE AND qty > 0dec
@@ -174,6 +197,7 @@ pub async fn on_day(handle: &Handle, day: NaiveDate, timezone: &str) -> Result<V
              -- off them, on the days the books put it on 153.
              SELECT record::id(product) AS product,
                     record::id(company ?? type::record('company', 'the')) AS company,
+                    IF variant = NONE THEN NONE ELSE record::id(variant) END AS variant,
                     value, time::format(at, '%+') AS posted_at
                  FROM stock_value_share
                  WHERE day <= $day AND value != 0dec {READ_AND} {timeout};",
@@ -187,9 +211,9 @@ pub async fn on_day(handle: &Handle, day: NaiveDate, timezone: &str) -> Result<V
         .map_err(AppError::from)?;
     let held: Vec<Held> = response.take(0).map_err(AppError::from)?;
     let closing: Vec<Closing> = response.take(1).map_err(AppError::from)?;
-    let mut last_by: HashMap<_, _> = closing
+    let mut last_by: HashMap<Key, Last> = closing
         .into_iter()
-        .map(|line| ((line.product, line.company), line.last))
+        .map(|line| ((line.product, line.company, line.variant), line.last))
         .collect();
     let layers: Vec<Layer> = response.take(3).map_err(AppError::from)?;
     let mut added: Vec<Added> = response.take(4).map_err(AppError::from)?;
@@ -201,6 +225,7 @@ pub async fn on_day(handle: &Handle, day: NaiveDate, timezone: &str) -> Result<V
     struct Posted {
         product: String,
         company: String,
+        variant: Option<String>,
         minor: i64,
         places: u32,
         posted_at: String,
@@ -210,6 +235,7 @@ pub async fn on_day(handle: &Handle, day: NaiveDate, timezone: &str) -> Result<V
         .query(
             "SELECT record::id(product) AS product,
                     record::id(landed.company ?? type::record('company', 'the')) AS company,
+                    IF move.variant = NONE THEN NONE ELSE record::id(move.variant) END AS variant,
                     math::sum(amount) AS minor,
                     landed.places ?? 2 AS places,
                     time::format(landed.posted_at, '%+') AS posted_at
@@ -217,7 +243,7 @@ pub async fn on_day(handle: &Handle, day: NaiveDate, timezone: &str) -> Result<V
              WHERE landed.state = 'posted' AND landed.day <= $day
                AND ($xl_open = true OR \
                     record::id(landed.company ?? type::record('company', 'the')) IN $xl_companies)
-             GROUP BY product, company, places, posted_at;",
+             GROUP BY product, company, variant, places, posted_at;",
         )
         .bind(("day", day))
         .bind(("xl_open", open))
@@ -228,23 +254,32 @@ pub async fn on_day(handle: &Handle, day: NaiveDate, timezone: &str) -> Result<V
     added.extend(landed.into_iter().map(|row| Added {
         product: row.product,
         company: row.company,
+        variant: row.variant,
         value: Decimal::new(row.minor, row.places),
         posted_at: row.posted_at,
     }));
-    // Every layer belongs to one product and company: grouping once turns the
+    // Every layer belongs to one product, size and company: grouping once turns the
     // old scan of all layers for every product into one pass over them,
     // so the work grows with the moves, not their square.
-    let mut layers_by: HashMap<(String, String), Vec<Layer>> = HashMap::new();
+    let mut layers_by: HashMap<Key, Vec<Layer>> = HashMap::new();
     for layer in layers {
         layers_by
-            .entry((layer.product.clone(), layer.company.clone()))
+            .entry((
+                layer.product.clone(),
+                layer.company.clone(),
+                layer.variant.clone(),
+            ))
             .or_default()
             .push(layer);
     }
-    let mut added_by: HashMap<(String, String), Vec<Added>> = HashMap::new();
+    let mut added_by: HashMap<Key, Vec<Added>> = HashMap::new();
     for row in added {
         added_by
-            .entry((row.product.clone(), row.company.clone()))
+            .entry((
+                row.product.clone(),
+                row.company.clone(),
+                row.variant.clone(),
+            ))
             .or_default()
             .push(row);
     }
@@ -254,7 +289,11 @@ pub async fn on_day(handle: &Handle, day: NaiveDate, timezone: &str) -> Result<V
         let mut out: Vec<Worth> = held
             .into_iter()
             .filter_map(|row| {
-                let key = (row.product.clone(), row.company.clone());
+                let key = (
+                    row.product.clone(),
+                    row.company.clone(),
+                    row.variant.clone(),
+                );
                 let last = last_by
                     .remove(&key)
                     .filter(|last| last.on_hand_qty > Decimal::ZERO)?;
@@ -291,6 +330,14 @@ pub async fn on_day(handle: &Handle, day: NaiveDate, timezone: &str) -> Result<V
                 .cmp(&b.sku)
                 .then_with(|| a.company.cmp(&b.company))
                 .then_with(|| a.product.cmp(&b.product))
+        });
+        // The sizes of a product stand side by side now: one row says them all.
+        out.dedup_by(|size, product| {
+            let same = size.product == product.product && size.company == product.company;
+            if same {
+                product.take_in(size);
+            }
+            same
         });
         out
     })
@@ -396,24 +443,28 @@ mod tests {
             Layer {
                 product: "p".into(),
                 company: "a".into(),
+                variant: None,
                 qty: d("10"),
                 value: d("30"),
             },
             Layer {
                 product: "p".into(),
                 company: "a".into(),
+                variant: None,
                 qty: d("10"),
                 value: d("20"),
             },
             Layer {
                 product: "q".into(),
                 company: "a".into(),
+                variant: None,
                 qty: d("5"),
                 value: d("500"),
             },
             Layer {
                 product: "p".into(),
                 company: "b".into(),
+                variant: None,
                 qty: d("10"),
                 value: d("1000"),
             },

@@ -43,6 +43,7 @@ arrive here as a move.
   counts as the first company's there too. Selling from one company to the
   other is the way. Cost, running quantity, the moving
   average and the FIFO report are per product or variant and company (spec 199).
+  The stock value adds a product's variants together, one line a product.
   A multi-company value report has one line per company; a sales cost and the
   product cost screen use the current company. Existing derived cost rows are
   rebuilt from the company-tagged moves. A row written before the field reads

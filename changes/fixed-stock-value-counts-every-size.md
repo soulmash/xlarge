@@ -1,0 +1,1 @@
+- The stock value counts every size of a product. The row, the day's total, the FIFO figure and the overview held only the size that moved last; the books were right. Freight and a supplier's bill stay with the size they came for.

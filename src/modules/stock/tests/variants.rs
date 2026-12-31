@@ -330,3 +330,118 @@ async fn a_receipt_shelves_the_default_and_a_named_size() -> Result<()> {
     );
     Ok(())
 }
+
+/// A product is worth its sizes together: five of the default for 50 and three
+/// of a size for 90 are 140 on the screen, in the day's totals, on the overview
+/// too, and what a supplier's bill added stays with the size it came for.
+#[tokio::test]
+async fn the_stock_value_counts_every_size() -> Result<()> {
+    use xlarge_module_stock::worth;
+    let (_db, handle, user) = rules::ready().await?;
+    let product = rules::product(&handle).await?;
+    let size = product_variants::add_attribute(
+        &handle,
+        NewAttribute {
+            name: "Size".into(),
+            values: vec!["M".into(), "L".into()],
+            sequence: None,
+        },
+    )
+    .await?;
+    let version = xlarge_module_products::actions::get(&handle, &product)
+        .await?
+        .version;
+    product_variants::set_on_product(
+        &handle,
+        ProductAttributes {
+            id: product.clone(),
+            version,
+            attributes: vec![size.id.clone()],
+        },
+    )
+    .await?;
+    let mut sizes = Vec::new();
+    for value in &size.values {
+        let made = product_variants::add_variant(
+            &handle,
+            NewVariant {
+                product: product.clone(),
+                code: None,
+                barcode: None,
+                values: vec![value.id.clone()],
+                price_extra: None,
+                cost: None,
+            },
+        )
+        .await?;
+        sizes.push(made.id);
+    }
+    let moved = async |variant: Option<&str>, qty: &str, value: Option<&str>| {
+        handle
+            .guarded(
+                "CREATE stock_move SET
+                     product = type::record('product', $product),
+                     variant = IF ($variant ?? NONE) = NONE THEN NONE
+                               ELSE type::record('product_variant', $variant) END,
+                     location = stock_location:stock, qty = type::decimal($qty),
+                     value = IF ($value ?? NONE) = NONE THEN NONE ELSE type::decimal($value) END,
+                     reason = IF type::decimal($qty) > 0dec THEN 'receipt' ELSE 'issue' END,
+                     by = type::record('app_user', $by)",
+            )
+            .bind("product", product.clone())
+            .bind("variant", variant.map(str::to_string))
+            .bind("qty", qty.to_string())
+            .bind("value", value.map(str::to_string))
+            .bind("by", user.clone())
+            .run()
+            .await
+    };
+    moved(None, "5", Some("50")).await?;
+    moved(Some(&sizes[0]), "3", Some("90")).await?;
+    let today = chrono::Utc::now().date_naive();
+    let shown = async || worth::on_day(&handle, today, "UTC").await;
+
+    let rows = shown().await?;
+    assert_eq!(rows.len(), 1, "one row a product: {rows:?}");
+    assert_eq!(
+        (rows[0].qty, rows[0].value, rows[0].fifo, rows[0].average),
+        (d("8"), d("140"), d("140"), Some(d("17.5")))
+    );
+    let totals = worth::totals(&handle, today, "UTC").await?;
+    assert_eq!((totals.products, totals.value), (1, d("140")));
+    let period = xlarge_platform::clock::Period {
+        preset: "between".into(),
+        from: today,
+        to: today,
+        before_from: today,
+        before_to: today,
+    };
+    let overview = worth::overview(&handle, &period, today, "UTC").await?;
+    assert_eq!(overview["value"], serde_json::json!(d("140")));
+
+    // A bill added ten to the size. The default sold out takes only itself
+    // away; a size put in without a price is counted at nothing and said.
+    handle
+        .guarded(
+            "CREATE stock_value_share SET
+                 product = type::record('product', $product),
+                 variant = type::record('product_variant', $variant),
+                 bill = 'b', document = 'd', reference = 'r', day = $day,
+                 value = 10dec, left_already = 0dec, by = type::record('app_user', $by)",
+        )
+        .bind("product", product.clone())
+        .bind("variant", sizes[0].clone())
+        .bind("day", today.format("%Y-%m-%d").to_string())
+        .bind("by", user.clone())
+        .run()
+        .await?;
+    moved(None, "-5", None).await?;
+    moved(Some(&sizes[1]), "2", None).await?;
+    let rows = shown().await?;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        (rows[0].qty, rows[0].value, rows[0].fifo, rows[0].unvalued),
+        (d("5"), d("100"), d("100"), d("2"))
+    );
+    Ok(())
+}
