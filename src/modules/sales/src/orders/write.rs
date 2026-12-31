@@ -41,15 +41,22 @@ pub(crate) async fn the_series(handle: &Handle, company: &str) -> Result<String>
 /// A new draft order for a customer, numbered in the transaction that writes
 /// it, so a refused one takes its number back.
 pub async fn create(ctx: &Ctx, input: NewOrder) -> Result<Order> {
-    create_with_id(ctx, input, ids::new_id()).await
+    create_with_id(ctx, input, ids::new_id(), None).await
 }
 
-pub(crate) async fn create_with_id(ctx: &Ctx, input: NewOrder, id: String) -> Result<Order> {
+/// A new draft under this id, of the company named: that of the record it is
+/// written from. With none it is the company the person works in.
+pub(crate) async fn create_with_id(
+    ctx: &Ctx,
+    input: NewOrder,
+    id: String,
+    company: Option<&str>,
+) -> Result<Order> {
     let handle = ctx.handle();
     let partner = customer_named(handle, &input.partner).await?;
     let base = base_of(ctx).await?;
     let currency = currency_named(handle, input.currency.as_deref(), &base).await?;
-    let company = company::write_company(handle, None)?;
+    let company = company::write_company(handle, company)?;
     let key = the_series(handle, &company).await?;
     let period = series::period_now(handle, &key, ctx.timezone()).await?;
     let take = series::taking(&key, &period, "code")?;
@@ -224,6 +231,9 @@ pub async fn update(ctx: &Ctx, change: OrderChange) -> Result<Order> {
         .map_err(AppError::from)?;
     let changed: Vec<String> = response.take(0).map_err(AppError::from)?;
     moved(&changed)?;
+    if change.currency.is_some() && before.prepayment_state.as_deref() == Some("due") {
+        crate::prepay::refresh_advance(ctx, &change.id).await;
+    }
     get(ctx, &change.id).await
 }
 
@@ -537,7 +547,7 @@ pub(crate) async fn lines_added(ctx: &Ctx, order: &str) -> Result<()> {
 async fn lines_changed(ctx: &Ctx, order: &OrderRow) -> Result<()> {
     reprice_delivery(ctx, &order.id).await?;
     if order.prepayment_state.as_deref() == Some("due") {
-        crate::prepay::refresh(ctx, &order.id).await?;
+        crate::prepay::refresh_advance(ctx, &order.id).await;
     }
     Ok(())
 }

@@ -89,8 +89,10 @@ lead or a deal.
   payment attempt. The outside payment call follows the commit. A failed call
   leaves the accepted quote and order visible with a pending retry; retry or a
   concurrent second acceptance reuses the same order, intent, key and event.
-  If the draft's currency changes after payment opens, the invoice and
-  confirmation wait for the order to match the payment again.
+  Line edits, currency changes and loyalty discounts refresh an open advance.
+  A replacement and the closing of the old request commit together. A refused
+  replacement leaves the edit saved and hides outdated instructions. Confirming
+  the order tries again. Money received in another currency waits for review.
   Once the down-payment invoice is issued, the order stays confirmed even if
   recording the payment needs another attempt.
 - What a product and a test panel sell for is sales' own table,
@@ -164,8 +166,8 @@ lead or a deal.
   the people of the workspace (`sales.salespeople`). Once the order leaves
   draft, the name stays. A target is a person's
   amount and commission rate for a month in one company (`sales_target`, one
-  per person, month and company), and is weighed against that company's orders
-  only (spec 189). A sales team named on a record is read in the record's
+  per person, month and company), is set for somebody of that company, and is
+  weighed against that company's orders only (spec 189). A sales team named on a record is read in the record's
   company. A salesperson's month (`sales.performance`) is the orders confirmed
   in it under their name, net and in the workspace's currency at the rate of
   the day each was confirmed, against the target, with the share reached and
