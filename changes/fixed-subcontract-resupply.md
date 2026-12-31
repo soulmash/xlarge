@@ -1,0 +1,1 @@
+- Sending a subcontract order that is short asks purchasing for the missing parts once. Pressed again before they arrive, it asks only for what is missing beyond that.

@@ -654,14 +654,20 @@ pub async fn send(ctx: &Ctx, at: At) -> Result<Order> {
     }
     if !short.is_empty() {
         for (sku, missing) in short {
+            // Pressed again before the goods arrive, only what this order has
+            // not asked for yet is asked.
+            let about = [was.code.as_str(), " · ", &sku, " · "].concat();
+            let asked =
+                xlarge_module_purchase::published::still_asked(handle, &sku, &company, &about)
+                    .await?;
+            if missing <= asked {
+                continue;
+            }
             xlarge_module_purchase::published::raise_request(
                 ctx,
                 &sku,
-                missing,
-                Some(format!(
-                    "{} · {} · for {} at {}",
-                    was.code, sku, was.partner_name, place
-                )),
+                missing - asked,
+                Some(about + &format!("for {} at {}", was.partner_name, place)),
                 Some(&company),
             )
             .await?;

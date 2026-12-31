@@ -67,6 +67,35 @@ pub async fn raise_request(
     Ok(made.request.code)
 }
 
+/// How much of a product is still coming by the requests of one record: those
+/// of `company` whose note begins with these words, not refused and not
+/// delivered, and one turned into an order for as long as that order is open.
+pub async fn still_asked(handle: &Handle, sku: &str, company: &str, note: &str) -> Result<Decimal> {
+    let (open, companies) = company::bound(handle);
+    let mut response = handle
+        .company_read()
+        .conn()
+        .query(format!(
+            // The sum of nothing is the integer 0, which no decimal reads.
+            "RETURN <decimal> math::sum(SELECT VALUE qty FROM material_request
+                 WHERE product.sku = $sku AND company = type::record('company', $company)
+                   AND string::starts_with(note ?? '', $note)
+                   AND state NOT IN ['rejected', 'delivered']
+                   AND (purchase_order = NONE OR purchase_order.state
+                       IN ['draft', 'waiting', 'approved', 'partly_received'])
+                   AND {READ_IN});"
+        ))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies))
+        .bind(("sku", sku.to_string()))
+        .bind(("company", company.to_string()))
+        .bind(("note", note.to_string()))
+        .await
+        .map_err(AppError::from)?;
+    let found: Option<Decimal> = response.take(0).map_err(AppError::from)?;
+    Ok(found.unwrap_or_default())
+}
+
 /// The one partner named, when the list names exactly one. Empty names are
 /// not a partner. Two names are not a guess (spec 178, C18, ADR 0050).
 pub fn only_partner(ids: &[String]) -> Option<String> {

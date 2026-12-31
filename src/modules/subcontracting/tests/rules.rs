@@ -1241,3 +1241,47 @@ async fn repeating_average_kwd() -> Result<()> {
 async fn repeating_average_whole_fee_has_no_trailing_zeros() -> Result<()> {
     repeating_average("TRY", "5").await
 }
+
+/// Pressed again before the goods arrive, a short order asks purchasing for
+/// nothing it has asked for already; a request refused is asked for again.
+#[tokio::test]
+async fn a_short_order_asks_for_the_same_goods_once() -> Result<()> {
+    let shop = shop().await?;
+    let order = an_order(&shop, "11").await?;
+    for _ in 0..2 {
+        refused_with(
+            orders::send(&shop.owner, at(&order)).await,
+            "subcontracting.resupply_raised",
+        );
+    }
+    assert_eq!(
+        asked_for(&shop.handle, "A").await?,
+        vec![d("2")],
+        "2 are missing"
+    );
+    // Another order is short of its own.
+    let other = an_order(&shop, "11").await?;
+    refused_with(
+        orders::send(&shop.owner, at(&other)).await,
+        "subcontracting.resupply_raised",
+    );
+    assert_eq!(asked_for(&shop.handle, "A").await?, vec![d("2"), d("2")]);
+    shop.handle
+        .conn()
+        .query(
+            "UPDATE material_request SET state = 'rejected', version = version + 1,
+                 decided_by = (SELECT VALUE id FROM app_user WHERE id != $parent.requester LIMIT 1)[0]
+             WHERE string::starts_with(note, $code)",
+        )
+        .bind(("code", order.row.code.clone()))
+        .await
+        .map_err(xlarge_platform::error::AppError::from)?
+        .check()
+        .map_err(xlarge_platform::error::AppError::from)?;
+    refused_with(
+        orders::send(&shop.owner, at(&order)).await,
+        "subcontracting.resupply_raised",
+    );
+    assert_eq!(asked_for(&shop.handle, "A").await?, vec![d("2"), d("2")]);
+    Ok(())
+}
