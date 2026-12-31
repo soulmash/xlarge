@@ -149,6 +149,7 @@
 "payroll.stale" = "Somebody changed this first. Open it again."
 "payroll.no_such_card" = "There is no such pay card."
 "payroll.bad_amount" = "An amount is none or more."
+"payroll.extra_below_overtime" = "The amount beside the wage includes the overtime of {overtime}. Enter the overtime and the bonus together."
 "payroll.bad_disability" = "A disability's degree is 1, 2 or 3, or none."
 "payroll.no_such_employee" = "There is no such employee here."
 "payroll.card_there" = "That person has a card from that day already."

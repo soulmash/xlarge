@@ -149,6 +149,7 @@
 "payroll.stale" = "Bunu önce başkası değiştirdi. Yeniden açın."
 "payroll.no_such_card" = "Böyle bir ücret kartı yok."
 "payroll.bad_amount" = "Tutar sıfır ya da daha fazladır."
+"payroll.extra_below_overtime" = "Ücret dışında ödenen tutarın içinde {overtime} fazla mesai var. Fazla mesaiyi ve ek ödemeyi birlikte yazın."
 "payroll.bad_disability" = "Engellilik derecesi 1, 2 ya da 3'tür, ya da yoktur."
 "payroll.no_such_employee" = "Burada böyle bir çalışan yok."
 "payroll.card_there" = "Bu kişinin o günden bir kartı zaten var."

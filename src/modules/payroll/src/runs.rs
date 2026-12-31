@@ -853,6 +853,14 @@ pub async fn change_line(ctx: &Ctx, change: LineChange) -> Result<LineRow> {
     if extra.is_some_and(|extra| extra.is_sign_negative()) {
         return Err(AppError::new("payroll.bad_amount").on_field("extra"));
     }
+    // What is typed is the whole of `extra`, the overtime in it included: less
+    // than the overtime cannot be paid, and it would be dropped unsaid. An
+    // emptied box or a nought says no bonus, and leaves the overtime.
+    if extra.is_some_and(|extra| extra > Decimal::ZERO && extra < line.overtime_pay) {
+        return Err(AppError::new("payroll.extra_below_overtime")
+            .with("overtime", line.overtime_pay.to_string())
+            .on_field("extra"));
+    }
     if change
         .meal_days
         .is_some_and(|days| !(0..=31).contains(&days))

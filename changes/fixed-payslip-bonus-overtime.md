@@ -1,0 +1,1 @@
+- The amount beside the wage on a payslip includes the overtime. One typed below the overtime is now refused with the overtime's amount; before, it was dropped without a word.

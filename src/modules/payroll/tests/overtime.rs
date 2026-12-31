@@ -4,7 +4,7 @@
 
 use rust_decimal::Decimal;
 use xlarge_module_employees::model::{Linking, NewEmployee};
-use xlarge_module_payroll::model::{Accepting, At, NewCard, NewParameter, NewRun};
+use xlarge_module_payroll::model::{Accepting, At, LineChange, NewCard, NewParameter, NewRun};
 use xlarge_module_payroll::{cards, rates, runs};
 use xlarge_platform::clock::Clock;
 use xlarge_platform::context::Ctx;
@@ -426,5 +426,48 @@ async fn a_week_the_month_s_end_divides_is_paid_in_the_month_it_ends() -> Result
         (october.overtime_hours, october.overtime_pay),
         (d("3"), d("450.00"))
     );
+    Ok(())
+}
+
+/// The amount beside the wage is typed with the overtime in it: one below the
+/// overtime is refused and names it, one above it pays the difference, and an
+/// emptied box leaves the overtime alone.
+#[tokio::test]
+async fn a_bonus_smaller_than_the_overtime_is_refused_not_swallowed() -> Result<()> {
+    let (_db, handle, owner) = setup("UTC", "2026-10-14T09:00:00Z").await?;
+    let (person, card) = employee(&owner).await?;
+    for day in [
+        "2026-10-05",
+        "2026-10-06",
+        "2026-10-07",
+        "2026-10-08",
+        "2026-10-09",
+        "2026-10-10",
+    ] {
+        shift(
+            &handle,
+            &person,
+            (day, &format!("{day}T08:00:00Z")),
+            (day, &format!("{day}T16:00:00Z")),
+        )
+        .await?;
+    }
+    let line = payslip(&owner, &card, "2026-10").await?;
+    assert_eq!(line.overtime_pay, d("450.00"));
+    let change = |extra: Option<&str>| LineChange {
+        id: line.id.clone(),
+        extra: Some(extra.map(d)),
+        meal_days: None,
+    };
+    let refused = runs::change_line(&owner, change(Some("100")))
+        .await
+        .expect_err("less than the overtime");
+    assert_eq!(refused.code, "payroll.extra_below_overtime");
+    assert_eq!(refused.field.as_deref(), Some("extra"));
+    assert_eq!(d(&refused.params["overtime"]), d("450"));
+    let paid = runs::change_line(&owner, change(Some("550"))).await?;
+    assert_eq!(paid.extra, d("550"), "the overtime and a bonus of 100");
+    let emptied = runs::change_line(&owner, change(None)).await?;
+    assert_eq!(emptied.extra, d("450"), "the overtime alone");
     Ok(())
 }

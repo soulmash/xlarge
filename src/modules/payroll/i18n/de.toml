@@ -149,6 +149,7 @@
 "payroll.stale" = "Jemand hat das zuerst geändert. Öffnen Sie es erneut."
 "payroll.no_such_card" = "Diese Lohnkarte gibt es nicht."
 "payroll.bad_amount" = "Ein Betrag ist null oder mehr."
+"payroll.extra_below_overtime" = "Der neben dem Lohn bezahlte Betrag enthält den Überstundenlohn von {overtime}. Geben Sie Überstundenlohn und Zulage zusammen ein."
 "payroll.bad_disability" = "Der Grad einer Behinderung ist 1, 2 oder 3, oder keiner."
 "payroll.no_such_employee" = "Diese Person gibt es hier nicht."
 "payroll.card_there" = "Diese Person hat ab diesem Tag schon eine Karte."
