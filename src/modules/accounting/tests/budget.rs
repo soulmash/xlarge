@@ -765,3 +765,55 @@ async fn an_archived_budget_stops_watching_until_it_is_back() -> Result<()> {
     assert_eq!(all.rows.len(), 1);
     Ok(())
 }
+
+/// A document over a blocking budget is refused by itself: the run lists it
+/// and goes on to the document after it, and the next run tries it again.
+#[tokio::test]
+async fn a_document_over_a_budget_does_not_stop_the_posting_run() -> Result<()> {
+    use xlarge_module_accounting::{intake, posting};
+    let world = crate::posting::ready().await?;
+    let cost = ledger::by_code(&world.handle, "621")
+        .await?
+        .expect("the cost account")
+        .id;
+    let made = budget::add(
+        &world.ctx,
+        NewBudget {
+            name: "Cost".into(),
+            first_day: "2026-01-01".into(),
+            last_day: "2026-12-31".into(),
+            action: "block".into(),
+        },
+    )
+    .await?;
+    budget::add_line(
+        &world.ctx,
+        NewLine {
+            budget: made.id.clone(),
+            account: cost,
+            analytic: None,
+            amount: d("100"),
+        },
+    )
+    .await?;
+    for (document, kind, amount) in [
+        ("delivery:A", "delivery.cost", "150"),
+        ("stock_move:B", "stock.scrap", "30"),
+    ] {
+        intake::keep(
+            &world.ctx,
+            &serde_json::json!({ "document": document, "kind": kind, "day": "2026-09-30",
+                                 "reference": document, "amount": amount }),
+        )
+        .await?;
+    }
+    for round in 0..2 {
+        let ran = posting::run(&world.ctx).await?;
+        assert_eq!(ran.posted, usize::from(round == 0), "the scrap, once");
+        assert_eq!(ran.refused.len(), 1, "{:?}", ran.refused);
+        assert_eq!(ran.refused[0].document, "delivery:A");
+        assert_eq!(ran.refused[0].code, "accounting.budget_exceeded");
+        assert_eq!(ran.refused[0].account, made.id);
+    }
+    Ok(())
+}

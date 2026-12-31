@@ -1,0 +1,1 @@
+- A document over a blocking budget no longer stops the posting run. It is listed with the refused documents, and the ones after it are posted.

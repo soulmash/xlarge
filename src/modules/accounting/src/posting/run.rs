@@ -27,7 +27,8 @@ pub struct Ran {
 }
 
 /// A document not posted, and why: a profile naming an account the chart has
-/// not, or has archived.
+/// not, or has archived, or a blocking budget it would pass. `account` is what
+/// the refusal is about: the account's code, the profile, or the budget.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Refused {
@@ -35,6 +36,21 @@ pub struct Refused {
     pub reference: String,
     pub code: String,
     pub account: String,
+}
+
+/// A blocking budget refuses the document, not the run: the documents after it
+/// are still posted, and this one is tried again on the next run. Every other
+/// error, a database fault among them, stops the run.
+fn over_budget(err: AppError, document: &ToPost) -> Result<Refused> {
+    if err.code != "accounting.budget_exceeded" {
+        return Err(err);
+    }
+    Ok(Refused {
+        document: document.document.clone(),
+        reference: document.reference.clone(),
+        account: err.params.get("budget").cloned().unwrap_or_default(),
+        code: err.code,
+    })
 }
 
 async fn debit_account(ctx: &Ctx, doc: &ToPost, source: &str) -> Result<Option<String>> {
@@ -156,8 +172,10 @@ pub async fn run(ctx: &Ctx) -> Result<Ran> {
                 continue;
             }
             if !wanted {
-                ledger::reverse_entry(handle, by, &posted.id, &today, None).await?;
-                ran.reversed += 1;
+                match ledger::reverse_entry(handle, by, &posted.id, &today, None).await {
+                    Ok(_) => ran.reversed += 1,
+                    Err(err) => ran.refused.push(over_budget(err, &document)?),
+                }
                 continue;
             }
         } else if !wanted {
@@ -231,7 +249,7 @@ pub async fn run(ctx: &Ctx) -> Result<Ran> {
                     && crate::posting::standing(handle, &document.document)
                         .await?
                         .is_some() => {}
-            Err(err) => return Err(err),
+            Err(err) => ran.refused.push(over_budget(err, &document)?),
         }
     }
     Ok(ran)
