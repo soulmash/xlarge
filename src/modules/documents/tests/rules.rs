@@ -1025,3 +1025,51 @@ async fn late_documents_date_contracts() -> Result<()> {
     );
     Ok(())
 }
+
+/// Two people publishing a version at the version they both read: one is kept,
+/// the other is told the document moved, the history has the version replaced
+/// once, and the next version can be published.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_publishings_at_one_version_keep_one_and_refuse_the_other() -> Result<()> {
+    let world = ready().await?;
+    let publishing =
+        |document: &xlarge_module_documents::model::Document, reference: &str| Publishing {
+            id: document.row.id.clone(),
+            version: document.row.version,
+            title: None,
+            reference: Some(Some(reference.into())),
+            file: None,
+        };
+    for round in 0..10 {
+        let document =
+            documents::register(&world.owner, new_document(&format!("Rules {round}"), None))
+                .await?;
+        let mut tasks = Vec::new();
+        for reference in ["shelf 2", "shelf 3"] {
+            let ctx = world.owner.clone();
+            let input = publishing(&document, reference);
+            tasks.push(tokio::spawn(async move {
+                documents::publish(&ctx, input).await.map(|_| ())
+            }));
+        }
+        let mut outcomes = Vec::new();
+        for task in tasks {
+            outcomes.push(
+                task.await
+                    .expect("a writer panicked")
+                    .map_err(|err| err.code),
+            );
+        }
+        outcomes.sort();
+        assert_eq!(
+            outcomes,
+            vec![Ok(()), Err("documents.stale".to_string())],
+            "round {round}"
+        );
+        let now = documents::get(&world.handle, &document.row.id).await?;
+        assert_eq!((now.row.revision, now.revisions.len()), (2, 1));
+        let next = documents::publish(&world.owner, publishing(&now, "shelf 4")).await?;
+        assert_eq!((next.row.revision, next.revisions.len()), (3, 2));
+    }
+    Ok(())
+}

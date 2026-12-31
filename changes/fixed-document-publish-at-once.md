@@ -1,0 +1,1 @@
+- When two people publish a new version of a document at the same moment, the second is told the document changed. Before, both were told it worked, one version was lost and the document could not be published again.

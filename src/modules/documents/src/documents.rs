@@ -401,6 +401,7 @@ pub async fn publish(ctx: &Ctx, input: Publishing) -> Result<Document> {
     handle
         .guarded(
             "LET $document = type::record('document', $id);
+             IF $document.version != $version { THROW '{\"code\":\"documents.stale\",\"field\":\"version\"}' };
              CREATE document_revision SET document = $document, revision = $document.revision,
                  title = $document.title, reference = $document.reference,
                  file = $document.file, file_name = $document.file_name,
