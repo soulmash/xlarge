@@ -108,33 +108,57 @@ pub struct OrderToInvoice {
     pub label: String,
 }
 
+/// How many pages of confirmed orders one request reads through.
+const ORDER_BATCHES: usize = 10;
+
 /// The confirmed sales orders without an invoice yet, newest first: what the
 /// "invoice a sales order" picker offers.
+///
+/// An order stays confirmed after it is invoiced, and which ones are is this
+/// module's to know, so sales' pages are read until enough are left. After a
+/// long run of invoiced ones the page may be short, or empty, with a cursor to
+/// go on from.
 pub async fn orders_to_invoice(handle: &Handle, page: &Page) -> Result<Listing<OrderToInvoice>> {
-    let confirmed = xlarge_module_sales::published::confirmed_orders_named(handle).await?;
-    let mut response = handle
-        .conn()
-        .query("SELECT VALUE record::id(id) FROM invoice_of_order")
-        .await
-        .map_err(AppError::from)?;
-    let invoiced: Vec<String> = response.take(0).map_err(AppError::from)?;
-    let wanted = page.searched().map(xlarge_platform::import::fold);
-    Ok(Listing {
-        rows: confirmed
-            .into_iter()
-            .filter(|order| !invoiced.contains(&order.id))
-            .map(|order| OrderToInvoice {
-                label: format!("{} · {}", order.code, order.partner_name),
-                id: order.id,
-            })
-            .filter(|order| {
-                wanted.as_deref().is_none_or(|wanted| {
-                    xlarge_platform::import::fold(&order.label).contains(wanted)
-                })
-            })
-            .collect(),
-        next_cursor: None,
-    })
+    // Release one page's row permits before the next is asked for.
+    let _nested = xlarge_platform::page::enter_call();
+    let mut rows = Vec::new();
+    let mut asked = Page {
+        limit: Some(xlarge_platform::page::MAX_LIMIT),
+        ..page.clone()
+    };
+    for _ in 0..ORDER_BATCHES {
+        let found = xlarge_module_sales::published::confirmed_orders_page(handle, &asked).await?;
+        let ids: Vec<&str> = found.rows.iter().map(|order| order.id.as_str()).collect();
+        let mut response = handle
+            .conn()
+            .query(
+                "SELECT VALUE record::id(id)
+                 FROM array::map($ids, |$id| type::record('invoice_of_order', $id))",
+            )
+            .bind(("ids", serde_json::json!(ids)))
+            .await
+            .map_err(AppError::from)?;
+        let invoiced: Vec<String> = response.take(0).map_err(AppError::from)?;
+        rows.extend(
+            found
+                .rows
+                .into_iter()
+                .filter(|order| !invoiced.contains(&order.id))
+                .map(|order| OrderToInvoice {
+                    label: format!("{} · {}", order.code, order.partner_name),
+                    id: order.id,
+                }),
+        );
+        asked.cursor = found.next_cursor;
+        if asked.cursor.is_none() || rows.len() > page.limit() as usize {
+            break;
+        }
+    }
+    let mut listing = Listing::from_probe(rows, page, |order| {
+        xlarge_platform::page::Cursor::by_id(order.id.clone())
+    });
+    listing.next_cursor = listing.next_cursor.or(asked.cursor);
+    Ok(listing)
 }
 
 pub(super) fn stale(found: &InvoiceRow, version: i64) -> Result<()> {

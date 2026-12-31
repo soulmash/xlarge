@@ -49,6 +49,7 @@ use xlarge_platform::company::{self, READ_IN};
 use xlarge_platform::context::Ctx;
 use xlarge_platform::db::Handle;
 use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::page::{self, Cursor, Listing, Page, SortKey, Source};
 
 /// An order as stock needs it: whose it is, where it stands, and its lines.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -273,6 +274,42 @@ pub async fn confirmed_orders_named(handle: &Handle) -> Result<Vec<ConfirmedOrde
         .await
         .map_err(AppError::from)?;
     response.take(0).map_err(AppError::from)
+}
+
+/// A page of the confirmed orders, newest first, by what was typed: the order's
+/// number and its customer's name, as a picker shows them, are both searched.
+pub async fn confirmed_orders_page(
+    handle: &Handle,
+    page: &Page,
+) -> Result<Listing<ConfirmedOrder>> {
+    let mut filter = vec![READ_IN, "state = 'confirmed'"];
+    if page.searched().is_some() {
+        filter.push(
+            "fn::fold_key(code + ' · ' + (partner.name ?? '')) CONTAINS fn::fold_key($query)",
+        );
+    }
+    let mut binds = page.query_binds();
+    company::extend_binds(handle, &mut binds);
+    // The palette's shortcut drops the cursor of a small search, so the search
+    // is in the filter and the binds alone.
+    page::read(
+        handle,
+        Source {
+            table: "sales_order",
+            fields: "record::id(id) AS id, code, partner.name AS partner_name",
+            order_by: "id",
+            sort_key: SortKey::Id,
+            newest_first: true,
+            filter: &filter,
+        },
+        &Page {
+            query: None,
+            ..page.clone()
+        },
+        binds,
+        |order: &ConfirmedOrder| Cursor::by_id(order.id.clone()),
+    )
+    .await
 }
 
 /// The targets set for a month (`YYYY-MM`) in the companies this request

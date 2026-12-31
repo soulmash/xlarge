@@ -2544,3 +2544,64 @@ fn partner_choices_match_the_form() {
         assert_eq!(args["kind"].as_str(), Some("customer"));
     }
 }
+
+/// An order stays confirmed after it is invoiced: with 520 newer ones invoiced,
+/// the orders before them are still offered, found by their number and by
+/// their customer, and shown once each as the pages turn.
+#[tokio::test]
+async fn an_order_behind_five_hundred_invoiced_ones_can_be_invoiced() -> Result<()> {
+    let world = ready().await?;
+    world
+        .handle
+        .conn()
+        .query(
+            "LET $partner = type::record('partner', $partner);
+             LET $by = type::record('app_user', $by);
+             FOR $at IN 1000..1525 {
+                 CREATE type::record('sales_order', 'o' + <string> $at) SET
+                     code = 'SIP-2025-' + <string> $at, partner = $partner, currency = 'TRY',
+                     state = 'confirmed', created_by = $by;
+             };
+             CREATE invoice:one SET company = company:the, state = 'draft', kind = 'sale',
+                 partner = $partner, currency = 'TRY', base_currency = 'TRY', places = 2,
+                 written_on = '2026-09-30', due_on = '2026-09-30', payment_days = 0,
+                 customer_name = 'Customer', customer_country = 'TR',
+                 customer_e_invoice = false, created_by = $by;
+             FOR $at IN 1005..1525 {
+                 CREATE type::record('invoice_of_order', 'o' + <string> $at) SET
+                     invoice = invoice:one;
+             };",
+        )
+        .bind(("partner", world.customer.clone()))
+        .bind(("by", world.ctx.principal().user.clone()))
+        .await?
+        .check()?;
+    let asked =
+        |limit: u32, cursor: Option<String>, query: Option<&str>| xlarge_platform::page::Page {
+            limit: Some(limit),
+            cursor,
+            query: query.map(str::to_string),
+        };
+    let mut seen = Vec::new();
+    let mut cursor = None;
+    loop {
+        let page = invoices::orders_to_invoice(&world.handle, &asked(2, cursor, None)).await?;
+        assert!(page.rows.len() <= 2);
+        seen.extend(page.rows.into_iter().map(|order| order.id));
+        cursor = page.next_cursor;
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!(seen, ["o1004", "o1003", "o1002", "o1001", "o1000"]);
+    let one = asked(50, None, Some("2025-1000"));
+    let found = invoices::orders_to_invoice(&world.handle, &one).await?;
+    assert_eq!(found.rows.len(), 1);
+    assert_eq!(found.rows[0].id, "o1000");
+    assert!(found.next_cursor.is_none());
+    // An invoiced one is not found, by its number either.
+    let one = asked(50, None, Some("2025-1005"));
+    let gone = invoices::orders_to_invoice(&world.handle, &one).await?;
+    assert!(gone.rows.is_empty());
+    Ok(())
+}

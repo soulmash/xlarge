@@ -1,0 +1,1 @@
+- The "Invoice a sales order" picker finds every confirmed order that has no invoice, by search and by paging. Before, it looked at the newest 500 confirmed orders only, and invoiced ones took their places.
