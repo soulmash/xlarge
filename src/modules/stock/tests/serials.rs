@@ -167,6 +167,41 @@ async fn three_units_come_in_on_three_serials_and_none_twice() -> Result<()> {
     Ok(())
 }
 
+/// A receipt of three units that is refused for the third receives none, and
+/// goes in whole once the list is right.
+#[tokio::test]
+async fn a_refused_receipt_of_serials_receives_none_of_them() -> Result<()> {
+    let (handle, by) = ready().await?;
+    let receive = async |serials: &str, qty: &str| {
+        receive_with_serials(
+            &handle,
+            &by,
+            receipt("PUMP-1", qty, "STOCK"),
+            Some(serials.into()),
+            "2026-10-13",
+            None,
+        )
+        .await
+    };
+    receive("SN-3", "1").await?;
+    let refused = receive("SN-1\nSN-2\nSN-3", "3")
+        .await
+        .expect_err("SN-3 is on the shelf");
+    assert_eq!(refused.code, "stock.serial_on_a_shelf");
+    for (serial, there) in [("SN-1", 0), ("SN-2", 0), ("SN-3", 1)] {
+        assert_eq!(
+            units(&handle, serial).await?,
+            Decimal::from(there),
+            "{serial}"
+        );
+    }
+    let rows = receive("SN-1\nSN-2\nSN-4", "3").await?;
+    assert_eq!(rows.len(), 6);
+    let paid: Vec<Decimal> = rows.iter().filter_map(|row| row.value).collect();
+    assert_eq!(paid, [Decimal::from(100); 3], "300 over three units");
+    Ok(())
+}
+
 #[tokio::test]
 async fn serial_keeping_is_turned_on_only_over_units_on_serials() -> Result<()> {
     let (handle, by) = ready().await?;

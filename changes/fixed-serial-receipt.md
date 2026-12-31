@@ -1,0 +1,1 @@
+- Receiving several units by serial number takes all of them or none. Before, a serial refused near the end of the list left the ones above it received.

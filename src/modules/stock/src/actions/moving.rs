@@ -300,6 +300,48 @@ async fn lines_of(handle: &Handle, out_id: &str, in_id: &str) -> Result<Vec<Move
     Ok(lines)
 }
 
+/// Rows of [`prepared`] written in one transaction, and their lines: a refusal
+/// of one leaves none of them moved.
+pub(super) async fn move_together(
+    handle: &Handle,
+    by: &str,
+    on_day: &str,
+    rows: Vec<serde_json::Value>,
+) -> Result<Vec<Move>> {
+    let ids: Vec<(String, String)> = rows
+        .iter()
+        .map(|row| {
+            let id = |key: &str| row[key].as_str().unwrap_or_default().to_string();
+            (id("out_id"), id("in_id"))
+        })
+        .collect();
+    let mut binds = move_binds(handle, by, on_day)?;
+    binds.push(("moves", serde_json::Value::Array(rows)));
+    let body = moves_statement();
+    let mut write = handle.guarded(body);
+    for (key, value) in binds {
+        write = write.bind(key, value);
+    }
+    if let Err(err) = write.run().await {
+        // A lost reply says nothing of the write: its lines are looked for by
+        // the ids picked above, and one is as good as all of them.
+        let there = match ids.first() {
+            Some((out_id, in_id)) if err.outcome_is_unknown() => {
+                !lines_of(handle, out_id, in_id).await?.is_empty()
+            }
+            _ => false,
+        };
+        if !there {
+            return Err(err);
+        }
+    }
+    let mut lines = Vec::new();
+    for (out_id, in_id) in &ids {
+        lines.extend(lines_of(handle, out_id, in_id).await?);
+    }
+    Ok(lines)
+}
+
 /// Read loads in the caller's companies once, before the first move.
 /// A delivery may put several lines on a shelf that started empty.
 pub(crate) fn shelf_loads() -> String {

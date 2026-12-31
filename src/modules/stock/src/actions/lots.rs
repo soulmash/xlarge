@@ -11,7 +11,7 @@ use crate::model::{
     Batches, KeepingBySerial, KeepingInBatches, Lot, Move, Moving, NewLot, ScanHit, Serials,
 };
 
-use super::moving::move_stock_booked;
+use super::moving::{move_stock_booked, move_together, prepared};
 
 const LOT_FIELDS: &str = "record::id(id) AS id, record::id(product) AS product, code, code_key, \
                           produced_on, expires_on, version";
@@ -281,6 +281,9 @@ pub async fn receive_with_serials(
             .on_field("serials"));
     }
     let each = moving.value.map(|value| value / moving.qty);
+    // Every unit is named first and all are written together: a serial that is
+    // refused leaves none of the others received. A batch made for one of them
+    // is empty until the next receipt finds it.
     let mut rows = Vec::new();
     for serial in named {
         let lot = find_or_create_lot_on(
@@ -294,23 +297,17 @@ pub async fn receive_with_serials(
             Some(on_day),
         )
         .await?;
-        rows.extend(
-            receive_booked(
-                handle,
-                by,
-                Moving {
-                    lot: Some(lot.code),
-                    qty: Decimal::ONE,
-                    value: each,
-                    ..moving.clone()
-                },
-                on_day,
-                variant.clone(),
-            )
-            .await?,
-        );
+        let unit = Moving {
+            lot: Some(lot.code),
+            qty: Decimal::ONE,
+            value: each,
+            ..moving.clone()
+        };
+        let mut row = prepared(handle, "receipt", unit).await?;
+        row["variant_id"] = serde_json::json!(variant);
+        rows.push(row);
     }
-    Ok(rows)
+    move_together(handle, by, on_day, rows).await
 }
 
 /// One receipt, with the variant it shelves. Issue and transfer do not come
