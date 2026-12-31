@@ -1,3 +1,6 @@
+-- stock, schema version 57: adding a line to a transfer and sending it both
+-- advance the transfer's version, so the two conflict (ADR 0014).
+--
 -- stock, schema version 56 (spec 189): a minimum and maximum is one company's,
 -- measured against its shelves. A rule from before is kept by each company that
 -- has a warehouse, once, by `give_old_rules_a_company`. Versions 1 to 55 stay.
@@ -859,6 +862,7 @@ DEFINE FIELD OVERWRITE received_on ON stock_transfer TYPE option<string>
     ASSERT $value = NONE OR string::matches($value, '^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 DEFINE FIELD OVERWRITE by ON stock_transfer TYPE record<app_user> READONLY;
 DEFINE FIELD OVERWRITE at ON stock_transfer TYPE datetime DEFAULT time::now() READONLY;
+DEFINE FIELD OVERWRITE version ON stock_transfer TYPE int DEFAULT 1;
 DEFINE EVENT OVERWRITE stock_transfer_between_shelves ON TABLE stock_transfer
     WHEN $event = "CREATE"
          AND ($after.from_location.kind != 'internal' OR $after.to_location.kind != 'internal'
