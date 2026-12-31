@@ -169,3 +169,55 @@ The findings of `report/modules-7`.
 ## Task 30: report/check-8
 
 The findings of `report/modules-8`.
+
+## Second part: more fixes
+
+The rules under "Fix tasks from the reports" hold. The finding's text is in `report/modules-N`, and its newest check, with the place on today's `main`, in `check.md` on `report/check-N`: read both. Do not touch what a branch of this fork already fixes.
+
+## Task 31: fix/receivables-aging-by-customer
+
+Finding 1.4.
+
+## Task 32: fix/stock-value-counts-every-size
+
+Finding 2.2. Every size is in the row and in the total; the overview's figure agrees.
+
+## Task 33: fix/order-unit-reaches-the-shelf
+
+Finding 2.9. Reserving, the pick list and the delivery note use the product's own unit. Where a unit cannot be converted, refuse with a clear error and do not guess.
+
+## Task 34: fix/serial-receipt-all-or-nothing
+
+Finding 2.10.
+
+## Task 35: fix/subcontract-short-asks-once
+
+Finding 3.26.
+
+## Task 36: fix/reinvoice-refuses-other-currency
+
+Finding 5.4. Refuse an order in another currency than the expense; do not convert.
+
+## Task 37: fix/budget-adds-lines-of-one-entry
+
+Finding 5.6. `fix/budget-reversal-gives-back` changes the same event: read it, start from `main`, and say in the commit message how the two go together.
+
+## Task 38: fix/kit-sale-follows-the-yield
+
+Finding 5.29, the yield only.
+
+## Task 39: fix/revision-keeps-loyalty
+
+Finding 6.3. Read `fix/quote-order-keeps-loyalty` first and use the same way.
+
+## Task 40: fix/grid-and-combo-all-or-nothing
+
+Finding 6.4.
+
+## Task 41: fix/request-order-foreign-price
+
+Finding 7.2, the currency and the unit. A last price in another currency or unit is not taken as it stands: convert the unit where the repository's own conversion can, and leave the price for a person where the currency differs, the way the request behaves today when there is no last price.
+
+## Task 42: fix/on-order-in-the-product-unit
+
+Finding 7.4.
