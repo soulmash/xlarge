@@ -438,7 +438,8 @@ pub async fn cancel_for(ctx: &Ctx, id: &str) -> Result<Registration> {
 
 /// A registration cancelled, and the seat it held freed to the first person
 /// on the waiting list. One already cancelled is answered as it is. A
-/// cancellation of somebody who was waiting frees nothing.
+/// cancellation of somebody who was waiting takes them off the list and frees
+/// no seat.
 pub async fn cancel(handle: &Handle, id: &str) -> Result<Registration> {
     let was = registration(handle, id).await?;
     if was.state == "cancelled" {
@@ -451,10 +452,11 @@ pub async fn cancel(handle: &Handle, id: &str) -> Result<Registration> {
     handle
         .guarded(
             "UPSERT type::record('event_ticket_key', $ticket) SET at = <datetime>$now;
-             LET $freed = (UPDATE type::record('event_registration', $id) SET
+             LET $was = type::record('event_registration', $id).state;
+             LET $cancelled = (UPDATE type::record('event_registration', $id) SET
                  state = 'cancelled', cancelled_at = <datetime>$now
-                 WHERE state IN ['pending_payment', 'confirmed'] RETURN VALUE id);
-             IF array::len($freed) > 0 {
+                 WHERE state IN ['waiting', 'pending_payment', 'confirmed'] RETURN VALUE id);
+             IF array::len($cancelled) > 0 AND $was != 'waiting' {
                  LET $next = (SELECT VALUE id FROM event_registration
                      WHERE ticket = type::record('event_ticket_type', $ticket)
                            AND state = 'waiting'

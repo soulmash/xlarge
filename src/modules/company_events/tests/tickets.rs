@@ -922,3 +922,33 @@ async fn an_unpaid_ticket_is_refused_at_the_door() -> Result<()> {
     );
     Ok(())
 }
+
+/// Somebody waiting who is cancelled leaves the list and frees no seat: the
+/// person behind them waits on, and is the one given the seat that comes free.
+#[tokio::test]
+async fn a_cancelled_waiting_person_leaves_the_list() -> Result<()> {
+    let db = fresh().await?;
+    let handle = workspace(&db, "acme").await?;
+    let manager = signed_in(&db, &handle, "acme", "mia@example.com", Role::Manager).await?;
+    let event = an_event(&manager, "Open day").await?;
+    let free = tickets::create_ticket_type(&manager, &event, a_ticket("Solo", 0, 1)).await?;
+    let mut people = Vec::new();
+    for (name, email) in [
+        ("Ada", "ada@example.com"),
+        ("Ben", "ben@example.com"),
+        ("Cem", "cem@example.com"),
+    ] {
+        people.push(tickets::register(&handle, a_registration(&free.id, name, email)).await?);
+    }
+    assert_eq!(people[1].state, "waiting");
+    let ben = tickets::cancel_for(&manager, &people[1].id).await?;
+    assert_eq!(ben.state, "cancelled");
+    let cem = tickets::registration(&handle, &people[2].id).await?;
+    assert_eq!(cem.state, "waiting", "no seat came free yet");
+    tickets::cancel_for(&manager, &people[0].id).await?;
+    let ben = tickets::registration(&handle, &people[1].id).await?;
+    assert_eq!(ben.state, "cancelled", "cancelled before a seat came free");
+    let cem = tickets::registration(&handle, &people[2].id).await?;
+    assert_eq!(cem.state, "confirmed");
+    Ok(())
+}

@@ -1,0 +1,1 @@
+- Cancelling somebody on an event's waiting list takes them off it. Before, they stayed waiting and were given the next free seat.
