@@ -47,7 +47,7 @@ Tests: 501 listed dealers in one city, an early one archived: the last by name c
 
 ## Fix tasks from the reports: rules
 
-Each task below fixes one finding of the reading reports. `N.M` is finding M of `report.md` on the branch `report/modules-N`; its place in the code, its failing test and its fix size stand there. All the rules for every task hold.
+Each task of this part fixes one finding of the reading reports. `N.M` is finding M of `report.md` on the branch `report/modules-N`; its place in the code, its failing test and its fix size stand there. All the rules for every task hold.
 
 - Read the finding, check it again on the newest `main`, and make its test part of the module's own tests in that module's style.
 - The smallest fix that removes the cause. No refactoring, no new option, no second finding, unless the task names it. If it grows past about 80 changed lines outside tests, or needs a decision about how the product should behave, push nothing and tell me what the decision is.
@@ -125,3 +125,47 @@ Finding 1.13.
 ## Task 22: fix/campaign-bounces-past-newest
 
 Finding 4.4.
+
+## Checking tasks: rules
+
+These tasks change no product code. For `report/check-N`, take every finding of `report.md` on the branch `report/modules-N` and check it again on the newest `main`, as somebody who did not write it and wants to show it is wrong.
+
+- Read the present code, its comments, the module's README, its help articles and its existing tests. Run the finding's test again where it has one; a test that no longer compiles is adapted, and that is said.
+- Give each finding one verdict: STILL WRONG, FIXED ON MAIN, INTENDED, or UNCLEAR (somebody has to decide how the product should behave). Say what the verdict rests on in one or two sentences, with file and line.
+- Correct what the report exaggerates: who can really reach it (a screen, an action, only a race), and what is lost.
+- Give each a weight: money, stock or books wrong; data lost; work blocked; a wrong word or picture.
+- Name findings that share one cause, and those already fixed by a `fix/` branch of this fork.
+- If a finding would let somebody read or change what they have no right to, do not write it into the file. Tell me here instead, without details in any public place.
+- The branch holds one file, `check.md`: first a table (finding, verdict, test run now, weight, place), sorted by weight, then the notes. One commit. The rules on author, pushing and pull requests hold.
+
+## Task 23: report/check-1
+
+The findings of `report/modules-1`.
+
+## Task 24: report/check-2
+
+The findings of `report/modules-2`.
+
+## Task 25: report/check-3
+
+The findings of `report/modules-3`.
+
+## Task 26: report/check-4
+
+The findings of `report/modules-4`.
+
+## Task 27: report/check-5
+
+The findings of `report/modules-5`.
+
+## Task 28: report/check-6
+
+The findings of `report/modules-6`.
+
+## Task 29: report/check-7
+
+The findings of `report/modules-7`.
+
+## Task 30: report/check-8
+
+The findings of `report/modules-8`.
