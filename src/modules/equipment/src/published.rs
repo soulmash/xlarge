@@ -133,32 +133,54 @@ pub struct BookedSlot {
     pub ends_at: chrono::DateTime<chrono::Utc>,
 }
 
+/// How many bookings one read of `coming_bookings` takes.
+const COMING_BATCH: usize = 200;
+
 /// The live bookings that have not ended by `from` and begin before `until`,
-/// the soonest first, two hundred at most: calibration warns of a due day
-/// that falls inside one.
+/// the soonest first: calibration warns of a due day that falls inside one.
+/// Every one of them, read a batch at a time.
 pub async fn coming_bookings(
     handle: &Handle,
     from: chrono::DateTime<chrono::Utc>,
     until: chrono::DateTime<chrono::Utc>,
 ) -> Result<Vec<BookedSlot>> {
     let (open, companies) = company::bound(handle);
-    let mut response = handle
-        .company_read()
-        .conn()
-        .query(format!(
-            "SELECT record::id(id) AS id, record::id(equipment) AS equipment_id,
-                    equipment.code AS code, purpose, starts_at, ends_at
-             FROM equipment_booking
-             WHERE state = 'booked' AND ends_at > type::datetime($from)
-                   AND starts_ns < time::nano(type::datetime($until)) {}
-             ORDER BY starts_at LIMIT 200",
-            READ_AND
-        ))
-        .bind(("from", from.to_rfc3339()))
-        .bind(("until", until.to_rfc3339()))
-        .bind(("xl_open", open))
-        .bind(("xl_companies", companies))
-        .await
-        .map_err(AppError::from)?;
-    response.take(0).map_err(AppError::from)
+    let mut out: Vec<BookedSlot> = Vec::new();
+    loop {
+        // The id is the tiebreak: many instruments may be booked from one
+        // moment, and a batch may end among them. The first batch goes on from
+        // before any booking.
+        let (after, after_id) = out.last().map_or_else(
+            || (chrono::DateTime::UNIX_EPOCH, "none".to_string()),
+            |last| (last.starts_at, last.id.clone()),
+        );
+        let mut response = handle
+            .company_read()
+            .conn()
+            .query(format!(
+                "SELECT record::id(id) AS id, record::id(equipment) AS equipment_id,
+                        equipment.code AS code, purpose, starts_at, ends_at
+                 FROM equipment_booking
+                 WHERE state = 'booked' AND ends_at > type::datetime($from)
+                       AND starts_ns < time::nano(type::datetime($until)) {READ_AND}
+                       AND (starts_at > type::datetime($after)
+                            OR (starts_at = type::datetime($after)
+                                AND id > type::record('equipment_booking', $after_id)))
+                 ORDER BY starts_at, id LIMIT {COMING_BATCH}"
+            ))
+            .bind(("from", from.to_rfc3339()))
+            .bind(("until", until.to_rfc3339()))
+            .bind(("after", after.to_rfc3339()))
+            .bind(("after_id", after_id))
+            .bind(("xl_open", open))
+            .bind(("xl_companies", companies.clone()))
+            .await
+            .map_err(AppError::from)?;
+        let batch: Vec<BookedSlot> = response.take(0).map_err(AppError::from)?;
+        let full = batch.len() == COMING_BATCH;
+        out.extend(batch);
+        if !full {
+            return Ok(out);
+        }
+    }
 }

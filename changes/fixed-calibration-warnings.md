@@ -1,0 +1,1 @@
+- Calibration warns of every booking of the coming thirty days that runs past its instrument's due day, also behind 200 others. A booking that ends less than a second past midnight is judged by the new day.

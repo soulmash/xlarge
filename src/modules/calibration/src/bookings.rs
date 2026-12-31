@@ -76,8 +76,8 @@ pub async fn due_in_bookings(
     for slot in slots {
         let first = LocalDay::of(slot.starts_at, timezone).to_string();
         // A booking runs up to its end and not including it, so its last day
-        // is the day of the moment before.
-        let last = LocalDay::of(slot.ends_at - Duration::seconds(1), timezone).to_string();
+        // is the day of the instant just before.
+        let last = LocalDay::of(slot.ends_at - Duration::nanoseconds(1), timezone).to_string();
         if first == last {
             continue;
         }

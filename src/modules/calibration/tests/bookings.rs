@@ -276,3 +276,71 @@ async fn a_due_day_inside_a_coming_booking_is_warned_of() -> Result<()> {
     assert_eq!(warned[0]["dueOn"], "2026-10-15");
     Ok(())
 }
+
+/// Every booking of the coming thirty days is weighed: 200 that cross nothing
+/// begin at one moment, and the one after them that crosses its due day is
+/// still warned of.
+#[tokio::test]
+async fn a_booking_behind_two_hundred_others_is_warned_of() -> Result<()> {
+    let world = World::new(true).await?;
+    let hplc = world.instrument("HPLC-1").await?;
+    world
+        .calibrated("HPLC-1", "2025-10-15", "2026-10-15", "pass")
+        .await?;
+    world
+        .handle
+        .conn()
+        .query(
+            "LET $who = (SELECT VALUE id FROM ONLY app_user LIMIT 1);
+             FOR $at IN 0..200 {
+                 LET $made = (CREATE ONLY equipment SET
+                     code = 'OVEN-' + <string> $at, name = 'Oven' RETURN VALUE id);
+                 CREATE equipment_booking SET equipment = $made, purpose = 'Harmless',
+                     starts_at = d'2026-10-12T07:00:00Z', ends_at = d'2026-10-12T08:00:00Z',
+                     booked_by = $who;
+             };",
+        )
+        .await?
+        .check()?;
+    let across = world
+        .book(&hplc, "2026-10-14T10:00", "2026-10-16T10:00")
+        .await?;
+    let coming = xlarge_module_equipment::published::coming_bookings(
+        &world.handle,
+        "2026-10-09T06:00:00Z".parse().expect("an instant"),
+        "2026-11-08T06:00:00Z".parse().expect("an instant"),
+    )
+    .await?;
+    let ids: std::collections::BTreeSet<&str> = coming.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!((coming.len(), ids.len()), (201, 201), "each of them once");
+    let operator = world.as_("operator").await?;
+    let warned = world
+        .call(&operator, "calibration.due_in_bookings", json!({}))
+        .await?;
+    let warned = warned.as_array().expect("a list");
+    assert_eq!(warned.len(), 1, "{warned:?}");
+    assert_eq!(warned[0]["id"], across["id"]);
+    Ok(())
+}
+
+/// A booking that ends half a second past midnight has begun the new day, and
+/// is judged by it.
+#[tokio::test]
+async fn a_booking_ending_just_past_midnight_is_judged_by_the_new_day() -> Result<()> {
+    let world = World::new(true).await?;
+    let hplc = world.instrument("HPLC-1").await?;
+    world
+        .calibrated("HPLC-1", "2025-10-15", "2026-10-15", "pass")
+        .await?;
+    let past = world
+        .book(&hplc, "2026-10-15T10:00", "2026-10-15T21:00:00.500Z")
+        .await?;
+    let operator = world.as_("operator").await?;
+    let warned = world
+        .call(&operator, "calibration.due_in_bookings", json!({}))
+        .await?;
+    let warned = warned.as_array().expect("a list");
+    assert_eq!(warned.len(), 1, "{warned:?}");
+    assert_eq!(warned[0]["id"], past["id"]);
+    Ok(())
+}
