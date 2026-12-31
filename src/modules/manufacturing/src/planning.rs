@@ -55,8 +55,9 @@ async fn kept(handle: &Handle) -> Result<Vec<Kept>> {
     found.take(0).map_err(AppError::from)
 }
 
-/// The active bill a product is made by, if it has one.
-async fn bill_of(handle: &Handle, product: &str) -> Result<Option<String>> {
+/// The active bills a product is made by, two at most: none, the one, or more
+/// than one.
+async fn bills_of(handle: &Handle, product: &str) -> Result<Vec<String>> {
     let (open, companies) = company::bound(handle);
     let mut found = handle
         .company_read()
@@ -71,7 +72,13 @@ async fn bill_of(handle: &Handle, product: &str) -> Result<Option<String>> {
         .bind(("xl_companies", companies))
         .await
         .map_err(AppError::from)?;
-    let rows: Vec<String> = found.take(0).map_err(AppError::from)?;
+    found.take(0).map_err(AppError::from)
+}
+
+/// The active bill a product is made by, if it has one. Two are refused:
+/// which of them makes it is a person's choice.
+async fn bill_of(handle: &Handle, product: &str) -> Result<Option<String>> {
+    let rows = bills_of(handle, product).await?;
     if rows.len() > 1 {
         return Err(AppError::new("manufacturing.two_bills").on_field("bill"));
     }
@@ -114,7 +121,9 @@ pub async fn plans(ctx: &Ctx) -> Result<Vec<Plan>> {
     let mut out = Vec::new();
     for level in xlarge_module_stock::published::plan_levels(handle, None).await? {
         let found = settings.iter().find(|one| one.product == level.product);
-        let has_bill = bill_of(handle, &level.product).await?.is_some();
+        // Only whether there is one is asked here. Two active bills are refused
+        // where one of them has to be chosen, for that product alone.
+        let has_bill = !bills_of(handle, &level.product).await?.is_empty();
         let source = found
             .and_then(|one| one.source.clone())
             .unwrap_or_else(|| if has_bill { "make" } else { "buy" }.to_string());

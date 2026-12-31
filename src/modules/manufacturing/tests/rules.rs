@@ -3367,3 +3367,34 @@ async fn late_documents_date_manufacturing_orders() -> Result<()> {
     );
     Ok(())
 }
+
+/// A product with two active bills is planned as made, and the others are
+/// planned beside it; only converting it asks for one bill.
+#[tokio::test]
+async fn one_product_with_two_bills_does_not_stop_planning() -> Result<()> {
+    use xlarge_module_manufacturing::planning;
+    let (world, owner) = planning().await?;
+    product(&world.handle, "GLOVE", "PCS", false).await?;
+    reorder_at(&world.handle, "GLOVE", "10").await?;
+    reorder_at(&world.handle, "KIT", "10").await?;
+    making::add_bill(
+        &world.handle,
+        serde_json::from_value(json!({ "product": "KIT", "name": "Kit, second way" }))
+            .expect("a bill"),
+    )
+    .await?;
+    let found = planning::suggestions(&owner).await?;
+    assert!(found.iter().any(|one| one.plan.sku == "GLOVE"));
+    let kit = found
+        .iter()
+        .find(|one| one.plan.sku == "KIT")
+        .expect("the kit is planned too");
+    assert!(kit.plan.has_bill);
+    assert_eq!(kit.plan.source, "make");
+    let refused = planning::convert(&owner, "KIT")
+        .await
+        .expect_err("which bill?");
+    assert_eq!(refused.code, "manufacturing.two_bills");
+    planning::convert(&owner, "GLOVE").await?;
+    Ok(())
+}

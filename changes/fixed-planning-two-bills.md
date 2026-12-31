@@ -1,0 +1,1 @@
+- One product with two active bills of materials no longer stops planning for every product. Only turning that product's suggestion into an order is refused until one bill is left.
