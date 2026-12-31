@@ -10,6 +10,8 @@
 //! module does not check that the account exists: the posting run does, and
 //! names the account when it does not.
 
+use std::collections::HashMap;
+
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use surrealdb::types::SurrealValue;
@@ -279,39 +281,56 @@ pub(crate) async fn exempt_advance(handle: &Handle, invoice: &mut Invoice) -> Re
     Ok(())
 }
 
-/// Rewrite a sale draft's lines to the position. A return is left as it was
-/// written. A line that withholds cannot also take an exemption.
+/// The rate each line of an invoice was written with, for those a position
+/// moved or gave a reason.
+async fn asked_codes(handle: &Handle, invoice: &str) -> Result<HashMap<String, String>> {
+    #[derive(Deserialize, SurrealValue)]
+    struct Asked {
+        id: String,
+        code: String,
+    }
+    let mut response = handle
+        .conn()
+        .query(
+            "SELECT record::id(id) AS id, asked_vat_code AS code FROM invoice_line
+                 WHERE invoice = type::record('invoice', $id) AND asked_vat_code != NONE",
+        )
+        .bind(("id", invoice.to_string()))
+        .await
+        .map_err(AppError::from)?;
+    let rows: Vec<Asked> = response.take(0).map_err(AppError::from)?;
+    Ok(rows.into_iter().map(|row| (row.id, row.code)).collect())
+}
+
+/// Rewrite a sale draft's lines to the position its customer has now, each
+/// from the rate it was written with: a customer without a position gets that
+/// rate back. A return is left as it was written. A line that withholds cannot
+/// also take an exemption.
 pub async fn apply_draft(handle: &Handle, invoice: &Invoice) -> Result<()> {
     if invoice.row.kind != "sale" || invoice.row.state != "draft" {
         return Ok(());
     }
-    let Some(position) =
-        for_document(handle, &invoice.row.partner, &invoice.row.customer_country).await?
-    else {
-        return Ok(());
-    };
+    let position =
+        for_document(handle, &invoice.row.partner, &invoice.row.customer_country).await?;
+    let asked = asked_codes(handle, &invoice.row.id).await?;
     let mut lines = Vec::new();
     for line in &invoice.lines {
-        let (dest, mut exemption) = apply_position(
-            handle,
-            &position,
-            sale_rate(handle, &line.row.vat_code).await?,
-        )
-        .await?;
-        // A line this position already moved is at the rate it moves to. It
-        // has no map of its own there, and keeps the exemption it was given.
-        let moved = !position
-            .taxes
-            .iter()
-            .any(|map| map.from_code == line.row.vat_code)
-            && position.taxes.iter().any(|map| {
-                map.to_code == line.row.vat_code
-                    && map
-                        .exemption_code
-                        .as_ref()
-                        .or(position.exemption_code.as_ref())
-                        == line.row.exemption_code.as_ref()
-            });
+        let written = asked.get(&line.row.id);
+        let from = written.unwrap_or(&line.row.vat_code);
+        let (dest, mut exemption) = match &position {
+            Some(position) => {
+                apply_position(handle, position, sale_rate(handle, from).await?).await?
+            }
+            None if written.is_some() => (sale_rate(handle, from).await?, None),
+            None => continue,
+        };
+        // A line this position already moved, by a version that did not keep
+        // its rate, is at the rate it moves to. It has no map of its own
+        // there, and keeps the exemption it was given.
+        let moved = written.is_none()
+            && position
+                .as_ref()
+                .is_some_and(|position| already_moved(position, &line.row));
         if moved {
             exemption = line.row.exemption_code.clone();
         }
@@ -321,7 +340,7 @@ pub async fn apply_draft(handle: &Handle, invoice: &Invoice) -> Result<()> {
             && dest.code == line.row.vat_code
             && comes_to_no_vat(invoice, &line.row.vat_code)
         {
-            exemption = reason_of(&position);
+            exemption = position.as_ref().and_then(reason_of);
         }
         if line.row.withholding_code.is_some() && exemption.is_some() {
             return Err(
@@ -342,6 +361,7 @@ pub async fn apply_draft(handle: &Handle, invoice: &Invoice) -> Result<()> {
         }
         lines.push(serde_json::json!({
             "id": line.row.id,
+            "asked": (dest.code != *from || exemption.is_some()).then_some(from),
             "vat_code": dest.code,
             "vat_rate": dest.rate.to_string(),
             "exemption": exemption,
@@ -361,6 +381,7 @@ pub async fn apply_draft(handle: &Handle, invoice: &Invoice) -> Result<()> {
                      vat_code = $line.vat_code,
                      vat_rate = type::decimal($line.vat_rate),
                      exemption_code = $line.exemption ?? NONE,
+                     asked_vat_code = $line.asked ?? NONE,
                      declaration_tag = IF $line.set_tag THEN $line.declaration_tag ELSE NONE END,
                      vat_formula = IF $line.set_formula THEN $line.vat_formula ELSE NONE END;
              };",
@@ -608,6 +629,23 @@ async fn apply_position(
         None
     };
     Ok((vat, exemption))
+}
+
+/// Whether a line is at a rate this position moves others to, with the reason
+/// it gives there.
+fn already_moved(position: &Position, line: &crate::model::LineRow) -> bool {
+    !position
+        .taxes
+        .iter()
+        .any(|map| map.from_code == line.vat_code)
+        && position.taxes.iter().any(|map| {
+            map.to_code == line.vat_code
+                && map
+                    .exemption_code
+                    .as_ref()
+                    .or(position.exemption_code.as_ref())
+                    == line.exemption_code.as_ref()
+        })
 }
 
 /// Whether none of the lines of one rate is charged any VAT. An advance that

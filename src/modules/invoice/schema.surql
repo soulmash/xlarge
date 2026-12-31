@@ -1,3 +1,9 @@
+-- invoice, schema version 44: a line keeps the rate it was written with when a
+-- fiscal position moves it (`asked_vat_code`), so a draft given another
+-- customer starts from that rate. Only a field is added; a line from before has
+-- none and stays as it was moved.
+-- Versions 1 to 43 stay.
+--
 -- invoice, schema version 43: keep allocated net and taxes on return lines,
 -- VAT and withholding on price note lines and base withholding on notes.
 -- The invoice version orders reversals even when a return was opened
@@ -831,6 +837,11 @@ DEFINE FIELD OVERWRITE discount ON invoice_line TYPE decimal DEFAULT 0dec
 DEFINE FIELD OVERWRITE vat_code ON invoice_line TYPE string;
 DEFINE FIELD OVERWRITE vat_rate ON invoice_line TYPE decimal;
 DEFINE FIELD OVERWRITE exemption_code ON invoice_line TYPE option<string>;
+-- Schema 44: the rate the line was written with, kept when a
+-- fiscal position moved it or gave it its exemption, so that another customer
+-- starts from it again. Empty on a line no position touched, and on one an
+-- earlier version wrote.
+DEFINE FIELD OVERWRITE asked_vat_code ON invoice_line TYPE option<string>;
 -- Schema 39: that exemption in the dated list's words, copied at issue.
 DEFINE FIELD OVERWRITE exemption_reason ON invoice_line TYPE option<string>;
 DEFINE FIELD OVERWRITE customs_code ON invoice_line TYPE option<string>;

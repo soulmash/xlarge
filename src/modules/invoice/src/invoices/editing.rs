@@ -129,7 +129,16 @@ pub async fn update(ctx: &Ctx, change: InvoiceChange) -> Result<Invoice> {
         .bind("registered_export", change.registered_export)
         .run()
         .await?;
-    get(handle, &found.id).await
+    let now = get(handle, &found.id).await?;
+    if change.partner.is_none() {
+        return Ok(now);
+    }
+    // The lines take the new customer's VAT. A refusal, as for a line that
+    // withholds and is now sold abroad, is the issue's to say.
+    match crate::fiscal::apply_draft(handle, &now).await {
+        Err(err) if err.status >= 500 => Err(err),
+        _ => get(handle, &found.id).await,
+    }
 }
 
 /// What a line's quantity times its price stays below, so that a total can sum
@@ -208,6 +217,9 @@ pub async fn add_line(ctx: &Ctx, input: NewLine) -> Result<Line> {
         Some(code) => Some(withholding_named(handle, &code).await?),
         None => None,
     };
+    // The rate the person chose, where the customer's position changed it.
+    let asked = tidy(Some(input.vat_code.to_uppercase()))
+        .filter(|asked| exemption.is_some() || *asked != vat.code);
     let (set_formula, formula) = formula_column(vat.formula.clone());
     let id = ids::new_id();
     // A new line meets no row an issue reads, so the database alone cannot
@@ -224,6 +236,7 @@ pub async fn add_line(ctx: &Ctx, input: NewLine) -> Result<Line> {
                  unit_price = type::decimal($unit_price), discount = type::decimal($discount),
                  vat_code = $vat_code, vat_rate = type::decimal($vat_rate),
                  exemption_code = $exemption ?? NONE,
+                 asked_vat_code = $asked ?? NONE,
                  withholding_code = $withholding_code ?? NONE,
                  withholding_fraction = IF ($withholding_fraction ?? NONE) = NONE THEN NONE
                      ELSE type::decimal($withholding_fraction) END,
@@ -241,6 +254,7 @@ pub async fn add_line(ctx: &Ctx, input: NewLine) -> Result<Line> {
         .bind("vat_code", vat.code.clone())
         .bind("vat_rate", vat.rate.to_string())
         .bind("exemption", exemption)
+        .bind("asked", asked)
         .bind(
             "withholding_code",
             withholding.as_ref().map(|(code, _)| code.clone()),

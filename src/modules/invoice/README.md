@@ -93,7 +93,11 @@ name it (spec 020).
   and on the lines of a rate whose VAT comes to nought (a free sample, a
   full discount). An invoice to a customer abroad carries no VAT. The export fiscal
   position (spec 178) writes the zero rate and exemption 301 onto the lines
-  as they are added. A position the partner names wins; otherwise one for
+  as they are added. Each line keeps the rate it was written with
+  (`asked_vat_code`, schema version 44): a draft moved to another customer
+  starts from it again, and gets it back where no position applies. A line of
+  an earlier version kept none, and stays as it was moved.
+  A position the partner names wins; otherwise one for
   the partner's country; otherwise the export position when the country is
   not TR. Account maps on that position replace the posting profile's
   accounts for that partner. Each line keeps its product's customs code.

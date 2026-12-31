@@ -1,0 +1,1 @@
+- A draft invoice moved to another customer takes that customer's VAT. Moved from one abroad to one at home it kept 0% and the export exemption, and was issued without VAT. Each line now keeps the rate it was written with. A draft written before this version does not know that rate: take such a line off and add it again.

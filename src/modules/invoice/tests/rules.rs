@@ -1235,6 +1235,53 @@ async fn refused_fiscal_tax_codes(field: &str) -> Result<()> {
     Ok(())
 }
 
+/// A draft's lines carry the VAT of the customer it has now, on the screen and
+/// issued, however often the customer changed on the way: each line starts from
+/// the rate it was written with.
+#[tokio::test]
+async fn a_draft_moved_to_another_customer_takes_that_customer_s_vat() -> Result<()> {
+    let world = ready().await?;
+    let moved = async |draft: &Invoice, partner: &str| {
+        invoices::update(
+            &world.ctx,
+            serde_json::from_value(serde_json::json!({
+                "id": draft.row.id, "version": draft.row.version, "partner": partner,
+            }))
+            .expect("a change"),
+        )
+        .await
+    };
+    let vat = |invoice: &Invoice| -> Vec<(String, Option<String>)> {
+        invoice
+            .lines
+            .iter()
+            .map(|line| (line.row.vat_code.clone(), line.row.exemption_code.clone()))
+            .collect()
+    };
+    let home = vec![("KDV20".to_string(), None), ("KDV10".to_string(), None)];
+    let export = vec![("KDV0".to_string(), Some("301".to_string())); 2];
+    let lines = [("1", "100", "KDV20"), ("1", "100", "KDV10")];
+
+    let draft = a_draft(&world, &world.abroad.clone(), None, &lines).await?;
+    assert_eq!(vat(&draft), export);
+    let draft = moved(&draft, &world.customer).await?;
+    assert_eq!(vat(&draft), home);
+    let draft = moved(&draft, &world.abroad).await?;
+    assert_eq!(vat(&draft), export);
+    let draft = moved(&draft, &world.customer).await?;
+    let issued_home = issued(&world, &draft, None).await?;
+    assert_eq!(issued_home.row.profile.as_deref(), Some("earsiv"));
+    assert_eq!(vat(&issued_home), home);
+    assert_eq!(issued_home.vat, d("30"));
+
+    // The other way round, from a draft written at home.
+    let draft = a_draft(&world, &world.customer.clone(), None, &lines).await?;
+    let draft = moved(&draft, &world.abroad).await?;
+    assert_eq!(vat(&draft), export);
+    assert_eq!(vat(&moved(&draft, &world.customer).await?), home);
+    Ok(())
+}
+
 /// A position for a country wins over the export one. A position the partner
 /// names wins over both, including at home (spec 178).
 #[tokio::test]
