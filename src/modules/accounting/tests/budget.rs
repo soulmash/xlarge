@@ -765,3 +765,87 @@ async fn an_archived_budget_stops_watching_until_it_is_back() -> Result<()> {
     assert_eq!(all.rows.len(), 1);
     Ok(())
 }
+
+/// A reversal gives a cost centre its budget back, on the list and in the
+/// schema's own block, and a budget on an income account counts what came in.
+#[tokio::test]
+async fn a_reversal_gives_a_cost_centre_its_budget_back() -> Result<()> {
+    let world = ready().await?;
+    let office = an_account(&world, "770.01", "expense").await?;
+    let income = an_account(&world, "600.01", "income").await?;
+    let made = a_budget(&world, "Office 2026", "block").await?;
+    let centre: Option<String> = world
+        .handle
+        .conn()
+        .query("SELECT VALUE record::id(id) FROM analytic_account WHERE code = 'GEN' ORDER BY id LIMIT 1")
+        .await?
+        .take(0)?;
+    let centre = centre.expect("the seeded cost centre");
+    for account in [&office, &income] {
+        budget::add_line(
+            &world.ctx,
+            NewLine {
+                budget: made.id.clone(),
+                account: account.clone(),
+                analytic: Some(centre.clone()),
+                amount: d("100"),
+            },
+        )
+        .await?;
+    }
+    let cash = ledger::by_code(&world.handle, "100")
+        .await?
+        .expect("cash")
+        .id;
+    let post = async |number: &str, account: &str, debit: &str, credit: &str, minor: i64| {
+        let body = format!(
+            "[{}, {}]",
+            raw_line("account", debit, credit, Some(("centre", minor))),
+            raw_line("cash", credit, debit, None)
+        );
+        world
+            .handle
+            .conn()
+            .query(format!(
+                "CREATE type::record('journal_entry', $number) SET number = $number,
+                     day = '2026-09-15', period = '2026-09', description = 'All on GEN',
+                     source = 'manual', journal = 'general', company = type::record('company', 'the'),
+                     lines = {body}, created_by = $by"
+            ))
+            .bind(("number", number.to_string()))
+            .bind(("by", world.ctx.principal().user.clone()))
+            .bind(("account", account.to_string()))
+            .bind(("cash", cash.clone()))
+            .bind(("centre", centre.clone()))
+            .await?
+            .check()
+            .map(|_| ())
+            .map_err(AppError::from)
+    };
+    let actual = async |account: &str| -> Result<Decimal> {
+        let rows = lines(&world).await?;
+        Ok(rows
+            .iter()
+            .find(|row| row.account == account)
+            .expect("the budget line")
+            .actual)
+    };
+    post("YEV-2026-000791", &office, "60", "0", 6000).await?;
+    assert_eq!(actual(&office).await?, d("60"));
+    // What a reversal writes: the same portion on the other side.
+    post("YEV-2026-000796", &office, "0", "60", 6000).await?;
+    assert_eq!(actual(&office).await?, Decimal::ZERO);
+    post("YEV-2026-000792", &office, "100", "0", 10_000).await?;
+    let err = post("YEV-2026-000793", &office, "1", "0", 100)
+        .await
+        .expect_err("101 is past 100");
+    assert_eq!(err.code, "accounting.budget_exceeded");
+
+    post("YEV-2026-000794", &income, "0", "80", 8000).await?;
+    assert_eq!(actual(&income).await?, d("80"));
+    let err = post("YEV-2026-000795", &income, "0", "30", 3000)
+        .await
+        .expect_err("110 is past 100");
+    assert_eq!(err.code, "accounting.budget_exceeded");
+    Ok(())
+}

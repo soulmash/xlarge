@@ -1,3 +1,7 @@
+-- accounting, schema version 43: a cost centre's budget counts a portion by its
+-- line's side, a debit up and a credit down. Nothing is stored of it, so the
+-- entries already in the journal are counted the new way too.
+--
 -- accounting, schema version 42 (spec 189): an analytic distribution belongs to
 -- the company of the document it splits. One from before is given it.
 --
@@ -238,8 +242,8 @@ DEFINE EVENT OVERWRITE journal_entry_is_kept ON TABLE journal_entry
 -- read; the usage is the signed sum over the journal's VUK rows between the
 -- budget's days, this entry's own matching lines added in, an income, a
 -- liability or an equity account read credit minus debit, and an analytic
--- budget line reading only its cost centre's portions, whole minor units at
--- the places the line keeps. Each check writes the budget line's key row, so two entries posting
+-- budget line reading only its cost centre's portions, each by its line's side,
+-- whole minor units at the places the line keeps. Each check writes the budget line's key row, so two entries posting
 -- to one budget line at the same moment collide on it and the one run again
 -- reads the other's write.
 DEFINE EVENT OVERWRITE journal_entry_respects_block_budgets ON TABLE journal_entry
@@ -264,7 +268,7 @@ DEFINE EVENT OVERWRITE journal_entry_respects_block_budgets ON TABLE journal_ent
                 LET $own = IF $hit.analytic = NONE THEN $line.debit - $line.credit
                     ELSE math::sum(array::map(
                         array::filter($line.analytic ?? [], |$p| <string> $hit.analytic = $p.account),
-                        |$p| $p.kurus)) / $scale END;
+                        |$p| $p.kurus)) * (IF $line.debit > 0dec THEN 1 ELSE -1 END) / $scale END;
                 IF $own = 0dec { CONTINUE };
                 LET $flat = array::flatten((SELECT VALUE lines FROM journal_entry
                     WHERE day >= $hit.first_day AND day <= $hit.last_day
@@ -273,8 +277,10 @@ DEFINE EVENT OVERWRITE journal_entry_respects_block_budgets ON TABLE journal_ent
                 LET $prior_balance = IF $hit.analytic = NONE
                     THEN (math::sum(array::map($mine, |$l| $l.debit)) ?? 0dec)
                          - (math::sum(array::map($mine, |$l| $l.credit)) ?? 0dec)
-                    ELSE (math::sum(array::map(array::flatten(array::map($mine, |$l| $l.analytic ?? [])),
-                        |$p| IF <string> $hit.analytic = $p.account THEN $p.kurus ELSE 0 END)) ?? 0) / $scale END;
+                    ELSE (math::sum(array::map($mine, |$l|
+                        (math::sum(array::map($l.analytic ?? [],
+                            |$p| IF <string> $hit.analytic = $p.account THEN $p.kurus ELSE 0 END)) ?? 0)
+                            * (IF $l.debit > 0dec THEN 1 ELSE -1 END))) ?? 0) / $scale END;
                 LET $usage = $sign * ($prior_balance + $own);
                 IF $usage > $hit.amount {
                     THROW '{"code":"accounting.budget_exceeded","field":"lines","params":{"budget":"'

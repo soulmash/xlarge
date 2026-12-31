@@ -203,8 +203,9 @@ fn signed(kind: &str, debit: Decimal, credit: Decimal) -> Decimal {
 }
 
 /// The actuals of one stored line, read from the journal the way the block
-/// event reads them: VUK rows over the line's days, portions as whole minor
-/// units at the currency's `places`, nothing stored beside the line.
+/// event reads them: VUK rows over the line's days, portions by their line's
+/// side, as whole minor units at the currency's `places`, nothing stored beside
+/// the line.
 fn usage(line: &StoredLine, flat: &[FlatLine], places: u32) -> Decimal {
     let sign = if is_credit_normal(&line.account_kind) {
         -Decimal::ONE
@@ -215,9 +216,16 @@ fn usage(line: &StoredLine, flat: &[FlatLine], places: u32) -> Decimal {
     match &line.analytic {
         Some(cost_centre) => {
             let kurus: i64 = own
-                .flat_map(|entry| entry.analytic.iter())
-                .filter(|bit| &bit.account == cost_centre)
-                .map(|bit| bit.kurus)
+                .map(|entry| {
+                    let side = if entry.debit > Decimal::ZERO { 1 } else { -1 };
+                    let part: i64 = entry
+                        .analytic
+                        .iter()
+                        .filter(|bit| &bit.account == cost_centre)
+                        .map(|bit| bit.kurus)
+                        .sum();
+                    side * part
+                })
                 .sum();
             sign * Decimal::new(kurus, places)
         }

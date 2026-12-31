@@ -1,0 +1,1 @@
+- Reversing an entry gives a cost centre its budget back. Before, the reversal was counted as spending too, and a budget on an income account of a cost centre never filled.
