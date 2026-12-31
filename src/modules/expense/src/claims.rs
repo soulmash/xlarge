@@ -246,7 +246,9 @@ pub async fn claim(ctx: &Ctx, id: &str) -> Result<Claim> {
         may_submit: draft && !lines.is_empty(),
         may_decide: row.state == "submitted" && admin && !mine,
         may_reinvoice: crate::reinvoice::eligible(ctx, &row).is_ok(),
-        may_pay: row.state == "approved" && admin,
+        may_pay: row.state == "approved"
+            && admin
+            && !crate::advances::settled(handle, &row.id).await?,
         sent_back: draft && row.refused_at.is_some(),
         draft,
         mine,
@@ -870,6 +872,10 @@ pub async fn pay(ctx: &Ctx, paying: Paying) -> Result<Claim> {
     }
     if was.state != "approved" {
         return Err(AppError::new("expense.not_now").on_field("state"));
+    }
+    // Settled by a version that left it approved: the person has the money.
+    if crate::advances::settled(handle, &was.id).await? {
+        return Err(AppError::new("expense.settled_already").on_field("state"));
     }
     let account = tidy(paying.account)
         .or_else(|| was.card_account.clone())

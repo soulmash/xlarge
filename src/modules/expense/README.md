@@ -45,6 +45,10 @@ person to check.
 - Approved, one entry per category is due to the books (`expense.claim`, the
   category's account); paid, one (`expense.paid`, the account it was paid
   from). Both in the claim's own transaction.
+- A claim settled against an advance is paid by it, in one transaction: from
+  the account the advance was given from, since giving it posts nothing. It is
+  not paid again. A claim recorded as paid first, from any account, can still
+  be settled, and posts nothing more.
 - When a customer has an open order, its expense lines and the claim's
   link to that order are written together.
 - Re-invoicing an approved or paid claim (spec 178, A40) writes each expense

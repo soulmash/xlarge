@@ -19,6 +19,7 @@ An expense claim is what you paid for the business out of your own pocket in one
 ## Good to know
 - Nobody approves their own claim, a manager's or the owner's included: somebody else does.
 - Approved, each category's expenses go to its own account (770 unless the owner or a manager changes it in **Expense categories**), the VAT to 191, and what is owed to you to 335. Paid, 335 is cleared against the account it was paid from. The entries reach the journal with the night's posting run.
+- A claim settled against an advance under **Advances and cards** counts as paid from the account the advance was given from, and is not paid again. If your books already show the advance on another account, such as 196, first press **Record as paid** with that account and then settle it.
 - Nothing is paid from here: **Record as paid** says the business paid, by the bank or in cash.
 - A claim is never deleted, and a paid one is kept as it is. A note on an expense is yours, and goes with your account if it is erased.
 - **Re-invoice to a customer** appears for the owner or a manager on an approved or paid claim until it has been added to an order or invoice. First enter the product code under **Re-invoice product** for each category. Each expense uses the net amount and the product's sales VAT. Enter the customer code. XL adds the expenses to a confirmed, uninvoiced order. If several qualify, enter the order number. If the VAT is wrong, correct it on the order line before invoicing. If none qualify, XL creates a draft invoice. A second attempt is refused.

@@ -1,9 +1,10 @@
 //! Advances and their settlement (spec 178). The company gives a person money
 //! before they spend it; an approved claim is settled against an open advance,
 //! and the advance says how much of it is left. A claim settles against one
-//! advance once.
+//! advance once, and is paid by it: from the account the advance was given from.
 
 use rust_decimal::Decimal;
+use xlarge_platform::books;
 use xlarge_platform::company::{self, READ_IN};
 use xlarge_platform::context::Ctx;
 use xlarge_platform::db::Handle;
@@ -221,7 +222,26 @@ pub async fn grant(ctx: &Ctx, input: NewAdvance) -> Result<Advance> {
     row(handle, &id).await
 }
 
-/// An approved claim settled against an open advance, in one transaction.
+/// Whether a claim is settled against an advance.
+pub(crate) async fn settled(handle: &Handle, claim: &str) -> Result<bool> {
+    let mut used = handle
+        .conn()
+        .query(
+            "RETURN count(SELECT VALUE id FROM expense_advance_use
+                 WHERE claim = type::record('expense_claim', $claim)) > 0;",
+        )
+        .bind(("claim", claim.to_string()))
+        .await
+        .map_err(AppError::from)?;
+    let used: Option<bool> = used.take(0).map_err(AppError::from)?;
+    Ok(used.unwrap_or(false))
+}
+
+/// An approved claim settled against an open advance, in one transaction. The
+/// person has the money already, so the claim is paid with it, and what was
+/// owed is due to the books against the account the advance was given from:
+/// giving it told the books nothing. A claim recorded as paid before keeps the
+/// account it was paid from.
 pub async fn settle(ctx: &Ctx, input: Settling) -> Result<Advance> {
     let handle = ctx.handle();
     if !claims::is_admin(ctx) {
@@ -241,17 +261,7 @@ pub async fn settle(ctx: &Ctx, input: Settling) -> Result<Advance> {
     if advance.company != claim.company {
         return Err(AppError::new("expense.other_company").on_field("claim"));
     }
-    let mut used = handle
-        .conn()
-        .query(
-            "RETURN count(SELECT VALUE id FROM expense_advance_use
-                 WHERE claim = type::record('expense_claim', $claim)) > 0;",
-        )
-        .bind(("claim", claim.id.to_string()))
-        .await
-        .map_err(AppError::from)?;
-    let used: Option<bool> = used.take(0).map_err(AppError::from)?;
-    if used.unwrap_or(false) {
+    if settled(handle, &claim.id).await? {
         return Err(AppError::new("expense.settled_already").on_field("claim"));
     }
     let amount = claim.asked.unwrap_or_default();
@@ -263,6 +273,7 @@ pub async fn settle(ctx: &Ctx, input: Settling) -> Result<Advance> {
             .with("remaining", advance.remaining.to_string())
             .on_field("advance"));
     }
+    let entry = books::statement();
     let (open, companies) = company::bound(handle);
     handle
         .guarded(format!(
@@ -280,6 +291,18 @@ pub async fn settle(ctx: &Ctx, input: Settling) -> Result<Advance> {
                  version = version + 1 WHERE version = $version AND {READ_IN} RETURN VALUE id);
              IF array::len($moved) = 0 {{
                  THROW '{{\"code\":\"expense.stale\",\"field\":\"version\"}}'
+             }};
+             IF $approved {{
+                 LET $paid = (UPDATE type::record('expense_claim', $claim) SET state = 'paid',
+                     paid_by = type::record('app_user', $me), paid_at = time::now(),
+                     paid_on = $books_day, paid_from = $books_account, version = version + 1
+                     WHERE version = $claim_version AND state = 'approved' AND {READ_IN}
+                     RETURN VALUE asked);
+                 IF array::len($paid) = 0 {{
+                     THROW '{{\"code\":\"expense.stale\",\"field\":\"version\"}}'
+                 }};
+                 LET $books_amount = $paid[0];
+                 {entry};
              }};",
         ))
         .bind("xl_open", open)
@@ -289,7 +312,16 @@ pub async fn settle(ctx: &Ctx, input: Settling) -> Result<Advance> {
         .bind("remaining", advance.remaining.to_string())
         .bind("amount", amount.to_string())
         .bind("version", advance.version)
+        .bind("approved", claim.state == "approved")
+        .bind("claim_version", claim.version)
         .bind("me", ctx.actor())
+        .bind("books_company", &claim.company)
+        .bind("books_document", format!("expense_paid:{}", claim.id))
+        .bind("books_kind", books::kind::EXPENSE_PAID)
+        .bind("books_day", today(ctx))
+        .bind("books_reference", &claim.code)
+        .bind("books_partner", None::<String>)
+        .bind("books_account", &advance.from_account)
         .run()
         .await?;
     row(handle, &advance.id).await

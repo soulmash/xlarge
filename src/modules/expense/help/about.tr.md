@@ -19,6 +19,7 @@ Masraf beyanı, bir ayda işletme için kendi cebinizden ödediklerinizi geri is
 ## Bilmekte yarar var
 - Kimse kendi beyanını onaylayamaz; yönetici ya da sahip de olsa onayı bir başkası verir.
 - Onaylanınca her türün masrafları kendi hesabına (sahip ya da yönetici **Masraf türleri**'nde değiştirmedikçe 770), KDV 191'e, size borç 335'e gider. Ödenince 335, ödendiği hesaba karşı kapanır. Kayıtlar yevmiyeye gecenin muhasebeleştirmesiyle geçer.
+- **Avanslar ve kartlar** ekranında avansla mahsuplaşan masraf, avansın verildiği hesaptan ödenmiş sayılır ve bir daha ödenmez. Defteriniz avansı zaten başka bir hesapta, örneğin 196'da gösteriyorsa önce o hesapla **Ödendi olarak kaydet**'e basın, sonra mahsuplaşın.
 - Buradan para ödenmez: **Ödendi olarak kaydet**, işletmenin bankadan ya da nakit ödediğini söyler.
 - Bir beyan hiç silinmez, ödenmiş olan olduğu gibi kalır. Bir masrafın notu sizindir; hesabınız silinirse onunla gider.
 - Sahip ya da yönetici, onaylanan veya ödenen beyanda **Müşteriye yeniden faturala** düğmesini görür. Masraflar siparişe veya faturaya aktarılınca düğme kaybolur. Önce her masraf türünde **Yeniden fatura ürünü** alanına ürün kodunu yazın. Her masraf için KDV hariç tutar ve ürünün satış KDV'si kullanılır. Müşteri kodunu girin. XL masrafları henüz faturalanmamış onaylı siparişe ekler. Birden çok sipariş uygunsa sipariş numarasını da girin. KDV yanlışsa faturayı kesmeden önce sipariş satırında düzeltin. Böyle bir sipariş yoksa XL taslak fatura açar. Aynı beyan ikinci kez faturalanamaz.

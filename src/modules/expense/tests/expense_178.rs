@@ -598,6 +598,103 @@ async fn an_advance_is_settled_against_an_approved_claim_once() -> Result<()> {
     Ok(())
 }
 
+/// What was paid for a claim, as the books are told it.
+async fn paid_entries(handle: &Handle, claim: &str) -> Result<Vec<(String, String)>> {
+    let mut found = handle
+        .conn()
+        .query(
+            "SELECT VALUE [payload.account, payload.amount] FROM _outbox
+                 WHERE payload.kind = 'expense.paid' AND payload.document = $document",
+        )
+        .bind(("document", format!("expense_paid:{claim}")))
+        .await?;
+    let rows: Vec<(String, String)> = found.take(0)?;
+    Ok(rows)
+}
+
+/// The person has the money already: a claim settled against an advance is
+/// paid from the account the advance came from, the books are told once, and
+/// nobody pays it again. One recorded as paid first is settled as it is.
+#[tokio::test]
+async fn a_claim_settled_from_an_advance_is_paid_by_it() -> Result<()> {
+    let db = Db::in_memory().await?;
+    let handle = workspace(&db, "acme").await?;
+    let manager = signed_in(&db, &handle, "acme", "mia@example.com", Role::Manager).await?;
+    let ada = signed_in(&db, &handle, "acme", "ada@example.com", Role::Operator).await?;
+    let advance = advances::grant(
+        &manager,
+        NewAdvance {
+            person: "ada@example.com".into(),
+            amount: d("1000"),
+            day: Some("2026-10-01".into()),
+            account: Some("102".into()),
+            note: None,
+        },
+    )
+    .await?;
+    let settling = |claim: &str| Settling {
+        advance: advance.id.clone(),
+        claim: claim.to_string(),
+    };
+    let paying = |claim: &xlarge_module_expense::model::Claim, account: Option<&str>| Paying {
+        id: claim.listed.row.id.clone(),
+        version: claim.listed.row.version,
+        account: account.map(str::to_string),
+        day: None,
+    };
+
+    let claim = approved(&ada, &manager, "800").await?;
+    assert!(claim.may_pay);
+    let id = claim.listed.row.id.clone();
+    advances::settle(&manager, settling(&id)).await?;
+    let shown = claims::claim(&manager, &id).await?;
+    assert_eq!(
+        (
+            shown.listed.row.state.as_str(),
+            shown.listed.row.paid_from.as_deref(),
+            shown.may_pay
+        ),
+        ("paid", Some("102"), false)
+    );
+    let again = claims::pay(&manager, paying(&shown, None)).await;
+    assert_eq!(again.expect_err("paid already").code, "expense.not_now");
+    let entries = paid_entries(&handle, &id).await?;
+    assert_eq!(entries.len(), 1);
+    assert_eq!((entries[0].0.as_str(), d(&entries[0].1)), ("102", d("800")));
+
+    // Recorded as paid first, from the account the books keep the advance on.
+    let claim = approved(&ada, &manager, "100").await?;
+    let id = claim.listed.row.id.clone();
+    claims::pay(&manager, paying(&claim, Some("196"))).await?;
+    advances::settle(&manager, settling(&id)).await?;
+    let shown = claims::claim(&manager, &id).await?;
+    assert_eq!(shown.listed.row.paid_from.as_deref(), Some("196"));
+    assert_eq!(paid_entries(&handle, &id).await?.len(), 1);
+
+    // An earlier version settled a claim and left it approved.
+    let claim = approved(&ada, &manager, "50").await?;
+    let id = claim.listed.row.id.clone();
+    handle
+        .guarded(
+            "CREATE expense_advance_use SET
+                 advance = type::record('expense_advance', $advance),
+                 claim = type::record('expense_claim', $claim),
+                 amount = 50dec, by = type::record('app_user', $by)",
+        )
+        .bind("advance", &advance.id)
+        .bind("claim", &id)
+        .bind("by", manager.actor())
+        .run()
+        .await?;
+    assert!(!claims::claim(&manager, &id).await?.may_pay);
+    let refused = claims::pay(&manager, paying(&claim, None)).await;
+    assert_eq!(
+        refused.expect_err("the person has the money").code,
+        "expense.settled_already"
+    );
+    Ok(())
+}
+
 /// A person in one company does not list or read another's advance, and the
 /// company session hides it even with no helper filter. Settling a claim of
 /// another company is refused.

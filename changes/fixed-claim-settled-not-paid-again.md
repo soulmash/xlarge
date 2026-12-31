@@ -1,0 +1,1 @@
+- An expense claim settled against an advance is paid by it, from the account the advance was given from, and the books are told in the same step. It used to stay approved, so it could be paid a second time in full. A claim recorded as paid first can still be settled, for books that keep the advance on an account of their own.

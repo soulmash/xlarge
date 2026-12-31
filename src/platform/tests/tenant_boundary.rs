@@ -450,6 +450,12 @@ const WRITTEN_BY_THE_CODE: &[(&str, &str, &str)] = &[
          limit are bound (spec 170)",
     ),
     (
+        "modules/expense/src/advances.rs",
+        "entry",
+        "`books::statement()`: the platform's own `&'static str`, every value a bound \
+         parameter or one the same body sets with `LET`",
+    ),
+    (
         "modules/expense/src/claims.rs",
         "entry",
         "`books::statement()`: the platform's own `&'static str`, every value a bound \
