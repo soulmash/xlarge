@@ -1,0 +1,1 @@
+- A person whose last contract ends inside a month is paid the days up to that day, not the whole month. The working days for meals and travel stop there too. A follow-on or open-ended contract keeps the whole month, as it does for the last week's overtime.

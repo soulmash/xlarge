@@ -354,6 +354,8 @@ struct Span {
 /// thirty days; one begun inside it, their own days, never more than thirty.
 /// A later card pays its own days, counted on the calendar; the earliest
 /// card in the month pays the rest of the month's days.
+/// `last` is the month's last day, or the day the person left inside it: they
+/// are then paid the days up to it.
 fn month_spans(
     cards: &[crate::model::CardRow],
     newest: &crate::model::CardRow,
@@ -376,8 +378,9 @@ fn month_spans(
     starts.sort_by_key(|(from, _)| *from);
     starts.dedup_by_key(|(from, _)| *from);
     let start = starts[0].0;
-    // A whole month is thirty days; one begun inside it, its own.
-    let mut left = if start == first {
+    // A whole month is thirty days; one begun or left inside it, its own.
+    let whole = start == first && (last + Duration::days(1)).day() == 1;
+    let mut left = if whole {
         30
     } else {
         ((last - start).num_days() + 1).min(30)
@@ -405,25 +408,23 @@ fn month_spans(
     Ok(spans)
 }
 
-/// Pay the final week early only if the last contract ends in its
-/// part before month end. An open-ended contract keeps the person on.
-fn leaves_in_last_week(contracts: &[ContractSpan], employee: &str, last: NaiveDate) -> bool {
-    let sunday = attendance::week_ends_on(last);
-    if sunday == last {
-        return false;
-    }
+/// The day a person leaves: the latest last day of their contracts. An
+/// open-ended contract keeps the person on.
+fn leaves_on(contracts: &[ContractSpan], employee: &str) -> Option<NaiveDate> {
     let mut latest = None;
     for span in contracts.iter().filter(|span| span.employee == employee) {
-        let Some(end) = span
-            .ends_on
-            .as_deref()
-            .and_then(|s| s.parse::<NaiveDate>().ok())
-        else {
-            return false;
-        };
-        latest = latest.max(Some(end));
+        latest = latest.max(Some(span.ends_on.as_deref()?.parse::<NaiveDate>().ok()?));
     }
-    latest.is_some_and(|day| day >= sunday - Duration::days(6) && day <= last)
+    latest
+}
+
+/// Pay the final week early only if the last contract ends in its
+/// part before month end.
+fn leaves_in_last_week(contracts: &[ContractSpan], employee: &str, last: NaiveDate) -> bool {
+    let sunday = attendance::week_ends_on(last);
+    sunday != last
+        && leaves_on(contracts, employee)
+            .is_some_and(|day| day >= sunday - Duration::days(6) && day <= last)
 }
 
 /// Payments for the divided weeks this run can pay: its first week,
@@ -603,13 +604,18 @@ async fn apply_working(ctx: &Ctx, at: At, pending: Option<&PendingLine>) -> Resu
     };
     let mut written = Vec::new();
     for (card, person) in live {
+        // Somebody who leaves inside the month is paid up to that day. A card
+        // begun after it says they came back.
+        let until = leaves_on(&contracts, &card.employee)
+            .filter(|day| *day >= first && *day < last && card.from_on <= day_text(*day))
+            .unwrap_or(last);
         let spans = month_spans(
             month_cards
                 .get(&card.employee)
                 .map_or(&[][..], Vec::as_slice),
             &card,
             first,
-            last,
+            until,
         )?;
         let from = spans.first().map_or(first, |span| span.from);
         let days: i64 = spans.iter().map(|span| span.days).sum();
@@ -620,7 +626,7 @@ async fn apply_working(ctx: &Ctx, at: At, pending: Option<&PendingLine>) -> Resu
             None => match kept {
                 Some(line) => line.meal_days,
                 None if card.meal_daily > Decimal::ZERO || card.travel_daily > Decimal::ZERO => {
-                    working_days(&week, &holidays, from, last)?
+                    working_days(&week, &holidays, from, until)?
                 }
                 None => 0,
             },
@@ -684,7 +690,7 @@ async fn apply_working(ctx: &Ctx, at: At, pending: Option<&PendingLine>) -> Resu
             discount: settings.treasury_discount,
             manufacturing: settings.manufacturing,
         };
-        let pieces = rates::pieces(&rows, from, last)?;
+        let pieces = rates::pieces(&rows, from, until)?;
         if pieces.is_empty() {
             return Err(missing(working::Missing {
                 key: "min_wage_monthly".into(),

@@ -16,7 +16,7 @@ use xlarge_platform::files::Store;
 use xlarge_platform::identity::{self, NewUser, Role};
 
 use crate::overtime::{employee, employee_since, setup, shift, the_year};
-use crate::rules::{a_run, at_version, closed, d, line, refused_with, worked};
+use crate::rules::{a_card, a_run, at_version, closed, d, line, refused_with, worked};
 
 fn day(text: &str) -> NaiveDate {
     text.parse().expect("a day")
@@ -110,10 +110,55 @@ async fn contract(owner: &Ctx, employee: &str, from: &str, until: Option<&str>) 
     Ok(())
 }
 
+/// The days a person is paid in the month their last contract ends: up to that
+/// day, a whole month when it is the month's last, and the whole month while a
+/// contract goes on.
+#[tokio::test]
+async fn somebody_who_leaves_inside_a_month_is_paid_up_to_their_last_day() -> Result<()> {
+    for (contracts, days, gross) in [
+        (&[("2026-01-01", Some("2026-10-10"))][..], 10, "10000.00"),
+        (&[("2026-01-01", Some("2026-10-30"))], 30, "30000"),
+        (&[("2026-01-01", Some("2026-10-31"))], 30, "30000"),
+        (
+            &[("2026-01-01", Some("2026-10-10")), ("2026-10-11", None)],
+            30,
+            "30000",
+        ),
+        (
+            &[
+                ("2026-01-01", Some("2026-10-10")),
+                ("2026-10-11", Some("2026-10-20")),
+            ],
+            20,
+            "20000.00",
+        ),
+        (&[], 30, "30000"),
+    ] {
+        let (_db, _handle, owner) = setup("UTC", "2026-11-02T09:00:00Z").await?;
+        let (_, card) = employee_since(&owner, "2020-01-01", "2026-01-01").await?;
+        for (from, until) in contracts {
+            contract(&owner, &card, from, *until).await?;
+        }
+        let october = worked(&owner, &a_run(&owner, "2026-10").await?).await?;
+        let of = line(&october, "Ben");
+        assert_eq!((of.days, of.gross), (days, d(gross)), "{contracts:?}");
+    }
+    // Hired on the 6th, a raise on the 16th, gone on the 20th: ten days at
+    // the first wage and five at the second.
+    let (_db, _handle, owner) = setup("UTC", "2026-11-02T09:00:00Z").await?;
+    let (_, card) = employee_since(&owner, "2026-10-06", "2026-10-06").await?;
+    a_card(&owner, &card, "2026-10-16", "60000").await?;
+    contract(&owner, &card, "2026-10-06", Some("2026-10-20")).await?;
+    let october = worked(&owner, &a_run(&owner, "2026-10").await?).await?;
+    assert_eq!(line(&october, "Ben").days, 15);
+    Ok(())
+}
+
 /// A last contract that ends on Saturday 31 October, after six days of that
 /// week: October pays the week, because November may not know the person any
 /// more, and says so; November does not pay it again. A contract that another
-/// follows is nobody leaving, and one that ends inside a month changes nothing.
+/// follows is nobody leaving, and one that ends before that week leaves the week
+/// where it was.
 #[tokio::test]
 async fn somebody_who_leaves_in_a_divided_week_is_paid_it_in_their_last_month() -> Result<()> {
     for (contracts, october_hours, paid_minutes, november_hours) in [

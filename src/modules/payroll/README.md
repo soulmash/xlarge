@@ -60,7 +60,10 @@ figure to a row; loading it again writes the new rows alone.
 - A card begun inside a month splits it: a later card
   pays its own days on the calendar, the earlier card the rest of the
   month's thirty. Only a person with no card on the month's first day is a
-  hire inside it, paid their own days of thirty. Meal, travel and disability
+  hire inside it, paid their own days of thirty. A person whose last
+  contract ends inside the month is paid up to that day; an open-ended or
+  follow-on contract, or a card begun later, says they stayed. Meal, travel
+  and disability
   are the card's in force on the month's last day.
 - Where an employment contract covers a card's last day in the month, that
   contract's wage is what that card's days pay: whole kuruş, read as lira.
