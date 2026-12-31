@@ -2,6 +2,8 @@
 //! (contract rule 10): what is on order of a product, and a material request
 //! raised for one (spec 117: planning).
 
+use std::collections::BTreeMap;
+
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use surrealdb::types::SurrealValue;
@@ -12,34 +14,69 @@ use xlarge_platform::error::{AppError, Result};
 
 use crate::wall::ORDER_IN;
 
-/// What is on its way of a product: the material requests not refused,
-/// delivered or turned into an order, and what the open purchase orders have
-/// still to bring.
+/// This many of `unit` in the product's own unit; no unit is its own. None
+/// where the unit is not one the product can be counted in.
+async fn own_count(
+    handle: &Handle,
+    product: &str,
+    qty: Decimal,
+    unit: Option<&str>,
+) -> Result<Option<Decimal>> {
+    let Some(unit) = unit.map(str::trim).filter(|unit| !unit.is_empty()) else {
+        return Ok(Some(qty));
+    };
+    match xlarge_module_products::published::in_own_unit(handle, product, qty, unit).await {
+        Ok(counted) => Ok(Some(counted.qty)),
+        Err(err) if err.code.starts_with("products.no_") || err.code.starts_with("uom.") => {
+            Ok(None)
+        }
+        Err(err) => Err(err),
+    }
+}
+
+/// What is on its way of a product, in the product's own unit: the material
+/// requests not refused, delivered or turned into an order, and what the open
+/// purchase orders have still to bring. A line in a unit the product cannot be
+/// counted in is not counted: its goods cannot be received as it stands.
 pub async fn on_order(handle: &Handle, product: &str) -> Result<Decimal> {
+    #[derive(Deserialize, SurrealValue)]
+    struct Coming {
+        unit: Option<String>,
+        qty: Decimal,
+    }
     let (open, companies) = company::bound(handle);
     let mut response = handle
         .conn()
         .query(format!(
-            "LET $product = type::record('product', $id);
-             LET $asked = <decimal> math::sum(SELECT VALUE qty FROM material_request
-                 WHERE product = $product AND purchase_order = NONE
-                   AND state IN ['pending', 'approved'] AND {READ_IN});
-             LET $lines = (SELECT id, qty FROM purchase_order_line
-                 WHERE product = $product
+            "SELECT unit, qty FROM material_request
+                 WHERE product = type::record('product', $id) AND purchase_order = NONE
+                   AND state IN ['pending', 'approved'] AND {READ_IN};
+             SELECT unit, qty - <decimal> math::sum(SELECT VALUE qty FROM purchase_receipt
+                     WHERE order_line = $parent.id) AS qty
+                 FROM purchase_order_line
+                 WHERE product = type::record('product', $id)
                    AND purchase_order.state IN ['draft', 'waiting', 'approved', 'partly_received']
-                   AND {ORDER_IN});
-             LET $ordered = <decimal> math::sum($lines.qty);
-             LET $received = <decimal> math::sum(SELECT VALUE qty FROM purchase_receipt
-                 WHERE order_line INSIDE $lines.id);
-             RETURN $asked + $ordered - $received;"
+                   AND {ORDER_IN};"
         ))
         .bind(("xl_open", open))
         .bind(("xl_companies", companies))
         .bind(("id", product.to_string()))
         .await
         .map_err(AppError::from)?;
-    let found: Option<Decimal> = response.take(5).map_err(AppError::from)?;
-    Ok(found.unwrap_or_default().max(Decimal::ZERO))
+    let mut coming: Vec<Coming> = response.take(0).map_err(AppError::from)?;
+    let ordered: Vec<Coming> = response.take(1).map_err(AppError::from)?;
+    coming.extend(ordered);
+    let mut by_unit: BTreeMap<Option<String>, Decimal> = BTreeMap::new();
+    for line in coming {
+        *by_unit.entry(line.unit).or_default() += line.qty;
+    }
+    let mut total = Decimal::ZERO;
+    for (unit, qty) in by_unit {
+        total += own_count(handle, product, qty, unit.as_deref())
+            .await?
+            .unwrap_or_default();
+    }
+    Ok(total.max(Decimal::ZERO))
 }
 
 /// A material request raised for a product, as a person raises one, by

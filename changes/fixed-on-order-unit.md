@@ -1,0 +1,1 @@
+- What is on its way of a product is counted in the product's own unit, whichever unit it was ordered in, so planning no longer suggests buying again what two tonnes on order already cover.

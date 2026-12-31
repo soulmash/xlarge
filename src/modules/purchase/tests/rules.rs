@@ -490,6 +490,44 @@ async fn goods_arrive_in_the_unit_ordered_and_move_the_average() -> Result<()> {
     Ok(())
 }
 
+/// What is on its way is in the product's own unit, whichever unit an order or
+/// a request was written in, less what has arrived.
+#[tokio::test]
+async fn what_is_on_its_way_is_in_the_products_unit() -> Result<()> {
+    let world = ready().await?;
+    let acid = xlarge_module_products::published::by_sku(&world.handle, "ACID")
+        .await?
+        .expect("acid")
+        .id;
+    let coming = async || xlarge_module_purchase::published::on_order(&world.handle, &acid).await;
+    let order = an_order(&world, "2", "TON", "1000").await?;
+    assert_eq!(coming().await?, d("2000"), "two tonnes of a KG product");
+    an_order(&world, "7", "KG", "1").await?;
+    requests::raise(
+        &world.buyer,
+        NewRequest {
+            product: "ACID".into(),
+            qty: d("500"),
+            unit: Some("G".into()),
+            note: None,
+            needed_by: None,
+        },
+    )
+    .await?;
+    assert_eq!(coming().await?, d("2007.5"));
+    // Goods in a unit the product has no conversion for cannot arrive as they
+    // are written, and are not guessed at.
+    an_order(&world, "3", "BOX", "1").await?;
+    assert_eq!(coming().await?, d("2007.5"));
+
+    orders::submit(&world.buyer, at(&order)).await?;
+    decide(&world, &world.manager, &order.row.id).await?;
+    let order = orders::get(&world.handle, &order.row.id).await?;
+    orders::receive(&world.buyer, acid_on(&order.lines[0].id, "1.5")).await?;
+    assert_eq!(coming().await?, d("507.5"), "half a tonne is still to come");
+    Ok(())
+}
+
 /// An order in dollars is costed at the rate of the receipt's own day, and the
 /// move names the currency, the rate and its day.
 #[tokio::test]
