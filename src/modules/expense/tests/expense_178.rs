@@ -908,3 +908,53 @@ async fn a_claim_is_re_invoiced_in_its_own_company() -> Result<()> {
     assert_eq!(still.lines.len(), open.lines.len());
     Ok(())
 }
+
+/// An expense in lira does not become the same number of euros on the
+/// customer's order: that order is refused, and the claim stays to re-invoice.
+#[tokio::test]
+async fn an_order_in_another_currency_does_not_take_the_expense() -> Result<()> {
+    let db = Db::in_memory().await?;
+    let handle = selling(&db, "acme").await?;
+    let manager = signed_in(&db, &handle, "acme", "mia@example.com", Role::Manager).await?;
+    let ada = signed_in(&db, &handle, "acme", "ada@example.com", Role::Operator).await?;
+    let partner = customer(&handle, "Berlin GmbH").await?;
+    reinvoice_product(&manager, "REINV").await?;
+    let order = xlarge_module_sales::orders::create(
+        &manager,
+        serde_json::from_value(serde_json::json!({ "partner": partner, "currency": "EUR" }))
+            .expect("an order"),
+    )
+    .await?;
+    xlarge_module_sales::orders::add_line(
+        &manager,
+        serde_json::from_value(serde_json::json!({
+            "id": order.row.id, "product": "REINV", "qty": "1",
+            "unitPrice": "10", "vatCode": "KDV20",
+        }))
+        .expect("a line"),
+    )
+    .await?;
+    let order = xlarge_module_sales::orders::get(&manager, &order.row.id).await?;
+    let order = xlarge_module_sales::orders::confirm(
+        &manager,
+        xlarge_module_sales::model::At {
+            id: order.row.id,
+            version: order.row.version,
+        },
+    )
+    .await?;
+    let claim = approved(&ada, &manager, "1200").await?;
+    assert_eq!(claim.listed.row.currency, "TRY");
+
+    for named in [None, Some(order.row.code.as_str())] {
+        let err =
+            xlarge_module_expense::reinvoice::reinvoice(&manager, asking(&claim, &partner, named))
+                .await
+                .expect_err("1000 TRY is not 1000 EUR");
+        assert_eq!(err.code, "expense.order_in_another_currency");
+        assert_eq!(err.field.as_deref(), Some("order"));
+    }
+    let after = xlarge_module_sales::orders::get(&manager, &order.row.id).await?;
+    assert_eq!(after.lines.len(), 1);
+    check_reinvoice(&manager, &claim.listed.row.id, true).await
+}

@@ -124,6 +124,7 @@
 "expense.reinvoice_product_needed" = "{category} has no re-invoice product. Set Re-invoice product on the category."
 "expense.choose_an_order" = "This customer has several open orders: {orders}. Name the order this expense goes on."
 "expense.order_not_open" = "{order} is not an open order for this customer. The open ones are: {orders}."
+"expense.order_in_another_currency" = "{order} is in {currency} and this expense is in {expense}. An expense goes onto an order in its own currency."
 "expense.not_a_customer" = "{customer} cannot take a re-invoiced expense. Name a customer."
 "expense.no_such_product" = "There is no product {product}."
 "expense.advance_settled" = "That advance is settled already."

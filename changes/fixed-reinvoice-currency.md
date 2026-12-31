@@ -1,0 +1,1 @@
+- An expense is no longer written on a customer's order in another currency as the same number: 1000 lira became 1000 euros. Such an order is refused.

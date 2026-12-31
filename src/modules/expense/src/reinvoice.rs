@@ -253,6 +253,14 @@ pub async fn reinvoice(ctx: &Ctx, input: ReInvoicing) -> Result<Claim> {
     let open = open_orders(handle, &partner.id, &was.company).await?;
     let picked = chosen(&open, tidy(input.order).as_deref())?;
     let (write, order, invoice, state) = if let Some(open) = picked {
+        // A price is in the order's currency, and no rate is chosen here.
+        if open.currency != was.currency {
+            return Err(AppError::new("expense.order_in_another_currency")
+                .with("order", &open.code)
+                .with("currency", &open.currency)
+                .with("expense", &was.currency)
+                .on_field("order"));
+        }
         let lines = sales
             .into_iter()
             .map(|line| PricedLine {

@@ -124,6 +124,7 @@
 "expense.reinvoice_product_needed" = "{category} için yeniden fatura ürünü yok. Türün ayarında Yeniden fatura ürünü'nü seçin."
 "expense.choose_an_order" = "Bu müşterinin birden çok açık siparişi var: {orders}. Masrafın yazılacağı siparişi seçin."
 "expense.order_not_open" = "{order} bu müşterinin açık siparişi değil. Açık olanlar: {orders}."
+"expense.order_in_another_currency" = "{order} siparişi {currency}, bu masraf {expense} para biriminde. Bir masraf yalnızca kendi para birimindeki bir siparişe eklenir."
 "expense.not_a_customer" = "{customer} yeniden faturalanan bir masraf alamaz. Bir müşteri seçin."
 "expense.no_such_product" = "{product} diye bir ürün yok."
 "expense.advance_settled" = "O avans zaten kapandı."

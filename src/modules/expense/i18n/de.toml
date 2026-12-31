@@ -124,6 +124,7 @@
 "expense.reinvoice_product_needed" = "{category} hat kein Weiterberechnungsprodukt. Setzen Sie Weiterberechnungsprodukt in den Einstellungen der Art."
 "expense.choose_an_order" = "Dieser Kunde hat mehrere offene Aufträge: {orders}. Nennen Sie den Auftrag, auf den diese Ausgabe kommt."
 "expense.order_not_open" = "{order} ist kein offener Auftrag dieses Kunden. Die offenen sind: {orders}."
+"expense.order_in_another_currency" = "{order} lautet auf {currency}, diese Ausgabe auf {expense}. Eine Ausgabe kommt nur auf einen Auftrag in ihrer eigenen Währung."
 "expense.not_a_customer" = "{customer} kann keine weiterberechnete Ausgabe aufnehmen. Nennen Sie einen Kunden."
 "expense.no_such_product" = "Es gibt kein Produkt {product}."
 "expense.advance_settled" = "Dieser Vorschuss ist schon verrechnet."

@@ -198,6 +198,7 @@ pub struct CustomerOrder {
     pub id: String,
     pub code: String,
     pub partner: String,
+    pub currency: String,
 }
 
 /// The confirmed orders of one customer, by number. Another module filters
@@ -209,7 +210,8 @@ pub async fn confirmed_for_partner(handle: &Handle, partner: &str) -> Result<Vec
         .company_read()
         .conn()
         .query(format!(
-            "SELECT record::id(id) AS id, code, record::id(partner) AS partner FROM sales_order
+            "SELECT record::id(id) AS id, code, record::id(partner) AS partner, currency
+             FROM sales_order
              WHERE state = 'confirmed' AND partner = type::record('partner', $partner)
                AND {READ_IN}
              ORDER BY code"
