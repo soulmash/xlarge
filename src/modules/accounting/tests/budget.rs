@@ -176,6 +176,86 @@ async fn a_blocking_budget_refuses_the_entry_that_would_pass_it() -> Result<()> 
     Ok(())
 }
 
+/// The lines of one entry on one account count together, with a cost centre
+/// and without one, and a credit among them gives back.
+#[tokio::test]
+async fn the_lines_of_one_entry_count_together_against_a_block() -> Result<()> {
+    let world = ready().await?;
+    let office = an_account(&world, "770.01", "expense").await?;
+    let rent = an_account(&world, "770.02", "expense").await?;
+    let made = a_budget(&world, "Office 2026", "block").await?;
+    a_line(&world, &made.id, &office, "100").await?;
+    let mut response = world
+        .handle
+        .conn()
+        .query("SELECT VALUE record::id(id) FROM analytic_account WHERE code = 'GEN' ORDER BY id LIMIT 1")
+        .await?;
+    let centre: Option<String> = response.take(0)?;
+    let centre = centre.expect("the seeded cost centre");
+    budget::add_line(
+        &world.ctx,
+        NewLine {
+            budget: made.id.clone(),
+            account: rent.clone(),
+            analytic: Some(centre.clone()),
+            amount: d("100"),
+        },
+    )
+    .await?;
+    let cash = ledger::by_code(&world.handle, "100")
+        .await?
+        .expect("cash")
+        .id;
+    let write = async |number: &str, lines: &[String]| -> Result<()> {
+        world
+            .handle
+            .conn()
+            .query(format!(
+                "CREATE journal_entry SET number = $number, day = '2026-09-15',
+                     period = '2026-09', description = 'Several lines', source = 'manual',
+                     journal = 'general', company = type::record('company', 'the'),
+                     lines = [{}], created_by = $by",
+                lines.join(", ")
+            ))
+            .bind(("number", number.to_string()))
+            .bind(("by", world.ctx.principal().user.clone()))
+            .bind(("office", office.clone()))
+            .bind(("rent", rent.clone()))
+            .bind(("cash", cash.clone()))
+            .bind(("centre", centre.clone()))
+            .await?
+            .check()?;
+        Ok(())
+    };
+    let plain = |debit: &str, credit: &str| raw_line("office", debit, credit, None);
+    let on_centre = || raw_line("rent", "60", "0", Some(("centre", 6000)));
+    for (number, line) in [
+        ("YEV-2026-000801", plain("60", "0")),
+        ("YEV-2026-000802", on_centre()),
+    ] {
+        let err = write(
+            number,
+            &[line.clone(), line, raw_line("cash", "0", "120", None)],
+        )
+        .await
+        .expect_err("120 is past 100");
+        assert_eq!(err.code, "accounting.budget_exceeded", "{number}");
+        assert_eq!(err.params["usage"], "120", "{number}");
+    }
+    // 120 less the 30 taken back in the same entry is 90.
+    write(
+        "YEV-2026-000803",
+        &[
+            plain("120", "0"),
+            plain("0", "30"),
+            raw_line("cash", "0", "90", None),
+        ],
+    )
+    .await?;
+    assert_eq!(lines(&world).await?[0].actual, d("90"));
+    Ok(())
+}
+
 #[tokio::test]
 async fn the_schema_itself_refuses_the_raw_write() -> Result<()> {
     let world = ready().await?;

@@ -1,0 +1,1 @@
+- A blocking budget counts all the lines of one entry on its account together. Before, each was checked alone, and two of 60 passed a budget of 100.

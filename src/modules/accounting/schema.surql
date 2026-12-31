@@ -1,3 +1,6 @@
+-- accounting, schema version 44: a blocking budget counts every line of an entry on
+-- its account together. Nothing is stored of it, and no entry is changed.
+--
 -- accounting, schema version 42 (spec 189): an analytic distribution belongs to
 -- the company of the document it splits. One from before is given it.
 --
@@ -269,10 +272,11 @@ DEFINE EVENT OVERWRITE journal_entry_respects_block_budgets ON TABLE journal_ent
                     AND !($hit.analytic IN array::map($line.analytic ?? [], |$p| $p.account)) {
                     CONTINUE
                 };
-                LET $own = IF $hit.analytic = NONE THEN $line.debit - $line.credit
-                    ELSE math::sum(array::map(
-                        array::filter($line.analytic ?? [], |$p| <string> $hit.analytic = $p.account),
-                        |$p| $p.kurus)) / $scale END;
+                LET $same = array::filter($after.lines, |$l| $l.account = $line.account);
+                LET $own = IF $hit.analytic = NONE
+                    THEN math::sum(array::map($same, |$l| $l.debit - $l.credit))
+                    ELSE math::sum(array::map(array::flatten(array::map($same, |$l| $l.analytic ?? [])),
+                        |$p| IF <string> $hit.analytic = $p.account THEN $p.kurus ELSE 0 END)) / $scale END;
                 IF $own = 0dec { CONTINUE };
                 LET $flat = array::flatten((SELECT VALUE lines FROM journal_entry
                     WHERE day >= $hit.first_day AND day <= $hit.last_day
