@@ -438,17 +438,25 @@ function Table(props: { component: Component; ctx: RenderContext }): JSX.Element
   // surface while drawing was a write inside an owned scope, and it stopped
   // the screen from being drawn at all.
   const drawnOn = untrack(() => props.ctx.surface());
+  const context = untrack(() => props.ctx);
   const typed = () =>
     props.ctx.searchText(key()) ??
     (typeof p().searchText === "string" ? String(p().searchText) : "");
-  const stillHere = () => props.ctx.surface() === drawnOn;
+  const list = untrack(key);
+  const box = Symbol();
+  context.searchBoxes.set(list, box);
+  const stillHere = (text: string) =>
+    context.searchBoxes.get(list) === box && context.surface() === drawnOn && context.searchText(list) === text;
   let pause: ReturnType<typeof setTimeout> | undefined;
   // What was typed and not yet asked for. Cleared once the ask has gone out.
   let pending: string | undefined;
+  const action = untrack(() => String(p().searchAction));
+  const input = untrack(() => p().searchInput as Record<string, unknown> | undefined);
   const ask = (text: string) => {
-    const asked: Record<string, unknown> = { ...((p().searchInput as Record<string, unknown>) ?? {}) };
+    if (!stillHere(text)) return;
+    const asked = { ...input };
     if (text.trim()) asked.query = text.trim();
-    props.ctx.narrow(key(), String(p().searchAction), asked);
+    context.narrow(list, action, asked);
   };
   const lookFor = (text: string) => {
     props.ctx.setSearchText(key(), text);
@@ -458,18 +466,18 @@ function Table(props: { component: Component; ctx: RenderContext }): JSX.Element
       pending = undefined;
       // A box the person has just left belongs to the screen it was drawn on.
       // Its words are asked only while that screen is still the one showing.
-      if (stillHere()) ask(text);
+      ask(text);
     }, TYPING_PAUSE_MS);
   };
   // The same screen read again brings the whole list, while the box keeps the
   // words already asked for: ask for them again once the answer is in place, or
   // the box would say one thing and the rows another.
-  const kept = untrack(() => (searchable() ? props.ctx.searchText(key()) : undefined));
+  const kept = untrack(() => (searchable() ? context.searchText(list) : undefined));
   if (kept?.trim()) {
     pending = kept;
     pause = setTimeout(() => {
       pending = undefined;
-      if (stillHere()) ask(kept);
+      ask(kept);
     }, 0);
   }
   onCleanup(() => {
@@ -483,7 +491,11 @@ function Table(props: { component: Component; ctx: RenderContext }): JSX.Element
     // them.
     const text = pending;
     pending = undefined;
-    if (text !== undefined && stillHere()) ask(text);
+    // Start outside disposal, after the surface has committed its new record.
+    queueMicrotask(() => {
+      if (text !== undefined) ask(text);
+      if (context.searchBoxes.get(list) === box) context.searchBoxes.delete(list);
+    });
   });
 
   const opens = () => String((p().rowAction ?? p().rowOpens) || "");

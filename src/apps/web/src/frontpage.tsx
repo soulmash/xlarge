@@ -114,6 +114,7 @@ export function FrontPage(props: { door: Door; onLanguage: (chosen: string) => v
   }
 
   async function open(kind: string): Promise<void> {
+    const page = place();
     setBusy(true);
     setRefusal(null);
     try {
@@ -127,6 +128,7 @@ export function FrontPage(props: { door: Door; onLanguage: (chosen: string) => v
         setRefusal(body);
         return;
       }
+      if (page !== place()) return;
       const made = body as { host: string; session: string };
       const port = window.location.port ? `:${window.location.port}` : "";
       window.location.assign(`${window.location.protocol}//${made.host}${port}/#session=${made.session}`);

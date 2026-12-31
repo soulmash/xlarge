@@ -77,14 +77,14 @@ export function Survey(props: {
         action: "recruitment.survey_answer",
         context: { token: props.token, answers: answers() },
       }),
-    });
+    }).catch(() => null);
+    const said = await response?.json().catch(() => null);
     setBusy(false);
-    if (!response.ok) {
-      const said = (await response.json().catch(() => null)) as { code?: unknown } | null;
+    if (!response?.ok || !said) {
       setFault(typeof said?.code === "string" ? said.code : "recruitment.survey_unreadable");
       return;
     }
-    setDone((await response.json()) as Done);
+    setDone(said as Done);
   }
 
   return (
