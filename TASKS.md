@@ -58,13 +58,13 @@ Each task below fixes one finding of the reading reports. `N.M` is finding M of 
 
 Finding 2.3.
 
-## Task 6: fix/pick-list-kit-parts
+## Task 6: taken
 
-Finding 2.1.
+Done elsewhere. Skip it.
 
-## Task 7: fix/amounts-shown-hundred-times
+## Task 7: taken
 
-Finding 2.30. Take 2.42 (lunch) and 8.14 (credits) with it: one defect in three modules. Then look at every other `format = "money"` in `src/**/surfaces/*.toml` and fix each one whose value is whole minor units. A guard test that keeps it from coming back is welcome if it stays short.
+Done elsewhere. Skip it.
 
 ## Task 8: fix/final-invoice-keeps-advance
 
