@@ -24,7 +24,9 @@ PIN signs in to the till, and the session and each receipt carry who it was.
   cashier discount limit is nought to one hundred per cent.
 - A till belongs to one company (spec 189). Its sessions and its sales follow
   that till. A row written before the field reads as the first company. A
-  person who belongs only to one company does not see another's till.
+  person who belongs only to one company does not see another's till. The till
+  sells from a shelf of its own company; another's is refused
+  (`pos.no_such_shelf`).
 - One open session per till. A session opened with cash closes with counted
   cash; a closed session and its Z report are never changed; a sale belongs to
   the session it was rung up in and never moves.
@@ -46,6 +48,8 @@ PIN signs in to the till, and the session and each receipt carry who it was.
 
 ## The rules in Rust
 
+- Accepting a kiosk order records the lines, the staff decision and the
+  guest's payment link together.
 - Completing is two writes. The first takes the number and the money in the
   step that leaves the draft (the workspace's gapless series). The second takes
   every line off the shelf (stock's guard refuses a shelf below nought and tells
@@ -56,6 +60,17 @@ PIN signs in to the till, and the session and each receipt carry who it was.
   refused. Only sales numbered with `atomic_handover` can resume. A person
   checks older sales because some goods may already have left the shelf.
   Rehearsed in `scripts/rehearse/pos.sh`.
+- Reversing is one write: the sale marked, every line back on the shelf and the
+  books told (`counter.cash_back`, `counter.card_back`,
+  `counter.transfer_back`). A line the shelf refuses leaves the sale completed.
+  The sale shows when the reversal began and finished. Only older reversals
+  without a finish record need a check of the stock moves and books outbox.
+  After a minute a manager can finish one in any session, keeping its first
+  reason. If all outstanding goods were already returned by hand, choose
+  **Finish without changing stock**. The sale shows who chose this and the
+  quantities already counted by hand. Both choices record how the reversal
+  finished and send any outstanding amounts to the books. The
+  points it earned, its invoice and a payment by link are left as they are.
 - Cash, card and transfer add up to the total; the card and the transfer never
   take more than the total, so the change comes out of the cash. The VAT is
   split between the three halves in proportion, at the currency's places.
@@ -93,7 +108,8 @@ PIN signs in to the till, and the session and each receipt carry who it was.
 - The customer display is a second screen of the till's current sale, read-only,
   followed so the lines and the total update live.
 - A draft can hold the payment module's pay link for the order total. The till
-  shows that link as a QR code. The sale closes when the payment is paid; a
+  shows the workspace's PayTR page as a QR code. A trial can settle Demo
+  at the counter. The sale closes when the payment is paid. A
   cancelled or expired link leaves the sale open (`pos.open_pay_link`,
   `pos.settle_pay`).
 - A counter kiosk is that menu with no table (`pos.open_kiosk`, `/kiosk/{code}`).
@@ -102,7 +118,7 @@ PIN signs in to the till, and the session and each receipt carry who it was.
   order waits for staff the way a QR-menu order does. The screen returns to
   idle after 90 seconds, and the page is rate-limited like the menu.
 - Where invoicing is on, a completed sale that names a customer can write one
-  e-Archive draft (`pos.invoice`). Its lines carry the sale line, receipt and
+  e-Archive draft of the sale's company (`pos.invoice`). Its lines carry the sale line, receipt and
   loyalty discounts, so the draft comes to what the customer paid. The sale is
   recorded on the invoice (`pos_sale`), the draft is treated as paid by that
   sale, and the posting run posts nothing more for it. A customer abroad or an

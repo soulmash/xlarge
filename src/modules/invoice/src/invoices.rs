@@ -263,7 +263,13 @@ pub(crate) struct Customer {
 /// Whether this partner kind may be invoiced: `customer` or `both`.
 pub(crate) fn customer_kind(kind: Option<&str>) -> Result<()> {
     match kind {
-        Some("customer") | Some("both") => Ok(()),
+        Some(k)
+            if xlarge_module_partners::published::Party::Customer
+                .kinds()
+                .contains(&k) =>
+        {
+            Ok(())
+        }
         Some(_) => Err(AppError::new("invoice.not_a_customer").on_field("partner")),
         None => Err(AppError::not_found("invoice.no_such_partner").on_field("partner")),
     }
@@ -310,7 +316,7 @@ pub(crate) async fn row(handle: &Handle, id: &str) -> Result<InvoiceRow> {
         .company_read()
         .conn()
         .query(format!(
-            "SELECT {FIELDS} FROM type::record('invoice', $id) WHERE {READ_IN}"
+            "SELECT {FIELDS} FROM invoice WHERE id = type::record('invoice', $id) AND {READ_IN}"
         ))
         .bind(("id", id.trim().to_string()))
         .bind(("xl_open", open))
@@ -340,7 +346,7 @@ pub(crate) async fn company_of(handle: &Handle, id: &str) -> Result<String> {
         .conn()
         .query(format!(
             "SELECT VALUE record::id(company ?? type::record('company', 'the')) \
-             FROM type::record('invoice', $id) WHERE {READ_IN}"
+             FROM invoice WHERE id = type::record('invoice', $id) AND {READ_IN}"
         ))
         .bind(("id", id.trim().to_string()))
         .bind(("xl_open", open))

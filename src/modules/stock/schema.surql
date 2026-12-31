@@ -1,3 +1,7 @@
+-- stock, schema version 58: arrivals on a restricted shelf share its version.
+-- stock, schema version 57 (spec 189): the day a product fell low is kept for
+-- each company. Optional: the one day kept before is the first company's.
+--
 -- stock, schema version 56 (spec 189): a minimum and maximum is one company's,
 -- measured against its shelves. A rule from before is kept by each company that
 -- has a warehouse, once, by `give_old_rules_a_company`. Versions 1 to 55 stay.
@@ -337,6 +341,17 @@ DEFINE EVENT OVERWRITE stock_move_guard ON TABLE stock_move
             THROW '{"code":"stock.transit_moves_only_by_a_transfer","field":"'
                 + (IF $after.qty < 0dec THEN 'from' ELSE 'to' END) + '"}'
         };
+
+        -- A place outside the stock that a later company made is that
+        -- company's: what is in it is its own goods alone, and it is shown so.
+        -- Those on the first company's warehouse are every company's.
+        LET $place_company = $after.location.warehouse.company ?? type::record('company', 'the');
+        IF $after.location.kind != 'internal'
+            AND $place_company != type::record('company', 'the')
+            AND $place_company != ($after.company ?? type::record('company', 'the')) {
+            THROW '{"code":"stock.shelf_of_another_company","field":"'
+                + (IF $after.qty < 0dec THEN 'from' ELSE 'to' END) + '"}'
+        };
         LET $reference = $after.reference;
         IF $after.reason = 'transit'
             AND (SELECT VALUE state FROM stock_transfer WHERE code = $reference)[0]
@@ -442,6 +457,14 @@ DEFINE EVENT OVERWRITE stock_move_guard ON TABLE stock_move
             };
             THROW '{"code":"stock.lot_would_go_negative","field":"qty","params":{'
                 + $short + ',"lot":"' + fn::json_text($after.lot.code) + '"}}'
+        };
+
+        -- Two products have separate balances. Write the shelf too so a
+        -- concurrent arrival retries its shelf check against the new stock.
+        -- Even goods already on their way must take part in this write.
+        IF $after.qty > 0dec AND $after.location.kind = 'internal'
+           AND $after.location.storage_category.allow_new IN ['empty', 'same'] {
+            UPDATE type::record('stock_location', record::id($after.location)) SET version += 1;
         };
 
         -- An expired lot is not issued to work, and the exemption belongs to
@@ -1142,6 +1165,11 @@ DEFINE FIELD OVERWRITE holder ON stock_location TYPE option<string>;
 DEFINE INDEX OVERWRITE stock_location_holder ON stock_location FIELDS holder;
 DEFINE FIELD OVERWRITE low_since ON stock_item TYPE option<string>
     ASSERT $value = NONE OR string::matches($value, '^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+-- `low_since` is the first company's day. Another company's is here, under its
+-- id, while the product stays low on its own shelves.
+DEFINE FIELD OVERWRITE low_since_in ON stock_item TYPE option<object> FLEXIBLE
+    ASSERT $value = NONE OR array::all(object::values($value),
+        |$day| string::matches($day, '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
 
 -- stock, schema version 16 (spec 178): consignment. An owner on a move and on
 -- the balance it keeps. That stock stays out of the moving average, and a

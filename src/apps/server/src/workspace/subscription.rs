@@ -57,7 +57,10 @@ pub(super) async fn subscription(ctx: &Ctx) -> Result<serde_json::Value> {
     Ok(serde_json::json!({
         "billed": true,
         "mayAsk": team_here(),
-        "mayPay": ctx.principal().kind == "person" && ctx.principal().role == Role::Owner,
+        "mayPay": may_pay(ctx),
+        // iyzico's form asks for lira. A month quoted in another currency is
+        // paid by transfer, which the screen says above its forms.
+        "mayPayCard": may_pay(ctx) && by_card(&quoted),
         "currency": quoted.currency,
         "period": format!("workspace.period.{}", billing.period),
         "paidUntil": billing.paid_until,
@@ -74,15 +77,27 @@ pub(super) async fn subscription(ctx: &Ctx) -> Result<serde_json::Value> {
         "yearTotal": money(xlarge_platform::pay::total_with_vat(year_net)),
         "lines": lines,
         "transfer": match xlarge_platform::pay::open_transfer(&platform, tenant).await? {
-            Some(open) => transfer_view(&open, &quoted.currency),
+            Some(open) => transfer_view(&open),
             None => serde_json::Value::Null,
         },
     }))
 }
 
+fn may_pay(ctx: &Ctx) -> bool {
+    ctx.principal().kind == "person" && ctx.principal().role == Role::Owner
+}
+
+/// Whether the card takes what was quoted: iyzico is asked in one currency.
+fn by_card(quoted: &xlarge_platform::prices::Quote) -> bool {
+    quoted
+        .currency
+        .eq_ignore_ascii_case(xlarge_platform::iyzico::CURRENCY)
+}
+
 /// What the subscription screen shows while a transfer waits: the reference,
 /// the IBAN, the name on the account, the net, and the total with KDV.
-fn transfer_view(asked: &xlarge_platform::pay::TransferAsked, currency: &str) -> serde_json::Value {
+fn transfer_view(asked: &xlarge_platform::pay::TransferAsked) -> serde_json::Value {
+    let currency = asked.currency.as_deref().unwrap_or("—");
     let net = asked.amount_kurus;
     serde_json::json!({
         "reference": asked.reference.clone(),
@@ -242,6 +257,13 @@ pub(super) async fn pay_month(
         i64::from(xlarge_platform::plan::trial_days()),
         &covered_apps(),
     )?;
+    // Before anything is opened: the same number of lira is another amount.
+    if !by_card(&quoted) {
+        let prepaid = |tenths| show_money(quoted.prepaid(tenths), &quoted.currency);
+        return Err(AppError::new("workspace.text.prepaid")
+            .with("quarter", prepaid(xlarge_platform::prices::QUARTER_TENTHS))
+            .with("year", prepaid(xlarge_platform::prices::YEAR_TENTHS)));
+    }
     let public = std::env::var("XLARGE_PUBLIC_URL").ok();
     let base = public
         .as_deref()
@@ -295,10 +317,17 @@ pub(super) async fn ask_transfer(
         &covered_apps(),
     )?;
     let amount = xlarge_platform::pay::transfer_amount(&quoted, period)?;
-    let asked =
-        xlarge_platform::pay::ask_transfer(&platform, tenant, period, amount, &today, consents)
-            .await?;
-    let mut body = transfer_view(&asked, &quoted.currency);
+    let asked = xlarge_platform::pay::ask_transfer(
+        &platform,
+        tenant,
+        period,
+        amount,
+        &quoted.currency,
+        &today,
+        consents,
+    )
+    .await?;
+    let mut body = transfer_view(&asked);
     body["id"] = serde_json::Value::String(asked.reference);
     body["expiresOn"] = serde_json::Value::String(asked.expires_on);
     Ok(body)

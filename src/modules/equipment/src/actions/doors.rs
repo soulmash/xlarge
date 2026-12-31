@@ -3,7 +3,7 @@
 use super::answer;
 use super::maintenance::{create_request, move_request, request, requests, update_request};
 use super::plans::{create_plan, plan, plans, raise_due_requests, set_plan_archived, update_plan};
-use super::register::{create, get, list, set_archived, update};
+use super::register::{create, get, list_except, set_archived, update};
 use super::stages::stage_definitions;
 use xlarge_platform::db::Handle;
 use xlarge_platform::error::Result;
@@ -15,17 +15,22 @@ use crate::model::{
     RequestChange,
 };
 
+/// Whose instrument it is: that company's managers are told.
+pub(crate) const COMPANY: &str =
+    "record::id(equipment.company ?? type::record('company', 'the')) AS company_id, ";
+
 /// The warning a week before a maintenance plan falls due, so the work is
 /// planned rather than found in the morning's requests — once per plan and
 /// due day, for the managers.
 pub async fn seed_plan_due_soon(handle: &Handle) -> Result<usize> {
-    xlarge_platform::notify::ensure_rule(
+    xlarge_platform::notify::ensure_company_rule(
         handle,
         xlarge_platform::notify::NewRule {
             key: "equipment.plan_due_soon".into(),
             name: "Maintenance plan due within a week".into(),
-            query: "SELECT string::concat(record::id(id), '@', next_due_on) AS id, title, \
-                    equipment.code AS equipment, next_due_on AS dueOn FROM maintenance_plan \
+            query: "SELECT string::concat(record::id(id), '@', next_due_on) AS id, \
+                    record::id(equipment.company ?? type::record('company', 'the')) AS company_id, \
+                    title, equipment.code AS equipment, next_due_on AS dueOn FROM maintenance_plan \
                     WHERE archived = false AND next_due_on != NONE AND next_due_on >= $today \
                     AND next_due_on <= time::format(<datetime> ($today + 'T00:00:00Z') + 7d, '%Y-%m-%d')"
                 .into(),
@@ -34,6 +39,7 @@ pub async fn seed_plan_due_soon(handle: &Handle) -> Result<usize> {
             role: Some(xlarge_platform::identity::Role::Manager),
             link: Some("screen:equipment.plans".into()),
         },
+        COMPANY,
     )
     .await?;
     Ok(1)
@@ -198,8 +204,30 @@ pub fn definitions() -> Vec<ActionDef> {
             handler: |ctx, input| {
                 Box::pin(async move {
                     let page: Page = xlarge_platform::wire::read(input.clone())?;
+                    let centre = input.get("availableAt").and_then(|id| id.as_str());
+                    let excluded = match (centre, crate::published::KEPT_AT.get()) {
+                        (Some(centre), Some(read)) => {
+                            let Some(ids) = read(&ctx, centre).await? else {
+                                return Ok(serde_json::json!({"rows":[]}));
+                            };
+                            ids
+                        }
+                        _ => Vec::new(),
+                    };
+                    let for_centre = centre.is_some();
                     let filter: Filter = xlarge_platform::wire::read(input)?;
-                    answer(list(ctx.handle(), page, filter.include_archived).await?)
+                    let mut items =
+                        list_except(ctx.handle(), page, filter.include_archived, excluded).await?;
+                    if for_centre && filter.include_archived {
+                        for item in &mut items.rows {
+                            item.name = crate::published::centre_label(
+                                &ctx,
+                                item.name.clone(),
+                                item.archived,
+                            );
+                        }
+                    }
+                    answer(items)
                 })
             },
         },

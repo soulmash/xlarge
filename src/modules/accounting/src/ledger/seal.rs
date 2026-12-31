@@ -1,8 +1,10 @@
+use std::collections::BTreeMap;
+
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use surrealdb::types::SurrealValue;
-use xlarge_platform::company::{self};
+use xlarge_platform::company;
 use xlarge_platform::context::Ctx;
 use xlarge_platform::error::{AppError, Result};
 
@@ -25,6 +27,7 @@ pub fn seal_digest(
 
 #[derive(Deserialize, SurrealValue)]
 struct SealedRow {
+    ledger: String,
     number: String,
     day: String,
     journal: String,
@@ -32,6 +35,12 @@ struct SealedRow {
     seal: Option<String>,
     seal_previous: Option<String>,
     debits: Vec<Decimal>,
+}
+
+#[derive(Deserialize, SurrealValue)]
+struct Head {
+    head: Option<String>,
+    head_number: Option<String>,
 }
 
 /// Walk one journal of this company. Entries from before the seal stay an
@@ -47,62 +56,138 @@ pub async fn check_seal(ctx: &Ctx, input: SealAsk) -> Result<SealReport> {
     let mut response = handle
         .conn()
         .query(
-            "SELECT number, day, journal ?? 'general' AS journal, description,
+            "BEGIN; SELECT number, day, created_at, ledger ?? 'VUK' AS ledger, journal ?? 'general' AS journal, description,
                     seal, seal_previous, lines.debit AS debits
              FROM journal_entry
              WHERE journal = $journal AND company = type::record('company', $company)
-               AND (ledger ?? 'VUK') = 'VUK'
-             ORDER BY number",
+             ORDER BY created_at, number;
+             SELECT head, head_number FROM type::record('journal_watermark', [$company, 'VUK', $journal]);
+             SELECT head, head_number FROM type::record('journal_watermark', [$company, 'TFRS_IFRS', $journal]);
+             COMMIT;",
         )
         .bind(("journal", journal.to_string()))
         .bind(("company", company))
-        .await
-        .map_err(AppError::from)?;
-    let rows: Vec<SealedRow> = response.take(0).map_err(AppError::from)?;
-    let mut previous: Option<String> = None;
-    let mut checked = 0_i64;
+        .await?
+        .check()?;
+    let rows: Vec<SealedRow> = response.take(1)?;
+    let base_head = response.take(2)?;
+    let mirror_head = response.take(3)?;
+    let (base, mirrors) = rows.into_iter().partition(|row| row.ledger == "VUK");
+    // Preserve the journal's VUK count on success. A failure names the
+    // broken entry and the number checked in its own ledger.
+    let report = verify(journal, base, base_head);
+    if !report.ok {
+        return Ok(report);
+    }
+    let mirror = verify(journal, mirrors, mirror_head);
+    Ok(if mirror.ok { report } else { mirror })
+}
+
+fn verify(journal: &str, rows: Vec<SealedRow>, expected: Option<Head>) -> SealReport {
+    // Creation time distinguishes the legacy prefix only. Follow the
+    // recorded links even when several entries share one clock reading.
+    let mut successors = BTreeMap::new();
+    let mut broken = None;
     for row in rows {
-        let amount: Decimal = row.debits.iter().copied().sum();
-        let amount = amount.normalize().to_string();
-        match row.seal {
-            None => {
-                if previous.is_some() {
-                    return Ok(SealReport {
-                        journal: journal.to_string(),
-                        checked,
-                        ok: false,
-                        broken: Some(row.number),
-                    });
-                }
+        if row.seal.is_none() {
+            if !successors.is_empty() || row.seal_previous.is_some() {
+                broken.get_or_insert(row.number);
             }
-            Some(seal) => {
-                let expected_prev = previous.as_deref().unwrap_or("");
-                let stored_prev = row.seal_previous.as_deref().unwrap_or("");
-                let again = seal_digest(
-                    expected_prev,
-                    &row.number,
-                    &row.day,
-                    &row.journal,
-                    &amount,
-                    &row.description,
-                );
-                if stored_prev != expected_prev || seal != again {
-                    return Ok(SealReport {
-                        journal: journal.to_string(),
-                        checked,
-                        ok: false,
-                        broken: Some(row.number),
-                    });
-                }
-                checked += 1;
-                previous = Some(seal);
-            }
+            continue;
+        }
+        let Some(link) = row.seal_previous.clone() else {
+            broken.get_or_insert(row.number);
+            continue;
+        };
+        if let Some(other) = successors.insert(link, row) {
+            broken.get_or_insert(other.number);
         }
     }
-    Ok(SealReport {
+    let mut previous = String::new();
+    let mut checked = 0;
+    while let Some(row) = successors.remove(&previous) {
+        let amount: Decimal = row.debits.iter().copied().sum();
+        let digest = seal_digest(
+            &previous,
+            &row.number,
+            &row.day,
+            &row.journal,
+            &amount.normalize().to_string(),
+            &row.description,
+        );
+        if row.seal.as_deref() != Some(&digest) {
+            broken = Some(row.number);
+            break;
+        }
+        previous = digest;
+        checked += 1;
+    }
+    // A disconnected chain or a cycle has no path from the first seal.
+    let broken = broken.or_else(|| successors.into_values().next().map(|row| row.number));
+    // Read the anchor in the same snapshot. Even a valid shorter chain
+    // must not pass when its last entry was removed or stripped.
+    let broken = broken.or_else(|| {
+        let mark = expected?;
+        (mark.head? != previous).then_some(mark.head_number.unwrap_or_default())
+    });
+    SealReport {
         journal: journal.to_string(),
         checked,
-        ok: true,
-        broken: None,
-    })
+        ok: broken.is_none(),
+        broken,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(number: &str, previous: &str) -> SealedRow {
+        SealedRow {
+            ledger: "VUK".into(),
+            journal: "general".into(),
+            day: "2026-12-31".into(),
+            number: number.into(),
+            description: "closing".into(),
+            seal: Some(seal_digest(
+                previous,
+                number,
+                "2026-12-31",
+                "general",
+                "1",
+                "closing",
+            )),
+            seal_previous: Some(previous.into()),
+            debits: vec![Decimal::ONE],
+        }
+    }
+
+    #[test]
+    fn a_matching_head_cannot_hide_changes_to_the_chain() {
+        let first = || entry("one", "");
+        let link = first().seal.unwrap();
+        let last = || entry("two", &link);
+        let check = |rows| {
+            verify(
+                "general",
+                rows,
+                Some(Head {
+                    head: last().seal,
+                    head_number: Some("two".into()),
+                }),
+            )
+            .ok
+        };
+        assert!(check(vec![last(), first()]));
+        assert!(!check(vec![first(), last(), entry("fork", &link)]));
+        assert!(!check(vec![first(), last(), entry("another", "")]));
+        assert!(!check(vec![last()]));
+        let mut changed = first();
+        changed.debits.push(Decimal::ONE);
+        assert!(!check(vec![changed, last()]));
+        let mut stripped = last();
+        stripped.seal = None;
+        stripped.seal_previous = None;
+        assert!(!check(vec![stripped, first()]));
+    }
 }

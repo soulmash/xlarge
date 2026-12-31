@@ -194,7 +194,9 @@ pub async fn invoice(ctx: &Ctx, id: &str) -> Result<Invoiced> {
             vat_code: view.line.vat.clone(),
         })
         .collect();
-    let drafted = xlarge_module_invoice::published::counter_draft(ctx, &partner, lines).await?;
+    let drafted =
+        xlarge_module_invoice::published::counter_draft(ctx, &partner, lines, &sale.row.company)
+            .await?;
     let linked = ctx
         .handle()
         .guarded("UPDATE type::record('invoice', $id) SET pos_sale = $sale, version = version + 1")
@@ -284,9 +286,9 @@ async fn opened(ctx: &Ctx, input: NewSale, id: &str, queued: Option<Queued<'_>>)
         return Err(AppError::new("pos.till_closed").on_field("till"));
     }
     // A sale belongs to its till's open session (spec 178, A46).
-    let session = open_session_of(handle, &till.id)
-        .await?
-        .ok_or_else(|| AppError::new("pos.no_open_session").on_field("till"))?;
+    let session = open_session_of(handle, &till.id).await?;
+    super::Purpose::Sale.check_session(session.is_some())?;
+    let session = session.expect("a sale requires a session");
     if queued.is_none() {
         super::completion::resume_at(ctx, &till.id).await?;
     }

@@ -167,12 +167,16 @@ function Chart(props: Props): JSX.Element {
   // lie is read against the room they really have. 600 until the box is measured.
   const [wide, setWide] = createSignal(600);
   let watch: ResizeObserver | undefined;
-  onCleanup(() => watch?.disconnect());
-  const measured = (box: HTMLDivElement) => {
+  let frame = 0;
+  const stop = () => {
     watch?.disconnect();
+    cancelAnimationFrame(frame);
+  };
+  onCleanup(stop);
+  const measured = (box: HTMLDivElement) => {
+    stop();
     // The width is taken on the next frame: bars that lie down make the box
     // taller, and a change inside the observer's own call is a loop to it.
-    let frame = 0;
     watch = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {

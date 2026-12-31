@@ -267,7 +267,7 @@ async fn confirmed_order(ctx: &Ctx, partner: &str) -> Result<xlarge_module_sales
         },
     )
     .await?;
-    let order = xlarge_module_sales::orders::get(ctx.handle(), &id).await?;
+    let order = xlarge_module_sales::orders::get(ctx, &id).await?;
     xlarge_module_sales::orders::confirm(
         ctx,
         xlarge_module_sales::model::At {
@@ -385,14 +385,14 @@ async fn an_open_order_takes_the_line_and_its_vat_can_change() -> Result<()> {
     assert_eq!(advice.state, "ordered");
     assert!(advice.invoice.is_none());
     assert_eq!(advice.sales_order.as_deref(), Some(open.row.id.as_str()));
-    let order = xlarge_module_sales::orders::get(&handle, &open.row.id).await?;
+    let order = xlarge_module_sales::orders::get(&manager, &open.row.id).await?;
     assert_eq!(order.lines.len(), before + 1);
     let line = order.lines.last().expect("the expense");
     assert_eq!(line.row.unit_price, d("1000.00"));
     assert_eq!(line.row.vat_code, "KDV20");
 
     let changed = xlarge_module_sales::orders::update_line(
-        &handle,
+        &manager,
         xlarge_module_sales::model::LineChange {
             id: line.row.id.clone(),
             version: line.row.version,
@@ -413,7 +413,7 @@ async fn an_open_order_takes_the_line_and_its_vat_can_change() -> Result<()> {
         .expect("the line");
     assert_eq!(line.row.vat_code, "KDV10");
     let err = xlarge_module_sales::orders::update_line(
-        &handle,
+        &manager,
         xlarge_module_sales::model::LineChange {
             id: line.row.id.clone(),
             version: line.row.version,
@@ -466,9 +466,9 @@ async fn several_open_orders_ask_for_a_choice() -> Result<()> {
     .await?;
     assert_eq!(advice.state, "ordered");
     assert_eq!(advice.sales_order.as_deref(), Some(second.row.id.as_str()));
-    let first = xlarge_module_sales::orders::get(&handle, &first.row.id).await?;
+    let first = xlarge_module_sales::orders::get(&manager, &first.row.id).await?;
     assert_eq!(first.lines.len(), 1);
-    let second = xlarge_module_sales::orders::get(&handle, &second.row.id).await?;
+    let second = xlarge_module_sales::orders::get(&manager, &second.row.id).await?;
     assert_eq!(second.lines.len(), 2);
     Ok(())
 }
@@ -517,7 +517,7 @@ async fn an_invoiced_order_is_not_a_target() -> Result<()> {
     assert_eq!(err.code, "invoice.order_already_invoiced");
     let line = open.lines.last().expect("the original line");
     let err = xlarge_module_sales::orders::update_line(
-        &handle,
+        &manager,
         xlarge_module_sales::model::LineChange {
             id: line.row.id.clone(),
             version: line.row.version,
@@ -644,6 +644,23 @@ async fn a_person_in_one_company_does_not_touch_anothers_advance() -> Result<()>
     identity::add_company_member(&handle, "south", &lee.id).await?;
     let grant = identity::sign_in(&handle, "lee@south.example", "a long enough password").await?;
     let south = Ctx::open(&db, &Store::in_memory(), "acme", &grant.token).await?;
+
+    // Nor is money of the first company given to somebody of south alone.
+    let refused = advances::grant(
+        &manager,
+        NewAdvance {
+            person: "lee@south.example".into(),
+            amount: d("10"),
+            day: None,
+            account: None,
+            note: None,
+        },
+    )
+    .await;
+    assert_eq!(
+        refused.expect_err("somebody of another company").code,
+        "expense.no_such_person"
+    );
 
     let hidden = advances::row(south.handle(), &advance.id).await;
     assert_eq!(
@@ -794,5 +811,100 @@ async fn advances_page_and_the_action_returns_the_cursor() -> Result<()> {
         "{second}"
     );
     assert_ne!(rows[0]["id"], more[0]["id"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn expense_lines_wait_for_the_claim_link() -> Result<()> {
+    let db = Db::in_memory().await?;
+    let handle = selling(&db, "acme").await?;
+    let manager = signed_in(&db, &handle, "acme", "mia@example.com", Role::Manager).await?;
+    let ada = signed_in(&db, &handle, "acme", "ada@example.com", Role::Operator).await?;
+    let partner = customer(&handle, "Ankara Ltd").await?;
+    reinvoice_product(&manager, "REINV").await?;
+    let open = confirmed_order(&manager, &partner).await?;
+    let claim = approved(&ada, &manager, "1200").await?;
+    let bill =
+        || xlarge_module_expense::reinvoice::reinvoice(&manager, asking(&claim, &partner, None));
+    handle
+        .conn()
+        .query("DEFINE EVENT pause_billing ON expense_reinvoice THEN { THROW 'pause' };")
+        .await
+        .expect("event")
+        .check()
+        .expect("pause");
+    assert!(bill().await.is_err());
+    handle
+        .conn()
+        .query("REMOVE EVENT pause_billing ON expense_reinvoice;")
+        .await
+        .expect("event")
+        .check()
+        .expect("resume");
+    let stopped = xlarge_platform::db::stopped_after(
+        |body| body.contains("CREATE type::record('sales_order_line'"),
+        bill(),
+    )
+    .await;
+    assert!(stopped.is_none());
+    assert_eq!(
+        bill().await.expect_err("already recorded").code,
+        "expense.invoiced_already"
+    );
+    let after = xlarge_module_sales::orders::get(&manager, &open.row.id).await?;
+    assert_eq!(after.lines.len(), open.lines.len() + 1);
+    Ok(())
+}
+
+/// An approved claim goes onto an open order of its own company, and where
+/// that company has none, onto an invoice draft of it: another company's open
+/// order to the same customer is not a target.
+#[tokio::test]
+async fn a_claim_is_re_invoiced_in_its_own_company() -> Result<()> {
+    let db = Db::in_memory().await?;
+    let handle = selling(&db, "acme").await?;
+    let manager = signed_in(&db, &handle, "acme", "mia@example.com", Role::Manager).await?;
+    let ada = signed_in(&db, &handle, "acme", "ada@example.com", Role::Operator).await?;
+    let partner = customer(&handle, "Ankara Ltd").await?;
+    reinvoice_product(&manager, "REINV").await?;
+    let first = approved(&ada, &manager, "1200").await?;
+    assert_eq!(first.listed.row.company, "the");
+
+    let session = manager.principal().session.clone().expect("a session");
+    identity::add_company(
+        &handle,
+        Some(&session),
+        manager.actor(),
+        &["the".to_string()],
+        Some("the"),
+        "south",
+        "South",
+    )
+    .await?;
+    let grant = identity::sign_in(&handle, "mia@example.com", "a long enough password").await?;
+    let home = Ctx::open(&db, &Store::in_memory(), "acme", &grant.token).await?;
+    let session = home.principal().session.clone().expect("a session");
+    identity::set_current_company(&handle, &session, manager.actor(), "south").await?;
+    let south = Ctx::open(&db, &Store::in_memory(), "acme", &grant.token).await?;
+    assert_eq!(south.current_company().as_deref(), Some("south"));
+    let open = confirmed_order(&south, &partner).await?;
+
+    let claim =
+        xlarge_module_expense::reinvoice::reinvoice(&south, asking(&first, &partner, None)).await?;
+    let advice = xlarge_module_expense::reinvoice::row(
+        &handle,
+        claim.listed.row.reinvoice.as_deref().expect("a re-invoice"),
+    )
+    .await?;
+    assert_eq!(advice.sales_order, None, "south's order took the line");
+    let mut found = handle
+        .conn()
+        .query("SELECT VALUE record::id(company) FROM type::record('invoice', $id)")
+        .bind(("id", advice.invoice.expect("a draft invoice")))
+        .await?;
+    let company: Option<String> = found.take(0)?;
+    assert_eq!(company.as_deref(), Some("the"));
+    let still = xlarge_module_sales::orders::get(&south, &open.row.id).await?;
+    assert_eq!(still.lines.len(), open.lines.len());
     Ok(())
 }

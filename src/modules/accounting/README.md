@@ -12,7 +12,7 @@ the ledger's card on the management overview.
 | Edition | community |
 | Group | commercial |
 | Depends on | partners, tax, currency, invoice |
-| Schema version | 42 |
+| Schema version | 43 |
 
 ## What it holds
 
@@ -30,12 +30,15 @@ the ledger's card on the management overview.
   workspace's currency, copied from the document's
   distribution. Each entry belongs to one journal: sales (`SAT-`), purchase
   (`ALS-`), bank (`BNK-`), cash (`NAK-`) or general (`YEV-`). Each journal
-  numbers its own entries, again each year. A posting chooses the journal
+  counts each document year separately within its company and ledger.
+  December entries posted in January continue December's count. Seals
+  follow posting order across years. A posting chooses the journal
   from the document's kind. An entry written by hand stays on the general
   journal. Schema 30 (spec 204) gives every entry a fixed ledger, `VUK` or
   `TFRS_IFRS`. The migration labels existing entries VUK and creates one linked
-  TFRS/IFRS base mirror of each, preserving its number, seal, company, dates,
-  lines, amounts and source keys. Repeating it adds nothing; running it again
+  TFRS/IFRS base mirror of each, preserving its company, dates, lines,
+  amounts and source keys. A late mirror keeps the original number if free,
+  takes the next otherwise and extends its own ledger's seal chain. Repeating it adds nothing; running it again
   after an interrupted backfill creates only a missing mirror and leaves
   separate TFRS adjustments alone. Every new journal write is one transaction
   with two linked, balanced base entries. Each ledger takes its own number and
@@ -52,8 +55,12 @@ the ledger's card on the management overview.
   base posting into a closed month needs both grants. The migration labels an
   existing grant VUK and preserves every other field, so it cannot be granted
   a second time under a different stored ledger value.
-  Each entry advances `journal_watermark` only if its stamp is newer for that
-  company, ledger and journal. Editor writes use the later of the two instants
+  Schema 43 stores the last seal and its number on `journal_watermark` for
+  each company, ledger and journal. The first posting recovers older chains
+  from their links and restores the counts for each year. Every insert moves
+  the seal in posting order, even from an older writer. The full check still
+  walks both chains and compares their ends with the stored seals.
+  The watermark's timestamp advances only for a newer stamp. Editor writes use the later of the two instants
   to check the grant. Record sessions use database time. The upgrade seeds the
   marks from stored entries without changing them.
   This single boundary covers hand-written, opening and provider-fee entries;
@@ -90,7 +97,8 @@ the ledger's card on the management overview.
   profiles, assign the same withholding account as on the sale. The line
   ships with no account. A document that withholds nothing skips the empty
   line. A withheld amount with no account is refused, and the ledger check
-  names that line. This build names no account for it (spec 163). The night's
+  names that line. The owner and the accountant of a company are told how many
+  errors the check found in its books. This build names no account for it (spec 163). The night's
   run (`accounting.post`) posts every issued invoice, payment and return from
   invoice, and every entry the books are owed for goods (below), once each.
   A payment in another currency clears the receivable at the invoice's rate.

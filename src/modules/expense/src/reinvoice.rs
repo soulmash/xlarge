@@ -2,7 +2,8 @@
 //!
 //! An approved or paid claim writes one record, once. Each expense becomes a
 //! line on the customer's open sales order: confirmed, and not yet invoiced.
-//! Several open orders need a choice. None means a draft invoice. The line's
+//! Several open orders need a choice. None means a draft invoice. The order
+//! and the draft are of the claim's own company. The line's
 //! amount is the expense without VAT. Its VAT is the re-invoice product's
 //! default sales VAT, and that VAT can still be changed on the sales line.
 //! A category with no re-invoice product is refused, and the message names
@@ -94,8 +95,10 @@ async fn customer(
     }
 }
 
-/// Confirmed orders of this customer that do not have an invoice yet.
-async fn open_orders(handle: &Handle, partner: &str) -> Result<Vec<CustomerOrder>> {
+/// Confirmed orders of this customer in the claim's company that do not have
+/// an invoice yet.
+async fn open_orders(handle: &Handle, partner: &str, company: &str) -> Result<Vec<CustomerOrder>> {
+    let handle = &handle.only_in(company)?;
     let confirmed = xlarge_module_sales::published::confirmed_for_partner(handle, partner).await?;
     let invoiced = xlarge_module_invoice::published::invoiced_orders(handle).await?;
     Ok(confirmed
@@ -179,13 +182,6 @@ async fn sale_lines(handle: &Handle, lines: &[LineRow]) -> Result<(Vec<SaleLine>
     Ok((sales, amount))
 }
 
-/// Where the lines landed: an open sales order, or a draft invoice when the
-/// customer had none.
-enum Landed {
-    Order(String),
-    Invoice(String),
-}
-
 fn sales_vat(line: &SaleLine) -> Result<String> {
     line.vat
         .clone()
@@ -197,55 +193,38 @@ fn sales_vat(line: &SaleLine) -> Result<String> {
         })
 }
 
-async fn write_lines(
+async fn draft_invoice(
     ctx: &Ctx,
     partner: &str,
     project: Option<String>,
-    open: Option<&CustomerOrder>,
     lines: &[SaleLine],
-) -> Result<Landed> {
-    let Some(open) = open else {
-        let mut drafted = Vec::with_capacity(lines.len());
-        for line in lines {
-            drafted.push(xlarge_module_invoice::published::DraftLine {
-                product: Some(line.sku.clone()),
-                description: line
-                    .description
-                    .clone()
-                    .unwrap_or_else(|| line.name.clone()),
-                qty: Decimal::ONE,
-                unit_price: line.net,
-                discount: None,
-                loyalty_discount: 0,
-                vat_code: sales_vat(line)?,
-            });
-        }
-        let id = xlarge_module_invoice::published::draft(
-            ctx,
-            xlarge_module_invoice::published::DraftInvoice {
-                partner: partner.to_string(),
-                note: project,
-                lines: drafted,
-            },
-        )
-        .await?;
-        return Ok(Landed::Invoice(id));
-    };
+    company: &str,
+) -> Result<String> {
+    let mut drafted = Vec::with_capacity(lines.len());
     for line in lines {
-        xlarge_module_sales::published::add_priced_line(
-            ctx,
-            PricedLine {
-                order: Some(open.id.clone()),
-                product: Some(line.sku.clone()),
-                description: line.description.clone(),
-                qty: Decimal::ONE,
-                unit_price: line.net,
-                vat_code: line.vat.clone(),
-            },
-        )
-        .await?;
+        drafted.push(xlarge_module_invoice::published::DraftLine {
+            product: Some(line.sku.clone()),
+            description: line
+                .description
+                .clone()
+                .unwrap_or_else(|| line.name.clone()),
+            qty: Decimal::ONE,
+            unit_price: line.net,
+            discount: None,
+            loyalty_discount: 0,
+            vat_code: sales_vat(line)?,
+        });
     }
-    Ok(Landed::Order(open.id.clone()))
+    xlarge_module_invoice::published::draft_in_company(
+        ctx,
+        xlarge_module_invoice::published::DraftInvoice {
+            partner: partner.to_string(),
+            note: project,
+            lines: drafted,
+        },
+        company,
+    )
+    .await
 }
 
 pub(crate) fn eligible(ctx: &Ctx, was: &crate::model::ClaimRow) -> Result<()> {
@@ -271,17 +250,32 @@ pub async fn reinvoice(ctx: &Ctx, input: ReInvoicing) -> Result<Claim> {
     let project = tidy(input.project);
     let lines = claims::lines_of(handle, &was.id).await?;
     let (sales, amount) = sale_lines(handle, &lines).await?;
-    let open = open_orders(handle, &partner.id).await?;
+    let open = open_orders(handle, &partner.id, &was.company).await?;
     let picked = chosen(&open, tidy(input.order).as_deref())?;
-    let landed = write_lines(ctx, &partner.id, project.clone(), picked, &sales).await?;
-    let (order, invoice, state) = match &landed {
-        Landed::Order(id) => (Some(id.clone()), None, "ordered"),
-        Landed::Invoice(id) => (None, Some(id.clone()), "invoiced"),
+    let (write, order, invoice, state) = if let Some(open) = picked {
+        let lines = sales
+            .into_iter()
+            .map(|line| PricedLine {
+                order: Some(open.id.clone()),
+                product: Some(line.sku),
+                description: line.description,
+                qty: Decimal::ONE,
+                unit_price: line.net,
+                vat_code: line.vat,
+            })
+            .collect();
+        let (write, _) =
+            xlarge_module_sales::published::priced_lines(ctx, lines, "confirmed").await?;
+        (write, Some(open.id.clone()), None, "ordered")
+    } else {
+        let invoice =
+            draft_invoice(ctx, &partner.id, project.clone(), &sales, &was.company).await?;
+        (handle.guarded(""), None, Some(invoice), "invoiced")
     };
     let id = ids::new_id();
     let (open, companies) = company::bound(handle);
-    let moved = handle
-        .guarded(format!(
+    let moved = write
+        .and(format!(
             "CREATE type::record('expense_reinvoice', $id) SET
                  claim = type::record('expense_claim', $claim), customer = $customer,
                  project = $project ?? NONE, amount = <decimal>$amount,
@@ -307,28 +301,17 @@ pub async fn reinvoice(ctx: &Ctx, input: ReInvoicing) -> Result<Claim> {
         .bind("amount", amount.to_string())
         .bind("currency", &was.currency)
         .bind("order", order)
-        .bind("invoice", invoice)
+        .bind("invoice", &invoice)
         .bind("state", state)
         .bind("me", ctx.actor())
         .run()
         .await;
-    // The record and the claim's link are one transaction. A refusal takes
-    // the record away. A draft invoice that never got its record is thrown
-    // away, so the second click can write it again. Lines already on an open
-    // order stay, and the failure is named here.
     if let Err(err) = moved {
-        if let Landed::Invoice(draft) = &landed {
-            if let Err(cancel) = xlarge_module_invoice::published::drop_draft(ctx, draft).await {
-                tracing::warn!(
-                    kind = %cancel.code,
-                    "a re-invoice draft was left after the record was refused"
-                );
-            }
-        } else {
-            tracing::warn!(
-                kind = %err.code,
-                "re-invoice lines were written and the record was not"
-            );
+        if !err.outcome_is_unknown()
+            && let Some(draft) = invoice
+            && let Err(cancel) = xlarge_module_invoice::published::drop_draft(ctx, &draft).await
+        {
+            tracing::warn!(kind = %cancel.code, "a re-invoice draft was left");
         }
         return Err(err);
     }

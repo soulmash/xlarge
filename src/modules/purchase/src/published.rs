@@ -89,12 +89,14 @@ pub fn only_partner(ids: &[String]) -> Option<String> {
 /// quantity, is the supplier. None, or more than one, leaves the procurement
 /// open: a supplier is not guessed, and a price in another currency is not
 /// turned. The order is a draft, marked dropship, and its origin is the sales
-/// order's id. The note stays empty.
+/// order's id. The note stays empty. It is `company`'s, the company that sold
+/// the goods, or that of the company worked in.
 pub async fn raise_dropship(
     ctx: &Ctx,
     sku: &str,
     qty: Decimal,
     origin: &str,
+    company: Option<&str>,
 ) -> Result<Option<String>> {
     if qty <= Decimal::ZERO || sku.trim().is_empty() {
         return Ok(None);
@@ -145,7 +147,7 @@ pub async fn raise_dropship(
             dropship: true,
             service: false,
             origin: Some(origin.to_string()),
-            company: None,
+            company,
         },
     )
     .await?;
@@ -343,6 +345,11 @@ pub async fn transfer(
             values: write.values,
         },
     ))
+}
+
+/// Whether a payment still counts: false once it was voided on the supplier's invoice.
+pub async fn payment_is_live(handle: &Handle, id: &str) -> Result<bool> {
+    Ok(crate::payments::payment(handle, id).await?.live)
 }
 
 /// That payment voided, with a reason, when the match that made it is undone.

@@ -254,7 +254,10 @@ export function reviewBatch(
   const stop = () => {
     if (!live) return;
     live = false;
-    for (const card of cards.values()) card.cancel();
+    // A replaced review stops accepting confirmations before its cards close.
+    queueMicrotask(() => {
+      for (const card of cards.values()) card.cancel();
+    });
   };
   function complete(step: ReviewStep, made: Made) {
     finished.set(step, made);

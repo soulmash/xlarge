@@ -4,7 +4,7 @@ use super::*;
 /// lines as they were confirmed (391).
 pub async fn from_order(ctx: &Ctx, order: &str) -> Result<Invoice> {
     let handle = ctx.handle();
-    let found = xlarge_module_sales::published::order_to_invoice(handle, order)
+    let found = xlarge_module_sales::published::order_to_invoice(ctx, order)
         .await?
         .ok_or_else(|| AppError::not_found("invoice.no_such_order").on_field("order"))?;
     if found.state != "confirmed" {
@@ -150,7 +150,10 @@ async fn supplier_named(handle: &Handle, id: &str) -> Result<Customer> {
         .await?
         .as_deref()
     {
-        Some("supplier") | Some("both") => {}
+        Some(k)
+            if xlarge_module_partners::published::Party::Supplier
+                .kinds()
+                .contains(&k) => {}
         Some(_) => return Err(AppError::new("invoice.not_a_supplier").on_field("partner")),
         None => return Err(AppError::not_found("invoice.no_such_partner").on_field("partner")),
     }
@@ -213,6 +216,7 @@ fn return_written() -> &'static str {
 pub(crate) async fn return_write(
     ctx: &Ctx,
     input: crate::published::ReturnToSupplier,
+    company: Option<&str>,
 ) -> Result<(String, crate::published::Written)> {
     let handle = ctx.handle();
     let supplier = supplier_named(handle, &input.partner).await?;
@@ -263,7 +267,7 @@ pub(crate) async fn return_write(
         &base,
         0,
         tidy(input.note),
-        Drafted::Return(&number, &day),
+        Drafted::Return(&number, &day, company),
     )
     .await?;
     values["lines"] = lines.into();

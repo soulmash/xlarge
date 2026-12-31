@@ -6,6 +6,7 @@ import { createSignal, onCleanup, untrack } from "solid-js";
 import { For, Show, type JSX } from "@solidjs/web";
 import { refusalText } from "../i18n";
 import { Icon } from "../icons";
+import { token } from "../session";
 import { minorUnits, workspace } from "../workspace";
 import { type RenderContext } from "../renderer";
 import { type Column } from "./table";
@@ -167,15 +168,41 @@ function ListArrange(props: {
     const role = workspace()?.person.role;
     return role === "owner" || role === "manager";
   };
+  let arranging = 0;
+  let reading = 0;
+  const session = token();
+  const context = untrack(() => props.ctx);
+  const surface = untrack(context.surface);
+  onCleanup(() => {
+    context.filterLists.delete(load);
+    arranging++;
+    reading++;
+  });
   const load = async () => {
-    const surface = props.ctx.surface();
+    const turn = ++reading;
     if (!surface) return;
     const { answer } = await props.ctx.ask("filters.read", { surface });
-    setKept(asFilters(answer?.filters));
+    if (turn === reading) setKept(asFilters(answer?.filters));
   };
+  context.filterLists.add(load);
   untrack(() => {
     void load();
   });
+  // A write can finish after the list has been drawn again.
+  const saved = (refused?: { code: string }) => {
+    if (session !== token()) return false;
+    const here = context.filterLists.has(load);
+    if (refused) {
+      if (here) setFault(refused.code);
+      else context.tell(refused);
+      return false;
+    }
+    if (here) setFault("");
+    if (surface === context.surface()) {
+      for (const read of context.filterLists) void read();
+    }
+    return true;
+  };
   const show = (rows: GroupRow[] | null, part: boolean) => {
     setGroups(rows);
     if (rows != null) {
@@ -194,7 +221,8 @@ function ListArrange(props: {
     if (text) input.query = text;
     return input;
   };
-  const runPivot = async (row: string, column: string, askedMeasure: string) => {
+  const runPivot = async (row: string, column: string, askedMeasure: string, input = listInput()) => {
+    const turn = ++arranging;
     if (!row || !column) {
       setFault("");
       setPivotRows(null);
@@ -205,11 +233,12 @@ function ListArrange(props: {
     }
     const { answer, refused } = await props.ctx.ask("views.pivot", {
       action: props.listAction(),
-      input: listInput(),
+      input,
       row,
       column,
       measure: askedMeasure,
     });
+    if (turn !== arranging) return;
     if (refused) {
       setFault(refused.code);
       setPivotRows(null);
@@ -233,19 +262,20 @@ function ListArrange(props: {
     setPivotBy({ row, column });
     props.onArranged(true);
   };
-  const apply = async (by: string[]) => {
+  const apply = async (by: string[], input = listInput()) => {
+    const turn = ++arranging;
     if (by.length === 0) {
       setFault("");
       show(null, false);
       return;
     }
-    const input = listInput();
     const { answer, refused } = await props.ctx.ask("views.group", {
       action: props.listAction(),
       input,
       by,
       money: moneyFields(),
     });
+    if (turn !== arranging) return;
     if (refused) {
       setFault(refused.code);
       show(null, false);
@@ -265,9 +295,10 @@ function ListArrange(props: {
     }
     const query = found.spec?.query ?? "";
     props.ctx.setSearchText(props.listKey(), query);
+    // The new search signal lands on the next turn. Group these same rows.
+    const asked = { ...props.listInput() };
+    if (query.trim()) asked.query = query.trim();
     if (props.searchable()) {
-      const asked: Record<string, unknown> = { ...props.listInput() };
-      if (query.trim()) asked.query = query.trim();
       props.ctx.narrow(props.listKey(), props.listAction(), asked);
     }
     const by = (found.spec?.by ?? []).filter((field) => field);
@@ -278,13 +309,12 @@ function ListArrange(props: {
       setRowField(pivot.row);
       setColumnField(pivot.column);
       setMeasure(pivot.measure || "count");
-      void runPivot(pivot.row, pivot.column, pivot.measure || "count");
+      void runPivot(pivot.row, pivot.column, pivot.measure || "count", asked);
       return;
     }
-    void apply(by);
+    void apply(by, asked);
   };
   const save = async () => {
-    const surface = props.ctx.surface();
     const name = filterName().trim();
     if (!surface || !name) return;
     const spec: Record<string, unknown> = {};
@@ -296,37 +326,20 @@ function ListArrange(props: {
       spec.pivot = { row: rowField(), column: columnField(), measure: measure() };
     }
     const { refused } = await props.ctx.ask("filters.save", { surface, name, spec });
-    if (refused) {
-      setFault(refused.code);
-      return;
-    }
-    setFault("");
-    setFilterName("");
-    await load();
+    if (saved(refused) && filterName().trim() === name) setFilterName("");
   };
   const chosenRow = () => kept().find((row) => row.id === chosen());
   const publish = async () => {
     const found = chosenRow();
     if (!found) return;
     const { refused } = await props.ctx.ask("filters.publish", { id: found.id, version: found.version });
-    if (refused) {
-      setFault(refused.code);
-      return;
-    }
-    setFault("");
-    await load();
+    saved(refused);
   };
   const drop = async () => {
     const found = chosenRow();
     if (!found) return;
     const { refused } = await props.ctx.ask("filters.drop", { id: found.id, version: found.version });
-    if (refused) {
-      setFault(refused.code);
-      return;
-    }
-    setFault("");
-    setChosen("");
-    await load();
+    if (saved(refused) && chosen() === found.id) setChosen("");
   };
   const labelOf = (field: string) => {
     const column = props.columns().find((each) => each.field === field);
@@ -346,6 +359,7 @@ function ListArrange(props: {
   // A saved filter taken away takes away what it put in force: its words in
   // the search box, its grouping and its pivot.
   const clearSaved = () => {
+    arranging++;
     const found = chosenRow();
     setChosen("");
     if (found?.spec?.query) {

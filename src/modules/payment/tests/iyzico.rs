@@ -216,6 +216,7 @@ async fn a_signed_notice_finishes_one_payment_and_another_workspace_cannot_use_t
             signature: Some("not-the-signature".into()),
             event_type: "CHECKOUT_FORM_AUTH".into(),
             payment_id: "pay-1".into(),
+            token: fake.token_for(&opened.id),
             conversation_id: opened.id.clone(),
             status: "SUCCESS".into(),
         },
@@ -227,8 +228,9 @@ async fn a_signed_notice_finishes_one_payment_and_another_workspace_cannot_use_t
     assert_eq!(still.state, "pending");
     assert_eq!(still.version, pending.version);
 
-    // A signed notice that is not a full match must not freeze the attempt.
-    // `failed` cannot move, so a later matching notice would never finish it.
+    // The card was turned down, and iyzico says so when it is asked. The
+    // payment waits: the payer may take another card on the same page.
+    fake.set_status(&fake.token_for(&opened.id), "FAILURE");
     let mismatch = fake.webhook_header("CHECKOUT_FORM_AUTH", "pay-1", &opened.id, "FAILURE");
     let unsettled = engine::webhook(
         &a,
@@ -236,17 +238,19 @@ async fn a_signed_notice_finishes_one_payment_and_another_workspace_cannot_use_t
             signature: Some(mismatch),
             event_type: "CHECKOUT_FORM_AUTH".into(),
             payment_id: "pay-1".into(),
+            token: fake.token_for(&opened.id),
             conversation_id: opened.id.clone(),
             status: "FAILURE".into(),
         },
     )
     .await
-    .expect_err("a notice that is not a full match writes nothing");
+    .expect_err("a card turned down writes nothing");
     assert_eq!(unsettled.code, "payment.not_settled");
     let open = seen(&a_handle, &opened.id).await?;
     assert_eq!(open.state, "pending");
     assert_eq!(open.version, pending.version);
 
+    fake.set_status(&fake.token_for(&opened.id), "SUCCESS");
     let header = fake.webhook_header("CHECKOUT_FORM_AUTH", "pay-1", &opened.id, "SUCCESS");
     let answered = registry
         .call(
@@ -256,6 +260,7 @@ async fn a_signed_notice_finishes_one_payment_and_another_workspace_cannot_use_t
                 "signature": header,
                 "eventType": "CHECKOUT_FORM_AUTH",
                 "paymentId": "pay-1",
+                "token": fake.token_for(&opened.id),
                 "conversationId": opened.id,
                 "status": "SUCCESS",
             }),
@@ -266,7 +271,9 @@ async fn a_signed_notice_finishes_one_payment_and_another_workspace_cannot_use_t
     let done = seen(&a_handle, &opened.id).await?;
     assert_eq!(done.state, "done");
     assert_eq!(done.fee_kurus, 0);
-    assert_eq!(done.provider_payment_id.as_deref(), Some("pay-1"));
+    // iyzico's own number, from its answer and not from the notice.
+    let number = fake.payment_id(&fake.token_for(&opened.id));
+    assert_eq!(done.provider_payment_id, Some(number));
 
     let again = engine::webhook(
         &a,
@@ -274,6 +281,7 @@ async fn a_signed_notice_finishes_one_payment_and_another_workspace_cannot_use_t
             signature: Some(header),
             event_type: "CHECKOUT_FORM_AUTH".into(),
             payment_id: "pay-1".into(),
+            token: fake.token_for(&opened.id),
             conversation_id: opened.id.clone(),
             status: "SUCCESS".into(),
         },
@@ -297,6 +305,7 @@ async fn a_signed_notice_finishes_one_payment_and_another_workspace_cannot_use_t
             )),
             event_type: "CHECKOUT_FORM_AUTH".into(),
             payment_id: "pay-1".into(),
+            token: fake.token_for(&opened.id),
             conversation_id: opened.id.clone(),
             status: "SUCCESS".into(),
         },
@@ -314,5 +323,57 @@ async fn a_signed_notice_finishes_one_payment_and_another_workspace_cannot_use_t
     assert_eq!(kept.state, "done");
     assert_eq!(kept.refunded_kurus, 0);
     assert_eq!(kept.version, done.version);
+
+    // An older ticket page can finish after its seat has been released.
+    let seat = engine::begin(&a, "iyzico", "event", "old-seat", 1500, "TRY").await?;
+    engine::checkout(&a, &seat.id, payer_of(Fake::buyer()), CALLBACK).await?;
+    let late = NoticeIn {
+        signature: Some(fake.webhook_header("CHECKOUT_FORM_AUTH", "pay-2", &seat.id, "SUCCESS")),
+        event_type: "CHECKOUT_FORM_AUTH".into(),
+        payment_id: "pay-2".into(),
+        token: fake.token_for(&seat.id),
+        conversation_id: seat.id.clone(),
+        status: "SUCCESS".into(),
+    };
+    assert!(
+        xlarge_platform::db::stopped_after(
+            |s| s.contains("provider_payment_id = $number"),
+            engine::webhook(&a, late)
+        )
+        .await
+        .is_none()
+    );
+    let listed = engine::look_at(&a).await?;
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].order, seat.id);
+    assert_eq!(listed[0].why, "payment.ticket_unconfirmed");
+
+    let booth = engine::begin(&a, "iyzico", "event_booth", "released", 1500, "TRY").await?;
+    engine::checkout(&a, &booth.id, payer_of(Fake::buyer()), CALLBACK).await?;
+    engine::webhook(
+        &a,
+        NoticeIn {
+            signature: Some(fake.webhook_header(
+                "CHECKOUT_FORM_AUTH",
+                "pay-3",
+                &booth.id,
+                "SUCCESS",
+            )),
+            event_type: "CHECKOUT_FORM_AUTH".into(),
+            payment_id: "pay-3".into(),
+            token: fake.token_for(&booth.id),
+            conversation_id: booth.id.clone(),
+            status: "SUCCESS".into(),
+        },
+    )
+    .await?;
+    let listed = engine::look_at(&a).await?;
+    assert!(
+        listed
+            .iter()
+            .any(|row| row.order == booth.id && row.why == "payment.booth_unconfirmed")
+    );
+    engine::dealt_with(&a, &booth.id).await?;
+    assert_eq!(engine::look_at(&a).await?.len(), 1);
     Ok(())
 }

@@ -7,10 +7,19 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::OnceLock;
 
-use xlarge_platform::db::Handle;
+use xlarge_platform::context::Ctx;
 use xlarge_platform::egress::Egress;
 use xlarge_platform::error::{AppError, Result};
 use xlarge_platform::iyzico::{self, Checkout, Keys, Retrieved, Started};
+
+/// Whether what a payment was for has been given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Delivered {
+    Yes,
+    /// The module that gives it is not in this build, or not in this
+    /// workspace now.
+    NotHere,
+}
 
 /// What the host supplies when a checkout actually runs.
 pub trait Door: Send + Sync {
@@ -19,10 +28,24 @@ pub trait Door: Send + Sync {
     /// Asked only when loyalty is read-only and a shop page is about to open.
     fn cart_has_code<'a>(
         &self,
-        _handle: &'a Handle,
+        _ctx: &'a Ctx,
         _cart: &'a str,
     ) -> Pin<Box<dyn Future<Output = Result<bool>> + Send + 'a>> {
         Box::pin(async { Err(AppError::new("payment.not_wired")) })
+    }
+
+    /// Give what this payment paid for: the shop's order, the seat on a course,
+    /// the ticket or the booth. Asked once the payment is done, and again after
+    /// a stop, so giving it twice changes nothing. An error is the owner's
+    /// refusal; one of a read-only or busy module is tried again.
+    fn deliver<'a>(
+        &self,
+        _ctx: &'a Ctx,
+        _kind: &'a str,
+        _document: &'a str,
+        _payment: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Delivered>> + Send + 'a>> {
+        Box::pin(async { Ok(Delivered::NotHere) })
     }
 }
 
@@ -42,6 +65,16 @@ pub(crate) fn door() -> Result<&'static dyn Door> {
     PORT.get()
         .copied()
         .ok_or_else(|| AppError::new("payment.not_wired"))
+}
+
+/// Give what a payment paid for, through the module that owns it.
+pub(crate) async fn deliver(
+    ctx: &Ctx,
+    kind: &str,
+    document: &str,
+    payment: &str,
+) -> Result<Delivered> {
+    door()?.deliver(ctx, kind, document, payment).await
 }
 
 /// Open a checkout page with the workspace's own keys.

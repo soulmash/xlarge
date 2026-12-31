@@ -111,7 +111,7 @@ pub(crate) async fn issue_checked<'a>(
     // issue leaves none, and an issued one has the bill of its own figures
     // (spec 189, ADR 0050). An ordinary customer has none. A bill B posted that
     // is not this one refuses the issue here, before the number.
-    let billed = crate::intercompany::with_issue(handle, &found, plug, &company).await?;
+    let billed = crate::intercompany::with_issue(ctx, &found, plug, &company).await?;
     let bill = billed
         .write
         .as_ref()
@@ -122,12 +122,10 @@ pub(crate) async fn issue_checked<'a>(
     let key = company::series_key(series_of(profile), &company);
     the_series(handle, &key).await?;
     // The year of the number is the year of the issue day, read from one clock.
-    let period = match on {
-        Some(day) => day.chars().take(4).collect::<String>(),
-        None => series::period_at(series::Reset::Yearly, ctx.now(), ctx.timezone()),
-    };
+    let period = today[..4].to_owned();
     let take = series::taking(&key, &period, "sequence")?;
     let _one_at_a_time = series::hold(handle).await;
+    resume_numbering(handle, &key, &company, &period, profile, false).await?;
     let outbox = xlarge_platform::event::statement();
     // What the sale puts on the books in the workspace's currency, stored now
     // in its whole minor units so a later run reads the same: the gross at
@@ -150,8 +148,7 @@ pub(crate) async fn issue_checked<'a>(
     let (open, companies) = company::bound(handle);
     let mut issuing = handle
         .guarded(format!(
-            "LET $draft = (SELECT state, version FROM type::record('invoice', $id)
-                 WHERE {READ_IN})[0];
+            "LET $draft = (SELECT state, version FROM invoice WHERE id = type::record('invoice', $id) AND {READ_IN})[0];
              IF $draft = NONE {{
                  THROW '{{\"code\":\"invoice.no_such_invoice\",\"field\":\"id\"}}'
              }};
@@ -207,7 +204,7 @@ pub(crate) async fn issue_checked<'a>(
         .bind("xl_open", open)
         .bind("xl_companies", companies)
         .bind("letters", letters)
-        .bind("year", period.chars().take(4).collect::<String>())
+        .bind("year", period)
         .bind("profile", profile.to_string())
         .bind("today", today)
         .bind("rate", rate.map(|rate| rate.to_string()))
@@ -255,7 +252,7 @@ pub(crate) async fn issue_checked<'a>(
         // version wrote ahead of it goes too, as it does when the draft is
         // thrown away. This issue itself wrote none.
         if refused.code == "invoice.no_such_invoice" {
-            crate::intercompany::on_cancelled(handle, &found.row.id).await?;
+            crate::intercompany::on_cancelled(ctx, &found.row.id).await?;
         }
         return Err(refused);
     }
@@ -616,6 +613,44 @@ async fn bank_rate(
     }))
 }
 
+/// Credits share the original profile's count. A debit uses its own,
+/// across profiles. Recover both from the printed year, even after a
+/// change to the seller's three letters.
+pub(crate) async fn resume_numbering(
+    handle: &Handle,
+    key: &str,
+    company: &str,
+    year: &str,
+    profile: &str,
+    debit: bool,
+) -> Result<()> {
+    let company = company::write_company(handle, Some(company))?;
+    let profiles = match series_of(profile) {
+        "invoice.efatura" => vec!["efatura", "ticari", "kamu"],
+        "invoice.export" => vec!["export"],
+        _ => vec!["earsiv"],
+    };
+    series::resume(handle, key, year, async {
+        handle
+            .conn()
+            .query(
+                "SELECT VALUE number FROM invoice
+                   WHERE company = type::record('company', $company) AND number != NONE
+                     AND !$debit AND profile IN $profiles;
+                 SELECT VALUE number FROM invoice_note
+                   WHERE company = type::record('company', $company)
+                     AND (($debit AND direction = 'debit') OR
+                          (!$debit AND direction = 'credit' AND profile IN $profiles));",
+            )
+            .bind(("company", company))
+            .bind(("debit", debit))
+            .bind(("profiles", profiles))
+            .await?
+            .check()
+    })
+    .await
+}
+
 /// An invoice's number is the law's sixteen characters (three letters, the
 /// year, nine digits): the series is declared fixed, so the owner's screen
 /// raises its count and never changes its padding (spec 133).
@@ -674,7 +709,7 @@ pub async fn cancel(ctx: &Ctx, at: At) -> Result<Invoice> {
     // The other company's draft is cancelled in this transaction: both go or
     // neither does. A posted bill stays, and the warning rides on the answer
     // (spec 189).
-    let billed = crate::intercompany::with_cancel(handle, &found.id).await?;
+    let billed = crate::intercompany::with_cancel(ctx, &found.id).await?;
     let bill = billed.write.as_ref().map_or("", |write| write.statement);
     let (open, companies) = company::bound(handle);
     let mut cancelling = handle

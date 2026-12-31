@@ -26,7 +26,7 @@
 use xlarge_platform::registry::{HookDef, When};
 
 pub fn definitions() -> Vec<HookDef> {
-    vec![HookDef {
+    let paid = HookDef {
         name: "company_events.payment_confirms",
         action: "payment.iyzico_webhook",
         when: When::After,
@@ -48,5 +48,13 @@ pub fn definitions() -> Vec<HookDef> {
                 crate::paid::settle_done(&ctx, id).await
             })
         },
-    }]
+    };
+    vec![
+        HookDef {
+            name: "company_events.transfer_confirms",
+            action: "payment.confirm",
+            ..paid
+        },
+        paid,
+    ]
 }

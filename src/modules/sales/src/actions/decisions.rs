@@ -35,11 +35,24 @@ pub(super) fn has_lines<T>(lines: &[T]) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn can_request_payment(ctx: &Ctx, quote: &QuoteRow, action: &str) -> Result<()> {
+    if quote.prepayment_percent.is_some() {
+        if !ctx.workspace_has("payment") {
+            return Err(AppError::new("sales.prepayment_unavailable")
+                .with("module", "payment")
+                .on_field("prepaymentPercent"));
+        }
+        ctx.ask_before_the_money(action, &["payment", "invoice"])?;
+    }
+    Ok(())
+}
+
 /// Send a draft: it has lines, and its last valid day has not passed.
 pub async fn send(ctx: &Ctx, at: At) -> Result<Quote> {
     let handle = ctx.handle();
     let before = row(handle, &at.id).await?;
     a_draft(&before)?;
+    can_request_payment(ctx, &before, "sales.send")?;
     let today = ctx.today().to_string();
     still_valid(&before, &today)?;
     has_lines(&lines_of(handle, std::slice::from_ref(&before.id)).await?)?;
@@ -92,10 +105,14 @@ pub(crate) async fn accepting(ctx: &Ctx, at: At, who: &str, by: &str) -> Result<
     let handle = ctx.handle();
     let before = row(handle, &at.id).await?;
     if before.state == "accepted" && before.prepayment_percent.is_some() {
-        resume_payment(ctx, &before.id).await;
+        if crate::prepay::pending(handle, &before.id).await? {
+            can_request_payment(ctx, &before, "sales.accept")?;
+            resume_payment(ctx, &before.id).await;
+        }
         return get(handle, &at.id).await;
     }
     a_sent_one(&before)?;
+    can_request_payment(ctx, &before, "sales.accept")?;
     let today = ctx.today().to_string();
     still_valid(&before, &today)?;
     let lines = lines_of(handle, std::slice::from_ref(&before.id)).await?;
@@ -129,7 +146,15 @@ pub(crate) async fn accepting(ctx: &Ctx, at: At, who: &str, by: &str) -> Result<
     let moved = if let Some(percent) = before.prepayment_percent {
         let sold_by = quote_author(handle, &before.id).await?;
         commit_prepaid(
-            ctx, &at, &before, who, &sold_by, percent, &lines, payload, company,
+            ctx,
+            &at,
+            &before,
+            who,
+            &sold_by,
+            percent,
+            &lines,
+            payload,
+            company.clone(),
         )
         .await?
     } else {
@@ -158,10 +183,16 @@ pub(crate) async fn accepting(ctx: &Ctx, at: At, who: &str, by: &str) -> Result<
     if moved.is_empty() {
         return Err(AppError::conflict("sales.stale").on_field("version"));
     }
-    for role in [Role::Owner, Role::Manager] {
+    let told = [Role::Owner, Role::Manager];
+    // The quote is accepted by now, so a failed read tells both.
+    let told = notify::roles_to_tell(handle, &company, &told)
+        .await
+        .unwrap_or(told.to_vec());
+    for role in told {
         let mut message = notify::Message::to(notify::To::Role(role), "sales.told.quote_accepted")
             .with(serde_json::json!({ "quote": quote_label, "partner": before.partner_name }))
-            .pointing_at("sales.quote");
+            .pointing_at("sales.quote")
+            .in_company(company.clone());
         message.about = Some(before.id.clone());
         let told = notify::raise(handle, message).await;
         if let Err(err) = told {

@@ -164,7 +164,11 @@ const OPERATIONS_OF_WAREHOUSE: &[&str] = &["warehouse.code = $warehouse", WAREHO
 
 /// A page of warehouses.
 pub async fn warehouses(handle: &Handle, page: Page) -> Result<Listing<Warehouse>> {
-    let mut binds = Vec::new();
+    let mut filter = vec![READ_IN];
+    if page.searched().is_some() {
+        filter.push("fn::fold_key(code) CONTAINS fn::fold_key($query) OR fn::fold_key(name) CONTAINS fn::fold_key($query)");
+    }
+    let mut binds = page.query_binds();
     company::extend_binds(handle, &mut binds);
     xlarge_platform::page::read(
         handle,
@@ -174,7 +178,7 @@ pub async fn warehouses(handle: &Handle, page: Page) -> Result<Listing<Warehouse
             order_by: "code",
             sort_key: SortKey::Text,
             newest_first: false,
-            filter: &[READ_IN],
+            filter: &filter,
         },
         &page,
         binds,
@@ -291,6 +295,28 @@ pub(crate) async fn by_code(handle: &Handle, code: &str) -> Result<Option<Wareho
         .await
         .map_err(AppError::from)?;
     response.take(0).map_err(AppError::from)
+}
+
+/// The warehouse one company's demand hangs from: Ana depo where that is its
+/// own, otherwise its first by code. None where it has no warehouse.
+pub(crate) async fn of_company(handle: &Handle, company: &str) -> Result<Option<Warehouse>> {
+    let (open, companies) = company::bound(handle);
+    let mut response = handle
+        .company_read()
+        .conn()
+        .query(format!(
+            "SELECT {WAREHOUSE_FIELDS} FROM stock_warehouse
+             WHERE record::id(company ?? type::record('company', 'the')) = $company{READ_AND}
+             ORDER BY code"
+        ))
+        .bind(("company", company.to_string()))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies))
+        .await
+        .map_err(AppError::from)?;
+    let mut rows: Vec<Warehouse> = response.take(0).map_err(AppError::from)?;
+    let usual = rows.iter().position(|row| row.code == "ANA").unwrap_or(0);
+    Ok((!rows.is_empty()).then(|| rows.swap_remove(usual)))
 }
 
 /// The warehouse whose routes are shown when nobody names one, by code: Ana

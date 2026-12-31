@@ -136,7 +136,17 @@ pub struct ReturnLine {
 /// return's number, before the statement, which opens the note with it, and
 /// binds `xl_open` and `xl_companies`.
 pub async fn return_to_supplier(ctx: &Ctx, input: ReturnToSupplier) -> Result<(String, Written)> {
-    crate::invoices::return_write(ctx, input).await
+    crate::invoices::return_write(ctx, input, None).await
+}
+
+/// [`return_to_supplier`] of one company: that of the order the goods were
+/// bought on, whichever company the person works in.
+pub async fn return_to_supplier_in_company(
+    ctx: &Ctx,
+    input: ReturnToSupplier,
+    company: &str,
+) -> Result<(String, Written)> {
+    crate::invoices::return_write(ctx, input, Some(company)).await
 }
 
 /// An invoice's number, once issued.
@@ -155,8 +165,8 @@ pub async fn sold(handle: &Handle, from: &str, to: &str) -> Result<Vec<Sold>> {
 
 /// Every document the ledger posts: issued invoices, payments, their refunds
 /// and customers' returns, in the workspace's currency, standing or undone (spec 027).
-pub async fn to_post(handle: &Handle, timezone: &str) -> Result<Vec<ToPost>> {
-    crate::posting::to_post(handle, timezone).await
+pub async fn to_post(ctx: &Ctx, timezone: &str) -> Result<Vec<ToPost>> {
+    crate::posting::to_post(ctx, timezone).await
 }
 
 /// Account codes a partner's fiscal position replaces, as `(from, to)`.
@@ -242,6 +252,11 @@ pub async fn payment_unwritten(ctx: &Ctx, input: NewPayment) -> Result<(String, 
     ))
 }
 
+/// Whether a payment still counts: false once it was voided on its invoice.
+pub async fn payment_is_live(handle: &Handle, id: &str) -> Result<bool> {
+    Ok(crate::collections::payment(handle, id).await?.live)
+}
+
 /// That payment voided, with a reason, when the match that made it is undone
 /// (spec 028): the posting run reverses it, and the journal is never edited.
 /// A payment something was given back of is refused.
@@ -306,11 +321,48 @@ pub struct DraftInvoice {
     pub lines: Vec<DraftLine>,
 }
 
+/// Preview the same routing check as counter_draft. The unique index on
+/// pos_sale remains the final check when two people invoice at once.
+pub async fn can_invoice_sale(ctx: &Ctx, sale: &str, partner: &str) -> Result<bool> {
+    use xlarge_platform::company::{self, READ_IN};
+    match crate::invoices::counter_customer(ctx, partner).await {
+        Ok(()) => {}
+        Err(e)
+            if matches!(
+                e.code.as_str(),
+                "invoice.not_earsiv" | "invoice.not_a_customer" | "invoice.no_such_partner"
+            ) =>
+        {
+            return Ok(false);
+        }
+        Err(e) => return Err(e),
+    }
+    let handle = ctx.handle();
+    let (open, companies) = company::bound(handle);
+    let rows: Vec<String> = handle
+        .company_read()
+        .conn()
+        .query(format!(
+            "SELECT VALUE record::id(id) FROM invoice WHERE pos_sale = $sale AND {READ_IN} LIMIT 1"
+        ))
+        .bind(("sale", sale.to_owned()))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies))
+        .await?
+        .take(0)?;
+    Ok(rows.is_empty())
+}
+
 /// An e-Archive draft for a counter sale (spec 088). A customer abroad or an
-/// e-invoice user is refused. The sale itself is linked by pos, which owns
-/// that field.
-pub async fn counter_draft(ctx: &Ctx, partner: &str, lines: Vec<DraftLine>) -> Result<String> {
-    crate::invoices::counter_draft(ctx, partner, lines).await
+/// e-invoice user is refused. It is of the sale's company, whichever the
+/// person works in. The sale itself is linked by pos, which owns that field.
+pub async fn counter_draft(
+    ctx: &Ctx,
+    partner: &str,
+    lines: Vec<DraftLine>,
+    company: &str,
+) -> Result<String> {
+    crate::invoices::counter_draft(ctx, partner, lines, company).await
 }
 
 /// Write a draft and its lines, as a person would by hand, and answer its id.
@@ -326,10 +378,16 @@ pub async fn draft_in_company(ctx: &Ctx, draft: DraftInvoice, company: &str) -> 
     write_draft(ctx, id, draft, false, Some(company)).await
 }
 
-/// Resume a draft with a caller-chosen id. Existing lines are kept and only
-/// lines not yet written are added, so a caller can recover after a crash.
-pub async fn draft_with_id(ctx: &Ctx, id: &str, draft: DraftInvoice) -> Result<String> {
-    write_draft(ctx, id.to_string(), draft, true, None).await
+/// Resume a draft with a caller-chosen id, of the company of the record it is
+/// written from. Existing lines are kept and only lines not yet written are
+/// added, so a caller can recover after a crash.
+pub async fn draft_with_id(
+    ctx: &Ctx,
+    id: &str,
+    draft: DraftInvoice,
+    company: &str,
+) -> Result<String> {
+    write_draft(ctx, id.to_string(), draft, true, Some(company)).await
 }
 
 async fn write_draft(
@@ -662,4 +720,19 @@ pub async fn record_payment(ctx: &Ctx, input: NewPayment) -> Result<String> {
 /// Drafts whose day has arrived and whose partner opted in (spec 196).
 pub async fn autopost_due(ctx: &Ctx) -> Result<u32> {
     crate::invoices::autopost_due(ctx).await
+}
+
+/// The final invoice, if this order has already reached invoicing.
+pub async fn final_invoice(handle: &Handle, order: &str) -> Result<Option<InvoiceToPay>> {
+    let mut result = handle
+        .conn()
+        .query("SELECT VALUE record::id(invoice) FROM type::record('invoice_of_order',$order)")
+        .bind(("order", order.to_owned()))
+        .await
+        .map_err(AppError::from)?;
+    let ids: Vec<String> = result.take(0).map_err(AppError::from)?;
+    match ids.first() {
+        Some(id) => invoice_to_pay(handle, id).await.map(Some),
+        None => Ok(None),
+    }
 }

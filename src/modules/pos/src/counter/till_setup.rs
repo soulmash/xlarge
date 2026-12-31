@@ -27,12 +27,51 @@ pub async fn till(handle: &Handle, id: &str) -> Result<Till> {
     row.ok_or_else(|| AppError::not_found("pos.no_such_till"))
 }
 
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Purpose {
+    Session,
+    Sale,
+}
+
+impl Purpose {
+    fn needs_open(self) -> bool {
+        matches!(self, Self::Sale)
+    }
+
+    pub(super) fn check_session(self, is_open: bool) -> Result<()> {
+        if self.needs_open() != is_open {
+            let code = if self.needs_open() {
+                "pos.no_open_session"
+            } else {
+                "pos.session_open"
+            };
+            return Err(AppError::new(code).on_field("till"));
+        }
+        Ok(())
+    }
+}
+
 pub async fn tills(handle: &Handle, page: Page) -> Result<Listing<Till>> {
+    tills_for(handle, page, None).await
+}
+
+pub(crate) async fn tills_for(
+    handle: &Handle,
+    page: Page,
+    purpose: Option<Purpose>,
+) -> Result<Listing<Till>> {
     let mut filter: Vec<&'static str> = vec![READ_IN];
     if page.searched().is_some() {
         filter.push("fn::fold_key(name) CONTAINS fn::fold_key($query)");
     }
     let mut binds = page.query_binds();
+    if let Some(purpose) = purpose {
+        // open_key is the schema's unique till link while a session is open.
+        // Both tables are read on the same company session.
+        filter.push("active = true AND (id IN (SELECT VALUE open_key FROM pos_session WHERE open_key != NONE)) = $needs_open");
+        binds.push(("needs_open", serde_json::json!(purpose.needs_open())));
+    }
     company::extend_binds(handle, &mut binds);
     xlarge_platform::page::read(
         handle,
@@ -51,9 +90,10 @@ pub async fn tills(handle: &Handle, page: Page) -> Result<Listing<Till>> {
     .await
 }
 
-/// A till over a shelf: an internal place stock keeps.
+/// A till over a shelf: an internal place stock keeps for the till's company.
 pub async fn add_till(handle: &Handle, input: NewTill) -> Result<Till> {
-    let shelf = xlarge_module_stock::published::shelf(handle, &input.shelf)
+    let company = company::write_company(handle, None)?;
+    let shelf = xlarge_module_stock::published::shelf_in_company(handle, &input.shelf, &company)
         .await?
         .ok_or_else(|| AppError::not_found("pos.no_such_shelf").on_field("shelf"))?;
     let limit = input.discount_limit.unwrap_or(Decimal::ZERO);
@@ -67,7 +107,6 @@ pub async fn add_till(handle: &Handle, input: NewTill) -> Result<Till> {
     let product = discount_product_of(handle, input.discount_product.as_deref()).await?;
     let template = sms_template_of(input.sms_template.as_deref())?;
     let id = ids::new_id();
-    let company = company::write_company(handle, None)?;
     handle
         .guarded(
             "IF array::len(SELECT VALUE id FROM pos_till WHERE name_key = fn::fold_key($name)) > 0 {

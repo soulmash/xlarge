@@ -1,0 +1,1 @@
+- Late saves report their result without resetting another screen. A failed refresh leaves the last messages visible, and channel updates no longer interrupt opening a chat from the bell.

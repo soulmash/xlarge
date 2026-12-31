@@ -39,7 +39,7 @@ import { refusalText, t } from "./i18n";
 import { toServer } from "./door";
 import { PROTOCOL_VERSION, type AppError, type Component } from "./protocol";
 import { request } from "./request";
-import { headers } from "./session";
+import { headers, token } from "./session";
 import type { Outcome } from "./write-key";
 import { isHeld, joinLine, notStored, onQueueChange, onlyHere, queueChanged, storeLine, type Taken } from "./pos-line";
 import {
@@ -142,6 +142,7 @@ export function PosOffline(props: {
   }
 
   let reading = 0;
+  let gone = false;
   async function refresh(): Promise<void> {
     const turn = ++reading;
     try {
@@ -157,12 +158,12 @@ export function PosOffline(props: {
     }
   }
 
-  async function send(action: string, body: { till: string; sales: unknown[] }, key: string): Promise<Outcome> {
+  async function send(action: string, surfaceId: string, body: { till: string; sales: unknown[] }, key: string): Promise<Outcome> {
     const payload = {
       version: PROTOCOL_VERSION,
       action: {
         name: action,
-        surfaceId: props.screen() ?? "",
+        surfaceId,
         sourceComponentId: OFFLINE_QUEUE,
         timestamp: new Date().toISOString(),
         context: body,
@@ -189,31 +190,40 @@ export function PosOffline(props: {
     }, 1_000);
   }
   function settle(): Promise<void> {
-    if (queued) return flushing;
+    if (gone || queued) return flushing;
+    const named = spec();
+    if (!named) return flushing;
+    const session = token();
+    const surfaceId = props.screen() ?? "";
+    const flush = () => flushOnce(named.action, session, surfaceId);
     queued = true;
-    flushing = flushing.then(flushOnce, flushOnce);
+    flushing = flushing.then(flush, flush);
     return flushing;
   }
 
-  async function flushOnce(): Promise<void> {
+  async function flushOnce(action: string, session: string | null, surfaceId: string): Promise<void> {
     queued = false;
-    if (!spec()) return;
-    await storeLine(bag());
-    const named = spec();
-    if (!named || !lineIsUp()) return;
+    const current = () => !!session && session === token();
     try {
+      await storeLine(bag());
+      if (!current() || !lineIsUp()) return;
       // Leave replay to the current sender. Waiting for a suspended tab
       // here would also block this tab's next storeLine.
-      const flush = () => replay(bag(), (body, key) => send(named.action, body, key));
+      const flush = () => replay(bag(), (body, key) => {
+        // Leaving the till keeps the same seller. Signing out ends the flush.
+        if (!current()) return Promise.resolve(false);
+        return send(action, surfaceId, body, key);
+      });
       const sent = await (navigator.locks
         ? navigator.locks.request("pos-offline", { ifAvailable: true }, (lock) => {
+          if (!current()) return 0;
           if (lock) return flush();
-          askAgainSoon();
+          if (!gone) askAgainSoon();
           return 0;
         })
         : flush());
       if (sent) queueChanged();
-      else await refresh();
+      else if (!gone && current()) await refresh();
     } catch {
       // A store or a door that fails leaves the sales where they are.
     }
@@ -253,6 +263,7 @@ export function PosOffline(props: {
   window.addEventListener("online", up);
   window.addEventListener("offline", down);
   onCleanup(() => {
+    gone = true;
     clearInterval(retry);
     clearTimeout(again);
     document.removeEventListener("visibilitychange", shown);

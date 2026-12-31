@@ -11,6 +11,11 @@ use xlarge_platform::prices;
 use crate::walk_helpers::{Fixture, ready};
 
 async fn plant(server: &Fixture) {
+    plant_in(server, "TRY").await;
+}
+
+/// The same, priced in one of the list's three currencies.
+async fn plant_in(server: &Fixture, currency: &str) {
     let platform = server.db.platform().await.expect("platform");
     let catalog = xlarge_catalog::apps::catalog();
     let known = xlarge_platform::prices::Known {
@@ -58,7 +63,7 @@ async fn plant(server: &Fixture) {
             paid_until: Some("2026-06-01".into()),
             price_version: Some(1),
             country: Some("TR".into()),
-            currency: Some("TRY".into()),
+            currency: Some(currency.into()),
             grandfathered: false,
         },
         "test",
@@ -105,6 +110,7 @@ async fn the_owner_pays_a_month_by_card_against_the_fake() {
         let (status, shown) = ask(&server, &owner, "workspace.subscription").await;
         assert_eq!(status, 200, "{shown}");
         assert_eq!(shown["mayPay"], true, "{shown}");
+        assert_eq!(shown["mayPayCard"], true, "{shown}");
 
         let (status, away) = ask_with(&server, &owner, "workspace.buy", agreed()).await;
         assert_eq!(status, 200, "{away}");
@@ -150,7 +156,8 @@ async fn the_owner_pays_a_month_by_card_against_the_fake() {
             .body(axum::body::Body::from(
                 json!({
                     "iyziEventType": "CHECKOUT_FORM_AUTH",
-                    "iyziPaymentId": "pay-1",
+                    "iyziPaymentId": 28157797,
+                    "token": fake.token_for(&conversation_id),
                     "paymentConversationId": conversation_id,
                     "status": "SUCCESS"
                 })
@@ -168,7 +175,8 @@ async fn the_owner_pays_a_month_by_card_against_the_fake() {
             .body(axum::body::Body::from(
                 json!({
                     "iyziEventType": "CHECKOUT_FORM_AUTH",
-                    "iyziPaymentId": "pay-1",
+                    "iyziPaymentId": 28157797,
+                    "token": fake.token_for(&conversation_id),
                     "paymentConversationId": conversation_id,
                     "status": "SUCCESS"
                 })
@@ -178,8 +186,12 @@ async fn the_owner_pays_a_month_by_card_against_the_fake() {
         let response = server.router().oneshot(request).await.expect("a response");
         assert_eq!(response.status().as_u16(), 401, "wrong signature");
 
-        let header =
-            fake.webhook_header("CHECKOUT_FORM_AUTH", "pay-1", &conversation_id, "SUCCESS");
+        let header = fake.webhook_header(
+            "CHECKOUT_FORM_AUTH",
+            "28157797",
+            &conversation_id,
+            "SUCCESS",
+        );
         let request = axum::http::Request::builder()
             .method("POST")
             .uri("/pay/iyzico/webhook")
@@ -188,7 +200,8 @@ async fn the_owner_pays_a_month_by_card_against_the_fake() {
             .body(axum::body::Body::from(
                 json!({
                     "iyziEventType": "CHECKOUT_FORM_AUTH",
-                    "iyziPaymentId": "pay-1",
+                    "iyziPaymentId": 28157797,
+                    "token": fake.token_for(&conversation_id),
                     "paymentConversationId": conversation_id,
                     "status": "SUCCESS"
                 })
@@ -238,7 +251,7 @@ async fn call_back(server: &Fixture, token: &str) -> u16 {
 }
 
 async fn hook(server: &Fixture, fake: &Fake, conversation_id: &str) -> u16 {
-    let header = fake.webhook_header("CHECKOUT_FORM_AUTH", "pay-1", conversation_id, "SUCCESS");
+    let header = fake.webhook_header("CHECKOUT_FORM_AUTH", "28157797", conversation_id, "SUCCESS");
     let request = axum::http::Request::builder()
         .method("POST")
         .uri("/pay/iyzico/webhook")
@@ -247,7 +260,8 @@ async fn hook(server: &Fixture, fake: &Fake, conversation_id: &str) -> u16 {
         .body(axum::body::Body::from(
             json!({
                 "iyziEventType": "CHECKOUT_FORM_AUTH",
-                "iyziPaymentId": "pay-1",
+                "iyziPaymentId": 28157797,
+                "token": fake.token_for(conversation_id),
                 "paymentConversationId": conversation_id,
                 "status": "SUCCESS"
             })
@@ -402,6 +416,49 @@ async fn the_owner_asks_for_a_quarter_by_transfer() {
     assert_eq!(still["transfer"]["reference"], asked["reference"]);
 }
 
+/// iyzico is asked in lira. A month priced in dollars or euros is not offered
+/// by card, and asking for it opens nothing and names what a transfer costs,
+/// which goes on as it does in lira.
+#[tokio::test]
+async fn a_month_in_dollars_or_euros_is_paid_by_transfer_and_not_by_card() {
+    pay::serve_iban("TR330006100519786457841326");
+    let fake = Fake::new("api-key", "secret").expect("fake");
+    pay::with_serve(fake.keys(), false, fake.egress(), async {
+        for currency in ["USD", "EUR"] {
+            let server = ready().await;
+            plant_in(&server, currency).await;
+            let owner = server.owner().await;
+            let (status, shown) = ask(&server, &owner, "workspace.subscription").await;
+            assert_eq!(status, 200, "{shown}");
+            assert_eq!(shown["currency"], currency, "{shown}");
+
+            let (status, refused) = ask_with(&server, &owner, "workspace.buy", agreed()).await;
+            assert_eq!(status, 400, "{currency}: {refused}");
+            assert_eq!(refused["code"], "workspace.text.prepaid", "{refused}");
+            assert_eq!(refused["params"]["quarter"], shown["quarter"], "{refused}");
+            assert_eq!(refused["params"]["year"], shown["year"], "{refused}");
+            let platform = server.db.platform().await.expect("platform");
+            let mut opened = platform
+                .conn()
+                .query("SELECT VALUE conversation_id FROM hosted_payment")
+                .await
+                .expect("a question");
+            let opened: Vec<String> = opened.take(0).expect("rows");
+            assert!(opened.is_empty(), "{currency}: {opened:?}");
+            assert_eq!(shown["mayPay"], true, "{shown}");
+            assert_eq!(shown["mayPayCard"], false, "{shown}");
+
+            for action in ["workspace.ask_quarter", "workspace.ask_year"] {
+                let (status, asked) = ask_with(&server, &owner, action, agreed()).await;
+                assert_eq!(status, 200, "{action}: {asked}");
+                let amount = asked["amount"].as_str().expect("an amount");
+                assert!(amount.ends_with(currency), "{amount}");
+            }
+        }
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn a_checkout_or_a_transfer_without_both_consents_is_refused() {
     pay::serve_iban("TR330006100519786457841326");
@@ -433,4 +490,62 @@ async fn a_checkout_or_a_transfer_without_both_consents_is_refused() {
         }
     })
     .await;
+}
+
+#[tokio::test]
+async fn a_waiting_transfer_keeps_its_quoted_currency() {
+    pay::serve_iban("TR330006100519786457841326");
+    pay::serve_holder("Yerly Tech");
+    let server = ready().await;
+    plant_in(&server, "USD").await;
+    let owner = server.owner().await;
+    let (status, asked) = ask_with(&server, &owner, "workspace.ask_quarter", agreed()).await;
+    assert_eq!(status, 200, "{asked}");
+    let platform = server.db.platform().await.expect("platform");
+    let mut billing = prices::billing_of(&platform, "acme")
+        .await
+        .expect("read")
+        .expect("billing");
+    billing.currency = Some("EUR".into());
+    prices::keep_billing(&platform, "acme", billing, "test")
+        .await
+        .expect("currency changed");
+    let (status, shown) = ask(&server, &owner, "workspace.subscription").await;
+    assert_eq!(status, 200, "{shown}");
+    assert_eq!(shown["currency"], "EUR");
+    let (status, again) = ask_with(&server, &owner, "workspace.ask_year", agreed()).await;
+    assert_eq!(status, 200, "{again}");
+    for key in ["reference", "amount", "kdv", "total"] {
+        assert_eq!(shown["transfer"][key], asked[key]);
+        assert_eq!(again[key], asked[key]);
+    }
+}
+
+#[tokio::test]
+async fn an_older_transfer_has_no_known_currency() {
+    let server = ready().await;
+    plant_in(&server, "EUR").await;
+    let platform = server.db.platform().await.expect("platform");
+    platform
+        .conn()
+        .query(
+            "CREATE transfer_request SET tenant = 'acme', reference = 'XLLEGACY', period = 'quarter',
+                 amount_kurus = 10000, state = 'asked', asked_on = '2026-05-01', expires_on = '2026-05-08',
+                 iban = 'TR330006100519786457841326', holder = 'Example'",
+        )
+        .await
+        .expect("query")
+        .check()
+        .expect("older request");
+    let (status, shown) = ask(&server, &server.owner().await, "workspace.subscription").await;
+    assert_eq!(status, 200, "{shown}");
+    let transfer = &shown["transfer"];
+    assert_eq!(transfer["reference"], "XLLEGACY");
+    assert_eq!(pay::waiting(&platform).await.unwrap()[0].currency, None);
+    for key in ["amount", "kdv", "total"] {
+        assert!(
+            transfer[key].as_str().expect("money").ends_with(" —"),
+            "{transfer}"
+        );
+    }
 }

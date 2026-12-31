@@ -180,7 +180,7 @@ async fn sell(world: &World, qty: &str) -> Result<Order> {
         },
     )
     .await?;
-    let order = orders::get(&world.handle, &order.row.id).await?;
+    let order = orders::get(&world.ctx, &order.row.id).await?;
     orders::confirm(
         &world.ctx,
         At {
@@ -302,5 +302,83 @@ async fn a_kit_is_available_only_for_as_many_as_its_components_cover() -> Result
         .map(|pick| pick.qty)
         .sum();
     assert_eq!(bolts, d("2"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_kit_holds_all_its_components_together() -> Result<()> {
+    let world = ready().await?;
+    onto_shelf(&world, "BOLT", "10").await?;
+    onto_shelf(&world, "NUT", "10").await?;
+    let order = sell(&world, "2").await?;
+    let day = world.ctx.today().to_string();
+    let reserve = || delivery::reserve_order(&world.handle, &order.row.id, &day);
+    let stopped =
+        xlarge_platform::db::stopped_after(|body| body.contains("stock_reservation"), reserve())
+            .await;
+    assert!(stopped.is_none());
+    let view = reserve().await?;
+    let rows = held(&world, &order.row.id).await?;
+    assert_eq!(rows.len(), 2);
+    for (component, wanted) in [(&world.bolt, "4"), (&world.nut, "2")] {
+        let id = format!("{}-kit-{component}", view.lines[0].line);
+        assert_eq!(
+            rows.iter().find(|row| row.id == id).expect("held").qty,
+            d(wanted)
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_delivery_between_the_read_and_the_hold_is_not_reserved_again() -> Result<()> {
+    delivery_during_reservation("2", false, "0").await?;
+    delivery_during_reservation("10", true, "3").await
+}
+
+async fn delivery_during_reservation(ordered: &str, partial: bool, expected: &str) -> Result<()> {
+    let world = ready().await?;
+    onto_shelf(&world, "BOLT", "10").await?;
+    onto_shelf(&world, "NUT", "20").await?;
+    let order = sell(&world, "2").await?;
+    orders::add_line(
+        &world.ctx,
+        NewLine {
+            id: order.row.id.clone(),
+            version: None,
+            panel: None,
+            product: Some("KIT".into()),
+            variant: None,
+            description: None,
+            qty: d(ordered),
+            unit: None,
+            unit_price: Some(d("10")),
+            discount: None,
+            vat_code: Some("KDV20".into()),
+        },
+    )
+    .await?;
+    if partial {
+        // Two kits were held before the read. The delivery releases both holds.
+        let view = delivery::view(&world.handle, &order.row.id, "2026-10-02").await?;
+        for (product, qty) in [(&world.bolt, "4"), (&world.nut, "2")] {
+            let key = format!("{}-kit-{product}", view.lines[1].line);
+            delivery::hold(&world.handle, &order.row.id, &key, product, None, d(qty)).await?;
+        }
+    }
+    // Holding the first line commits a delivery of the second after both were read.
+    world.handle.conn().query(
+       "DEFINE EVENT send_second ON stock_reservation WHEN $event = 'CREATE' AND !record::exists(stock_delivery:second) THEN {
+        LET $last = (SELECT VALUE record::id(id) FROM sales_order_line WHERE position=2)[0];
+        LET $keys = SELECT VALUE id FROM stock_reservation WHERE string::starts_with(record::id(id), $last);
+        FOR $key IN $keys { UPDATE $key SET qty=0dec; };
+        CREATE stock_delivery:second SET code='SHIP',sales_order=$after.sales_order,
+            partner_name='Customer',shipped_on='2026-10-02',by=app_user:keeper;
+        CREATE stock_delivery_line SET delivery=stock_delivery:second,order_line=$last,position=1,
+            product=$after.product,location=stock_location:shelf,qty=4dec,counts=2dec,description='Kits';
+       }").await?.check()?;
+    let view = delivery::reserve_order(&world.handle, &order.row.id, "2026-10-02").await?;
+    assert_eq!(view.lines[1].shipped, d("2"));
+    assert_eq!(view.lines[1].reserved, d(expected));
     Ok(())
 }

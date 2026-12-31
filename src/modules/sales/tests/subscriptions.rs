@@ -233,7 +233,7 @@ async fn the_job_writes_each_period_s_order_once() -> Result<()> {
     assert_eq!(periods, ["2026-09-30", "2026-08-31"]);
     assert!(now.orders.iter().all(|o| o.state == "draft"));
 
-    let order = orders::get(&world.handle, &now.orders[0].id).await?;
+    let order = orders::get(&world.ctx, &now.orders[0].id).await?;
     assert_eq!(
         order.row.subscription_code.as_deref(),
         Some(now.row.code.as_str())
@@ -423,7 +423,7 @@ async fn a_salesperson_s_month_is_their_confirmed_orders_against_their_target() 
                 },
             )
             .await?;
-            orders::get(ctx.handle(), &order.row.id).await
+            orders::get(&ctx, &order.row.id).await
         }
     };
     let mine = write("2").await?;
@@ -555,7 +555,7 @@ async fn a_salespersons_month_takes_off_the_loyalty_discount() -> Result<()> {
         .bind(("amount", 9600))
         .await?
         .check()?;
-    let order = orders::get(&world.handle, &order.row.id).await?;
+    let order = orders::get(&world.ctx, &order.row.id).await?;
     assert_eq!(order.row.loyalty_discount, 9600);
     // 800 net and 160 VAT, less 96 spread across the line: 720 net.
     assert_eq!(order.net, d("720.00"));
@@ -623,5 +623,16 @@ async fn two_changes_at_one_version_keep_one_and_refuse_the_other() -> Result<()
             "round {round}"
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn late_documents_date_each_renewal_by_period() -> Result<()> {
+    let world = ready().await?;
+    let draft = subscriptions::create(&world.ctx, new_one(&world, "monthly", "2025-12-31")).await?;
+    let active = subscriptions::activate(&world.ctx, at(&draft)).await?;
+    let first = subscriptions::write_now(&world.ctx, ById { id: active.row.id }).await?;
+    assert_eq!(first.orders[0].code, "SIP-2025-0001");
+    assert_eq!(draft.row.code, "ABO-2025-0001");
     Ok(())
 }

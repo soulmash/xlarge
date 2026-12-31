@@ -16,7 +16,7 @@
 // drawn from them. No markup crosses, so nothing an article says can become
 // part of the page.
 
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { For, Show, type JSX } from "@solidjs/web";
 import { REFERENCE, wordLabel, type ReferenceLabel } from "./helper_words";
 import { language, t } from "./i18n";
@@ -28,9 +28,9 @@ import { StepReview, TYPING_PAUSE_MS } from "./renderer";
 import { toServer } from "./door";
 import { request } from "./request";
 import { moment } from "./workspace";
-import { Chats, chatting, hasChats } from "./chat";
+import { Chats, chatting, forgetChats, hasChats } from "./chat";
 import { ReportCard, type Report } from "./report";
-import { articleAsk } from "./article";
+import { articleAsk, clearArticle } from "./article";
 import { showTour } from "./tour";
 
 type Summary = { id: string; title: string; module: string };
@@ -194,6 +194,15 @@ const [tab, setTab] = createSignal<Tab>("home");
 const [thread, setThread] = createSignal<Thread | null>(null);
 const [composing, setComposing] = createSignal(false);
 
+export function forgetHelper(): void {
+  setOpen(false);
+  setTab("home");
+  setThread(null);
+  setComposing(false);
+  forgetChats();
+  clearArticle();
+}
+
 /** Open the bubble on the list of conversations, read again: what the bell
  *  does with the team's answer. */
 export function showMessages(): void {
@@ -241,6 +250,7 @@ export function Helper(props: {
   screen: () => string | null;
   /** Whether a person may write to the team on this server. */
   team: boolean;
+  tell: (code: string) => void;
   /** Open a notice as the bell does: read, and taken where it points. */
   openNotice: (id: string) => void;
   /** The lent rights an ask in words runs under, when this build offers one
@@ -295,6 +305,7 @@ export function Helper(props: {
   let pause: ReturnType<typeof setTimeout> | undefined;
   // The newest search asked, so an answer overtaken by a later one is dropped.
   let asked = 0;
+  let articleTurn = 0;
   let field: HTMLInputElement | undefined;
   // The bubble is a dialog: it takes the focus when it opens and gives it back
   // to its button when it closes (the accessibility audit).
@@ -321,61 +332,103 @@ export function Helper(props: {
         wasOpen = false;
         bubble?.focus();
       }
+      if (!isOpen) articleTurn++;
     },
   );
-  onCleanup(() => clearTimeout(pause));
+  onCleanup(() => {
+    clearTimeout(pause);
+    asked++;
+    articleTurn++;
+  });
 
   // Writing to the team.
   const [threads, setThreads] = createSignal<Conversation[] | null>(null);
-  const [draft, setDraft] = createSignal("");
+  // A reply and a new message can both be waiting for the team.
+  const [outgoing, setOutgoing] = createSignal<Record<string, { text: string; error?: string }>>({});
+  const destination = () => thread()?.id ?? "";
+  const draft = () => outgoing()[destination()]?.text ?? "";
+  const refused = () => outgoing()[destination()]?.error ?? null;
+  const setDraftFor = (id: string, text: string) => setOutgoing((all) => ({ ...all, [id]: { text } }));
+  const setDraft = (text: string) => setDraftFor(destination(), text);
   const [sending, setSending] = createSignal(false);
-  const [refused, setRefused] = createSignal<string | null>(null);
 
   // What other people sent this person.
   const [sent, setSent] = createSignal<Sent[] | null>(null);
 
+  let requested = 0;
+  let sentTurn = 0;
+  let threadsTurn = 0;
+  let threadTurn = 0;
+  const leaveMessages = () => {
+    threadTurn++;
+  };
+  onCleanup(leaveMessages);
   async function listSent(lang?: string): Promise<void> {
+    const turn = ++requested;
     const answer = await ask<{ rows: Sent[] }>("notify.messages", { limit: 20 }, lang);
-    setSent(answer?.rows ?? []);
+    if (!answer || turn < sentTurn) return;
+    sentTurn = turn;
+    setSent(answer.rows);
   }
 
   async function listThreads(lang?: string): Promise<void> {
+    const turn = ++requested;
     const answer = await ask<{ rows: Conversation[] }>("support.threads", {}, lang);
-    setThreads(answer?.rows ?? []);
+    if (!answer || turn < threadsTurn) return;
+    threadsTurn = turn;
+    setThreads(answer.rows);
   }
 
-  async function openThread(id: string): Promise<void> {
-    const read = await ask<Thread>("support.thread", { id });
-    if (read) {
-      setComposing(false);
-      setThread(read);
-    }
+  let displayed = 0;
+  async function openThread(id: string, first = false, lang?: string): Promise<void> {
+    const session = token();
+    const refresh = untrack(thread)?.id === id;
+    const turn = refresh ? threadTurn : ++threadTurn;
+    const update = ++requested;
+    const read = await ask<Thread>("support.thread", { id }, lang);
+    if (!read || session !== token()) return;
+    if (refresh && (thread()?.id !== id || update < displayed)) return;
+    if (first ? !composing() || draft() !== "" : turn !== threadTurn) return;
+    displayed = update;
+    setComposing(false);
+    setThread(read);
   }
 
   /** A new conversation, or more in the one open, with the screen on display. */
   async function post(): Promise<void> {
-    if (sending()) return;
+    const id = destination();
+    const message = outgoing()[id];
+    if (sending() || !message?.text.trim()) return;
+    const session = token();
     setSending(true);
-    setRefused(null);
+    const turn = threadTurn;
     const going = thread();
     const { ok, body } = await send("support.write", {
-      text: draft(),
+      text: message.text,
       screen: props.screen() ?? undefined,
       thread: going?.id,
     });
     setSending(false);
+    if (session !== token()) return;
     if (!ok) {
-      setRefused(typeof body.code === "string" ? body.code : "shell.failed");
+      const error = typeof body.code === "string" ? body.code : "shell.failed";
+      setOutgoing((all) => ({ ...all, [id]: { ...all[id]!, error } }));
+      if (turn !== threadTurn || (!thread() && !composing())) props.tell(error);
       return;
     }
-    setDraft("");
-    await openThread(String(body.id));
+    const unchanged = outgoing()[id] === message;
+    if (unchanged) setDraftFor(id, "");
     void listThreads();
+    if (going && thread()?.id === id && open() && tab() === "messages") {
+      await openThread(id);
+    } else if (!going && unchanged && composing()) {
+      await openThread(String(body.id), true);
+    }
   }
 
   function startWriting(): void {
+    threadTurn++;
     setThread(null);
-    setRefused(null);
     setComposing(true);
     setTab("messages");
   }
@@ -384,9 +437,16 @@ export function Helper(props: {
   createEffect(
     () => [open(), tab(), props.team, language()] as const,
     ([isOpen, shown, team, lang]) => {
-      if (!isOpen || shown !== "messages") return;
+      if (!isOpen || shown !== "messages") {
+        leaveMessages();
+        return;
+      }
       void listSent(lang);
-      if (team) void listThreads(lang);
+      if (team) {
+        void listThreads(lang);
+        const id = untrack(thread)?.id;
+        if (id) void openThread(id, false, lang);
+      }
     },
   );
 
@@ -396,6 +456,7 @@ export function Helper(props: {
     () => [open(), props.screen(), language()] as const,
     ([isOpen, screen, lang]) => {
       if (!isOpen) return;
+      let gone = false;
       void ask<{
         forScreen: Summary[];
         topics: Topic[];
@@ -407,7 +468,7 @@ export function Helper(props: {
         quoteRights?: string | null;
         quoteWords?: string[];
       }>("help.home", { screen }, lang).then((home) => {
-        if (!home) return;
+        if (gone || !home) return;
         setForScreen(home.forScreen ?? []);
         setTopics(home.topics ?? []);
         setCanAsk(home.ask === true);
@@ -422,19 +483,20 @@ export function Helper(props: {
             : [],
         });
       });
+      return () => { gone = true; };
     },
   );
 
   function search(text: string): void {
+    articleTurn++;
+    const mine = ++asked;
     setQuery(text);
     clearTimeout(pause);
     if (text.trim().length < 2) {
-      asked += 1;
       setFound(null);
       return;
     }
     pause = setTimeout(() => {
-      const mine = (asked += 1);
       void ask<{ rows: Summary[] }>("help.search", { query: text }).then((answer) => {
         if (mine === asked) setFound(answer?.rows ?? []);
       });
@@ -560,14 +622,15 @@ export function Helper(props: {
   async function choose(candidate: Candidate): Promise<void> {
     if (asking()) return;
     const mine = generation;
-    const rights = await rightsFor(question());
-    if (!rights || asking() || mine !== generation) return;
+    const words = question().trim();
+    const rights = await rightsFor(words);
+    if (!rights || asking() || mine !== generation || words !== question().trim()) return;
     const picked = [...chosen(), candidate.id];
     setChosen(picked);
     setAsking(true);
     setFailed(null);
     const { ok, body } = await send("agents.ask", {
-      words: question().trim(),
+      words,
       rights,
       choices: picked,
       lang: language(),
@@ -584,8 +647,9 @@ export function Helper(props: {
   }
 
   async function read(id: string, lang?: string): Promise<void> {
+    const turn = ++articleTurn;
     const article = await ask<Article>("help.article", { id }, lang);
-    if (article) {
+    if (article && turn === articleTurn && open()) {
       setReading(article);
       setTab("help");
     }
@@ -597,6 +661,7 @@ export function Helper(props: {
     ({ id, lang }) => {
       if (!id) return;
       setOpen(true);
+      clearArticle();
       void read(id, lang);
     },
   );
@@ -1072,7 +1137,7 @@ export function Helper(props: {
                 <button
                   type="button"
                   class="flex w-fit cursor-pointer items-center gap-1 text-xs font-semibold text-xl-blue"
-                  onClick={() => setComposing(false)}
+                  onClick={() => { threadTurn++; setComposing(false); }}
                 >
                   <Icon name="chevron-right" class="rtl:-scale-x-100 size-3.5 rotate-180" />
                   {t("helper.back")}
@@ -1082,7 +1147,7 @@ export function Helper(props: {
               </>
             }
           >
-            <Chats shown={() => open() && tab() === "messages"} />
+            <Chats shown={() => open() && tab() === "messages"} tell={props.tell} />
             <Show when={!chatting()}>
             <Show when={(sent() ?? []).length > 0}>
               <p class="text-xs font-semibold text-xl-muted">{t("helper.from_people")}</p>
@@ -1166,6 +1231,7 @@ export function Helper(props: {
               type="button"
               class="flex w-fit cursor-pointer items-center gap-1 text-xs font-semibold text-xl-blue"
               onClick={() => {
+                threadTurn++;
                 setThread(null);
                 void listThreads();
               }}
@@ -1244,6 +1310,7 @@ export function Helper(props: {
                   }`}
                   aria-current={tab() === name ? "page" : undefined}
                   onClick={() => {
+                    articleTurn++;
                     setTab(name);
                     if (name === "help") setReading(null);
                   }}

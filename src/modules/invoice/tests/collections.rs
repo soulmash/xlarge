@@ -868,7 +868,7 @@ async fn a_salesperson_s_month_is_what_was_invoiced_less_what_came_back() -> Res
         },
     )
     .await?;
-    let order = orders::get(&world.handle, &order.row.id).await?;
+    let order = orders::get(&world.ctx, &order.row.id).await?;
     orders::confirm(
         &seller,
         xlarge_module_sales::model::At {
@@ -1662,8 +1662,7 @@ async fn a_supplier_return_is_not_a_receivable_or_aged_or_payable() -> Result<()
     assert_eq!(err.code, "invoice.return_is_not_a_receivable");
 
     // The ledger still posts the supplier return under its own supplier profile.
-    let posted =
-        xlarge_module_invoice::published::to_post(&world.handle, "Europe/Istanbul").await?;
+    let posted = xlarge_module_invoice::published::to_post(&world.ctx, "Europe/Istanbul").await?;
     let entry = posted
         .iter()
         .find(|entry| entry.document == format!("invoice:{}", back.row.id))
@@ -1779,5 +1778,24 @@ async fn a_supplier_return_earns_no_monthly_sales_or_commission() -> Result<()> 
     assert_eq!(row.invoiced, d("200.00"), "supplier return net is excluded");
     assert_eq!(row.reached, Some(d("20.0")));
     assert_eq!(row.commission, Some(d("20.00")));
+    Ok(())
+}
+
+#[tokio::test]
+async fn late_documents_date_return_forms_by_document() -> Result<()> {
+    let world = ready().await?;
+    let invoice = issued(&world.ctx, &world.customer, 30, &[("1", "100", "KDV20")]).await?;
+    let form = collections::start_return(
+        &world.ctx,
+        NewReturn {
+            id: invoice.row.id,
+            document_kind: "return_form".into(),
+            document_number: None,
+            document_on: "2025-12-31".into(),
+            note: None,
+        },
+    )
+    .await?;
+    assert_eq!(form.row.document_number, "IAF-2025-0001");
     Ok(())
 }

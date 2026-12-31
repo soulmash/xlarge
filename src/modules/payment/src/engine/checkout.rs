@@ -1,14 +1,16 @@
-//! The hosted card payment: asking iyzico for a page, and the signed notice
-//! that finishes it.
+//! The hosted card payment: asking iyzico for a page, and a cart's page used
+//! again. What iyzico says of a page afterwards is [`super::pages`].
 
 use serde::Serialize;
+use xlarge_platform::company::{READ_AND, bound};
 use xlarge_platform::context::Ctx;
+use xlarge_platform::db::Guarded;
 use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::iyzico::Standing;
 
-use crate::model::NoticeIn;
-
+use super::can_be_recorded;
+use super::pages::opened_page;
 use super::rows::{held, settled};
-use super::{Attempt, can_be_recorded, finish};
 
 /// Who pays. Not stored on the transaction. The caller supplies `ip`.
 #[derive(Clone)]
@@ -39,13 +41,15 @@ impl std::fmt::Debug for Page {
 }
 
 /// Ask iyzico for a page. The attempt stays pending. The buyer is sent and
-/// not stored. A second workspace's keys are not these keys.
+/// not stored. A second workspace's keys are not these keys. A second page of
+/// one payment is kept beside the first, which may still be paid.
 pub async fn checkout(ctx: &Ctx, id: &str, payer: Payer, callback_url: &str) -> Result<Page> {
     let row = held(ctx.handle(), id).await?;
     if row.provider != "iyzico" || row.state != "pending" {
         return Err(AppError::new("payment.cannot_move").on_field("state"));
     }
     let about = settled(ctx.handle(), &row.id).await?;
+    let cart = about.document_kind == "cart";
     can_be_recorded(
         ctx,
         &about.document_kind,
@@ -60,6 +64,37 @@ pub async fn checkout(ctx: &Ctx, id: &str, payer: Payer, callback_url: &str) -> 
     }
     if callback_url.trim().is_empty() {
         return Err(AppError::new("payment.cannot_move").on_field("callbackUrl"));
+    }
+    if cart {
+        // Claim the one initialization before calling out. A concurrent
+        // press waits for its answer and never sends a second request. A claim
+        // whose server stopped is free again after a minute, six times what
+        // one call may take.
+        let mut claim = ctx
+            .handle()
+            .guarded(
+                "UPDATE type::record('payment_transaction', $id) SET checkout_page = '',
+                   checkout_until = time::now() + 1m, version += 1
+                 WHERE state = 'pending' AND provider_ref = NONE AND (checkout_page = NONE
+                   OR (checkout_page = '' AND (checkout_until = NONE OR checkout_until < time::now())))
+                 RETURN VALUE record::id(id)",
+            )
+            .bind("id", &row.id)
+            .run()
+            .await?;
+        if claim.take::<Vec<String>>(0)?.is_empty() {
+            for _ in 0..100 {
+                let current = held(ctx.handle(), id).await?;
+                if current.state != "pending" || current.checkout_page.is_none() {
+                    break;
+                }
+                if let Some(url) = current.checkout_page.filter(|url| !url.is_empty()) {
+                    return Ok(Page { url });
+                }
+                ctx.handle().conn().query("SLEEP 50ms").await?.check()?;
+            }
+            return Err(AppError::new("iyzico.unreachable"));
+        }
     }
     let started = crate::port::initialize(
         &keys,
@@ -82,14 +117,48 @@ pub async fn checkout(ctx: &Ctx, id: &str, payer: Payer, callback_url: &str) -> 
             },
         },
     )
-    .await?;
+    .await;
+    let started = match started {
+        Ok(page) => page,
+        Err(err) => {
+            // Only this answer carries the page's address. Without it nobody
+            // can pay there, so the next press may ask for a page again.
+            if cart {
+                ctx.handle()
+                    .guarded(
+                        "UPDATE type::record('payment_transaction', $id)
+                    SET checkout_page = NONE, checkout_until = NONE, version += 1
+                    WHERE state = 'pending' AND provider_ref = NONE AND checkout_page = ''",
+                    )
+                    .bind("id", &row.id)
+                    .run()
+                    .await?;
+            }
+            return Err(err);
+        }
+    };
+    // A row an older build wrote names its page by the token alone.
+    let earlier: Vec<_> = row
+        .provider_ref
+        .iter()
+        .map(|token| opened_page(ctx, token, started.page_seconds))
+        .collect();
     ctx.handle()
         .guarded(
-            "UPDATE type::record('payment_transaction', $id) SET
-                 provider_ref = $provider_ref, version = version + 1",
+            r#"LET $saved = (UPDATE type::record('payment_transaction', $id) SET
+                 provider_ref = provider_ref ?? $provider_ref, checkout_page = $page ?? NONE,
+                 checkout_until = IF $page THEN time::now() + duration::from_secs($seconds) ELSE NONE END,
+                 pages = array::push(pages ?? $earlier, $opened), version = version + 1
+                 WHERE state = 'pending' AND (document_kind != 'cart' OR provider_ref = NONE)
+                 RETURN VALUE id);
+               IF array::len($saved) = 0 { THROW '{"code":"payment.already_started"}' }"#,
         )
         .bind("id", row.id)
+        .bind("opened", opened_page(ctx, &started.token, started.page_seconds))
+        .bind("earlier", earlier)
         .bind("provider_ref", started.token)
+        .bind("page", cart.then_some(&started.payment_page_url))
+        .bind("seconds", started.page_seconds)
         .run()
         .await?;
     Ok(Page {
@@ -97,70 +166,67 @@ pub async fn checkout(ctx: &Ctx, id: &str, payer: Payer, callback_url: &str) -> 
     })
 }
 
-/// A signed iyzico notice. A bad signature writes nothing. A second notice
-/// for a payment already done writes nothing and does not ask again. Done
-/// only after the provider's own record matches the amount and our id.
-pub async fn webhook(ctx: &Ctx, notice: NoticeIn) -> Result<Attempt> {
-    let keys = merchant(ctx).await?;
-    let event_type = notice.event_type.trim();
-    let payment_id = notice.payment_id.trim();
-    let conversation_id = notice.conversation_id.trim();
-    let status = notice.status.trim();
-    let signed = xlarge_platform::iyzico::webhook_ok(
-        keys.secret(),
-        notice.signature.as_deref(),
-        event_type,
-        payment_id,
-        conversation_id,
-        status,
-    );
-    if !signed {
-        return Err(AppError::new("payment.bad_signature"));
-    }
-    if conversation_id.is_empty() {
-        return Err(AppError::new("payment.cannot_move").on_field("id"));
-    }
-    let row = held(ctx.handle(), conversation_id).await?;
-    if row.state == "done" {
-        return finish(ctx, &row.id).await;
-    }
+/// Reuse a cart page while it can still take a card. It ends when iyzico says
+/// so, or when its own time has passed and iyzico knows of no payment on it.
+/// Free the cart in the same write that retires the document key. The
+/// conversation and token stay on this attempt for a signed notice that
+/// arrives later.
+pub async fn resume_cart(
+    ctx: &Ctx,
+    id: &str,
+    cart: &str,
+    release: Guarded<'_>,
+) -> Result<Option<Page>> {
+    let row = held(ctx.handle(), id).await?;
+    let token = row
+        .provider_ref
+        .ok_or_else(|| AppError::new("iyzico.refused"))?;
     if row.provider != "iyzico" || row.state != "pending" {
-        return Err(AppError::new("payment.cannot_move").on_field("state"));
-    }
-    let Some(token) = row.provider_ref.filter(|token| !token.is_empty()) else {
-        return Err(AppError::new("payment.cannot_move").on_field("providerRef"));
-    };
-    if payment_id.is_empty() {
-        return Err(AppError::new("payment.cannot_move").on_field("paymentId"));
+        return Err(AppError::new("payment.cannot_move"));
     }
     let live = crate::settings::is_live(ctx.handle(), "iyzico").await?;
-    let retrieved = crate::port::retrieve(&keys, live, &token, &row.id).await?;
-    let paid = status == "SUCCESS"
-        && retrieved.payment_status == "SUCCESS"
-        && retrieved.paid_kurus == row.amount_kurus
-        && retrieved.conversation_id == row.id;
-    // A signed notice that is not a full match writes nothing. `failed`
-    // cannot move, so writing it here would freeze a payment a later
-    // matching notice could still finish (spec 185).
-    if !paid {
-        return Err(AppError::new("payment.not_settled").on_field("status"));
+    // An answer that says nothing of this page, such as one about our keys,
+    // ends here: a page that may have been paid is never given up on it.
+    let result = crate::port::retrieve(&merchant(ctx).await?, live, &token, id).await?;
+    if result.conversation_id != id || result.token != token {
+        return Err(AppError::new("iyzico.refused"));
     }
-    ctx.handle()
-        .guarded(
-            "UPDATE type::record('payment_transaction', $id) SET
-                 state = 'done', provider_payment_id = $payment, done_on = $day,
-                 advance_due = IF document_kind = 'order' THEN true ELSE NONE END,
-                 version = version + 1 WHERE state = 'pending'",
-        )
-        .bind("id", row.id.clone())
-        .bind("payment", payment_id.to_string())
-        .bind("day", ctx.today().to_string())
+    let page = row.checkout_page.filter(|url| !url.is_empty());
+    let over = match result.payment_status.as_str() {
+        "FAILURE" | "EXPIRED" => true,
+        // Turned down after iyzico looked at it, and the money given back.
+        "SUCCESS" if result.standing() == Standing::Unpaid => true,
+        "PENDING" => row.checkout_over || page.is_none(),
+        // The bank's own screen was opened and never finished. Whoever is
+        // still on it has some minutes more.
+        "INIT_THREEDS" | "CALLBACK_THREEDS" => row.checkout_long_over || page.is_none(),
+        _ => false,
+    };
+    if !over {
+        let url = page.ok_or_else(|| AppError::new("iyzico.refused"))?;
+        return Ok(Some(Page { url }));
+    }
+    let (open, companies) = bound(ctx.handle());
+    release
+        .and(format!(
+            r#"LET $retired = (UPDATE type::record('payment_transaction', $ended)
+         SET state = 'failed', document_id = $history, checkout_page = NONE, checkout_until = NONE,
+           version += 1
+         WHERE document_kind = 'cart' AND document_id = $document AND provider = 'iyzico'
+           AND provider_ref = $page_token AND state = 'pending' {READ_AND} RETURN VALUE id);
+         IF array::len($retired) = 0 {{ THROW '{{"code":"payment.cannot_move","field":"state"}}' }}"#))
+        .bind("ended", id)
+        .bind("history", format!("closed:{cart}:{id}"))
+        .bind("document", cart)
+        .bind("page_token", token)
+        .bind("xl_open", open)
+        .bind("xl_companies", companies)
         .run()
         .await?;
-    finish(ctx, &row.id).await
+    Ok(None)
 }
 
-fn payer_complete(payer: &Payer) -> bool {
+pub fn payer_complete(payer: &Payer) -> bool {
     let email = payer.email.trim();
     let email_ok = matches!(email.find('@'), Some(at) if at > 0 && at + 1 < email.len());
     email_ok
@@ -175,7 +241,7 @@ fn payer_complete(payer: &Payer) -> bool {
         && !payer.ip.trim().is_empty()
 }
 
-async fn merchant(ctx: &Ctx) -> Result<xlarge_platform::iyzico::Keys> {
+pub(super) async fn merchant(ctx: &Ctx) -> Result<xlarge_platform::iyzico::Keys> {
     let Some(opened) = crate::settings::open_keys(ctx.handle()).await? else {
         return Err(AppError::new("payment.keys_missing"));
     };

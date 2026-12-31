@@ -49,7 +49,7 @@ pub(crate) async fn ready() -> Result<World> {
     xlarge_module_documents::migrate(&handle).await?;
     xlarge_module_documents::extend(&handle).await?;
     xlarge_module_documents::seed(&handle).await?;
-    for module in ["partners", "documents"] {
+    for module in ["partners", "documents", "sales"] {
         xlarge_platform::entitlement::grant(&db, "acme", module, None, None).await?;
     }
     for (email, name, role) in [
@@ -1011,5 +1011,17 @@ async fn two_changes_at_one_version_keep_one_and_refuse_the_other() -> Result<()
             "round {round}"
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn late_documents_date_contracts() -> Result<()> {
+    let world = ready().await?;
+    let mut input = a_contract(&world, None);
+    input.starts_on = "2025-12-31".into();
+    assert_eq!(
+        contracts::create(&world.owner, input).await?.row.number,
+        "SZL-2025-0001"
+    );
     Ok(())
 }

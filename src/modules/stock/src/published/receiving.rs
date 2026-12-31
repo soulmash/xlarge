@@ -1,4 +1,6 @@
 use rust_decimal::Decimal;
+use surrealdb::types::SurrealValue;
+use xlarge_platform::company::{self, READ_AND};
 use xlarge_platform::db::Handle;
 use xlarge_platform::error::{AppError, Result};
 use xlarge_platform::event;
@@ -164,7 +166,9 @@ impl ReceiptMove {
     }
 }
 
-/// The move of [`ReceiptMove`]. The batch is found or made before, as
+/// The move of [`ReceiptMove`], onto a shelf of `company`, the company of the
+/// document the goods arrive on: another's is refused as the move is written
+/// (`stock.shelf_of_another_company`). The batch is found or made before, as
 /// [`receive`] does: a batch with no goods yet is a batch the next receipt
 /// finds, so a transaction that then fails leaves nothing wrong behind.
 pub async fn receipt_move(
@@ -172,7 +176,9 @@ pub async fn receipt_move(
     by: &str,
     receiving: crate::model::Receiving,
     on_day: &str,
+    company: &str,
 ) -> Result<ReceiptMove> {
+    let handle = &handle.working_in(company)?;
     let rate = receiving.rate.clone();
     let variant = shelved_variant(handle, &receiving).await?;
     let moving = receipt_moving(handle, receiving, on_day).await?;
@@ -186,6 +192,7 @@ pub async fn receipt_move(
     }
     let mut binds = crate::actions::move_binds(handle, by, on_day)?;
     binds.push(("moves", serde_json::Value::Array(vec![row])));
+    binds.push(("only_company", company.into()));
     Ok(ReceiptMove {
         statement: crate::actions::moves_statement(),
         binds,
@@ -277,12 +284,25 @@ pub struct ReturnMove {
 /// its invoice, so a return refused there sends no goods back. The return's
 /// number is taken in that transaction too, so the statement reads it from
 /// `$return_code`, which the caller sets above it.
+///
+/// The goods leave in the company whose shelf they lie on, whichever one of
+/// theirs the person has open, as they arrived. Somebody of one company alone
+/// has no other to leave in, so nothing is asked of the database for them.
 pub async fn return_move(
     handle: &Handle,
     by: &str,
     sending: crate::model::SendingBack,
     on_day: &str,
 ) -> Result<ReturnMove> {
+    let leaving = if handle.company_scope().companies.len() > 1 {
+        super::company_of_shelf(handle, &sending.from).await?
+    } else {
+        None
+    };
+    let handle = &match leaving {
+        Some(company) => handle.working_in(&company)?,
+        None => handle.clone(),
+    };
     let to = crate::actions::first_outside(handle, "supplier")
         .await?
         .ok_or_else(|| AppError::new("stock.no_supplier_place"))?;
@@ -322,7 +342,7 @@ pub async fn return_move(
 }
 
 /// The first customer place, which goods sold go to and come back from.
-async fn customer_place(handle: &Handle) -> Result<String> {
+pub async fn customer_place(handle: &Handle) -> Result<String> {
     crate::actions::first_outside(handle, "customer")
         .await?
         .ok_or_else(|| AppError::new("stock.no_customer_place"))
@@ -362,6 +382,19 @@ pub struct SaleMoves {
     pub binds: Vec<(&'static str, serde_json::Value)>,
 }
 
+impl SaleMoves {
+    /// Add the checked moves to the document that records them.
+    pub fn append_to(
+        self,
+        mut write: xlarge_platform::db::Guarded<'_>,
+    ) -> xlarge_platform::db::Guarded<'_> {
+        for (key, value) in self.binds {
+            write = write.bind(key, value);
+        }
+        write.and(self.statement)
+    }
+}
+
 /// The goods of a counter sale, each as [`sell`] moves it, checked and named
 /// here and handed back unwritten, as [`receipt_move`] does: the till runs them
 /// in the one transaction that completes the sale, so all of them leave the
@@ -373,19 +406,71 @@ pub async fn sale_moves(
     on_day: &str,
 ) -> Result<SaleMoves> {
     let to = customer_place(handle).await?;
-    let mut rows = Vec::with_capacity(selling.len());
-    for one in selling {
-        let moving = crate::model::Moving {
+    outward_moves(handle, by, "issue", selling, &to, on_day).await
+}
+
+pub(super) async fn outward_moves(
+    handle: &Handle,
+    by: &str,
+    reason: &str,
+    selling: Vec<Selling>,
+    to: &str,
+    on_day: &str,
+) -> Result<SaleMoves> {
+    let moving = selling
+        .into_iter()
+        .map(|one| crate::model::Moving {
             sku: one.sku,
             lot: one.lot,
             from: one.shelf,
-            to: to.clone(),
+            to: to.to_string(),
             qty: one.qty,
             unit: None,
             value: None,
             reference: Some(one.reference),
-        };
-        rows.push(crate::actions::prepared(handle, "issue", moving).await?);
+        })
+        .collect();
+    unwritten(handle, by, reason, moving, on_day).await
+}
+
+/// The goods of a counter sale undone, each as [`unsell`] moves it, handed
+/// back unwritten as [`sale_moves`] does: the till runs them in the one
+/// transaction that reverses the sale. An empty-only shelf is checked before
+/// the first return. A single-product shelf also counts earlier returns.
+pub async fn unsell_moves(
+    handle: &Handle,
+    by: &str,
+    selling: Vec<Selling>,
+    on_day: &str,
+) -> Result<SaleMoves> {
+    let from = customer_place(handle).await?;
+    let moving = selling
+        .into_iter()
+        .map(|one| crate::model::Moving {
+            sku: one.sku,
+            lot: one.lot,
+            from: from.clone(),
+            to: one.shelf,
+            qty: one.qty,
+            unit: None,
+            value: None,
+            reference: Some(one.reference),
+        })
+        .collect();
+    unwritten(handle, by, "return", moving, on_day).await
+}
+
+/// Several moves of one reason, checked and named, not yet written.
+pub(crate) async fn unwritten(
+    handle: &Handle,
+    by: &str,
+    reason: &str,
+    moving: Vec<crate::model::Moving>,
+    on_day: &str,
+) -> Result<SaleMoves> {
+    let mut rows = Vec::with_capacity(moving.len());
+    for one in moving {
+        rows.push(crate::actions::prepared(handle, reason, one).await?);
     }
     let mut binds = crate::actions::move_binds(handle, by, on_day)?;
     binds.push(("moves", serde_json::Value::Array(rows)));
@@ -393,6 +478,44 @@ pub async fn sale_moves(
         statement: crate::actions::moves_statement(),
         binds,
     })
+}
+
+/// How much of each product, by its id, came back onto a shelf under a
+/// reference: what a counter sale's reversal has taken back so far.
+pub async fn come_back(
+    handle: &Handle,
+    reference: &str,
+    products: Vec<String>,
+) -> Result<std::collections::HashMap<String, Decimal>> {
+    #[derive(serde::Deserialize, SurrealValue)]
+    struct Back {
+        product: String,
+        qty: Decimal,
+    }
+    let (open, companies) = company::bound(handle);
+    let mut response = handle
+        .company_read()
+        .conn()
+        .query(format!(
+            "LET $sold = $products.map(|$id| type::record('product', $id));
+             SELECT record::id(product) AS product, qty FROM stock_move
+             WHERE product IN $sold
+               AND reference = $reference AND reason = 'return' AND qty > 0dec
+               AND location.kind = 'internal'{READ_AND}"
+        ))
+        .bind(("products", products))
+        .bind(("reference", reference.to_string()))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies))
+        .await
+        .and_then(|response| response.check())
+        .map_err(AppError::from)?;
+    let rows: Vec<Back> = response.take(1).map_err(AppError::from)?;
+    let mut back = std::collections::HashMap::new();
+    for row in rows {
+        *back.entry(row.product).or_insert(Decimal::ZERO) += row.qty;
+    }
+    Ok(back)
 }
 
 /// Goods of a counter sale undone, back onto the shelf they left (spec 088):
@@ -417,6 +540,17 @@ pub async fn unsell(handle: &Handle, by: &str, selling: Selling, on_day: &str) -
     )
     .await
     .map(|_| ())
+}
+
+/// A part taken off a shelf for scrap, to be written with its document.
+pub async fn scrap_move(
+    handle: &Handle,
+    by: &str,
+    part: Selling,
+    to: &str,
+    on_day: &str,
+) -> Result<SaleMoves> {
+    outward_moves(handle, by, "scrap", vec![part], to, on_day).await
 }
 
 /// Goods thrown away: off a shelf into a scrap place (spec 178). `to` is the

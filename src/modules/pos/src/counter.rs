@@ -9,6 +9,9 @@
 //! `counter.card`). A shortage rolls back the whole handover. An ordinary
 //! sale keeps its number as failed, and a paid link keeps it for another
 //! attempt once the shelf is filled (docs/invariants.md 243, 256).
+//!
+//! Reversing a sale is one write, whole: the sale marked, its goods back and
+//! the books told, or none of it.
 
 use rust_decimal::{Decimal, RoundingStrategy};
 use xlarge_platform::company::{self, READ_AND, READ_IN};
@@ -65,7 +68,12 @@ const SALE_FIELDS: &str = "record::id(id) AS id, code, local_code, record::id(ti
      (till.discount_percent ?? 0dec) AS default_discount, \
      IF table = NONE THEN NONE ELSE record::id(table) END AS table, \
      IF table = NONE THEN NONE ELSE table.name END AS table_name, \
-     reason, created_at, completed_at, completed_on, reversed_at, version";
+     reason, created_at, completed_at, completed_on, reversed_at, \
+     reversal_finish.at AS reversal_finished_at, \
+     reversal_finish.by.name ?? fn::named(reversal_finish.by) AS stock_skipped_by, \
+     reversal_finish.skipped AS stock_skipped, \
+     reversal_finish.goods_already_back AS goods_already_back, version, \
+     record::id(company ?? type::record('company', 'the')) AS company";
 
 fn stale(id: &str) -> AppError {
     AppError::new("pos.stale")
@@ -203,8 +211,8 @@ mod receipts;
 mod sessions;
 mod till_setup;
 
-pub(crate) use completion::can_reverse;
-pub use completion::{complete, reverse};
+pub(crate) use completion::{can_reverse, reverse_with_stock_choice};
+pub use completion::{complete, reversal_unfinished, reverse};
 pub(crate) use completion::{complete_paid, finish_sale};
 pub(crate) use drafts::{Queued, open_queued};
 pub use drafts::{
@@ -218,4 +226,5 @@ pub use sessions::{
     cashiers, close_session, current_session, enroll_cashier, open_session, session, session_row,
     sign_in, verify_pin, z_report,
 };
+pub(crate) use till_setup::{Purpose, tills_for};
 pub use till_setup::{add_till, change_till, till, tills};

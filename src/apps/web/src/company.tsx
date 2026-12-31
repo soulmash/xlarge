@@ -12,7 +12,7 @@ import { createSignal } from "solid-js";
 import { toServer } from "./door";
 import { t } from "./i18n";
 import { request } from "./request";
-import { headers } from "./session";
+import { headers, token } from "./session";
 import { switchedCompany } from "./switch_company";
 import { workspace } from "./workspace";
 
@@ -23,23 +23,41 @@ export function CompanySwitcher(props: { onSwitched?: () => void }) {
   const companies = untrack(() => workspace()?.companies ?? []);
   const [current, setCurrent] = createSignal(untrack(() => workspace()?.currentCompany ?? ""));
 
+  // Later choices start from the last company the server accepted.
+  let confirmed = untrack(current);
+  let last = "";
+  let switching = false;
   async function choose(company: string): Promise<void> {
-    const before = current();
-    if (company === "" || company === before) return;
+    if (!company) return;
+    last = company;
     setCurrent(company);
-    const outcome = await switchedCompany(company, before, () =>
-      request(toServer("/api/v1/action"), {
-        method: "POST",
-        headers: headers(),
-        body: JSON.stringify({
-          surfaceId: "",
-          action: "shell.set_company",
-          context: { company },
-        }),
-      }),
-    );
-    setCurrent(outcome.current);
-    if (outcome.switched) props.onSwitched?.();
+    if (switching) return;
+    const session = token();
+    switching = true;
+    try {
+      const before = confirmed;
+      while (token() === session && last !== confirmed) {
+        const company = last;
+        const outcome = await switchedCompany(company, confirmed, () =>
+          request(toServer("/api/v1/action"), {
+            method: "POST",
+            headers: headers(),
+            body: JSON.stringify({
+              surfaceId: "",
+              action: "shell.set_company",
+              context: { company },
+            }),
+          }),
+        );
+        confirmed = outcome.current;
+        if (company === last) break;
+      }
+      if (token() !== session) return;
+      setCurrent(confirmed);
+      if (confirmed !== before) props.onSwitched?.();
+    } finally {
+      switching = false;
+    }
   }
 
   return (

@@ -1,4 +1,13 @@
--- payment, schema version 16: a payment and a charge on a stored card keep their
+-- payment, schema version 19: a stored card charge records who closed
+-- its review and when. Earlier reviews have no such record.
+-- Version 18: an iyzico payment keeps every page that was
+-- opened for it, with when iyzico is next asked about each (`pages`). A row
+-- written before version 18 has the token of its last page alone
+-- (`provider_ref`), and is asked about by that.
+-- Version 17: a cart keeps its hosted page until settlement
+-- or a confirmed unpaid end. A verified late payment goes to review.
+-- An invoice keeps past transactions and one pending payment.
+-- Version 16: a payment and a charge on a stored card keep their
 -- company (`company`). A payment's is the company of what it pays: the quote's,
 -- the invoice's, the order's, the till's. A shop cart, a course, an event, a
 -- booth and a purchase of credits are every company's, and are paid to the one
@@ -126,10 +135,28 @@ DEFINE FIELD OVERWRITE document_id ON payment_transaction TYPE string
     ASSERT string::len($value) > 0;
 DEFINE FIELD OVERWRITE link ON payment_transaction TYPE string
     ASSERT string::len($value) > 0;
+DEFINE FIELD OVERWRITE checkout_page ON payment_transaction TYPE option<string>;
+DEFINE FIELD OVERWRITE checkout_until ON payment_transaction TYPE option<datetime>;
 DEFINE FIELD OVERWRITE provider_ref ON payment_transaction TYPE option<string>
     ASSERT $value = NONE OR string::len($value) > 0;
 DEFINE FIELD OVERWRITE provider_payment_id ON payment_transaction TYPE option<string>
     ASSERT $value = NONE OR string::len($value) > 0;
+-- The iyzico pages opened for this payment, first to last (schema version 18).
+-- The server alone reads them: a page's token opens it.
+-- A page is never taken out: money may come on any of them. `token` is iyzico's
+-- name for it, `until` when it stops taking a card and `next` when iyzico is
+-- asked about it again, both in seconds since 1970. No `next` is no more
+-- questions. `asks` counts them, `said` is what the last answer came to, and
+-- `unnoted` that the audit chain has yet to say this page was paid.
+DEFINE FIELD OVERWRITE pages ON payment_transaction TYPE option<array<object>>
+    ASSERT $value = NONE OR $this.provider = 'iyzico' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE pages.*.token ON payment_transaction TYPE string ASSERT string::len($value) > 0 PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE pages.*.until ON payment_transaction TYPE int;
+DEFINE FIELD OVERWRITE pages.*.next ON payment_transaction TYPE option<int>;
+DEFINE FIELD OVERWRITE pages.*.asks ON payment_transaction TYPE int ASSERT $value >= 0;
+DEFINE FIELD OVERWRITE pages.*.said ON payment_transaction TYPE string
+    ASSERT $value IN ['open', 'review', 'unanswered', 'ended', 'paid', 'unplaced'];
+DEFINE FIELD OVERWRITE pages.*.unnoted ON payment_transaction TYPE bool;
 DEFINE FIELD OVERWRITE advance_due ON payment_transaction TYPE option<bool>
     ASSERT $value = NONE OR $this.document_kind = 'order';
 DEFINE FIELD OVERWRITE invoice_payment ON payment_transaction TYPE option<string>
@@ -166,8 +193,13 @@ DEFINE FIELD OVERWRITE dealt_by ON payment_transaction TYPE option<record<app_us
 DEFINE FIELD OVERWRITE created_at ON payment_transaction TYPE datetime DEFAULT time::now() READONLY;
 DEFINE FIELD OVERWRITE version ON payment_transaction TYPE int DEFAULT 1;
 DEFINE INDEX OVERWRITE payment_transaction_link ON payment_transaction FIELDS link UNIQUE;
+-- Only an invoice releases its place when a payment ends. Earlier links
+-- and provider notices still address the original transaction.
+DEFINE FIELD OVERWRITE document_slot ON payment_transaction TYPE option<string>
+    VALUE IF $this.document_kind = 'invoice' AND $this.state != 'pending' THEN NONE
+          ELSE string::concat($this.document_kind, ':', $this.document_id) END;
 DEFINE INDEX OVERWRITE payment_transaction_document ON payment_transaction
-    FIELDS document_kind, document_id UNIQUE;
+    FIELDS document_slot UNIQUE;
 DEFINE EVENT OVERWRITE payment_transaction_version_moves ON TABLE payment_transaction
     WHEN $event = "UPDATE" AND $after.version != $before.version + 1
     THEN { THROW '{"code":"payment.stale","field":"version"}' };
@@ -195,9 +227,13 @@ DEFINE EVENT OVERWRITE payment_transaction_refund_matches ON TABLE payment_trans
          OR ($after.state = 'refunded' AND ($after.refunded_kurus ?? 0) != $after.amount_kurus))
     THEN { THROW '{"code":"payment.refund_state"}' };
 -- Pending may finish or fail. Done may be refunded in part or in full.
--- A partial refund may be finished. Failed and refunded stay where they are.
+-- A partial refund may be finished. A closed cart page can receive late money for review.
 DEFINE EVENT OVERWRITE payment_transaction_moves ON TABLE payment_transaction
     WHEN $event = "UPDATE" AND $before.state != $after.state
+         AND !($before.state = 'failed' AND $after.state = 'done'
+              AND $before.provider = 'iyzico' AND $before.document_kind = 'cart'
+              AND string::starts_with($before.document_id, 'closed:')
+              AND $after.unrecorded = 'payment.iyzico_late' AND $after.provider_payment_id != NONE)
          AND [$before.state, $after.state] NOTINSIDE [
              ['pending', 'done'], ['pending', 'failed'],
              ['done', 'partly_refunded'], ['done', 'refunded'],
@@ -321,9 +357,19 @@ DEFINE FIELD OVERWRITE amount_kurus ON card_charge TYPE int ASSERT $value > 0;
 DEFINE FIELD OVERWRITE currency ON card_charge TYPE string;
 DEFINE FIELD OVERWRITE created_at ON card_charge TYPE datetime DEFAULT time::now();
 DEFINE FIELD OVERWRITE created_by ON card_charge TYPE record<app_user>;
+DEFINE FIELD OVERWRITE dealt_at ON card_charge TYPE option<datetime>
+    ASSERT $value = NONE OR $this.state = 'reviewed';
+DEFINE FIELD OVERWRITE dealt_by ON card_charge TYPE option<record<app_user>>
+    ASSERT ($value != NONE) = ($this.dealt_at != NONE);
 -- A second click with the same key is the same charge. NONE is not a key:
 -- a UNIQUE index skips it, so a charge that names no key is still its own row.
 DEFINE FIELD OVERWRITE idempotency_key ON card_charge TYPE option<string>
     ASSERT $value = NONE OR (string::len($value) > 0 AND string::len($value) <= 200);
 DEFINE INDEX OVERWRITE card_charge_card ON card_charge FIELDS card;
 DEFINE INDEX OVERWRITE card_charge_once ON card_charge FIELDS idempotency_key UNIQUE;
+
+-- recompute
+-- Older rows without a company get their place when the company is filled.
+UPDATE payment_transaction SET version += 1
+    WHERE company != NONE AND document_slot = NONE
+      AND (document_kind != 'invoice' OR state = 'pending');

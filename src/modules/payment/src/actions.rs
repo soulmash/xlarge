@@ -204,13 +204,36 @@ pub fn definitions() -> Vec<ActionDef> {
                 })
             },
         },
+        // The same for iyzico: the pages nobody came back from.
+        ActionDef {
+            name: "payment.ask_iyzico",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: false,
+            script_safe: false,
+            summary: "Ask iyzico about the payment pages it has not told us the end of",
+            personal: &[],
+            handler: |ctx, _input| {
+                Box::pin(async move {
+                    let came_to = engine::iyzico_ask(&ctx).await?;
+                    let nothing = came_to.is_nothing();
+                    let answer = serde_json::to_value(came_to)
+                        .map_err(|_| AppError::internal("action.bad_output"))?;
+                    Ok(if nothing {
+                        xlarge_platform::registry::unchanged(answer)
+                    } else {
+                        answer
+                    })
+                })
+            },
+        },
         ActionDef {
             name: "payment.to_deal_with",
             permission: "payment.read",
             kind: ActionKind::Read,
             confirm: false,
             script_safe: false,
-            summary: "The PayTR payments a person may mark as dealt with",
+            summary: "The PayTR and iyzico payments a person may mark as dealt with",
             personal: &[],
             handler: |ctx, input| {
                 Box::pin(async move {
@@ -237,7 +260,7 @@ pub fn definitions() -> Vec<ActionDef> {
             kind: ActionKind::Write,
             confirm: false,
             script_safe: false,
-            summary: "Mark a PayTR payment that is on no invoice as dealt with",
+            summary: "Mark a PayTR or iyzico payment that could not be placed as dealt with",
             personal: &[],
             handler: |ctx, input| {
                 Box::pin(async move {
@@ -543,8 +566,43 @@ pub fn definitions() -> Vec<ActionDef> {
             personal: &[],
             handler: |ctx, _input| {
                 Box::pin(async move {
-                    serde_json::to_value(credits::shown(&ctx).await?)
-                        .map_err(|_| AppError::internal("action.bad_output"))
+                    let mut data = serde_json::to_value(credits::shown(&ctx).await?)
+                        .map_err(|_| AppError::internal("action.bad_output"))?;
+                    let providers = crate::engine::credit_providers(&ctx).await?;
+                    let amounts: Vec<_> = xlarge_module_partners::published::PACKAGES
+                        .into_iter()
+                        .filter(|_| !providers.is_empty())
+                        .map(|p| p.credits)
+                        .collect();
+                    if let Some(purchases) = data["purchases"].as_array_mut() {
+                        for purchase in purchases {
+                            if purchase["state"] != "pending" {
+                                continue;
+                            }
+                            // A stop after opening the payment may have left
+                            // the purchase without its transaction id.
+                            let id = match purchase["transaction"].as_str() {
+                                Some(id) => Some(id.to_owned()),
+                                None => {
+                                    crate::engine::existing_document(
+                                        ctx.handle(),
+                                        "credit",
+                                        purchase["id"].as_str().unwrap_or_default(),
+                                    )
+                                    .await?
+                                }
+                            };
+                            if let Some(id) = id
+                                && let Ok(Some(text)) = crate::engine::instructions(&ctx, &id).await
+                            {
+                                purchase["instructions"] = text.into();
+                            }
+                        }
+                    }
+                    data["noMethod"] = providers.is_empty().into();
+                    data["amounts"] = serde_json::json!(amounts);
+                    data["providers"] = serde_json::json!(providers);
+                    Ok(data)
                 })
             },
         },
@@ -574,6 +632,7 @@ pub const COMPANIES: xlarge_platform::registry::WriteCompanies =
         lookups: WRITE_COMPANIES,
         records: &[],
         current: &[
+            "payment.ask_iyzico",
             "payment.ask_paytr",
             "payment.buy_credits",
             "payment.charge_card",

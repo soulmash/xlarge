@@ -185,6 +185,7 @@ async fn bill_at_rate(ctx: &Ctx, billing: &Billing, project: ProjectRow) -> Resu
                 )
                 .collect(),
         },
+        &project.company,
     )
     .await?;
     handle
@@ -311,6 +312,7 @@ async fn bill_service(ctx: &Ctx, billing: &Billing, project: ProjectRow) -> Resu
                 })
                 .collect(),
         },
+        &project.company,
     )
     .await?;
     handle
@@ -389,6 +391,7 @@ pub async fn arm(ctx: &Ctx, line: &str) -> Result<SaleLineArm> {
     if line.is_empty() {
         return Err(AppError::new("field.required").on_field("line"));
     }
+    require_sales(ctx)?;
     if let Some(existing) = arm_of(ctx.handle(), line).await? {
         return Ok(existing);
     }

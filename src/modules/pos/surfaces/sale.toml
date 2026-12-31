@@ -407,6 +407,13 @@ checks = ["required"]
 # A pay link for the order total (spec 178). The QR is the payment module's
 # link. The sale closes only when that payment is paid.
 [[components]]
+id = "no_payment"
+type = "Text"
+parent = "root"
+when = "/sale/noPayment"
+code = "pos.pay_off"
+
+[[components]]
 id = "open_pay_link"
 type = "Button"
 parent = "root"
@@ -445,6 +452,77 @@ icon = "check"
 when = "/sale/resumable"
 version = "/sale/version"
 after = "screen:pos.sale"
+
+# A sale the version before left half reversed: what is still missing is done
+# once, with the reason it was given then.
+[[components]]
+id = "reversal_unfinished"
+type = "Text"
+parent = "root"
+code = "pos.text.reversal_unfinished"
+when = "/sale/reversalUnfinished"
+
+[[components]]
+id = "finish_reversal"
+type = "Button"
+parent = "root"
+label = "pos.action.finish_reversal"
+context = { id = "/sale/id", goodsAlreadyBack = false }
+action = "pos.reverse"
+icon = "check"
+when = "/sale/reversalUnfinished"
+version = "/sale/version"
+after = "screen:pos.sale"
+
+[[components]]
+id = "finish_without_stock"
+type = "Button"
+parent = "root"
+label = "pos.action.finish_without_stock"
+action = "pos.reverse"
+context = { id = "/sale/id", goodsAlreadyBack = true }
+when = "/sale/reversalUnfinished"
+version = "/sale/version"
+after = "screen:pos.sale"
+
+[[components]]
+id = "reversal_history"
+type = "Detail"
+parent = "root"
+record = "/sale"
+when = "/sale/reversalFinishedAt"
+rows = [
+  { field = "reason", label = "pos.field.reason" },
+  { field = "reversedAt", label = "pos.field.reversed_at", format = "datetime" },
+  { field = "reversalFinishedAt", label = "pos.field.reversal_finished_at", format = "datetime" },
+]
+
+[[components]]
+id = "stock_exception"
+type = "Detail"
+parent = "root"
+record = "/sale"
+when = "/sale/goodsAlreadyBack"
+rows = [
+  { field = "goodsAlreadyBack", label = "pos.field.goods_already_back", format = "flag" },
+  { field = "stockSkippedBy", label = "pos.field.stock_skipped_by" },
+]
+
+[[components]]
+id = "stock_skipped"
+type = "Table"
+parent = "root"
+rows = "/sale/stockSkipped"
+when = "/sale/stockSkippedBy"
+
+[[components.columns]]
+field = "sku"
+label = "pos.field.product"
+
+[[components.columns]]
+field = "qty"
+label = "pos.field.qty"
+format = "decimal"
 
 [[components]]
 id = "settle_pay"

@@ -4,7 +4,7 @@
 use rust_decimal::Decimal;
 use xlarge_platform::company::{self, READ_IN};
 use xlarge_platform::context::Ctx;
-use xlarge_platform::db::Handle;
+use xlarge_platform::db::{Guarded, Handle};
 use xlarge_platform::error::{AppError, Result};
 use xlarge_platform::{ids, series};
 
@@ -41,15 +41,22 @@ pub(crate) async fn the_series(handle: &Handle, company: &str) -> Result<String>
 /// A new draft order for a customer, numbered in the transaction that writes
 /// it, so a refused one takes its number back.
 pub async fn create(ctx: &Ctx, input: NewOrder) -> Result<Order> {
-    create_with_id(ctx, input, ids::new_id()).await
+    create_with_id(ctx, input, ids::new_id(), None).await
 }
 
-pub(crate) async fn create_with_id(ctx: &Ctx, input: NewOrder, id: String) -> Result<Order> {
+/// A new draft under this id, of the company named: that of the record it is
+/// written from. With none it is the company the person works in.
+pub(crate) async fn create_with_id(
+    ctx: &Ctx,
+    input: NewOrder,
+    id: String,
+    company: Option<&str>,
+) -> Result<Order> {
     let handle = ctx.handle();
     let partner = customer_named(handle, &input.partner).await?;
     let base = base_of(ctx).await?;
     let currency = currency_named(handle, input.currency.as_deref(), &base).await?;
-    let company = company::write_company(handle, None)?;
+    let company = company::write_company(handle, company)?;
     let key = the_series(handle, &company).await?;
     let period = series::period_now(handle, &key, ctx.timezone()).await?;
     let take = series::taking(&key, &period, "code")?;
@@ -73,7 +80,7 @@ pub(crate) async fn create_with_id(ctx: &Ctx, input: NewOrder, id: String) -> Re
         .bind("by", ctx.principal().user.clone())
         .run()
         .await?;
-    get(handle, &id).await
+    get(ctx, &id).await
 }
 
 /// An order written from an accepted quote: its customer, currency, note and
@@ -95,6 +102,9 @@ pub(crate) async fn write_from_quote(ctx: &Ctx, quote_id: &str, by: &str) -> Res
     }
     let company = crate::wall::quote_company(handle, quote_id).await?;
     let company = company::write_company(handle, Some(&company))?;
+    if accepted.orders.is_empty() {
+        crate::actions::selected_lines(&accepted.lines)?;
+    }
     let key = the_series(handle, &company).await?;
     let period = series::period_now(handle, &key, ctx.timezone()).await?;
     let take = series::taking(&key, &period, "code")?;
@@ -149,7 +159,7 @@ pub(crate) async fn write_from_quote(ctx: &Ctx, quote_id: &str, by: &str) -> Res
         .run()
         .await?;
     xlarge_platform::utm::copy(handle, "quote", quote_id, "order", &id).await?;
-    get(handle, &id).await
+    get(ctx, &id).await
 }
 
 /// Refused unless the order is a draft, in words, before the database says
@@ -220,7 +230,10 @@ pub async fn update(ctx: &Ctx, change: OrderChange) -> Result<Order> {
         .map_err(AppError::from)?;
     let changed: Vec<String> = response.take(0).map_err(AppError::from)?;
     moved(&changed)?;
-    get(handle, &change.id).await
+    if change.currency.is_some() && before.prepayment_state.as_deref() == Some("due") {
+        crate::prepay::refresh_advance(ctx, &change.id).await;
+    }
+    get(ctx, &change.id).await
 }
 
 /// A draft takes a line, and so does a confirmed order (spec 178, A40: a
@@ -237,6 +250,58 @@ fn takes_a_line(row: &OrderRow) -> Result<()> {
 
 /// A line added to a draft or a confirmed order, filled in the way a quote's is.
 pub async fn add_line(ctx: &Ctx, input: NewLine) -> Result<OrderLineView> {
+    let handle = ctx.handle();
+    let prepared = prepare_line(ctx, input).await?;
+    add_lines(handle, std::slice::from_ref(&prepared))
+        .run()
+        .await?;
+    lines_added(ctx, &prepared.order).await?;
+    line(ctx, &prepared.id).await
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct PreparedLine {
+    pub id: String,
+    order: String,
+    pub state: String,
+    panel: Option<String>,
+    product: Option<String>,
+    variant: Option<String>,
+    description: String,
+    qty: Decimal,
+    unit: Option<String>,
+    pub unit_price: Decimal,
+    discount: Decimal,
+    vat_code: String,
+    vat_rate: Decimal,
+}
+
+/// The order supplies the position in the transaction that adds the lines.
+/// An empty order has no maximum position.
+pub(crate) fn add_lines<'a>(handle: &'a Handle, lines: &[PreparedLine]) -> Guarded<'a> {
+    handle
+        .guarded(
+            "FOR $l IN $sales_lines {
+                LET $target = type::record('sales_order', $l.order);
+                IF (SELECT VALUE state FROM ONLY $target) != $l.state {
+                    THROW '{\"code\":\"sales.stale\",\"field\":\"version\"}'
+                };
+                LET $positions = SELECT VALUE position FROM sales_order_line WHERE sales_order = $target;
+                LET $next = IF array::len($positions) = 0 THEN 1 ELSE math::max($positions) + 1 END;
+                CREATE type::record('sales_order_line', $l.id) SET
+                    sales_order = $target, position = $next,
+                    panel = IF $l.panel THEN type::record('test_panel', $l.panel) ELSE NONE END,
+                    product = IF $l.product THEN type::record('product', $l.product) ELSE NONE END,
+                    variant = IF $l.variant THEN type::record('product_variant', $l.variant) ELSE NONE END,
+                    description = $l.description, qty = type::decimal($l.qty), unit = $l.unit ?? NONE,
+                    unit_price = type::decimal($l.unit_price), discount = type::decimal($l.discount),
+                    vat_code = $l.vat_code, vat_rate = type::decimal($l.vat_rate);
+            };",
+        )
+        .bind("sales_lines", lines)
+}
+
+pub(crate) async fn prepare_line(ctx: &Ctx, input: NewLine) -> Result<PreparedLine> {
     let handle = ctx.handle();
     let line_id = ids::new_id();
     let order = row(handle, &input.id).await?;
@@ -279,46 +344,21 @@ pub async fn add_line(ctx: &Ctx, input: NewLine) -> Result<OrderLineView> {
         Some(item) => (None, Some(item.id.clone()), item.variant.clone()),
         None => (None, None, None),
     };
-    handle
-        .conn()
-        .query(
-            // `math::max` of nothing is -Infinity, not NONE (measured on
-            // surrealdb 3.3.0), so an empty order is asked about first.
-            "LET $taken = SELECT VALUE position FROM sales_order_line
-                 WHERE sales_order = type::record('sales_order', $order);
-             LET $next = IF array::len($taken) = 0 THEN 1 ELSE math::max($taken) + 1 END;
-             CREATE type::record('sales_order_line', $id) SET
-                 sales_order = type::record('sales_order', $order), position = $next,
-                 panel = IF $panel = NONE THEN NONE ELSE type::record('test_panel', $panel) END,
-                 product = IF $product = NONE THEN NONE ELSE type::record('product', $product) END,
-                 variant = IF $variant = NONE THEN NONE
-                           ELSE type::record('product_variant', $variant) END,
-                 description = $description, qty = $qty, unit = $unit,
-                 unit_price = $unit_price, discount = $discount,
-                 vat_code = $vat_code, vat_rate = $vat_rate;",
-        )
-        .bind(("id", line_id.clone()))
-        .bind(("order", order.id.clone()))
-        .bind(("panel", panel))
-        .bind(("product", product))
-        .bind(("variant", variant))
-        .bind(("description", description))
-        .bind(("qty", input.qty))
-        .bind(("unit", unit))
-        .bind(("unit_price", unit_price))
-        .bind(("discount", discount))
-        .bind(("vat_code", vat.code))
-        .bind(("vat_rate", vat.rate))
-        .await
-        .map_err(AppError::from)?
-        .check()
-        .map_err(AppError::from)?;
-    // A carrier's rule follows the goods, while the order is still a draft
-    // (spec 178, A35). Unwired, the line keeps the price it was given.
-    if order.state == "draft" {
-        reprice_delivery(handle, &order.id).await?;
-    }
-    line(handle, &line_id).await
+    Ok(PreparedLine {
+        id: line_id,
+        order: order.id,
+        state: order.state,
+        panel,
+        product,
+        variant,
+        description,
+        qty: input.qty,
+        unit,
+        unit_price,
+        discount,
+        vat_code: vat.code,
+        vat_rate: vat.rate,
+    })
 }
 
 pub(super) async fn line_row(handle: &Handle, id: &str) -> Result<LineRow> {
@@ -337,9 +377,10 @@ pub(super) async fn line_row(handle: &Handle, id: &str) -> Result<LineRow> {
 }
 
 /// One line, what it comes to, and the order it is on.
-pub async fn line(handle: &Handle, id: &str) -> Result<OrderLineView> {
+pub async fn line(ctx: &Ctx, id: &str) -> Result<OrderLineView> {
+    let handle = ctx.handle();
     let row = line_row(handle, id).await?;
-    let order = get(handle, &row.quote).await?;
+    let order = get(ctx, &row.quote).await?;
     let line = order
         .lines
         .into_iter()
@@ -362,6 +403,9 @@ pub async fn line(handle: &Handle, id: &str) -> Result<OrderLineView> {
 
 /// An order as a screen reads it: each line's margin filled from the cost port.
 pub(super) async fn shown(ctx: &Ctx, mut order: Order) -> Result<Order> {
+    if order.awaiting_payment && !order.lines.is_empty() {
+        order.instructions = crate::prepay::instructions(ctx, &order.row.id).await?;
+    }
     if order.confirmed {
         let restrictions = crate::billing::restrictions(ctx, &order.row.id).await?;
         order.cancellable &= !restrictions.shipped;
@@ -399,7 +443,8 @@ pub(super) fn leading_to(order: &Order) -> Result<serde_json::Value> {
 /// Change what was mentioned on a line. A draft changes freely. A confirmed
 /// order changes only the line's VAT (spec 178, A40). Anything else, and a
 /// cancelled order, is refused.
-pub async fn update_line(handle: &Handle, change: LineChange) -> Result<Order> {
+pub async fn update_line(ctx: &Ctx, change: LineChange) -> Result<Order> {
+    let handle = ctx.handle();
     let before = line_row(handle, &change.id).await?;
     let order = row(handle, &before.quote).await?;
     let vat_only = change.vat_code.is_some()
@@ -464,15 +509,17 @@ pub async fn update_line(handle: &Handle, change: LineChange) -> Result<Order> {
     let changed: Vec<String> = response.take(0).map_err(AppError::from)?;
     moved(&changed)?;
     if order.state == "draft" {
-        reprice_delivery(handle, &before.quote).await?;
+        lines_changed(ctx, &order).await?;
     }
-    get(handle, &before.quote).await
+    get(ctx, &before.quote).await
 }
 
 /// Take a line off a draft order.
-pub async fn remove_line(handle: &Handle, id: &str) -> Result<Order> {
+pub async fn remove_line(ctx: &Ctx, id: &str) -> Result<Order> {
+    let handle = ctx.handle();
     let before = line_row(handle, id).await?;
-    a_draft(&row(handle, &before.quote).await?)?;
+    let order = row(handle, &before.quote).await?;
+    a_draft(&order)?;
     handle
         .conn()
         .query("DELETE type::record('sales_order_line', $id)")
@@ -481,15 +528,35 @@ pub async fn remove_line(handle: &Handle, id: &str) -> Result<Order> {
         .map_err(AppError::from)?
         .check()
         .map_err(AppError::from)?;
-    reprice_delivery(handle, &before.quote).await?;
-    get(handle, &before.quote).await
+    lines_changed(ctx, &order).await?;
+    get(ctx, &before.quote).await
+}
+
+/// What follows new lines, once they are written. A carrier's rule follows
+/// the goods while the order is still a draft (spec 178, A35), and so does an
+/// advance already asked for.
+pub(crate) async fn lines_added(ctx: &Ctx, order: &str) -> Result<()> {
+    let order = row(ctx.handle(), order).await?;
+    if order.state == "draft" {
+        lines_changed(ctx, &order).await?;
+    }
+    Ok(())
+}
+
+async fn lines_changed(ctx: &Ctx, order: &OrderRow) -> Result<()> {
+    reprice_delivery(ctx, &order.id).await?;
+    if order.prepayment_state.as_deref() == Some("due") {
+        crate::prepay::refresh_advance(ctx, &order.id).await;
+    }
+    Ok(())
 }
 
 /// Move the delivery line to the carrier's rule, once, on the line already
 /// there. A confirmed order is left alone: what was confirmed is what is
 /// delivered. No wired rule, and no shipping line, writes nothing.
-async fn reprice_delivery(handle: &Handle, order: &str) -> Result<()> {
-    let Some(priced) = crate::delivery_fee::ask(handle, order).await? else {
+async fn reprice_delivery(ctx: &Ctx, order: &str) -> Result<()> {
+    let handle = ctx.handle();
+    let Some(priced) = crate::delivery_fee::ask(ctx, order).await? else {
         return Ok(());
     };
     let current = match line_row(handle, &priced.line).await {

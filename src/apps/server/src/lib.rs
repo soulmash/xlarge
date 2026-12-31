@@ -65,6 +65,7 @@ mod demo;
 mod digest_port;
 #[cfg(test)]
 mod door_walks;
+mod equipment_port;
 #[cfg(test)]
 mod erasure_walks;
 mod euro_port;
@@ -89,6 +90,9 @@ mod incoming_port;
 mod inquiry_form;
 mod install_port;
 mod instrument_door;
+mod iyzico_door;
+#[cfg(test)]
+mod iyzico_walks;
 pub mod kinds;
 mod lead_port;
 mod livechat;
@@ -168,6 +172,8 @@ mod sign_up;
 mod similar_walks;
 #[cfg(test)]
 mod simple_walks;
+#[cfg(test)]
+mod single_app_walks;
 mod site;
 mod site_form;
 mod sms_port;

@@ -118,6 +118,7 @@ pub struct Package {
     pub kind: Option<String>,
     pub location: String,
     pub lines: Vec<PackageLine>,
+    pub version: i64,
     /// The package this one sits inside, when it does.
     pub parent: Option<String>,
 }
@@ -407,6 +408,7 @@ pub async fn pack(handle: &Handle, input: NewPackage) -> Result<Package> {
 pub async fn package(handle: &Handle, code: &str) -> Result<Package> {
     #[derive(Deserialize, SurrealValue)]
     struct Head {
+        version: i64,
         id: String,
         code: String,
         sscc: String,
@@ -418,7 +420,7 @@ pub async fn package(handle: &Handle, code: &str) -> Result<Package> {
     let mut response = handle
         .conn()
         .query(format!(
-            "SELECT record::id(id) AS id, code, sscc,
+            "SELECT record::id(id) AS id, code, sscc, version,
                     IF package_type = NONE THEN NONE ELSE record::id(package_type) END AS package_type,
                     location.code AS location,
                     IF parent_package = NONE THEN NONE ELSE record::id(parent_package) END AS parent
@@ -461,6 +463,7 @@ pub async fn package(handle: &Handle, code: &str) -> Result<Package> {
     };
     Ok(Package {
         id: head.id,
+        version: head.version,
         code: head.code,
         sscc: head.sscc,
         kind,
@@ -475,7 +478,7 @@ const NEST_LIMIT: u8 = 16;
 
 /// Put `code` inside `parent`. A package inside itself, or inside one of its
 /// own contents, is refused. When they sit on different shelves, the inner
-/// package moves onto the outer one's shelf first, contents and all.
+/// package moves onto the outer one's shelf in the same write.
 pub async fn nest(
     handle: &Handle,
     by: &str,
@@ -488,20 +491,7 @@ pub async fn nest(
     if child.id == outer.id || ancestor(&child.id, &outer.id, handle).await? {
         return Err(AppError::new("stock.package_cycle").on_field("parent"));
     }
-    if !child.location.eq_ignore_ascii_case(&outer.location) {
-        move_package(handle, by, code, &outer.location, on_day).await?;
-    }
-    handle
-        .guarded(
-            "UPDATE type::record('stock_package', $id) SET
-                 parent_package = type::record('stock_package', $parent),
-                 version = version + 1;",
-        )
-        .bind("id", child.id)
-        .bind("parent", outer.id)
-        .run()
-        .await?;
-    package(handle, code).await
+    move_tree(handle, by, child, &outer.location, on_day, Some(&outer)).await
 }
 
 /// Whether `child` is `parent`, or sits above it. Nesting the other way
@@ -551,8 +541,8 @@ async fn children_of(handle: &Handle, id: &str) -> Result<Vec<String>> {
     response.take(0).map_err(AppError::from)
 }
 
-/// Move every line of the package onto another shelf, then the package
-/// itself, then every package sitting inside it.
+/// Check and move the whole tree in one write. Also visit children left
+/// behind by an earlier move whose parent is already at the destination.
 pub async fn move_package(
     handle: &Handle,
     by: &str,
@@ -560,52 +550,75 @@ pub async fn move_package(
     to: &str,
     on_day: &str,
 ) -> Result<Package> {
+    move_tree(handle, by, package(handle, code).await?, to, on_day, None).await
+}
+
+async fn move_tree(
+    handle: &Handle,
+    by: &str,
+    root: Package,
+    to: &str,
+    on_day: &str,
+    outer: Option<&Package>,
+) -> Result<Package> {
     let destination = shelf(handle, to).await?;
     if destination.kind != "internal" {
         return Err(AppError::new("stock.putaway_shelf").on_field("to"));
     }
-    let mut pending = vec![(code.to_string(), 0u8)];
-    while let Some((code, depth)) = pending.pop() {
+    let code = root.code.clone();
+    let mut lines = Vec::new();
+    let mut packages = Vec::new();
+    let mut pending = vec![(root, 0u8)];
+    while let Some((packed, depth)) = pending.pop() {
         if depth > NEST_LIMIT {
             return Err(AppError::new("stock.package_cycle").on_field("code"));
         }
-        let packed = package(handle, &code).await?;
+        packages.push(serde_json::json!({
+            "id": packed.id, "version": packed.version, "nest": depth == 0 && outer.is_some()
+        }));
         if !packed.location.eq_ignore_ascii_case(to.trim()) {
-            for line in &packed.lines {
-                crate::actions::move_stock(
-                    handle,
-                    by,
-                    "transfer",
-                    crate::model::Moving {
-                        sku: line.sku.clone(),
-                        lot: line.lot.clone(),
-                        from: packed.location.clone(),
-                        to: to.trim().to_string(),
-                        qty: line.qty,
-                        unit: None,
-                        value: None,
-                        reference: Some(packed.code.clone()),
-                    },
-                    on_day,
-                )
-                .await?;
-            }
-            handle
-                .guarded(
-                    "UPDATE type::record('stock_package', $id) SET
-                         location = type::record('stock_location', $place),
-                         version = version + 1;",
-                )
-                .bind("id", &packed.id)
-                .bind("place", destination.id.clone())
-                .run()
-                .await?;
+            lines.extend(packed.lines.into_iter().map(|line| crate::model::Moving {
+                sku: line.sku,
+                lot: line.lot,
+                from: packed.location.clone(),
+                to: to.trim().to_string(),
+                qty: line.qty,
+                unit: None,
+                value: None,
+                reference: Some(packed.code.clone()),
+            }));
         }
         for child in children_of(handle, &packed.id).await? {
-            pending.push((child, depth + 1));
+            pending.push((package(handle, &child).await?, depth + 1));
         }
     }
-    package(handle, code).await
+    if !lines.is_empty() || outer.is_some() {
+        // Nesting writes the outer package too. A move that read its
+        // children just before another box joined cannot leave it behind.
+        let goods = crate::published::unwritten(handle, by, "transfer", lines, on_day).await?;
+        let write = handle
+            .guarded(
+                r#"IF ($parent ?? NONE) != NONE {
+                LET $locked = (UPDATE type::record('stock_package', $parent) SET version += 1
+                    WHERE version = $parent_version RETURN VALUE id);
+                IF array::len($locked) = 0 { THROW '{"code":"stock.stale"}' };
+            };
+            FOR $packed IN $packages {
+                LET $changed = (UPDATE type::record('stock_package', $packed.id) SET
+                    location = type::record('stock_location', $place), version += 1,
+                    parent_package = IF $packed.nest THEN type::record('stock_package', $parent)
+                                     ELSE parent_package END
+                    WHERE version = $packed.version RETURN VALUE id);
+                IF array::len($changed) = 0 { THROW '{"code":"stock.stale"}' };
+            };"#,
+            )
+            .bind("packages", packages)
+            .bind("place", &destination.id)
+            .bind("parent", outer.map(|p| &p.id))
+            .bind("parent_version", outer.map(|p| p.version));
+        goods.append_to(write).run().await?;
+    }
+    package(handle, &code).await
 }
 
 pub fn definitions() -> Vec<ActionDef> {
