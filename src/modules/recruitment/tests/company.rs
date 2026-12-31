@@ -578,6 +578,65 @@ async fn an_erasure_sweep_stays_inside_its_company() -> Result<()> {
     Ok(())
 }
 
+/// The night's own sweep belongs to no company: whoever's days are fewer, an
+/// applicant is kept for the days of their own company.
+#[tokio::test]
+async fn the_nightly_sweep_goes_by_each_company_s_own_days() -> Result<()> {
+    for (home_days, south_days) in [(5, 30), (30, 5)] {
+        let wall = make_wall().await?;
+        let world = &wall.world;
+        let home_opening = hiring::openings(&world.a, OpeningFilter::default())
+            .await?
+            .rows[0]
+            .id
+            .clone();
+        let home_applicant = hiring::opening(&world.a, &home_opening, None)
+            .await?
+            .applicants[0]
+            .id
+            .clone();
+        for (ctx, opening, keep_days) in [
+            (&world.a, &home_opening, home_days),
+            (&world.b, &wall.b_opening, south_days),
+        ] {
+            let version = hiring::settings(ctx.handle()).await?.version;
+            let change = SettingsChange {
+                id: None,
+                version,
+                keep_days,
+            };
+            hiring::set_settings(ctx, change).await?;
+            let version = hiring::opening_row(ctx.handle(), opening).await?.version;
+            let id = opening.clone();
+            hiring::close_opening(ctx, At { id, version }).await?;
+        }
+        // Closed on 20 November; ten days later only the five are over.
+        let night = |day: &'static str| {
+            let db = world
+                .db
+                .clone()
+                .with_clock(Clock::fixed(day).expect("an instant"));
+            async move { Ctx::system(&db, &Store::in_memory(), "acme").await }
+        };
+        assert_eq!(
+            hiring::sweep(&night("2026-11-30T02:00:00Z").await?).await?,
+            1
+        );
+        let home = hiring::applicant(&world.a, &home_applicant).await?;
+        let south = hiring::applicant(&world.b, &wall.b_applicant).await?;
+        assert_eq!(
+            (home.row.erased, south.row.erased),
+            (home_days == 5, south_days == 5)
+        );
+        assert_eq!(
+            hiring::sweep(&night("2026-12-21T02:00:00Z").await?).await?,
+            1,
+            "the other once its own thirty are over"
+        );
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn old_openings_and_applicants_migrate_to_the_first_company() -> Result<()> {
     let world = ready().await?;

@@ -1,0 +1,1 @@
+- With several companies in a workspace, the nightly erasure of applicants goes by the days each company keeps them. It used the first company's days for all, so another company's applicants could be erased early, for good, or kept too long.

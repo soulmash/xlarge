@@ -77,7 +77,7 @@ pub async fn set_settings(ctx: &Ctx, change: SettingsChange) -> Result<Settings>
 }
 
 /// The nightly sweep: every applicant rejected, or whose opening closed,
-/// more than the keeping period ago, and not in the pool by their own
+/// more than their company's keeping period ago, and not in the pool by their own
 /// consent (or one who withdrew it that long ago, the process over), erased
 /// inside its company. Contact details, notes, survey responses, reply bodies,
 /// the address and words of their mails in the outbox, and attachments go;
@@ -87,19 +87,42 @@ pub async fn set_settings(ctx: &Ctx, change: SettingsChange) -> Result<Settings>
 /// Answers how many applicants it erased.
 pub async fn sweep(ctx: &Ctx) -> Result<usize> {
     let handle = ctx.handle();
-    let days = settings(handle).await?.keep_days;
-    let cutoff = (ctx.today().date - chrono::Duration::days(days))
-        .format("%Y-%m-%d")
-        .to_string();
     let (open, companies) = company::bound(handle);
     let mut found = handle
         .company_read()
         .conn()
         .query(format!(
-            "SELECT record::id(id) AS id,
-                    record::id(company ?? type::record('company', 'the')) AS company, cv
+            "array::distinct(SELECT VALUE record::id(company ?? type::record('company', 'the'))
+                 FROM applicant WHERE erased = false {READ_AND})"
+        ))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies))
+        .await
+        .map_err(AppError::from)?;
+    let companies: Vec<String> = found.take(0).map_err(AppError::from)?;
+    let mut erased = 0;
+    // The night belongs to no company: each one's own days are read.
+    for company in companies {
+        erased += sweep_company(ctx, &company).await?;
+    }
+    Ok(erased)
+}
+
+async fn sweep_company(ctx: &Ctx, company: &str) -> Result<usize> {
+    let handle = ctx.handle();
+    let days = settings_in(handle, company).await?.keep_days;
+    let (open, companies) = company::bound(handle);
+    let cutoff = (ctx.today().date - chrono::Duration::days(days))
+        .format("%Y-%m-%d")
+        .to_string();
+    let mut found = handle
+        .company_read()
+        .conn()
+        .query(format!(
+            "SELECT record::id(id) AS id, cv
                  FROM applicant
                  WHERE erased = false
+                   AND (company ?? type::record('company', 'the')) = type::record('company', $company)
                    AND (pool_consent_on = NONE
                         OR (pool_withdrawn_on != NONE AND pool_withdrawn_on < $cutoff))
                    AND ((rejected_on != NONE AND rejected_on < $cutoff)
@@ -110,12 +133,13 @@ pub async fn sweep(ctx: &Ctx) -> Result<usize> {
         .bind(("cutoff", cutoff))
         .bind(("xl_open", open))
         .bind(("xl_companies", companies))
+        .bind(("company", company.to_string()))
         .await
         .map_err(AppError::from)?;
     let rows: Vec<serde_json::Value> = found.take(0).map_err(AppError::from)?;
     let mut erased = 0;
     for row in rows {
-        let (Some(id), Some(company)) = (row["id"].as_str(), row["company"].as_str()) else {
+        let Some(id) = row["id"].as_str() else {
             continue;
         };
         if let Some(cv) = row["cv"].as_str()

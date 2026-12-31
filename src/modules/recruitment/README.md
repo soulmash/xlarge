@@ -63,7 +63,7 @@ sweep.
   A repeated sweep does nothing. A takeout restored from before a requested
   erasure has that erasure reapplied; one restored before a scheduled erasure
   is erased again by the next night's sweep. Every sweep stays inside its
-  company.
+  company, and the nightly one reads each company's own days.
 
 An opening names the employees who interview for it. An interview is a
 start and an end; the calendar shows it on the day it starts where the
