@@ -216,7 +216,8 @@ pub async fn add_line(ctx: &Ctx, input: NewLine) -> Result<Line> {
     onto(handle, &found)
         .and(
             "LET $invoice = type::record('invoice', $invoice_id);
-             LET $next = array::len(SELECT VALUE id FROM invoice_line WHERE invoice = $invoice) + 1;
+             LET $taken = SELECT VALUE position FROM invoice_line WHERE invoice = $invoice;
+             LET $next = IF array::len($taken) = 0 THEN 1 ELSE math::max($taken) + 1 END;
              CREATE type::record('invoice_line', $id) SET invoice = $invoice, position = $next,
                  product = IF ($product ?? NONE) = NONE THEN NONE
                            ELSE type::record('product', $product) END,
@@ -282,32 +283,26 @@ pub async fn remove_line(ctx: &Ctx, line: &str) -> Result<Invoice> {
         .ok_or_else(|| AppError::not_found("invoice.no_such_line").on_field("id"))?;
     let before = get(handle, &invoice).await?;
     sale_only(&before.row)?;
-    let left: Vec<String> = before
-        .lines
-        .iter()
-        .map(|line| line.row.id.clone())
-        .filter(|id| id != line.trim())
-        .collect();
+    // In turn with a line being added: the lines numbered again are the ones
+    // there are now, read inside the write, not the ones read above.
+    let turn = xlarge_platform::series::hold(handle).await;
     handle
         .guarded(
             "DELETE type::record('invoice_line', $line);
-             FOR $at IN $left {
-                 UPDATE type::record('invoice_line', $at.id) SET position = $at.position + 1000;
+             LET $left = SELECT VALUE record::id(id) FROM invoice_line
+                 WHERE invoice = type::record('invoice', $invoice) ORDER BY position;
+             FOR $at IN 0..array::len($left) {
+                 UPDATE type::record('invoice_line', $left[$at]) SET position = $at + 1001;
              };
-             FOR $at IN $left {
-                 UPDATE type::record('invoice_line', $at.id) SET position = $at.position;
+             FOR $at IN 0..array::len($left) {
+                 UPDATE type::record('invoice_line', $left[$at]) SET position = $at + 1;
              };",
         )
         .bind("line", line.trim().to_string())
-        .bind(
-            "left",
-            left.iter()
-                .enumerate()
-                .map(|(at, id)| serde_json::json!({ "id": id, "position": at + 1 }))
-                .collect::<Vec<_>>(),
-        )
+        .bind("invoice", invoice.clone())
         .run()
         .await?;
+    drop(turn);
     get(handle, &invoice).await
 }
 

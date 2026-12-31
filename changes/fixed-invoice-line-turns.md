@@ -1,0 +1,1 @@
+- A line added to a draft invoice while another is taken off no longer leaves the draft refusing every new line.

@@ -2544,3 +2544,46 @@ fn partner_choices_match_the_form() {
         assert_eq!(args["kind"].as_str(), Some("customer"));
     }
 }
+
+/// A line added while another is taken off leaves no hole in the numbers, and
+/// one left by an earlier version does not stop the next line.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_line_added_while_another_is_taken_off_leaves_no_hole() -> Result<()> {
+    let world = ready().await?;
+    for round in 0..10 {
+        let made = a_draft(
+            &world,
+            &world.customer,
+            None,
+            &[
+                ("1", "10", "KDV20"),
+                ("2", "20", "KDV20"),
+                ("3", "30", "KDV20"),
+            ],
+        )
+        .await?;
+        let line = || a_line(&made, None, "1", "100", "KDV20");
+        let first = made.lines[0].row.id.clone();
+        let (a, b, more) = (world.ctx.clone(), world.ctx.clone(), line());
+        let adding = tokio::spawn(async move { invoices::add_line(&a, more).await });
+        let taking = tokio::spawn(async move { invoices::remove_line(&b, &first).await });
+        adding.await.expect("a task")?;
+        taking.await.expect("a task")?;
+        let positions = |found: &Invoice| -> Vec<i64> {
+            found.lines.iter().map(|line| line.row.position).collect()
+        };
+        let now = invoices::get(&world.handle, &made.row.id).await?;
+        assert_eq!(positions(&now), [1, 2, 3], "round {round}");
+        world
+            .handle
+            .conn()
+            .query("UPDATE type::record('invoice_line', $id) SET position = 4")
+            .bind(("id", now.lines[2].row.id.clone()))
+            .await?
+            .check()?;
+        invoices::add_line(&world.ctx, line()).await?;
+        let now = invoices::get(&world.handle, &made.row.id).await?;
+        assert_eq!(positions(&now), [1, 2, 4, 5], "round {round}");
+    }
+    Ok(())
+}
