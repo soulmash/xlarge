@@ -85,7 +85,7 @@ async fn rollback_refusal(
     peek: (Option<i64>, Option<Decimal>),
 ) -> Result<AppError> {
     let (mut peek_line, mut peek_qty) = peek;
-    let handle = ctx.handle();
+    let handle = &ctx.handle().working_in(&job.company)?;
     let by = &ctx.principal().user;
     let day = today(ctx);
     while issued > 0 {
@@ -94,7 +94,7 @@ async fn rollback_refusal(
         let at_customer = xlarge_module_stock::published::qty_of(
             handle,
             line.sku.as_deref().unwrap_or_default(),
-            "CUSTOMER",
+            &xlarge_module_stock::published::customer_place(handle).await?,
             None,
         )
         .await?;
@@ -171,6 +171,8 @@ pub async fn complete(ctx: &Ctx, input: Completing) -> Result<Job> {
     let handle = ctx.handle();
     let job = job_row(handle, &input.id).await?;
     may_work(ctx, &job)?;
+    // The parts leave in the job's company, whichever one the person has open.
+    let handle = &handle.working_in(&job.company)?;
     if job.version != input.version {
         return Err(stale(&input.id));
     }

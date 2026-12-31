@@ -89,7 +89,7 @@ const SIGN_IN = "screen:auth.sign-in";
 
 /** The door's own screens: signing in, with a password or a code, and the
  *  second step. A person never goes back to one of them. */
-const DOOR_SCREENS = new Set([
+export const DOOR_SCREENS = new Set([
   SIGN_IN,
   "screen:auth.sign-in-with-code",
   "screen:auth.second-step",
@@ -520,6 +520,10 @@ export function createSurface(
           ? (update.value ?? {})
           : writeAt(bound, update.path, update.value);
       setModel(bound as Record<string, unknown>);
+      // A refresh can keep the table mounted while replacing its rows.
+      if (applyingRefresh && (update.path === "/" || update.path === "")) {
+        for (const search of ctx.searchBoxes.values()) search();
+      }
       return;
     }
     if ("deleteSurface" in message) {

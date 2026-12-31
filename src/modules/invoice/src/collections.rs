@@ -23,7 +23,7 @@ pub use crate::meet::meet_for_test;
 use crate::model::{Line, Payment, ReturnRow};
 
 const PAYMENT_FIELDS: &str = "record::id(id) AS id, record::id(invoice) AS invoice, \
-     invoice.number AS invoice_number, invoice.currency AS currency, paid_on, amount, \
+     $header.number AS invoice_number, $header.currency AS currency, paid_on, amount, \
      refunded, held, \
      IF voided_at != NONE THEN 'voided' ELSE IF refunded = 0dec THEN 'recorded' \
         ELSE IF held > 0dec THEN 'partly_refunded' ELSE 'refunded' END AS state, \
@@ -119,7 +119,7 @@ pub(crate) struct Settled {
 /// worked them out.
 pub(crate) async fn settled(
     handle: &Handle,
-    invoice: &str,
+    header: &crate::model::InvoiceRow,
     places: u32,
     lines: &[Line],
 ) -> Result<Settled> {
@@ -131,6 +131,9 @@ pub(crate) async fn settled(
         line: String,
         qty: Decimal,
     }
+    // The header is already visible. Following each payment's invoice
+    // link would work out all its totals again for the number and currency.
+    let invoice = header.id.as_str();
     let mut response = handle
         .conn()
         .query(format!(
@@ -142,6 +145,10 @@ pub(crate) async fn settled(
                  WHERE invoice = type::record('invoice', $id) AND document.voided_at = NONE;"
         ))
         .bind(("id", invoice.to_string()))
+        .bind((
+            "header",
+            serde_json::json!({"number":header.number, "currency":header.currency}),
+        ))
         .await
         .map_err(AppError::from)?;
     let payments: Vec<Payment> = response.take(0).map_err(AppError::from)?;
@@ -226,18 +233,23 @@ impl Owed {
 
 // ─────────────────────────── the alerts ───────────────────────────
 
+/// Whose invoice it is: that company's people of the rule's role are told.
+const COMPANY: &str = "record::id(company ?? type::record('company', 'the')) AS company_id, ";
+
 /// The overdue alert and its escalation, declared: written where a workspace
 /// does not have them, left as they are where it does — a manager changes
 /// the thirty days, or turns either off, on the alerts screen.
 pub async fn alert_rules(handle: &Handle) -> Result<()> {
     use xlarge_platform::identity::Role;
-    use xlarge_platform::notify::{Level, NewRule, ensure_rule};
-    ensure_rule(
+    use xlarge_platform::notify::{Level, NewRule, ensure_company_rule};
+    ensure_company_rule(
         handle,
         NewRule {
             key: "invoice.overdue".into(),
             name: "Invoice overdue".into(),
-            query: "SELECT record::id(id) AS id, number, customer_name AS customer, \
+            query: "SELECT record::id(id) AS id, \
+                    record::id(company ?? type::record('company', 'the')) AS company_id, \
+                    number, customer_name AS customer, \
                     due_on AS dueOn FROM invoice \
                     WHERE state = 'issued' AND kind != 'return' AND due_on < $today AND owed > 0dec"
                 .into(),
@@ -246,14 +258,17 @@ pub async fn alert_rules(handle: &Handle) -> Result<()> {
             role: Some(Role::Manager),
             link: Some("screen:invoice.receivables".into()),
         },
+        COMPANY,
     )
     .await?;
-    ensure_rule(
+    ensure_company_rule(
         handle,
         NewRule {
             key: "invoice.overdue_escalated".into(),
             name: "Invoice thirty days overdue".into(),
-            query: "SELECT record::id(id) AS id, number, customer_name AS customer, \
+            query: "SELECT record::id(id) AS id, \
+                    record::id(company ?? type::record('company', 'the')) AS company_id, \
+                    number, customer_name AS customer, \
                     due_on AS dueOn FROM invoice \
                     WHERE state = 'issued' AND kind != 'return' \
                     AND due_on < time::format(<datetime> ($today + 'T00:00:00Z') - 30d, '%Y-%m-%d') \
@@ -264,15 +279,18 @@ pub async fn alert_rules(handle: &Handle) -> Result<()> {
             role: Some(Role::Owner),
             link: Some("screen:invoice.receivables".into()),
         },
+        COMPANY,
     )
     .await?;
     // A draft the daily job left: nobody was there to see the refusal.
-    ensure_rule(
+    ensure_company_rule(
         handle,
         NewRule {
             key: "invoice.post_refused".into(),
             name: "Invoice not issued on its day".into(),
-            query: "SELECT record::id(id) AS id, customer_name AS customer, \
+            query: "SELECT record::id(id) AS id, \
+                    record::id(company ?? type::record('company', 'the')) AS company_id, \
+                    customer_name AS customer, \
                     post_on AS postOn FROM invoice \
                     WHERE state = 'draft' AND post_refused != NONE"
                 .into(),
@@ -281,6 +299,7 @@ pub async fn alert_rules(handle: &Handle) -> Result<()> {
             role: Some(Role::Manager),
             link: Some("screen:invoice.invoice".into()),
         },
+        COMPANY,
     )
     .await?;
     Ok(())

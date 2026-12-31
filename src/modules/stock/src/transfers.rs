@@ -22,7 +22,9 @@ use xlarge_platform::page::{Cursor, Listing, Page};
 use xlarge_platform::registry::{ActionDef, ActionKind};
 use xlarge_platform::{ids, series};
 
-use crate::actions::{location_by_code, lot_by_code, place_warehouse, product_named};
+use crate::actions::{
+    SHELF_RULE, location_by_code, lot_by_code, place_warehouse, product_named, shelf_loads,
+};
 
 /// The transfer series: TRF-2026-0001, counted again each year.
 pub const SERIES: &str = "stock.transfer";
@@ -383,6 +385,7 @@ async fn step(ctx: &Ctx, id: &str, to_state: &str) -> Result<Transfer> {
     let transit = location_by_code(handle, TRANSIT, "to")
         .await
         .map_err(|_| AppError::new("stock.no_transit_place"))?;
+    let loads = shelf_loads();
     // Out of where the goods are, into where they go next.
     let (out_of, into) = if to_state == "sent" {
         ("from", "transit")
@@ -407,6 +410,12 @@ async fn step(ctx: &Ctx, id: &str, to_state: &str) -> Result<Transfer> {
                  WHERE id = $to)[0] ?? type::record('company', 'the');
              IF $to_company != $transfer_company {{
                  THROW '{{\"code\":\"stock.other_company\",\"field\":\"to\"}}'
+             }};
+             IF $state = 'sent' {{
+                 LET $going = [$to];
+                 {loads}
+                 LET $incoming = $lines.map(|$line| type::record('product', $line.product));
+                 {SHELF_RULE}
              }};
              -- Transit has no company of its own. The goods keep the shelf's.
              -- The shelf is a record already read; the company is read from
