@@ -46,6 +46,13 @@ pub(crate) struct Draft {
     pub lines: Vec<DraftLine>,
 }
 
+/// What the recovery scan saw before the posting transaction began.
+#[derive(Serialize)]
+pub(super) struct Recovery {
+    prefix: String,
+    entries: usize,
+}
+
 /// The company's own series for this journal and ledger. The first company and
 /// VUK keep the keys the books already count on. TFRS/IFRS counts independently.
 pub(super) async fn the_series(
@@ -53,8 +60,7 @@ pub(super) async fn the_series(
     journal: &str,
     company: &str,
     ledger: LedgerKind,
-    year: &str,
-) -> Result<String> {
+) -> Result<(String, Option<Recovery>)> {
     let (base, prefix) = series_of(journal);
     let company = company::write_company(handle, Some(company))?;
     let company_key = company::series_key(base, &company);
@@ -73,32 +79,93 @@ pub(super) async fn the_series(
         },
     )
     .await?;
-    let number_prefix = [current.prefix.as_str(), year, "-"].concat();
-    let mut response = handle
+    // The series keeps earlier periods too. Recover *all* years of this
+    // prefix once, so crossing New Year in either direction stays a point read.
+    let recovered: Option<String> = handle
+        .conn()
+        .query(
+            "SELECT VALUE numbered FROM type::record('journal_watermark', [$company, $ledger, $journal])",
+        )
+        .bind(("company", company.to_string()))
+        .bind(("ledger", ledger.as_str()))
+        .bind(("journal", journal.to_string()))
+        .await?
+        .take(0)?;
+    if recovered.as_deref() == Some(&current.prefix) && !current.period.is_empty() {
+        return Ok((key, None));
+    }
+    let numbers: Vec<String> = handle
         .conn()
         .query(
             "SELECT VALUE number FROM journal_entry
              WHERE journal = $journal AND company = type::record('company', $company)
-               AND (ledger ?? 'VUK') = $ledger
-               AND string::starts_with(number, $prefix)",
+               AND (ledger ?? 'VUK') = $ledger",
         )
         .bind(("journal", journal.to_string()))
         .bind(("company", company.to_string()))
-        .bind(("ledger", ledger.as_str().to_string()))
-        .bind(("prefix", number_prefix.clone()))
-        .await
-        .map_err(AppError::from)?;
-    let numbers: Vec<String> = response.take(0).map_err(AppError::from)?;
-    let highest = numbers
-        .iter()
-        .filter_map(|number| number.strip_prefix(&number_prefix)?.parse::<i64>().ok())
-        .max()
-        .unwrap_or(0);
-    if highest > 0 && (current.period != year || current.next < highest) {
-        series::advance_to_in_period(handle, &key, year, highest).await?;
+        .bind(("ledger", ledger.as_str()))
+        .await?
+        .take(0)?;
+    let mut years = std::collections::BTreeMap::new();
+    for number in &numbers {
+        if let Some((year, digits)) = number
+            .strip_prefix(&current.prefix)
+            .and_then(|s| s.split_once('-'))
+            && year.len() == 4
+            && year.bytes().all(|b| b.is_ascii_digit())
+            && let Ok(count) = digits.parse::<i64>()
+            && count > 0
+        {
+            let high = years.entry(year).or_insert(0);
+            *high = count.max(*high);
+        }
     }
-    Ok(key)
+    for (year, highest) in years {
+        if current.period != year || current.next < highest {
+            series::advance_to_in_period(handle, &key, year, highest).await?;
+        }
+    }
+    Ok((
+        key,
+        Some(Recovery {
+            prefix: current.prefix,
+            entries: numbers.len(),
+        }),
+    ))
 }
+
+// Run after taking the number, inside the same guarded transaction. The
+// event updates the head even if the stamp is old or another entry in this
+// transaction shares it. Only a legacy journal needs the complement.
+pub(super) fn write_company_and_head(
+    handle: &Handle,
+    requested: Option<&str>,
+) -> Result<(String, &'static str)> {
+    let company = company::write_company(handle, requested)?;
+    let previous = "
+    LET $mark = (SELECT head, numbered FROM type::record('journal_watermark', [$company, $ledger, $journal]))[0];
+    LET $counted = $mark.numbered = $series_row.prefix OR ($recovery != NONE
+        AND $recovery.prefix = $series_row.prefix
+        AND $recovery.entries = ((SELECT VALUE count() FROM journal_entry
+            WHERE journal = $journal AND company = type::record('company', $company)
+              AND (ledger ?? 'VUK') = $ledger GROUP ALL)[0] ?? 0));
+    LET $head = $mark.head;
+    LET $seal_previous = IF $head != NONE THEN $head ELSE {
+        LET $links = (SELECT seal, seal_previous FROM journal_entry
+            WHERE journal = $journal AND company = type::record('company', $company)
+              AND (ledger ?? 'VUK') = $ledger AND seal != NONE);
+        array::complement($links.seal, $links.seal_previous)[0] ?? ''
+    } END;";
+    Ok((company, previous))
+}
+
+// The insert clears numbered. Restore it only if it was current when
+// this transaction began, or the scan still covers every earlier entry.
+// Entries cannot be deleted. A concurrent insert writes this same watermark.
+pub(super) const NUMBERED: &str = "
+    IF $counted {
+        UPDATE type::record('journal_watermark', [$company, $ledger, $journal]) SET numbered = $series_row.prefix
+    }";
 
 /// Whether a month is closed.
 pub async fn closed(handle: &Handle, period: &str) -> Result<bool> {
@@ -215,10 +282,10 @@ async fn prepare(handle: &Handle, by: &str, draft: Draft) -> Result<Prepared> {
     } else {
         "general".into()
     };
-    let company = company::write_company(handle, draft.company.as_deref())?;
-    let year = &draft.day[..4];
-    let key = the_series(handle, &journal, &company, LedgerKind::VUK, year).await?;
-    let mirror_key = the_series(handle, &journal, &company, LedgerKind::TfrsIfrs, year).await?;
+    let (company, previous) = write_company_and_head(handle, draft.company.as_deref())?;
+    let (key, recovery) = the_series(handle, &journal, &company, LedgerKind::VUK).await?;
+    let (mirror_key, mirror_recovery) =
+        the_series(handle, &journal, &company, LedgerKind::TfrsIfrs).await?;
     let take = series::taking(&key, &draft.day[..4], "number")?;
     let mirror_take = series::taking(&mirror_key, &draft.day[..4], "mirror_number")?;
     let id = ids::new_id();
@@ -228,12 +295,8 @@ async fn prepare(handle: &Handle, by: &str, draft: Draft) -> Result<Prepared> {
     let seal_amount = debit.normalize().to_string();
     let sql = format!(
             "{take}
-             LET $links = (SELECT seal, seal_previous FROM journal_entry
-                 WHERE journal = $journal
-                   AND company = type::record('company', $company)
-                   AND (ledger ?? 'VUK') = 'VUK'
-                   AND seal != NONE);
-             LET $seal_previous = array::complement($links.seal, $links.seal_previous)[0] ?? '';
+             LET $ledger = 'VUK';
+             {previous}
              LET $seal = crypto::sha256($seal_previous + '|' + $number + '|' + $day + '|'
                  + $journal + '|' + $seal_amount + '|' + $description);
              LET $written = array::map($lines, |$line| {{
@@ -256,13 +319,12 @@ async fn prepare(handle: &Handle, by: &str, draft: Draft) -> Result<Prepared> {
                             ELSE type::record('journal_entry', $reverses) END,
                  document = $document ?? NONE, lines = $written, created_by = $by,
                  created_at = <datetime> $created_at, seal = $seal, seal_previous = $seal_previous;
+             {NUMBERED};
              {mirror_take}
-             LET $links = (SELECT seal, seal_previous FROM journal_entry
-                 WHERE journal = $journal
-                   AND company = type::record('company', $company)
-                   AND ledger = 'TFRS_IFRS' AND seal != NONE);
-             LET $mirror_seal_previous = array::complement($links.seal, $links.seal_previous)[0] ?? '';
-             LET $mirror_seal = crypto::sha256($mirror_seal_previous + '|' + $mirror_number + '|'
+             LET $ledger = 'TFRS_IFRS';
+             LET $recovery = $mirror_recovery;
+             {previous}
+             LET $mirror_seal = crypto::sha256($seal_previous + '|' + $mirror_number + '|'
                  + $day + '|' + $journal + '|' + $seal_amount + '|' + $description);
              LET $mirror_reverses = IF ($reverses ?? NONE) = NONE THEN NONE
                  ELSE (SELECT VALUE id FROM journal_entry
@@ -277,7 +339,8 @@ async fn prepare(handle: &Handle, by: &str, draft: Draft) -> Result<Prepared> {
                  posting = $posting ?? NONE, reverses = $mirror_reverses,
                  document = $document ?? NONE, lines = $written, created_by = $by,
                  created_at = <datetime> $created_at, seal = $mirror_seal,
-                 seal_previous = $mirror_seal_previous;"
+                 seal_previous = $seal_previous;
+             {NUMBERED};"
         );
     let lines = draft
         .lines
@@ -297,6 +360,8 @@ async fn prepare(handle: &Handle, by: &str, draft: Draft) -> Result<Prepared> {
         })
         .collect::<Vec<_>>();
     let binds = vec![
+        ("recovery", serde_json::json!(recovery)),
+        ("mirror_recovery", serde_json::json!(mirror_recovery)),
         ("company", serde_json::json!(company)),
         ("seal_amount", serde_json::json!(seal_amount)),
         ("id", serde_json::json!(id)),

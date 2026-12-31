@@ -11,6 +11,13 @@ about = "id"
 action = "project.project"
 key = "project"
 
+# The people who may manage the project: those of its company.
+[[reads]]
+action = "project.people"
+key = "project.people"
+about = "id"
+page_size = 200
+
 # Purchase orders, transfers, manufacturing orders and expenses this project
 # names. The id is stored as given; those modules are not read.
 [[reads]]
@@ -116,7 +123,7 @@ type = "Metric"
 parent = "root"
 label = "project.metric.cost"
 value = "/project/costKurus"
-format = "money"
+format = "kurus"
 icon = "scale"
 accent = "info"
 
@@ -126,7 +133,7 @@ type = "Metric"
 parent = "root"
 label = "project.metric.invoiced"
 value = "/project/invoicedKurus"
-format = "money"
+format = "kurus"
 icon = "file-text"
 accent = "teal"
 
@@ -136,7 +143,7 @@ type = "Metric"
 parent = "root"
 label = "project.metric.profit"
 value = "/project/profitKurus"
-format = "money"
+format = "kurus"
 icon = "clipboard-list"
 accent = "indigo"
 

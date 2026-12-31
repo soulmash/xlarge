@@ -545,3 +545,63 @@ async fn cancellation_after_a_transfer_stop_leaves_the_money_for_review() -> Res
     assert!(invoices.is_empty());
     Ok(())
 }
+
+#[tokio::test]
+async fn an_old_page_cannot_charge_the_previous_advance() -> Result<()> {
+    let a = Advance::pending("TRY").await?;
+    a.ctx
+        .handle()
+        .guarded(
+            "UPDATE sales_order_line SET qty=2dec, version+=1;
+        UPDATE payment_transaction SET provider='paytr', version+=1;
+        CREATE payment_provider:paytr SET kind='paytr',enabled=true,live=false",
+        )
+        .run()
+        .await?;
+    let page = engine::pay_page(&a.ctx, &a.id).await?;
+    assert!(!page.standing.may_start());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_stale_request_tells_the_seller_how_to_replace_it() -> Result<()> {
+    let a = Advance::pending("TRY").await?;
+    a.ctx
+        .handle()
+        .guarded("UPDATE sales_order_line SET qty=2dec, version+=1")
+        .run()
+        .await?;
+    let text = engine::order_instructions(&a.ctx.clone().with_language("en"), &a.order)
+        .await?
+        .unwrap();
+    assert!(text.contains("Edit or confirm the order"), "{text}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_customer_waits_for_a_new_request_even_when_invoices_are_read_only() -> Result<()> {
+    let a = Advance::pending("TRY").await?;
+    let h = a.ctx.handle();
+    h.guarded("UPDATE sales_order_line SET qty=2dec, version+=1")
+        .run()
+        .await?;
+    xlarge_platform::entitlement::mark_read_only(
+        &a.db.platform().await?,
+        "acme",
+        &["invoice".into()],
+    )
+    .await?;
+    let (token, _) = identity::open_portal_session(h, "customer").await?;
+    let customer = Ctx::open(&a.db, &Store::in_memory(), "acme", &token)
+        .await?
+        .with_language("en");
+    assert!(customer.is_read_only("invoice"));
+    let text = engine::order_instructions(&customer, &a.order)
+        .await?
+        .unwrap();
+    assert!(
+        text.contains("wait for a new request") && !text.contains("Invoices"),
+        "{text}"
+    );
+    Ok(())
+}
