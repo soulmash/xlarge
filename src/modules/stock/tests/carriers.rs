@@ -675,6 +675,67 @@ async fn currency_places_jpy_carrier_fee_stays_in_hundredths() -> Result<()> {
 }
 
 #[tokio::test]
+async fn the_shipping_line_waits_for_its_carrier_record() -> Result<()> {
+    let world = ready().await?;
+    carriers::save(
+        &world.handle,
+        Save {
+            code: "YK".into(),
+            name: "Domestic carrier".into(),
+            product: "POST".into(),
+        },
+    )
+    .await?;
+    let order = draft(&world).await?;
+    let charge = || {
+        carriers::charge(
+            &world.ctx,
+            Charge {
+                order: order.clone(),
+                carrier: "YK".into(),
+            },
+        )
+    };
+    world
+        .handle
+        .conn()
+        .query("DEFINE EVENT pause_shipping ON stock_order_shipping THEN { THROW 'pause' };")
+        .await
+        .expect("event")
+        .check()
+        .expect("pause");
+    assert!(charge().await.is_err());
+    world
+        .handle
+        .conn()
+        .query("REMOVE EVENT pause_shipping ON stock_order_shipping;")
+        .await
+        .expect("event")
+        .check()
+        .expect("resume");
+    let stopped = xlarge_platform::db::stopped_after(
+        |body| body.contains("CREATE type::record('sales_order_line'"),
+        charge(),
+    )
+    .await;
+    assert!(stopped.is_none());
+    assert_eq!(
+        charge().await.expect_err("already recorded").code,
+        "stock.shipping_already"
+    );
+    let after = orders::get(&world.ctx, &order).await?;
+    assert_eq!(
+        after
+            .lines
+            .iter()
+            .filter(|l| l.row.product.as_deref() == Some("POST"))
+            .count(),
+        1
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn the_shipping_line_keeps_its_rule_when_stock_is_off() -> Result<()> {
     use xlarge_module_sales::delivery_fee;
     delivery_fee::wire(&carriers::RULE);
@@ -705,5 +766,70 @@ async fn the_shipping_line_keeps_its_rule_when_stock_is_off() -> Result<()> {
     let after = delivery_fee::ask(&off, &order).await?.unwrap();
     assert_eq!(after.line, before.line);
     assert_eq!(after.unit_price, before.unit_price);
+    Ok(())
+}
+
+/// Hears which orders were asked to put their advance right.
+struct Advances(std::sync::Mutex<Vec<String>>);
+
+impl xlarge_module_sales::prepay::Take for Advances {
+    fn refresh<'a>(
+        &'a self,
+        _ctx: &'a Ctx,
+        order: &'a str,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
+        self.0.lock().expect("the list").push(order.to_string());
+        Box::pin(async { Ok(()) })
+    }
+
+    fn take<'a>(
+        &'a self,
+        _ctx: &'a Ctx,
+        _order: &'a str,
+        _amount_minor: i64,
+        _currency: &'a str,
+        _idempotency_key: &'a str,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+static ADVANCES: Advances = Advances(std::sync::Mutex::new(Vec::new()));
+
+#[tokio::test]
+async fn a_shipping_line_puts_the_advance_of_its_order_right() -> Result<()> {
+    xlarge_module_sales::prepay::wire(&ADVANCES);
+    let world = ready().await?;
+    carriers::save(
+        &world.handle,
+        Save {
+            code: "YK".into(),
+            name: "Domestic carrier".into(),
+            product: "POST".into(),
+        },
+    )
+    .await?;
+    carriers::set_rule(&world.handle, "YK", vec![band("fixed", 0, 1500)]).await?;
+    let order = draft(&world).await?;
+    world
+        .handle
+        .conn()
+        .query("UPDATE type::record('sales_order', $id) SET prepayment_state = 'due', version = version + 1")
+        .bind(("id", order.clone()))
+        .await
+        .expect("the order")
+        .check()
+        .expect("its advance is asked for");
+    xlarge_platform::entitlement::grant(world.ctx.db(), "acme", "payment", None, None).await?;
+    let ctx = Ctx::system(world.ctx.db(), world.ctx.files(), "acme").await?;
+    carriers::charge(
+        &ctx,
+        Charge {
+            order: order.clone(),
+            carrier: "YK".into(),
+        },
+    )
+    .await?;
+    assert!(ADVANCES.0.lock().expect("the list").contains(&order));
     Ok(())
 }

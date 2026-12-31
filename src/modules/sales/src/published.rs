@@ -30,7 +30,7 @@ pub use crate::totals::loyalty_reduction;
 
 pub use drafts::{
     DraftLine, DraftOrder, PricedLine, add_priced_line, cancel_draft, draft_order,
-    draft_order_with_id,
+    draft_order_with_id, lines_added, priced_lines,
 };
 pub use invoicing::{
     LineToInvoice, OrderToInvoice, order_prepay, order_to_invoice, prepayments_due,
