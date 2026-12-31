@@ -360,3 +360,35 @@ async fn two_active_bills_for_one_product_are_refused() -> Result<()> {
     assert_eq!(err.code.as_str(), "manufacturing.two_bills");
     Ok(())
 }
+
+/// A phantom bill that yields ten kits is kept as what one kit takes, for a
+/// sale as for an order, and follows the yield when it is changed.
+#[tokio::test]
+async fn a_kit_takes_its_share_of_what_the_bill_yields() -> Result<()> {
+    let db = Db::in_memory().await?;
+    let handle = workspace(&db).await?;
+    let kit_id = product(&handle, "KIT").await?;
+    product(&handle, "BOLT").await?;
+    let kit = making::add_bill(
+        &handle,
+        serde_json::from_value(
+            json!({ "product": "KIT", "name": "KIT", "kind": "phantom", "yields": "10" }),
+        )
+        .expect("a bill"),
+    )
+    .await?;
+    let kit = part(&handle, &kit.id, kit.version, "BOLT", "20").await?;
+    let stored = xlarge_module_stock::published::kit_components(&handle, &kit_id).await?;
+    assert_eq!(stored[0].qty, d("2"), "twenty bolts make ten kits");
+    making::update_bill(
+        &handle,
+        serde_json::from_value(
+            json!({ "id": kit.row.id, "version": kit.row.version, "yields": "5" }),
+        )
+        .expect("a change"),
+    )
+    .await?;
+    let stored = xlarge_module_stock::published::kit_components(&handle, &kit_id).await?;
+    assert_eq!(stored[0].qty, d("4"), "twenty bolts make five kits");
+    Ok(())
+}

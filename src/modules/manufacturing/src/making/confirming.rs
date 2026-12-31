@@ -256,7 +256,8 @@ async fn normal_bill(handle: &Handle, product: &str) -> Result<Option<String>> {
     Ok(rows.into_iter().next())
 }
 
-/// The active phantom bill of a product is what stock reserves and ships.
+/// The active phantom bill of a product is what stock reserves and ships. Its
+/// parts are kept for one kit, whichever number of kits the bill yields.
 pub(super) async fn remember_kit(handle: &Handle, product: &str) -> Result<()> {
     let parts = phantom_of(handle, product)
         .await?
@@ -268,7 +269,7 @@ pub(super) async fn remember_kit(handle: &Handle, product: &str) -> Result<()> {
                     component: part.product,
                     sku: part.sku,
                     name: part.name,
-                    qty: part.qty,
+                    qty: (part.qty / bill.yields).normalize(),
                 })
                 .collect::<Vec<_>>()
         })

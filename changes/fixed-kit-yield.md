@@ -1,0 +1,1 @@
+- Selling a kit whose bill of materials makes several at once takes one kit's share of the parts, as an order to make it does. A kit saved before this follows once its bill is saved again.
