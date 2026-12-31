@@ -1,0 +1,1 @@
+- Two people reserving goods for one order at the same moment hold what the order needs once, not twice.

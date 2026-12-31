@@ -214,30 +214,41 @@ async fn free_of(
     Ok(free.unwrap_or_default())
 }
 
-/// Hold this much more for one line of one size. Refused by the schema if it
-/// would hold more than that size has on the shelves (`stock.over_reserved`).
+/// Hold up to `reach` for one line of one size, and never more than what was
+/// `ordered` and has not shipped. What is held is read here, inside the write:
+/// of two people who reserve at once, the second finds what the first held.
+/// Refused by the schema if it would hold more than that size has on the
+/// shelves (`stock.over_reserved`).
 pub async fn hold(
     handle: &Handle,
     order: &str,
     line: &str,
     product: &str,
     variant: Option<&str>,
-    qty: Decimal,
+    ordered: Decimal,
+    reach: Decimal,
 ) -> Result<()> {
     handle
         .guarded(
-            "UPSERT type::record('stock_reservation', $line) SET
-                 sales_order = type::record('sales_order', $order),
-                 product = type::record('product', $product),
-                 variant = IF ($variant ?? NONE) = NONE THEN NONE
-                           ELSE type::record('product_variant', $variant) END,
-                 qty = (qty ?? 0dec) + type::decimal($qty), at = time::now();",
+            "LET $shipped = <decimal>((SELECT math::sum(IF counts = NONE THEN qty ELSE counts END) AS q
+                 FROM stock_delivery_line WHERE order_line = $line GROUP ALL)[0].q ?? 0);
+             LET $held = (SELECT VALUE qty FROM type::record('stock_reservation', $line))[0] ?? 0dec;
+             LET $qty = math::min([type::decimal($reach), type::decimal($ordered) - $shipped]);
+             IF $qty > $held {
+                 UPSERT type::record('stock_reservation', $line) SET
+                     sales_order = type::record('sales_order', $order),
+                     product = type::record('product', $product),
+                     variant = IF ($variant ?? NONE) = NONE THEN NONE
+                               ELSE type::record('product_variant', $variant) END,
+                     qty = $qty, at = time::now();
+             };",
         )
         .bind("line", line)
         .bind("order", order)
         .bind("product", product)
         .bind("variant", variant.map(str::to_string))
-        .bind("qty", qty.to_string())
+        .bind("ordered", ordered.to_string())
+        .bind("reach", reach.to_string())
         .run()
         .await
         .map(|_| ())
@@ -275,10 +286,11 @@ pub async fn reserve_order(handle: &Handle, id: &str, today: &str) -> Result<Ord
                 hold(
                     handle,
                     &order.id,
-                    &state.line,
+                    &line.id,
                     &product,
                     variant.as_deref(),
-                    take,
+                    line.qty,
+                    state.reserved + take,
                 )
                 .await?;
             }

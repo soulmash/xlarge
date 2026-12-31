@@ -230,7 +230,8 @@ async fn a_confirmed_order_holds_what_is_free_and_never_more_than_the_shelves() 
         &held.lines[0].line,
         &id,
         None,
-        d("1"),
+        d("13"),
+        d("13"),
     )
     .await
     .expect_err("nothing is free");
@@ -2014,6 +2015,7 @@ async fn a_reservation_holds_only_the_ordered_size() -> Result<()> {
         &product,
         None,
         d("1"),
+        d("1"),
     )
     .await
     .expect_err("the size shelf answered for the default");
@@ -2428,6 +2430,7 @@ async fn a_sized_reservation_written_before_sizes_is_given_its_size() -> Result<
         &product,
         Some(&medium),
         d("3"),
+        d("3"),
     )
     .await
     .expect_err("the same goods were promised twice");
@@ -2441,7 +2444,8 @@ async fn a_sized_reservation_written_before_sizes_is_given_its_size() -> Result<
         &line,
         &product,
         Some(&medium),
-        d("3"),
+        d("6"),
+        d("6"),
     )
     .await?;
     assert_eq!(reserved_qty(&world.handle, &line).await?, d("6"));
@@ -2669,5 +2673,28 @@ async fn late_documents_keep_the_shipping_year() -> Result<()> {
         .set_clock(Clock::fixed("2026-12-31T21:30:00Z").expect("instant"));
     let first = despatch::download(&ctx, &note.id).await?;
     assert_eq!(first["printed"]["filename"], "EIR2026000000001.xml");
+    Ok(())
+}
+
+/// Several people reserving one order at the same moment hold what its line
+/// needs, and no more; the rest stays free for another order.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn reserving_at_once_holds_no_more_than_the_line_needs() -> Result<()> {
+    let world = ready().await?;
+    for round in 0..5 {
+        let order = an_order(&world, "2").await?;
+        let mut tasks = Vec::new();
+        for _ in 0..4 {
+            let (handle, id) = (world.handle.clone(), order.row.id.clone());
+            tasks.push(tokio::spawn(async move {
+                delivery::reserve_order(&handle, &id, "2026-10-02").await
+            }));
+        }
+        for task in tasks {
+            task.await.expect("a writer panicked")?;
+        }
+        let view = delivery::view(&world.handle, &order.row.id, "2026-10-02").await?;
+        assert_eq!(view.lines[0].reserved, d("2"), "round {round}: two ordered");
+    }
     Ok(())
 }

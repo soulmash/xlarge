@@ -1790,9 +1790,17 @@ async fn a_person_in_one_company_does_not_count_or_ship_the_other() -> Result<()
         .product_id
         .clone()
         .expect("the line names the drum");
-    let err = delivery::hold(&handle, &order.row.id, &line, &line_product, None, d("4"))
-        .await
-        .expect_err("four is more than this company's three");
+    let err = delivery::hold(
+        &handle,
+        &order.row.id,
+        &line,
+        &line_product,
+        None,
+        d("4"),
+        d("4"),
+    )
+    .await
+    .expect_err("four is more than this company's three");
     assert_eq!(err.code, "stock.over_reserved");
 
     let clerk = identity::create_user(
