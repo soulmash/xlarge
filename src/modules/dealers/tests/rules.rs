@@ -1088,8 +1088,16 @@ async fn a_dealers_hold_is_released_however_many_invoices_came_after() -> Result
         .and_then(|response| response.check())
         .map_err(AppError::from)?;
 
-    let recent =
-        xlarge_module_invoice::published::issued_for_customer(&world.handle, &dealer).await?;
+    let recent = xlarge_module_invoice::published::issued_for_customer(
+        &world.handle,
+        &dealer,
+        &xlarge_platform::page::Page {
+            limit: Some(200),
+            ..Default::default()
+        },
+    )
+    .await?
+    .rows;
     assert!(
         !recent.iter().any(|row| row.row.id == issued.row.id),
         "the order's invoice is now past the 200-row portal window"

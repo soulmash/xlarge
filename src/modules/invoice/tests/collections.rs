@@ -1608,8 +1608,16 @@ async fn a_supplier_return_is_not_a_receivable_or_aged_or_payable() -> Result<()
     assert!(collections::credits(&world.ctx).await?.rows.is_empty());
 
     // Customer portal and pay link see nothing to collect from the supplier.
-    let portal =
-        xlarge_module_invoice::published::issued_for_customer(&world.handle, &supplier).await?;
+    let portal = xlarge_module_invoice::published::issued_for_customer(
+        &world.handle,
+        &supplier,
+        &xlarge_platform::page::Page {
+            limit: Some(200),
+            ..Default::default()
+        },
+    )
+    .await?
+    .rows;
     assert!(
         portal.is_empty(),
         "a supplier return does not appear in the customer portal"

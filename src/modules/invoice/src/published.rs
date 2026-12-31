@@ -88,9 +88,13 @@ pub async fn despatch_letters(handle: &Handle) -> Result<String> {
     Ok(crate::identity::get(handle).await?.eirsaliye_letters)
 }
 
-/// A customer's issued invoices, newest first.
-pub async fn issued_for_customer(handle: &Handle, partner: &str) -> Result<Vec<Invoice>> {
-    crate::invoices::for_customer(handle, partner).await
+/// A page of a customer's issued invoices, newest first.
+pub async fn issued_for_customer(
+    handle: &Handle,
+    partner: &str,
+    page: &xlarge_platform::page::Page,
+) -> Result<xlarge_platform::page::Listing<Invoice>> {
+    crate::invoices::for_customer(handle, partner, page).await
 }
 
 /// Whether `partner` already has an issued sale invoice for `sales_order`,

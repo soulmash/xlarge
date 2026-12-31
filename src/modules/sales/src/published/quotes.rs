@@ -2,10 +2,12 @@
 //! customer portal reading and decisions, drafting, sending, payment, and words.
 
 use rust_decimal::Decimal;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use surrealdb::types::SurrealValue;
 use xlarge_platform::company::{self, READ_IN};
 use xlarge_platform::db::Handle;
 use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::page::{self, Cursor, Listing, Page, SortKey, Source};
 
 use super::PricedLine;
 
@@ -76,33 +78,50 @@ fn for_customer(quote: crate::model::Quote, today: &str) -> QuoteForCustomer {
     }
 }
 
-/// A customer's quotes, newest first: every one that left draft.
+/// A page of a customer's quotes, newest first: every one that left draft.
 pub async fn quotes_for_customer(
     handle: &Handle,
     partner: &str,
     today: &str,
-) -> Result<Vec<QuoteForCustomer>> {
-    let (open, companies) = company::bound(handle);
-    let mut response = handle
-        .company_read()
-        .conn()
-        .query(format!(
-            "SELECT VALUE record::id(id) FROM quote
-             WHERE partner = type::record('partner', $partner) AND state != 'draft'
-               AND {READ_IN}
-             ORDER BY created_at DESC LIMIT 200"
-        ))
-        .bind(("partner", partner.to_string()))
-        .bind(("xl_open", open))
-        .bind(("xl_companies", companies))
-        .await
-        .map_err(AppError::from)?;
-    let ids: Vec<String> = response.take(0).map_err(AppError::from)?;
-    let mut out = Vec::with_capacity(ids.len());
-    for id in ids {
-        out.push(for_customer(crate::actions::get(handle, &id).await?, today));
+    page: &Page,
+) -> Result<Listing<QuoteForCustomer>> {
+    #[derive(Deserialize, SurrealValue)]
+    struct Found {
+        id: String,
+        created_at: chrono::DateTime<chrono::Utc>,
     }
-    Ok(out)
+    let mut binds = vec![("partner", serde_json::Value::from(partner))];
+    company::extend_binds(handle, &mut binds);
+    let found = page::read(
+        handle,
+        Source {
+            table: "quote",
+            fields: "record::id(id) AS id, created_at",
+            order_by: "created_at",
+            sort_key: SortKey::Time,
+            newest_first: true,
+            filter: &[
+                READ_IN,
+                "partner = type::record('partner', $partner)",
+                "state != 'draft'",
+            ],
+        },
+        page,
+        binds,
+        |row: &Found| Cursor::at(row.created_at.to_rfc3339(), row.id.clone()),
+    )
+    .await?;
+    let mut rows = Vec::with_capacity(found.rows.len());
+    for row in found.rows {
+        rows.push(for_customer(
+            crate::actions::get(handle, &row.id).await?,
+            today,
+        ));
+    }
+    Ok(Listing {
+        rows,
+        next_cursor: found.next_cursor,
+    })
 }
 
 /// One of a customer's quotes; another customer's, or a draft, is not found.

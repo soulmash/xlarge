@@ -568,33 +568,43 @@ pub async fn sheet(ctx: &Ctx, id: &str, language: Option<&str>) -> Result<serde_
     Ok(serde_json::json!({ "rows": invoice.lines, "printed": printed }))
 }
 
-/// A customer's issued invoices, newest first, for their portal (spec 020).
-pub async fn for_customer(handle: &Handle, partner: &str) -> Result<Vec<Invoice>> {
+/// A page of a customer's issued invoices, newest first, for their portal (spec
+/// 020).
+pub async fn for_customer(handle: &Handle, partner: &str, page: &Page) -> Result<Listing<Invoice>> {
     #[derive(Deserialize, SurrealValue)]
-    struct Id {
+    struct Found {
         id: String,
+        created_at: chrono::DateTime<chrono::Utc>,
     }
-    let (open, companies) = company::bound(handle);
-    let mut response = handle
-        .company_read()
-        .conn()
-        .query(format!(
-            "SELECT record::id(id) AS id, created_at FROM invoice
-             WHERE partner = type::record('partner', $partner) AND state = 'issued'
-               AND kind != 'return'{READ_AND}
-             ORDER BY created_at DESC LIMIT 200"
-        ))
-        .bind(("partner", partner.to_string()))
-        .bind(("xl_open", open))
-        .bind(("xl_companies", companies))
-        .await
-        .map_err(AppError::from)?;
-    let ids: Vec<Id> = response.take(0).map_err(AppError::from)?;
-    let mut out = Vec::with_capacity(ids.len());
-    for found in ids {
-        out.push(get(handle, &found.id).await?);
+    let mut binds = vec![("partner", serde_json::Value::from(partner))];
+    company::extend_binds(handle, &mut binds);
+    let found = xlarge_platform::page::read(
+        handle,
+        xlarge_platform::page::Source {
+            table: "invoice",
+            fields: "record::id(id) AS id, created_at",
+            order_by: "created_at",
+            sort_key: xlarge_platform::page::SortKey::Time,
+            newest_first: true,
+            filter: &[
+                READ_IN,
+                "partner = type::record('partner', $partner)",
+                "state = 'issued' AND kind != 'return'",
+            ],
+        },
+        page,
+        binds,
+        |row: &Found| Cursor::at(row.created_at.to_rfc3339(), row.id.clone()),
+    )
+    .await?;
+    let mut rows = Vec::with_capacity(found.rows.len());
+    for row in found.rows {
+        rows.push(get(handle, &row.id).await?);
     }
-    Ok(out)
+    Ok(Listing {
+        rows,
+        next_cursor: found.next_cursor,
+    })
 }
 
 /// Whether `partner` has an issued sale invoice for `sales_order`, looked up

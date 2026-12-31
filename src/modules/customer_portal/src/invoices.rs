@@ -8,8 +8,9 @@ use rust_decimal::Decimal;
 use serde::Serialize;
 use xlarge_platform::context::Ctx;
 use xlarge_platform::error::{AppError, Result};
-use xlarge_platform::page::Listing;
+use xlarge_platform::page::{Listing, Page};
 use xlarge_platform::registry::{ActionDef, ActionKind};
+use xlarge_platform::wire::read;
 
 /// One invoice as the portal lists it.
 #[derive(Debug, Clone, Serialize)]
@@ -37,12 +38,14 @@ fn customer(ctx: &Ctx) -> Result<String> {
 }
 
 /// The customer's issued invoices, newest first.
-pub async fn invoices(ctx: &Ctx) -> Result<Listing<PortalInvoice>> {
+pub async fn invoices(ctx: &Ctx, page: Page) -> Result<Listing<PortalInvoice>> {
     let partner = customer(ctx)?;
     let found =
-        xlarge_module_invoice::published::issued_for_customer(ctx.handle(), &partner).await?;
+        xlarge_module_invoice::published::issued_for_customer(ctx.handle(), &partner, &page)
+            .await?;
     Ok(Listing {
         rows: found
+            .rows
             .into_iter()
             .map(|invoice| PortalInvoice {
                 id: invoice.row.id,
@@ -57,7 +60,7 @@ pub async fn invoices(ctx: &Ctx) -> Result<Listing<PortalInvoice>> {
                 payment_state: invoice.payment_state,
             })
             .collect(),
-        next_cursor: None,
+        next_cursor: found.next_cursor,
     })
 }
 
@@ -70,9 +73,10 @@ pub fn definitions() -> Vec<ActionDef> {
         script_safe: true,
         summary: "A customer's own issued invoices, newest first",
         personal: &[],
-        handler: |ctx, _input| {
+        handler: |ctx, input| {
             Box::pin(async move {
-                serde_json::to_value(invoices(&ctx).await?)
+                let page: Page = read(input)?;
+                serde_json::to_value(invoices(&ctx, page).await?)
                     .map_err(|_| AppError::internal("action.bad_output"))
             })
         },

@@ -1,0 +1,1 @@
+- A customer reaches every quote and invoice of theirs in the portal. The lists stopped at the newest 200.

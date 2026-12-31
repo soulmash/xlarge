@@ -19,7 +19,7 @@ use xlarge_platform::company::{self, READ_IN};
 use xlarge_platform::context::Ctx;
 use xlarge_platform::error::{AppError, Result};
 use xlarge_platform::identity;
-use xlarge_platform::page::Listing;
+use xlarge_platform::page::{Listing, Page};
 use xlarge_platform::registry::{ActionDef, ActionKind};
 use xlarge_platform::wire::read;
 
@@ -144,19 +144,20 @@ async fn portal_quote(ctx: &Ctx, quote: QuoteForCustomer, partner: &str) -> Resu
     })
 }
 
-/// This customer's quotes, newest first, as one page.
-pub async fn quotes(ctx: &Ctx) -> Result<Listing<PortalQuote>> {
+/// A page of this customer's quotes, newest first.
+pub async fn quotes(ctx: &Ctx, page: Page) -> Result<Listing<PortalQuote>> {
     let partner = customer(ctx)?;
     let today = ctx.today().to_string();
     let found =
-        xlarge_module_sales::published::quotes_for_customer(ctx.handle(), &partner, &today).await?;
-    let mut rows = Vec::with_capacity(found.len());
-    for quote in found {
+        xlarge_module_sales::published::quotes_for_customer(ctx.handle(), &partner, &today, &page)
+            .await?;
+    let mut rows = Vec::with_capacity(found.rows.len());
+    for quote in found.rows {
         rows.push(portal_quote(ctx, quote, &partner).await?);
     }
     Ok(Listing {
         rows,
-        next_cursor: None,
+        next_cursor: found.next_cursor,
     })
 }
 
@@ -531,7 +532,12 @@ pub fn definitions() -> Vec<ActionDef> {
             script_safe: true,
             summary: "A customer's own quotes, newest first",
             personal: &[],
-            handler: |ctx, _input| Box::pin(async move { out(&quotes(&ctx).await?) }),
+            handler: |ctx, input| {
+                Box::pin(async move {
+                    let page: Page = read(input)?;
+                    out(&quotes(&ctx, page).await?)
+                })
+            },
         },
         ActionDef {
             name: "customer_portal.quote",

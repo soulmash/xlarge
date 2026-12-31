@@ -1567,8 +1567,10 @@ async fn a_customer_is_shown_no_draft_and_no_one_else_s_quote() -> Result<()> {
         &world.handle,
         &world.customer,
         "2026-09-30",
+        &Page::default(),
     )
-    .await?;
+    .await?
+    .rows;
     let ids: Vec<&str> = shown.iter().map(|quote| quote.id.as_str()).collect();
     assert_eq!(ids, vec![sent.row.id.as_str()]);
     assert!(shown[0].open);

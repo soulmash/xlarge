@@ -13,6 +13,7 @@ use xlarge_platform::entitlement;
 use xlarge_platform::error::{AppError, Result};
 use xlarge_platform::files::Store;
 use xlarge_platform::identity::{self, NewUser, Role};
+use xlarge_platform::page::Page;
 use xlarge_platform::tenant::{self, NewTenant};
 
 struct World {
@@ -217,7 +218,7 @@ async fn a_customer_sees_their_sent_quotes_and_no_draft() -> Result<()> {
     let draft = a_quote(&world, &world.written, true).await?;
     let theirs = a_quote(&world, &world.silent, false).await?;
     let customer = following(&world, &world.written).await?;
-    let listed: Vec<String> = quotes::quotes(&customer)
+    let listed: Vec<String> = quotes::quotes(&customer, Page::default())
         .await?
         .rows
         .into_iter()
@@ -280,7 +281,7 @@ async fn a_customer_reads_only_the_issuing_company_quotes() -> Result<()> {
         "sales.quote_not_found"
     );
     let customer = following(&world, &world.written).await?;
-    let listed: Vec<String> = quotes::quotes(&customer)
+    let listed: Vec<String> = quotes::quotes(&customer, Page::default())
         .await?
         .rows
         .into_iter()
@@ -635,7 +636,8 @@ async fn a_customer_sees_their_issued_invoices_and_nobody_else_s() -> Result<()>
     issue(write(world.silent.clone()).await?).await?;
 
     let customer = following(&world, &world.written).await?;
-    let listed = xlarge_module_customer_portal::invoices::invoices(&customer).await?;
+    let listed =
+        xlarge_module_customer_portal::invoices::invoices(&customer, Page::default()).await?;
     let ids: Vec<&str> = listed.rows.iter().map(|row| row.id.as_str()).collect();
     assert_eq!(ids, [mine.row.id.as_str()]);
     assert_eq!(listed.rows[0].gross, Decimal::from(960));
@@ -646,9 +648,10 @@ async fn a_customer_sees_their_issued_invoices_and_nobody_else_s() -> Result<()>
     );
     assert_eq!(listed.rows[0].payment_state, "open");
     assert_eq!(listed.rows[0].number, mine.row.number);
-    let staff_side = xlarge_module_customer_portal::invoices::invoices(&world.staff)
-        .await
-        .expect_err("not a portal session");
+    let staff_side =
+        xlarge_module_customer_portal::invoices::invoices(&world.staff, Page::default())
+            .await
+            .expect_err("not a portal session");
     assert_eq!(staff_side.code, "portal.only_for_a_customer");
     Ok(())
 }
@@ -783,5 +786,79 @@ async fn a_code_on_a_whole_millisecond_is_outside_a_later_bound() -> Result<()> 
         .await?
         .take(0)?;
     assert_eq!(after, Some(1));
+    Ok(())
+}
+
+/// The portal's lists turn their pages: 201 quotes and 201 invoices written at
+/// one moment are each shown once, the oldest too, and nobody else's is.
+#[tokio::test]
+async fn a_customer_reaches_every_quote_and_invoice_page_by_page() -> Result<()> {
+    let world = ready().await?;
+    xlarge_module_invoice::migrate(&world.handle).await?;
+    xlarge_module_invoice::extend(&world.handle).await?;
+    world
+        .handle
+        .conn()
+        .query(
+            "LET $by = type::record('app_user', $by);
+             FOR $who IN [['mine', $mine, 201], ['theirs', $theirs, 3]] {
+                 FOR $at IN 0..$who[2] {
+                     LET $key = $who[0] + <string> (1000 + $at);
+                     LET $partner = type::record('partner', $who[1]);
+                     CREATE type::record('quote', $key) SET code = 'TKF-' + $key,
+                         partner = $partner, currency = 'TRY', state = 'sent',
+                         sent_on = '2026-10-01', created_by = $by,
+                         created_at = d'2026-10-01T09:00:00.123456Z';
+                     CREATE type::record('invoice', $key) SET
+                         company = company:the, state = 'issued', kind = 'sale',
+                         profile = 'earsiv', partner = $partner,
+                         number = (IF $who[0] = 'mine' THEN 'EAR' ELSE 'EAS' END)
+                             + '2026' + <string> (100001000 + $at),
+                         currency = 'TRY', base_currency = 'TRY', places = 2,
+                         written_on = '2026-10-01', issued_on = '2026-10-01',
+                         due_on = '2026-10-01', payment_days = 0,
+                         customer_name = 'Customer', customer_country = 'TR',
+                         customer_e_invoice = false, created_by = $by,
+                         created_at = d'2026-10-01T09:00:00.123456Z';
+                 };
+             };",
+        )
+        .bind(("mine", world.written.clone()))
+        .bind(("theirs", world.silent.clone()))
+        .bind(("by", world.staff.principal().user.clone()))
+        .await
+        .map_err(AppError::from)?
+        .check()
+        .map_err(AppError::from)?;
+    let customer = following(&world, &world.written).await?;
+    let mut registry = xlarge_platform::registry::Registry::new();
+    registry.add(actions::definitions())?;
+    let every: Vec<String> = (0..201)
+        .rev()
+        .map(|at| format!("mine{}", 1000 + at))
+        .collect();
+    for (action, limit) in [
+        ("customer_portal.quotes", 200),
+        ("customer_portal.quotes", 67),
+        ("customer_portal.invoices", 200),
+        ("customer_portal.invoices", 67),
+    ] {
+        let mut seen: Vec<String> = Vec::new();
+        let mut input = serde_json::json!({ "limit": limit });
+        loop {
+            let page = registry.call(&customer, action, input.clone()).await?;
+            let rows = page["rows"].as_array().expect("rows");
+            assert!(rows.len() <= limit);
+            seen.extend(
+                rows.iter()
+                    .map(|row| row["id"].as_str().expect("an id").to_string()),
+            );
+            if page["nextCursor"].is_null() {
+                break;
+            }
+            input["cursor"] = page["nextCursor"].clone();
+        }
+        assert_eq!(seen, every, "{action} by {limit}");
+    }
     Ok(())
 }

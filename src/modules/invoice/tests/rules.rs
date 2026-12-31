@@ -1773,7 +1773,16 @@ async fn the_portal_shows_a_customer_only_their_issued_invoices() -> Result<()> 
     .await?;
     let theirs = invoices::get(&world.handle, &theirs.row.id).await?;
     issued(&world, &theirs, None).await?;
-    let shown = published::issued_for_customer(&world.handle, &world.customer).await?;
+    let shown = published::issued_for_customer(
+        &world.handle,
+        &world.customer,
+        &xlarge_platform::page::Page {
+            limit: Some(200),
+            ..Default::default()
+        },
+    )
+    .await?
+    .rows;
     let ids: Vec<&str> = shown
         .iter()
         .map(|invoice| invoice.row.id.as_str())
@@ -2443,7 +2452,16 @@ async fn an_orders_issued_invoice_is_found_however_many_invoices_came_after() ->
         .await?
         .check()?;
 
-    let recent = published::issued_for_customer(&world.handle, &world.customer).await?;
+    let recent = published::issued_for_customer(
+        &world.handle,
+        &world.customer,
+        &xlarge_platform::page::Page {
+            limit: Some(200),
+            ..Default::default()
+        },
+    )
+    .await?
+    .rows;
     assert!(
         !recent.iter().any(|row| row.row.id == done.row.id),
         "the order's invoice is now past the 200-row portal window"
