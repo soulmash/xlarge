@@ -18,6 +18,7 @@ Onaylanan bir satış siparişi için stok, raflardaki malı ayırır ve bir top
 
 ## Bilmeniz gerekenler
 - Yalnızca onaylanmış sipariş için mal ayrılır ve sevk edilir.
+- Kart, ürünün kendi birimiyle sayar: KG ile tutulan bir ürünün 2 TON'u 2000'dir. Satırın birimi buna çevrilemiyorsa, birimi düzeltene kadar sipariş onaylanamaz.
 - Toplama listesi önce son kullanma tarihi en yakın partileri seçer. Tarihi geçmiş partiler listeye girmez. Üründe raftan kaldırma süresi belirtilmişse son kullanma tarihinden bu kadar gün geriye sayın. O günden itibaren parti listeden çıkar, ancak rafta kalır ve hurdaya ayrılabilir.
 - Bir satır için kalan ihtiyacından fazlası sevk edilmez. Eksik kalan, mal geldiğinde ayrı bir sevkle gönderilebilir.
 - İrsaliye IRS-2026-0001 gibi numaralanır, bir kez yazılır ve değişmez.

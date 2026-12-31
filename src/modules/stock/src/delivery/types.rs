@@ -5,7 +5,8 @@ use super::*;
 /// The delivery note series: IRS-2026-0001, counted again each year.
 pub const SERIES: &str = "stock.delivery";
 
-/// Where one order line stands.
+/// Where one order line stands. What ships is counted in the product's own
+/// unit, whichever unit it was sold in.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LineState {
@@ -21,6 +22,10 @@ pub struct LineState {
     pub reserved: Decimal,
     pub shipped: Decimal,
     pub to_ship: Decimal,
+    /// Why this line cannot be held, picked or shipped: the unit it was sold
+    /// in is none its product is counted in. Its figures are then as typed.
+    #[serde(skip)]
+    pub(super) refused: Option<AppError>,
 }
 
 /// A batch on a shelf the pick list says to take, for one line.

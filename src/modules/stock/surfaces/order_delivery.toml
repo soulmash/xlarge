@@ -104,6 +104,10 @@ label = "stock.field.description"
 grow = true
 
 [[components.columns]]
+field = "unit"
+label = "stock.field.unit"
+
+[[components.columns]]
 field = "ordered"
 label = "stock.field.ordered"
 format = "decimal"

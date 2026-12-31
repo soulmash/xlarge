@@ -29,7 +29,10 @@ mod shipping;
 mod types;
 
 pub use picking::view;
-pub use reserving::{Shipment, hold, refuse_if_shipped, release_order, reserve_order, shipment_of};
+pub use reserving::{
+    Shipment, hold, in_line_unit, refuse_if_shipped, refuse_uncountable_order, release_order,
+    reserve_order, shipment_of,
+};
 pub use shipping::{definitions, deliveries, delivery, sheet, ship_line, ship_order, ship_weighed};
 pub use types::{
     ById, Delivery, DeliveryLine, DeliveryRef, LineState, OfOrder, OrderDelivery, Pick, SERIES,

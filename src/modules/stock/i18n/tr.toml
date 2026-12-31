@@ -172,6 +172,7 @@
 "stock.order_not_confirmed" = "Yalnız onaylanmış sipariş için ayrılır ya da sevk edilir."
 "stock.order_has_shipped" = "Bu siparişin malı sevk edildi; iptal edilemez."
 "stock.nothing_to_ship" = "Raflarda bu sipariş için sevk edilecek bir şey yok."
+"stock.line_unit" = "{sku}, {unit} biriminde sayılamıyor. Sipariş satırına, ürünün tutulduğu birime çevrilebilen bir birim yazın."
 "stock.no_such_order_line" = "Böyle bir sipariş satırı yok."
 "stock.ships_more_than_ordered" = "{asked}, bu satırın kalan {left} ihtiyacından fazla."
 "stock.no_customer_place" = "Sevk edilecek bir müşteri yeri yok."

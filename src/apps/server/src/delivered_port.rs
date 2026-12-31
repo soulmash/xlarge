@@ -62,7 +62,9 @@ async fn delivered(handle: &Handle, order_line: &str) -> Result<Decimal> {
         .await
         .map_err(AppError::from)?;
     let qty: Option<Decimal> = response.take(0).map_err(AppError::from)?;
-    Ok(qty.unwrap_or(Decimal::ZERO))
+    // Stock counts in the product's unit, and sales asks in the line's.
+    xlarge_module_stock::delivery::in_line_unit(handle, order_line, qty.unwrap_or(Decimal::ZERO))
+        .await
 }
 
 /// The host calls this from `registry`, once, when it mounts the modules.

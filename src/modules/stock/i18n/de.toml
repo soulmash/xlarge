@@ -180,6 +180,7 @@
 "stock.order_not_confirmed" = "Nur für einen bestätigten Auftrag wird reserviert oder geliefert."
 "stock.order_has_shipped" = "Für diesen Auftrag wurde bereits geliefert; er kann nicht storniert werden."
 "stock.nothing_to_ship" = "Im Lager ist für diesen Auftrag nichts zu liefern."
+"stock.line_unit" = "{sku} lässt sich nicht in {unit} zählen. Geben Sie der Auftragsposition eine Einheit, die sich in die des Produkts umrechnen lässt."
 "stock.no_such_order_line" = "Diese Auftragsposition gibt es nicht."
 "stock.ships_more_than_ordered" = "{asked} ist mehr als die {left}, die diese Position noch braucht."
 "stock.no_customer_place" = "Es gibt keinen Kundenlagerort für die Lieferung."

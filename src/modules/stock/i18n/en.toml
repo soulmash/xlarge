@@ -180,6 +180,7 @@
 "stock.order_not_confirmed" = "Only a confirmed order is reserved for or shipped."
 "stock.order_has_shipped" = "Goods of this order have been shipped, so it cannot be cancelled."
 "stock.nothing_to_ship" = "There is nothing on the shelves to ship for this order."
+"stock.line_unit" = "{sku} cannot be counted in {unit}. Give its order line a unit that converts into the one the product is kept in."
 "stock.no_such_order_line" = "There is no such order line."
 "stock.ships_more_than_ordered" = "{asked} is more than the {left} this line still needs."
 "stock.no_customer_place" = "There is no customers' place to ship to."

@@ -63,6 +63,67 @@ async fn kinds_of(handle: &Handle, lines: &[LineToDeliver]) -> Result<BTreeMap<S
     Ok(kinds)
 }
 
+/// What an order line asks for, in its product's own unit: two TON of a product
+/// kept in KG are 2000. The unit is free text, and one the product cannot be
+/// counted in is refused, never read as its own.
+async fn own_quantity(handle: &Handle, line: &LineToDeliver) -> Result<(Decimal, Option<String>)> {
+    let said = line.unit.as_deref().map(str::trim).unwrap_or_default();
+    let Some(product) = line.product.as_deref().filter(|_| !said.is_empty()) else {
+        return Ok((line.qty, line.unit.clone()));
+    };
+    let counted =
+        xlarge_module_products::published::in_own_unit(handle, product, line.qty, said).await;
+    match counted {
+        Ok(own) if own.converted => Ok((cut(own.qty), Some(own.code))),
+        Ok(own) => Ok((own.qty, Some(own.code))),
+        Err(err) if err.code.starts_with("products.no_") || err.code.starts_with("uom.") => {
+            Err(AppError::new("stock.line_unit")
+                .with("sku", line.sku.clone().unwrap_or_default())
+                .with("unit", said)
+                .on_field("unit"))
+        }
+        Err(err) => Err(err),
+    }
+}
+
+/// A converted quantity, cut as a move's is.
+fn cut(qty: Decimal) -> Decimal {
+    crate::actions::CONVERTED_ROUNDING.apply(qty, crate::actions::CONVERTED_PLACES)
+}
+
+/// What has left for an order line, which deliveries count in the product's own
+/// unit, in the unit the line was sold in: whoever invoices it asks in that.
+pub async fn in_line_unit(handle: &Handle, line: &str, shipped: Decimal) -> Result<Decimal> {
+    let order = match xlarge_module_sales::published::order_of_line(handle, line).await? {
+        Some(id) => xlarge_module_sales::published::order_to_deliver(handle, &id).await?,
+        None => None,
+    };
+    let lines = order.map(|order| order.lines).unwrap_or_default();
+    let Some(line) = lines.iter().find(|one| one.id == line) else {
+        return Ok(shipped);
+    };
+    match own_quantity(handle, line).await {
+        Ok((own, _)) if own != line.qty && !own.is_zero() => Ok(cut(shipped * line.qty / own)),
+        Err(err) if err.code != "stock.line_unit" => Err(err),
+        _ => Ok(shipped),
+    }
+}
+
+/// Refuse the order for its first line still to ship that cannot be counted.
+fn refuse_uncountable(states: &[LineState]) -> Result<()> {
+    let mut open = states.iter().filter(|state| state.to_ship > Decimal::ZERO);
+    open.find_map(|state| state.refused.clone())
+        .map_or(Ok(()), Err)
+}
+
+/// The same before an order is confirmed: a confirmed line's unit stays.
+pub async fn refuse_uncountable_order(handle: &Handle, id: &str) -> Result<()> {
+    match xlarge_module_sales::published::order_to_deliver(handle, id).await? {
+        Some(order) => refuse_uncountable(&line_states(handle, &order).await?),
+        None => Ok(()),
+    }
+}
+
 pub(super) async fn line_states(handle: &Handle, order: &OrderToDeliver) -> Result<Vec<LineState>> {
     let (held, shipped) = held_and_shipped(handle, order).await?;
     let kinds = kinds_of(handle, &order.lines).await?;
@@ -96,21 +157,28 @@ pub(super) async fn line_states(handle: &Handle, order: &OrderToDeliver) -> Resu
         // a later shipment cannot post the shelf's cost to 621 (spec 178, C18).
         let ships =
             !line.dropship && matches!(kind.as_deref(), Some("stocked") | Some("consumable"));
+        let typed = (line.qty, line.unit.clone());
+        let ((ordered, unit), refused) = match own_quantity(handle, line).await {
+            Ok(own) if ships => (own, None),
+            Err(err) if ships => (typed, Some(err)),
+            _ => (typed, None),
+        };
         states.push(LineState {
             line: line.id.clone(),
             position: line.position,
             sku: line.sku.clone(),
             description: line.description.clone(),
-            unit: line.unit.clone(),
+            unit,
             reserved,
             to_ship: if ships {
-                (line.qty - shipped).max(Decimal::ZERO)
+                (ordered - shipped).max(Decimal::ZERO)
             } else {
                 Decimal::ZERO
             },
             shipped,
-            ordered: line.qty,
+            ordered,
             kind,
+            refused,
         });
     }
     Ok(states)
@@ -261,7 +329,9 @@ pub async fn reserve_order(handle: &Handle, id: &str, today: &str) -> Result<Ord
     if order.state != "confirmed" {
         return Err(AppError::new("stock.order_not_confirmed").on_field("order"));
     }
-    for state in line_states(handle, &order).await? {
+    let states = line_states(handle, &order).await?;
+    refuse_uncountable(&states)?;
+    for state in states {
         if state.kind.as_deref() != Some("stocked") {
             continue;
         }

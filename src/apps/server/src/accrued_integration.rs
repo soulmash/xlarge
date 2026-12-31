@@ -370,3 +370,42 @@ async fn purchase_preview_uses_receipts_bills_and_returns_at_the_cutoff() -> Res
     assert_eq!(amount, Some(8000));
     Ok(())
 }
+
+/// Stock counts a delivery in the product's unit, and an order is invoiced and
+/// accrued in the unit its line was sold in.
+#[tokio::test]
+async fn a_delivery_counts_in_the_unit_the_line_was_sold_in() -> Result<()> {
+    let ctx = context().await;
+    crate::accrued_port::wire();
+    crate::delivered_port::wire();
+    ctx.handle()
+        .conn()
+        .query(
+            "CREATE type::record('partner', 'customer') SET code = 'CUS', name = 'Customer', kind = 'customer';
+             CREATE type::record('stock_location', 'shelf') SET code = 'SHELF', name = 'Shelf', kind = 'internal';
+             CREATE type::record('product', 'salt') SET sku = 'SALT', name = 'Salt',
+                 unit = (SELECT VALUE id FROM uom WHERE code = 'KG' LIMIT 1)[0];
+             CREATE type::record('sales_order', 'so1') SET company = type::record('company', 'the'),
+                 code = 'SIP-2026-0001', partner = type::record('partner', 'customer'), currency = 'TRY',
+                 state = 'confirmed', confirmed_on = '2026-01-10', created_by = type::record('app_user', $by);
+             CREATE type::record('sales_order_line', 'sol1') SET sales_order = type::record('sales_order', 'so1'),
+                 position = 1, product = type::record('product', 'salt'), description = 'Salt',
+                 qty = 2dec, unit = 'TON', unit_price = 1000dec, discount = 0dec,
+                 vat_code = 'KDV20', vat_rate = 20dec;
+             CREATE type::record('stock_delivery', 'delivery') SET code = 'IRS-2026-0001',
+                 sales_order = type::record('sales_order', 'so1'), partner_name = 'Customer',
+                 shipped_on = '2026-01-20', by = type::record('app_user', $by);
+             CREATE type::record('stock_delivery_line', 'sdl1') SET
+                 delivery = type::record('stock_delivery', 'delivery'), order_line = 'sol1',
+                 position = 1, product = type::record('product', 'salt'),
+                 location = type::record('stock_location', 'shelf'), qty = 500dec, description = 'Salt';",
+        )
+        .bind(("by", ctx.actor().to_string()))
+        .await?
+        .check()?;
+    let half = rust_decimal::Decimal::new(5, 1);
+    let sources = xlarge_module_sales::accrued::orders(&ctx, &["so1".into()], "2026-01-31").await?;
+    assert_eq!(sources[0].lines[0].fulfilled, half, "500 KG of 2 TON");
+    assert_eq!(xlarge_module_sales::billing::ask(&ctx, "sol1").await?, half);
+    Ok(())
+}

@@ -319,6 +319,139 @@ async fn the_pick_list_skips_b_on_its_removal_day_and_ships_a() -> Result<()> {
     Ok(())
 }
 
+/// A confirmed order of acid in the unit its line says, as sales' own action
+/// confirms it with stock's hooks around it.
+async fn sold_in(world: &World, qty: &str, unit: &str) -> Result<(String, Result<()>)> {
+    let order = orders::create(
+        &world.ctx,
+        NewOrder {
+            partner: world.customer.clone(),
+            currency: None,
+            note: None,
+        },
+    )
+    .await?;
+    orders::add_line(
+        &world.ctx,
+        NewLine {
+            id: order.row.id.clone(),
+            version: None,
+            panel: None,
+            product: Some("ACID".into()),
+            variant: None,
+            description: None,
+            qty: d(qty),
+            unit: Some(unit.into()),
+            unit_price: Some(d("10")),
+            discount: None,
+            vat_code: Some("KDV20".into()),
+        },
+    )
+    .await?;
+    let order = orders::get(&world.ctx, &order.row.id).await?;
+    let mut registry = Registry::new();
+    registry.add(xlarge_module_products::actions::definitions())?;
+    registry.add(xlarge_module_sales::actions::definitions())?;
+    registry.add_hooks(xlarge_module_stock::hooks::definitions())?;
+    let confirmed = registry
+        .call(
+            &world.ctx,
+            "sales.confirm_order",
+            serde_json::json!({ "id": order.row.id, "version": order.row.version }),
+        )
+        .await
+        .map(|_| ());
+    Ok((order.row.id, confirmed))
+}
+
+/// Six thousand grams of a product kept in kilograms are six on the shelf:
+/// held, picked, shipped by hand and by the list, and printed on the note.
+#[tokio::test]
+async fn a_line_in_another_unit_is_held_picked_and_shipped_in_the_products_own() -> Result<()> {
+    let world = ready().await?;
+    let (id, confirmed) = sold_in(&world, "6000", "G").await?;
+    confirmed?;
+    let view = delivery::view(&world.handle, &id, "2026-10-02").await?;
+    let acid = &view.lines[0];
+    assert_eq!(
+        (acid.ordered, acid.reserved, acid.to_ship),
+        (d("6"), d("6"), d("6"))
+    );
+    assert_eq!(acid.unit.as_deref(), Some("KG"));
+    let picked: Vec<Decimal> = view.picks.iter().map(|pick| pick.qty).collect();
+    assert_eq!(picked, [d("3"), d("3")], "three from B, three from A");
+
+    let line = acid.line.clone();
+    let by_hand = |qty: &str| delivery::ShipLine {
+        line: line.clone(),
+        lot: Some("A".into()),
+        from: "STOCK".into(),
+        qty: d(qty),
+    };
+    let note = delivery::ship_line(&world.ctx, by_hand("1.5")).await?;
+    assert_eq!(note.lines[0].qty, d("1.5"));
+    assert_eq!(note.lines[0].unit.as_deref(), Some("KG"));
+    // What an invoice and the books hold against the line is in its own unit.
+    let sold = async |shipped: &str| delivery::in_line_unit(&world.handle, &line, d(shipped)).await;
+    assert_eq!(sold("1.5").await?, d("1500"));
+    let err = delivery::ship_line(&world.ctx, by_hand("5"))
+        .await
+        .expect_err("4.5 are left");
+    assert_eq!(err.code, "stock.ships_more_than_ordered");
+    delivery::ship_order(&world.ctx, &id).await?;
+    let view = delivery::view(&world.handle, &id, "2026-10-02").await?;
+    assert_eq!(view.lines[0].shipped, d("6"));
+    assert_eq!(view.lines[0].to_ship, Decimal::ZERO);
+    assert_eq!(sold("6").await?, d("6000"));
+    Ok(())
+}
+
+/// A unit the product cannot be counted in is not read as its own: the order
+/// is not confirmed, and one confirmed before the rule holds and ships nothing.
+#[tokio::test]
+async fn a_line_in_a_unit_nobody_can_convert_is_refused() -> Result<()> {
+    let world = ready().await?;
+    for unit in ["PCS", "drum"] {
+        let (id, confirmed) = sold_in(&world, "2", unit).await?;
+        let err = confirmed.expect_err("two of what?");
+        assert_eq!(err.code, "stock.line_unit", "{unit}");
+        assert_eq!(err.params["unit"], unit);
+
+        let order = orders::get(&world.ctx, &id).await?;
+        assert_eq!(order.row.state, "draft");
+        orders::confirm(
+            &world.ctx,
+            At {
+                id: id.clone(),
+                version: order.row.version,
+            },
+        )
+        .await?;
+        let err = reserve(&world, &id).await.expect_err("held as kilograms");
+        assert_eq!(err.code, "stock.line_unit");
+        let view = delivery::view(&world.handle, &id, "2026-10-02").await?;
+        assert!(view.picks.is_empty());
+        assert_eq!(view.lines[0].reserved, Decimal::ZERO);
+        let err = delivery::ship_order(&world.ctx, &id)
+            .await
+            .expect_err("shipped as kilograms");
+        assert_eq!(err.code, "stock.line_unit");
+        let err = delivery::ship_line(
+            &world.ctx,
+            delivery::ShipLine {
+                line: view.lines[0].line.clone(),
+                lot: Some("A".into()),
+                from: "STOCK".into(),
+                qty: d("1"),
+            },
+        )
+        .await
+        .expect_err("shipped as kilograms");
+        assert_eq!(err.code, "stock.line_unit");
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_batch_chosen_by_hand_is_checked_again_on_its_removal_day() -> Result<()> {
     let world = ready().await?;

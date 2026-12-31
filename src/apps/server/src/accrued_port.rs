@@ -91,11 +91,18 @@ async fn read(ctx: &Ctx, line: &CutoffLine, cutoff: &str) -> Result<CutoffFacts>
     .check()
     .map_err(AppError::from)?;
     let delivered: Option<Decimal> = response.take(5).map_err(AppError::from)?;
+    // Stock counts in the product's unit, and the order's price is by the line's.
+    let delivered = xlarge_module_stock::delivery::in_line_unit(
+        ctx.handle(),
+        &line.id,
+        delivered.unwrap_or(Decimal::ZERO),
+    )
+    .await?;
     let invoiced: Option<Decimal> = response.take(6).map_err(AppError::from)?;
     let returned: Option<Decimal> = response.take(7).map_err(AppError::from)?;
     let credited: Option<Decimal> = response.take(8).map_err(AppError::from)?;
     Ok(CutoffFacts {
-        delivered: delivered.unwrap_or(Decimal::ZERO),
+        delivered,
         invoiced: invoiced.unwrap_or(Decimal::ZERO),
         returned: returned.unwrap_or(Decimal::ZERO),
         credited: credited.unwrap_or(Decimal::ZERO),

@@ -18,6 +18,7 @@ Für einen bestätigten Kundenauftrag reserviert das Lager, was in den Regalen l
 
 ## Gut zu wissen
 - Nur für einen bestätigten Auftrag wird reserviert oder geliefert.
+- Die Karte zählt in der eigenen Einheit des Produkts: 2 TON eines in KG geführten Produkts sind 2000. Lässt sich die Einheit einer Position nicht umrechnen, wird der Auftrag erst bestätigt, wenn Sie die Einheit korrigieren.
 - Die Pickliste berücksichtigt zuerst die Chargen, die am frühesten ablaufen. Abgelaufene Chargen fehlen auf der Liste. Sind beim Produkt Entnahmetage angegeben, zählen Sie diese vom Ablaufdatum zurück. Ab diesem Tag entfällt die Charge auf der Pickliste. Sie bleibt im Regal und kann noch ausgesondert werden.
 - Eine Position liefert nie mehr, als sie noch braucht. Was fehlt, kann später mit einer weiteren Lieferung folgen, sobald die Ware da ist.
 - Ein Lieferschein wird wie IRS-2026-0001 nummeriert, einmal geschrieben und nie geändert.

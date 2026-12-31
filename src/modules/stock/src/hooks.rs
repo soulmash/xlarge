@@ -30,6 +30,19 @@ use xlarge_platform::registry::{HookDef, When};
 pub fn definitions() -> Vec<HookDef> {
     vec![
         HookDef {
+            name: "stock.counts_an_order_before_it_is_confirmed",
+            action: "sales.confirm_order",
+            // Before: a line's unit is free text, and a confirmed one stays.
+            when: When::Before,
+            summary: "An order whose line cannot be counted in its product's unit is not confirmed",
+            handler: |ctx, input, _| {
+                Box::pin(async move {
+                    let id = input["id"].as_str().unwrap_or_default().to_string();
+                    crate::delivery::refuse_uncountable_order(ctx.handle(), &id).await
+                })
+            },
+        },
+        HookDef {
             name: "stock.reserves_a_confirmed_order",
             action: "sales.confirm_order",
             // After: confirming never fails for want of stock. What the

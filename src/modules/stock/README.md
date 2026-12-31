@@ -238,7 +238,11 @@ Granting the module seeds, once ever:
   list takes the soonest-to-expire batches first and never an expired one.
   Shipping writes the note, its lines, the moves to the customer's place and
   the lowered holds in one transaction, and ships no line more than it still
-  needs. A product that has moved does not become a service (a guard on
+  needs. All of it is counted in the product's own unit, whichever unit the
+  line was sold in, and `delivery::in_line_unit` says it in the line's for
+  whoever invoices it. A line's unit is free text: one the product has no
+  conversion from is refused before the order is confirmed (`stock.line_unit`).
+  A product that has moved does not become a service (a guard on
   `products.update`), and an order with goods shipped is not cancelled (a
   guard on `sales.cancel_order`).
 

@@ -65,6 +65,9 @@ async fn ship(
             .iter()
             .find(|state| state.line == *line)
             .ok_or_else(|| AppError::not_found("stock.no_such_order_line").on_field("line"))?;
+        if let Some(refused) = &state.refused {
+            return Err(refused.clone());
+        }
         if *qty > state.to_ship {
             return Err(AppError::new("stock.ships_more_than_ordered")
                 .with("asked", qty.to_string())

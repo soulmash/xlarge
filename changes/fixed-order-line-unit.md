@@ -1,0 +1,1 @@
+- An order line sold in another unit than its product is kept in is reserved, picked and shipped in the product's own: two tonnes of a product kept in kilograms are 2000, no longer 2. An order whose line has a unit the product cannot be converted from is not confirmed, and says which line. The order's shipping card shows the unit.

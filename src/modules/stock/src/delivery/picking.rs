@@ -154,6 +154,10 @@ pub(super) async fn pick_list(
     // What earlier lines of the same product and size already took from a batch.
     let mut taken: BTreeMap<Shelf, Decimal> = BTreeMap::new();
     for state in states.iter().filter(|state| state.to_ship > Decimal::ZERO) {
+        if let Some(refused) = &state.refused {
+            withheld.get_or_insert_with(|| refused.clone());
+            continue;
+        }
         let Some(line) = order.lines.iter().find(|line| line.id == state.line) else {
             continue;
         };
