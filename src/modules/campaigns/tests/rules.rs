@@ -1374,3 +1374,43 @@ async fn campaign_retention_expires_personal_content_and_stops_sends() -> Result
     );
     Ok(())
 }
+
+/// A mail refused for good is a bounce however many mails were queued after
+/// it: the first of 201 is behind 200 newer ones.
+#[tokio::test]
+async fn a_held_mail_behind_two_hundred_newer_is_a_bounce() -> Result<()> {
+    let db = Db::in_memory()
+        .await?
+        .with_clock(Clock::fixed("2026-10-14T09:00:00Z").expect("an instant"));
+    let handle = workspace(&db, "acme").await?;
+    let owner = signed_in(&db, &handle, "acme", "olga@example.com", Role::Owner).await?;
+    let all: Vec<String> = (0..201).map(|n| format!("p{n:03}@example.com")).collect();
+    handle
+        .conn()
+        .query(
+            "FOR $a IN $all { CREATE contact_consent SET address = $a, given_on = '2026-10-01', how = 'form' };",
+        )
+        .bind(("all", all.clone()))
+        .await?
+        .check()?;
+    sending_on(&owner).await?;
+    a_campaign(&owner, &all.join("\n"), "2026-10-14T08:00").await?;
+    sending::send_due(&owner, Limits::default(), 25).await?;
+    // Every mail but the newest 200 is behind them; refuse the very first.
+    let first: Vec<String> = handle
+        .conn()
+        .query("UPDATE (SELECT VALUE id FROM mail ORDER BY id LIMIT 1) SET state = 'held', version += 1 RETURN VALUE address")
+        .await?
+        .take(0)?;
+    sending::send_due(&owner, Limits::default(), 25).await?;
+    assert!(
+        xlarge_module_campaigns::mailing::hard_bounced(&handle, &first[0]).await?,
+        "{first:?} is not marked"
+    );
+    // Swept again, it is counted once.
+    assert_eq!(
+        xlarge_module_campaigns::mailing::sweep_bounces(&handle, "2026-10-14").await?,
+        0
+    );
+    Ok(())
+}

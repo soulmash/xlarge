@@ -734,44 +734,45 @@ pub(crate) async fn hard_bounced_in(
 }
 
 /// What the outbox already knows: a mail it held back is a hard bounce, one it
-/// gave up on is soft. Read once a pass, and only the campaign's own mails.
+/// gave up on is soft. Read once a pass, every campaign mail that was refused,
+/// however many mails were queued after it.
 pub async fn sweep_bounces(handle: &Handle, today: &str) -> Result<usize> {
-    // The outbox's door, not its table: a module reads the platform through
-    // what the platform publishes (contract rule 10).
-    let listing = xlarge_platform::outgoing::page(
-        handle,
-        &xlarge_platform::page::Page {
-            cursor: None,
-            limit: Some(500),
-            query: None,
-        },
-    )
-    .await?;
+    // Release one page's row permits before the next is asked for.
+    let _nested = xlarge_platform::page::enter_call();
     let mut counted = 0;
-    for mail in listing.rows {
-        if mail.kind != "campaign" || !matches!(mail.state.as_str(), "held" | "given_up") {
-            continue;
+    let mut page = xlarge_platform::page::Page {
+        limit: Some(xlarge_platform::page::MAX_LIMIT),
+        ..Default::default()
+    };
+    loop {
+        // The outbox's door, not its table: a module reads the platform through
+        // what the platform publishes (contract rule 10).
+        let listing = xlarge_platform::outgoing::undelivered(handle, "campaign", &page).await?;
+        for mail in listing.rows {
+            let Some(address) = mail.address.as_deref() else {
+                continue;
+            };
+            let Some(about) = mail.about.strip_prefix("campaign:") else {
+                continue;
+            };
+            let campaign = about.rsplit_once(':').map_or(about, |(_, id)| id);
+            let hard = mail.state == "held";
+            if record_bounce(
+                handle,
+                Some(campaign),
+                address,
+                hard,
+                mail.last_error.as_deref(),
+                today,
+            )
+            .await?
+            {
+                counted += 1;
+            }
         }
-        let Some(address) = mail.address.as_deref() else {
-            continue;
-        };
-        let Some(about) = mail.about.strip_prefix("campaign:") else {
-            continue;
-        };
-        let campaign = about.rsplit_once(':').map_or(about, |(_, id)| id);
-        let hard = mail.state == "held";
-        if record_bounce(
-            handle,
-            Some(campaign),
-            address,
-            hard,
-            mail.last_error.as_deref(),
-            today,
-        )
-        .await?
-        {
-            counted += 1;
+        if listing.next_cursor.is_none() {
+            return Ok(counted);
         }
+        page.cursor = listing.next_cursor;
     }
-    Ok(counted)
 }

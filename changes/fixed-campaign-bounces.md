@@ -1,0 +1,1 @@
+- A campaign mail the mail server refused is recorded as a bounce also when more than 200 newer mails are in the outbox, so the address is not written to again.

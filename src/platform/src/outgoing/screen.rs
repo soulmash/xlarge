@@ -24,6 +24,32 @@ pub async fn page(handle: &Handle, page: &crate::page::Page) -> Result<crate::pa
     .await
 }
 
+/// The mails of one kind that did not reach their address, newest first: held
+/// back or given up. A sweep that reads them all follows the cursor.
+pub async fn undelivered(
+    handle: &Handle,
+    kind: &str,
+    page: &crate::page::Page,
+) -> Result<crate::page::Listing<Mail>> {
+    let mut binds = vec![("kind", serde_json::Value::from(kind))];
+    crate::company::extend_binds(handle, &mut binds);
+    crate::page::read(
+        handle,
+        crate::page::Source {
+            table: "mail",
+            fields: FIELDS,
+            order_by: "id",
+            sort_key: crate::page::SortKey::Id,
+            newest_first: true,
+            filter: &[READ_IN, "kind = $kind", "state IN ['held', 'given_up']"],
+        },
+        page,
+        binds,
+        |mail: &Mail| crate::page::Cursor::by_id(mail.id.clone()),
+    )
+    .await
+}
+
 /// One mail as its screen shows it: the mail, and what may be done with it.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
