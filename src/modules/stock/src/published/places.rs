@@ -140,28 +140,37 @@ pub async fn company_of_shelf(handle: &Handle, code: &str) -> Result<Option<Stri
 }
 
 /// The first production place, which components are used up into and
-/// finished goods come out of (spec 092).
+/// finished goods come out of (spec 092). A company's own comes first; the one
+/// a workspace is sown with is every company's (see [`crate::PLACE_AND`]).
+/// With no company named it is the one [`first_outside`](crate::actions::first_outside)
+/// takes.
 async fn production_place(handle: &Handle, company: Option<&str>) -> Result<String> {
+    let none = || AppError::new("stock.no_production_place");
+    let Some(company) = company else {
+        let place = crate::actions::first_outside(handle, "production").await?;
+        return place.ok_or_else(none);
+    };
     let (open, companies) = company::bound(handle);
     let mut response = handle
         .conn()
         .query(format!(
-            "SELECT VALUE code FROM stock_location
+            "SELECT code,
+                 record::id(warehouse.company ?? type::record('company', 'the')) != $company
+                     AS lent
+             FROM stock_location
              WHERE kind = 'production' AND archived = false
-               AND ($company = NONE OR record::id(warehouse.company ?? type::record('company', 'the')) = $company)
+               AND (code = 'PRODUCTION'
+                    OR record::id(warehouse.company ?? type::record('company', 'the')) = $company)
                {PLACE_AND}
-             ORDER BY code LIMIT 1"
+             ORDER BY lent, code LIMIT 1"
         ))
         .bind(("xl_open", open))
         .bind(("xl_companies", companies))
-        .bind(("company", company.map(str::to_string)))
+        .bind(("company", company.to_string()))
         .await
         .map_err(AppError::from)?;
-    let found: Vec<String> = response.take(0).map_err(AppError::from)?;
-    found
-        .into_iter()
-        .next()
-        .ok_or_else(|| AppError::new("stock.no_production_place"))
+    let found: Vec<String> = response.take((0, "code")).map_err(AppError::from)?;
+    found.into_iter().next().ok_or_else(none)
 }
 
 /// What the shelf line of a move just made cost, at the moving average of
@@ -202,6 +211,104 @@ pub async fn consumption_move(
 ) -> Result<super::SaleMoves> {
     let to = production_place(handle, Some(company)).await?;
     super::receiving::outward_moves(handle, by, "issue", vec![part], &to, on_day).await
+}
+
+/// The two groups of moves in a build or an unbuild, ready for the order's
+/// transaction. The first sets $materials from the actual shelf lines. For
+/// a build, the caller splits that cost into $output_values before the second.
+pub struct ProductionMoves {
+    pub take: super::SaleMoves,
+    pub lay: super::SaleMoves,
+    pub lot: Option<String>,
+}
+
+pub enum Production {
+    Build { expires_on: Option<String> },
+    Unbuild,
+}
+
+/// A serial needs an explicit number even where batches default to
+/// the manufacturing order number.
+pub async fn needs_batch(handle: &Handle, sku: &str) -> Result<bool> {
+    let product = crate::actions::product_named(handle, sku).await?;
+    Ok(
+        xlarge_module_products::published::tracking_of(handle, &product.id)
+            .await?
+            .is_some_and(|flags| flags.batches && !flags.serials),
+    )
+}
+
+/// The finished product comes first, followed by any by-products. A new
+/// batch and its history must commit with the moves and the order.
+pub async fn production_moves(
+    handle: &Handle,
+    by: &str,
+    day: &str,
+    company: &str,
+    inputs: Vec<Selling>,
+    outputs: Vec<Selling>,
+    kind: Production,
+) -> Result<ProductionMoves> {
+    let handle = &handle.only_in(company)?;
+    let place = production_place(handle, Some(company)).await?;
+    let mut take =
+        super::receiving::outward_moves(handle, by, "issue", inputs, &place, day).await?;
+    take.binds.push(("only_company", company.into()));
+    let mut rows = Vec::with_capacity(outputs.len());
+    let mut batches = std::collections::HashMap::new();
+    let mut lot = None;
+    for (index, mut line) in outputs.into_iter().enumerate() {
+        let mut batch = None;
+        let reason = match &kind {
+            Production::Build { expires_on } => {
+                if line.lot.is_none() && needs_batch(handle, &line.sku).await? {
+                    line.lot = Some(line.reference.clone());
+                }
+                if let Some(code) = line.lot.take() {
+                    batch = Some((code, if index == 0 { expires_on.clone() } else { None }));
+                }
+                "receipt"
+            }
+            Production::Unbuild => "return",
+        };
+        if index == 0 {
+            lot = batch.as_ref().map(|(code, _)| code.clone());
+        }
+        let moving = crate::model::Moving {
+            sku: line.sku,
+            lot: line.lot,
+            from: place.clone(),
+            to: line.shelf,
+            qty: line.qty,
+            unit: None,
+            value: None,
+            reference: Some(line.reference),
+        };
+        rows.push(
+            crate::actions::production_output(handle, reason, moving, batch, day, &mut batches)
+                .await?,
+        );
+    }
+    let mut statement = String::new();
+    if matches!(kind, Production::Build { .. }) {
+        take.statement.push_str(&format!(
+            "LET $issued = $moves.map(|$m| type::record('stock_move', $m.out_id));
+             LET $costs = SELECT VALUE math::abs(value) FROM stock_move_cost
+                 WHERE move IN $issued AND company = type::record('company', $only_company) {READ_AND};
+             IF array::len($costs) != array::len($issued) {{ THROW '{{\"code\":\"stock.no_shelf_line\"}}' }};
+             LET $materials = <decimal>math::sum($costs);"
+        ));
+        statement.push_str(
+            "LET $outputs = array::map($outputs, |$row, $i|
+                object::extend($row, {paid_value: $output_values[$i]}));",
+        );
+    }
+    statement.push_str(&crate::actions::production_outputs_statement());
+    let lay = super::SaleMoves {
+        statement,
+        binds: vec![("outputs", rows.into())],
+    };
+    Ok(ProductionMoves { take, lay, lot })
 }
 
 /// Components used on a manufacturing order (spec 092): one move off the
@@ -486,14 +593,43 @@ pub async fn held_in_production(handle: &Handle, sku: &str, lot: Option<&str>) -
     qty_of(handle, sku, &place, lot).await
 }
 
+/// The same, of what one company put there: the shared place holds every
+/// company's, so its moves are counted and not the place's balance.
 pub async fn held_in_production_in_company(
     handle: &Handle,
     sku: &str,
     lot: Option<&str>,
-    company: &str,
+    of: &str,
 ) -> Result<Decimal> {
-    let place = production_place(handle, Some(company)).await?;
-    qty_of(handle, sku, &place, lot).await
+    let place = production_place(handle, Some(of)).await?;
+    let product = crate::actions::product_named(handle, sku).await?;
+    let (open, companies) = company::bound(handle);
+    let mut response = handle
+        .company_read()
+        .conn()
+        .query(format!(
+            "RETURN <decimal>((
+                SELECT math::sum(qty) AS q FROM stock_move
+                WHERE product = type::record('product', $product) AND location.code = $place AND owner = NONE
+                    AND record::id(company ?? type::record('company', 'the')) = $company
+                    AND (
+                        (($lot ?? NONE) = NONE AND lot = NONE)
+                        OR (($lot ?? NONE) != NONE AND lot.code = $lot)
+                    )
+                    {READ_AND}
+                GROUP ALL
+            )[0].q ?? 0dec);"
+        ))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies))
+        .bind(("product", product.id))
+        .bind(("place", place))
+        .bind(("company", of.to_string()))
+        .bind(("lot", lot.map(str::to_string)))
+        .await
+        .map_err(AppError::from)?;
+    let qty: Option<Decimal> = response.take(0).map_err(AppError::from)?;
+    Ok(qty.unwrap_or_default())
 }
 
 /// A quantity between a shelf and production, carrying no value of its own.

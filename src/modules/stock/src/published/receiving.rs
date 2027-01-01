@@ -166,7 +166,9 @@ impl ReceiptMove {
     }
 }
 
-/// The move of [`ReceiptMove`]. The batch is found or made before, as
+/// The move of [`ReceiptMove`], onto a shelf of `company`, the company of the
+/// document the goods arrive on: another's is refused as the move is written
+/// (`stock.shelf_of_another_company`). The batch is found or made before, as
 /// [`receive`] does: a batch with no goods yet is a batch the next receipt
 /// finds, so a transaction that then fails leaves nothing wrong behind.
 pub async fn receipt_move(
@@ -174,7 +176,9 @@ pub async fn receipt_move(
     by: &str,
     receiving: crate::model::Receiving,
     on_day: &str,
+    company: &str,
 ) -> Result<ReceiptMove> {
+    let handle = &handle.working_in(company)?;
     let rate = receiving.rate.clone();
     let variant = shelved_variant(handle, &receiving).await?;
     let moving = receipt_moving(handle, receiving, on_day).await?;
@@ -188,6 +192,7 @@ pub async fn receipt_move(
     }
     let mut binds = crate::actions::move_binds(handle, by, on_day)?;
     binds.push(("moves", serde_json::Value::Array(vec![row])));
+    binds.push(("only_company", company.into()));
     Ok(ReceiptMove {
         statement: crate::actions::moves_statement(),
         binds,
@@ -279,12 +284,25 @@ pub struct ReturnMove {
 /// its invoice, so a return refused there sends no goods back. The return's
 /// number is taken in that transaction too, so the statement reads it from
 /// `$return_code`, which the caller sets above it.
+///
+/// The goods leave in the company whose shelf they lie on, whichever one of
+/// theirs the person has open, as they arrived. Somebody of one company alone
+/// has no other to leave in, so nothing is asked of the database for them.
 pub async fn return_move(
     handle: &Handle,
     by: &str,
     sending: crate::model::SendingBack,
     on_day: &str,
 ) -> Result<ReturnMove> {
+    let leaving = if handle.company_scope().companies.len() > 1 {
+        super::company_of_shelf(handle, &sending.from).await?
+    } else {
+        None
+    };
+    let handle = &match leaving {
+        Some(company) => handle.working_in(&company)?,
+        None => handle.clone(),
+    };
     let to = crate::actions::first_outside(handle, "supplier")
         .await?
         .ok_or_else(|| AppError::new("stock.no_supplier_place"))?;
@@ -324,7 +342,7 @@ pub async fn return_move(
 }
 
 /// The first customer place, which goods sold go to and come back from.
-async fn customer_place(handle: &Handle) -> Result<String> {
+pub async fn customer_place(handle: &Handle) -> Result<String> {
     crate::actions::first_outside(handle, "customer")
         .await?
         .ok_or_else(|| AppError::new("stock.no_customer_place"))
@@ -417,8 +435,8 @@ pub(super) async fn outward_moves(
 
 /// The goods of a counter sale undone, each as [`unsell`] moves it, handed
 /// back unwritten as [`sale_moves`] does: the till runs them in the one
-/// transaction that reverses the sale. They come back together, so a shelf's
-/// rule about what it takes is asked of the shelf as it stands before them.
+/// transaction that reverses the sale. An empty-only shelf is checked before
+/// the first return. A single-product shelf also counts earlier returns.
 pub async fn unsell_moves(
     handle: &Handle,
     by: &str,

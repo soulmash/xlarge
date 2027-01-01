@@ -94,19 +94,23 @@ struct Try {
     asks: i64,
     /// PayTR said that money of it was given back.
     returned: bool,
+    returns_known: Option<bool>,
 }
 
-// A checkout token is private. Identify those payments by our own id.
+/// What a payment is listed by: PayTR's order number. An iyzico payment goes by
+/// our own id, which iyzico was given with it; the token of its page is not
+/// shown.
 const REVIEW_ID: &str =
     "IF provider = 'iyzico' THEN record::id(id) ELSE (provider_ref ?? record::id(id)) END";
-const REVIEWABLE: &str = "(provider = 'paytr' OR (document_kind = 'quote' AND state = 'done')
-    OR (provider = 'transfer' AND document_kind = 'invoice' AND state = 'done')
+const REVIEWABLE: &str =
+    "(provider IN ['paytr', 'iyzico'] OR (document_kind = 'quote' AND state IN ['done','partly_refunded'])
+    OR (provider = 'transfer' AND document_kind IN ['invoice','order','quote']
+        AND state IN ['done','partly_refunded'])
     OR unrecorded IN ['payment.order_cancelled','payment.ticket_unconfirmed',
-                       'payment.booth_unconfirmed','payment.transfer_retired']
-    OR (provider = 'iyzico' AND unrecorded = 'payment.iyzico_late'))";
+                       'payment.booth_unconfirmed','payment.transfer_retired'])";
 
 const TRY_FIELDS: &str = "record::id(id) AS order, record::id(payment) AS payment, state, \
-     test, page, created_at, closes_at, asks, returned_at != NONE AS returned";
+     test, page, created_at, closes_at, asks, returns_known, returned_at != NONE AS returned";
 
 async fn try_of(handle: &Handle, order: &str) -> Result<Option<Try>> {
     let (open, companies) = bound(handle);
@@ -183,6 +187,7 @@ impl Standing {
 /// One payment, as its public page shows it.
 #[derive(Clone)]
 pub struct PayPage {
+    pub refund: Option<crate::published::Refund>,
     pub standing: Standing,
     pub document_kind: String,
     /// What the payer knows the document by.
@@ -288,10 +293,21 @@ async fn standing_document(ctx: &Ctx, row: &Linked) -> Result<(String, bool)> {
             Ok((quote.label, owes))
         }
         "order" if row.state == "pending" => {
-            let order =
-                xlarge_module_sales::published::order_to_deliver(ctx.handle(), &row.document_id)
-                    .await?;
-            Ok((String::new(), order.is_some_and(|o| o.state != "cancelled")))
+            let open =
+                match xlarge_module_sales::published::order_prepay(ctx.handle(), &row.document_id)
+                    .await
+                {
+                    Ok(order) => {
+                        order.state != "cancelled"
+                            && order.currency == row.currency
+                            && order
+                                .advance_minor
+                                .is_none_or(|amount| amount == row.amount_kurus)
+                    }
+                    Err(err) if err.code == "sales.order_has_no_lines" => false,
+                    Err(err) => return Err(err),
+                };
+            Ok((String::new(), open))
         }
         _ => Ok((String::new(), true)),
     }
@@ -391,6 +407,7 @@ pub async fn pay_page(ctx: &Ctx, link: &str) -> Result<PayPage> {
         Err(err) => return Err(err),
     };
     Ok(PayPage {
+        refund: crate::published::returned(ctx.handle(), Some(&row.id)).await?,
         seller,
         standing,
         document_kind: row.document_kind,
@@ -913,6 +930,7 @@ impl Settling<'_> {
                  UPSERT type::record('payment_try', $order) SET
                      payment = type::record('payment_transaction', $id),
                      state = 'paid', holds = NONE, page = NONE,
+                     returns_known = true, returns_checked = IF $noticed {{ NONE }} ELSE {{ <datetime>$checked }},
                      next_ask_at = IF $given_back {{ $kept.next_ask_at }} ELSE {{ NONE }},
                      trouble = NONE, reason = NONE, refused_notice = NONE,
                      dealt_at = IF $given_back {{ $kept.dealt_at }} ELSE {{ NONE }},
@@ -926,6 +944,7 @@ impl Settling<'_> {
             .bind("id", self.payment)
             .bind("test", self.test)
             .bind("noticed", self.noticed)
+            .bind("checked", ctx.now().to_rfc3339())
             .bind("day", self.day)
             .bind("payment", payment)
             .bind("refused", refused)
@@ -1015,6 +1034,7 @@ pub async fn paytr_ask(ctx: &Ctx) -> Result<AskedAbout> {
     let mut came_to = AskedAbout::default();
     crate::cards::recover(ctx).await?;
     finish_what_is_left(ctx, &mut came_to).await?;
+    check_returns(ctx, &mut came_to).await?;
     let due = open_tries(ctx.handle(), ctx.principal().is_system().then_some(now)).await?;
     if due.is_empty() {
         return Ok(came_to);
@@ -1329,7 +1349,7 @@ impl LookRow {
                 | "payment.quote_revised"
                 | "payment.quote_refused"
                 | "payment.quote_review" => code.as_str(),
-                "payment.iyzico_late" => "payment.iyzico_late",
+                code if code.starts_with("payment.iyzico_") => code,
                 GIVEN_BACK => GIVEN_BACK,
                 NOT_YET => NOT_YET,
                 CREDITS_NOT_GIVEN => CREDITS_NOT_GIVEN,
@@ -1392,7 +1412,7 @@ async fn listed(ctx: &Ctx, typed: &str, closable: bool, most: usize) -> Result<V
         .handle()
         .conn()
         .query(format!(
-            "SELECT record::id(id) AS order, payment.amount_kurus AS amount_kurus,
+            "SELECT record::id(id) AS order, payment.amount_kurus - (payment.refunded_kurus ?? 0) AS amount_kurus,
                     payment.currency AS currency, test, unplaced, refused_notice, trouble,
                     {RETURNED} AS returned,
                     state != 'open' OR returned_at != NONE AS over, created_at, id
@@ -1403,7 +1423,7 @@ async fn listed(ctx: &Ctx, typed: &str, closable: bool, most: usize) -> Result<V
                    AND (({RETURNED}) != NONE OR unplaced != NONE OR refused_notice != NONE
                         OR (state = 'open' AND closes_at < $now))
              ORDER BY created_at DESC, `order` DESC LIMIT $most;
-             SELECT ({REVIEW_ID}) AS order, amount_kurus, currency,
+             SELECT ({REVIEW_ID}) AS order, amount_kurus - refunded_kurus AS amount_kurus, currency,
                     test ?? false AS test, unrecorded ?? $not_yet AS unrecorded,
                     unrecorded != NONE AS over, created_at
              FROM payment_transaction
@@ -1411,20 +1431,21 @@ async fn listed(ctx: &Ctx, typed: &str, closable: bool, most: usize) -> Result<V
                    AND string::contains(string::uppercase({REVIEW_ID}), $typed)
                    AND (!$closable OR unrecorded != NONE)
                    AND (unrecorded != NONE
-                        OR (state = 'done' AND (document_kind IN ['invoice','quote'] OR advance_due = true)
+                        OR ((state = 'done' AND (document_kind IN ['invoice','quote'] OR advance_due = true)
+                            OR state = 'partly_refunded' AND (document_kind = 'quote' OR advance_due = true))
                             AND (invoice_payment ?? '') = ''))
              ORDER BY created_at DESC, `order` DESC LIMIT $most;
              SELECT ({REVIEW_ID}) AS order, amount_kurus, currency,
                     test ?? false AS test, $not_given AS unrecorded, false AS over, created_at
              FROM payment_transaction
-             WHERE provider = 'paytr' AND state = 'done' AND document_kind = 'credit'{READ_AND}
+             WHERE provider IN ['paytr', 'iyzico'] AND state = 'done' AND document_kind = 'credit'{READ_AND}
                    AND string::contains(string::uppercase({REVIEW_ID}), $typed)
                    AND !$closable
                    AND document_id IN $credits
              ORDER BY created_at DESC, `order` DESC LIMIT $most;
              SELECT record::id(id) AS order, amount_kurus, currency, false AS test,
-                    'payment.charge_unknown' AS unrecorded, false AS over, created_at
-             FROM card_charge WHERE state='review' AND !$closable {READ_AND}
+                    'payment.charge_unknown' AS unrecorded, true AS over, created_at
+             FROM card_charge WHERE state='review' {READ_AND}
                    AND string::contains(string::uppercase(record::id(id)), $typed)
              ORDER BY created_at DESC, `order` DESC LIMIT $most"
         ))
@@ -1483,17 +1504,22 @@ pub async fn dealt(ctx: &Ctx) -> Result<Vec<Dealt>> {
         .handle()
         .conn()
         .query(format!(
-            "SELECT record::id(id) AS order, payment.amount_kurus ?? 0 AS amount_kurus,
+            "SELECT record::id(id) AS order, dealt_kurus ?? ((payment.amount_kurus ?? 0) - (payment.refunded_kurus ?? 0)) AS amount_kurus,
                     payment.currency ?? 'TRY' AS currency, test, unplaced, refused_notice,
-                    {RETURNED} AS returned, true AS over, created_at, fn::named(dealt_by) AS dealt_by, dealt_at
+                    {RETURNED} AS returned, true AS over, created_at, dealt_by.name ?? fn::named(dealt_by) AS dealt_by, dealt_at
              FROM payment_try
              WHERE dealt_at != NONE AND {THROUGH_PAYMENT}
                    AND (({RETURNED}) != NONE OR unplaced != NONE OR refused_notice != NONE)
              ORDER BY dealt_at DESC LIMIT {MOST_LISTED};
-             SELECT ({REVIEW_ID}) AS order, amount_kurus, currency,
+             SELECT ({REVIEW_ID}) AS order, dealt_kurus ?? (amount_kurus - refunded_kurus) AS amount_kurus, currency,
                     test ?? false AS test, unrecorded, true AS over, created_at,
-                    fn::named(dealt_by) AS dealt_by, dealt_at
+                    dealt_by.name ?? fn::named(dealt_by) AS dealt_by, dealt_at
              FROM payment_transaction WHERE dealt_at != NONE {READ_AND}
+             ORDER BY dealt_at DESC LIMIT {MOST_LISTED};
+             SELECT record::id(id) AS order, amount_kurus, currency, false AS test,
+                    'payment.charge_unknown' AS unrecorded, true AS over, created_at,
+                    dealt_by.name ?? fn::named(dealt_by) AS dealt_by, dealt_at
+             FROM card_charge WHERE state = 'reviewed' {READ_AND}
              ORDER BY dealt_at DESC LIMIT {MOST_LISTED}"
         ))
         .bind(("xl_open", open))
@@ -1503,6 +1529,7 @@ pub async fn dealt(ctx: &Ctx) -> Result<Vec<Dealt>> {
     let mut rows: Vec<LookRow> = response.take(0).map_err(AppError::from)?;
     let unrecorded: Vec<LookRow> = response.take(1).map_err(AppError::from)?;
     rows.extend(unrecorded);
+    rows.extend(response.take::<Vec<LookRow>>(2).map_err(AppError::from)?);
     rows.sort_by_key(|row| std::cmp::Reverse(row.dealt_at));
     rows.truncate(MOST_LISTED);
     let mut listed = Vec::with_capacity(rows.len());
@@ -1535,7 +1562,9 @@ pub(crate) async fn order_company(ctx: &Ctx, order: &str) -> Result<Option<Strin
             "SELECT VALUE record::id(payment) FROM type::record('payment_try', $order)
              WHERE {THROUGH_PAYMENT};
              SELECT VALUE record::id(id) FROM payment_transaction
-             WHERE {REVIEWABLE} AND ({REVIEW_ID}) = $order {READ_AND};"
+             WHERE {REVIEWABLE} AND ({REVIEW_ID}) = $order {READ_AND};
+             SELECT VALUE record::id(company ?? type::record('company','the'))
+             FROM type::record('card_charge',$order) WHERE state = 'review' {READ_AND};"
         ))
         .bind(("order", order.to_string()))
         .bind(("xl_open", open))
@@ -1544,6 +1573,11 @@ pub(crate) async fn order_company(ctx: &Ctx, order: &str) -> Result<Option<Strin
         .map_err(AppError::from)?;
     let mut payments: Vec<String> = response.take(0).map_err(AppError::from)?;
     payments.extend(response.take::<Vec<String>>(1).map_err(AppError::from)?);
+    if payments.is_empty()
+        && let Some(company) = response.take::<Option<String>>(2)?
+    {
+        return Ok(Some(company));
+    }
     let payment = payments
         .first()
         .ok_or_else(|| AppError::new("payment.nothing_to_deal_with").on_field("order"))?;
@@ -1565,8 +1599,9 @@ pub async fn dealt_with(ctx: &Ctx, order: &str) -> Result<()> {
         .handle()
         .guarded(format!(
             "LET $orders = (UPDATE type::record('payment_try', $order) SET
+                 dealt_kurus = payment.amount_kurus - (payment.refunded_kurus ?? 0),
                  dealt_at = <datetime>$now, dealt_by = type::record('app_user', $by)
-             WHERE dealt_at = NONE AND {THROUGH_PAYMENT}
+             WHERE dealt_at = NONE AND payment.amount_kurus != NONE AND {THROUGH_PAYMENT}
                    AND (returned_at != NONE
                         OR (state != 'open' AND (unplaced != NONE OR refused_notice != NONE)))
              RETURN VALUE id);
@@ -1574,12 +1609,17 @@ pub async fn dealt_with(ctx: &Ctx, order: &str) -> Result<()> {
                  state = 'lapsed', holds = NONE, page = NONE
              WHERE state = 'open' AND id IN $orders;
              LET $payments = (UPDATE payment_transaction SET
+                 dealt_kurus = amount_kurus - refunded_kurus,
                  dealt_at = <datetime>$now, dealt_by = type::record('app_user', $by),
                  version = version + 1
              WHERE {REVIEWABLE} AND dealt_at = NONE AND unrecorded != NONE
                    AND (invoice_payment ?? '') = ''
                    AND ({REVIEW_ID}) = $order {READ_AND} RETURN VALUE id);
-             IF array::len($orders) + array::len($payments) = 0 {{
+             LET $charges = (UPDATE type::record('card_charge', $order) SET state = 'reviewed',
+                 dealt_at = <datetime>$now, dealt_by = type::record('app_user', $by)
+                 WHERE state = 'review' AND array::len($orders) + array::len($payments) = 0
+                   {READ_AND} RETURN VALUE id);
+             IF array::len($orders) + array::len($payments) + array::len($charges) = 0 {{
                  THROW '{{\"code\":\"payment.nothing_to_deal_with\",\"field\":\"order\"}}'
              }};"
         ))
@@ -1615,4 +1655,91 @@ pub(super) async fn of_document(ctx: &Ctx, link: &str) -> Result<(PayPage, Optio
         .map_err(AppError::from)?;
     let unplaced: Vec<String> = response.take(0).map_err(AppError::from)?;
     Ok((page, unplaced.into_iter().next()))
+}
+
+/// Keep paid orders separate from the missing-notice queue. A status
+/// answer covers all returns on one order, not just its most recent one.
+async fn check_returns(ctx: &Ctx, counts: &mut AskedAbout) -> Result<()> {
+    let (open, companies) = bound(ctx.handle());
+    // A successful status read already included the order's returns.
+    let due = ctx.now() - Duration::hours(1);
+    let mut response = ctx
+        .handle()
+        .conn()
+        .query(format!(
+            "SELECT {TRY_FIELDS}, returns_checked, id FROM payment_try
+         WHERE state = 'paid' AND returned_at = NONE AND unplaced = NONE
+           AND payment.provider = 'paytr' AND payment.provider_ref = record::id(id)
+           AND payment.state IN ['done','partly_refunded'] AND {THROUGH_PAYMENT}
+           AND (returns_checked = NONE OR returns_checked <= $due)
+         ORDER BY returns_checked, id LIMIT {MOST_AT_ONCE}"
+        ))
+        .bind(("xl_open", open))
+        .bind(("xl_companies", companies.clone()))
+        .bind(("due", due))
+        .await?;
+    let rows: Vec<Try> = response.take(0)?;
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let Ok(provider) = providers::paytr(ctx.handle(), xlarge_platform::egress::current()).await
+    else {
+        return Ok(());
+    };
+    for row in rows {
+        ctx.handle()
+            .guarded(format!(
+                "UPDATE type::record('payment_try', $order)
+                 SET returns_checked = <datetime>$now WHERE {THROUGH_PAYMENT}"
+            ))
+            .bind("xl_open", open)
+            .bind("xl_companies", companies.clone())
+            .bind("order", row.order.clone())
+            .bind("now", ctx.now().to_rfc3339())
+            .run()
+            .await?;
+        match check_return(ctx, &provider, &row).await {
+            Ok(true) => counts.finished += 1,
+            Ok(false) => {}
+            Err(err) => {
+                tracing::warn!(payment=%row.payment,code=%err.code,"could not reconcile a provider return")
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn check_return(ctx: &Ctx, provider: &PayTr, row: &Try) -> Result<bool> {
+    let Some((answer, total)) = provider.returns(&row.order).await? else {
+        return Ok(false);
+    };
+    same_money(&answer, row.test)?;
+    let attempt = load(ctx.handle(), &row.payment).await?;
+    same_sum(ctx, &attempt, &answer).await?;
+    let places = xlarge_module_sales::published::places_of(ctx.handle(), &attempt.currency).await?;
+    if total == 0 {
+        if row.returns_known != Some(true) {
+            let (open, companies) = bound(ctx.handle());
+            ctx.handle().guarded(format!("UPDATE type::record('payment_try',$order) SET returns_known=true WHERE {THROUGH_PAYMENT}"))
+                .bind("order",row.order.clone()).bind("xl_open",open).bind("xl_companies",companies).run().await?;
+        }
+        return Ok(false);
+    }
+    let total = crate::units::read("paytr", total, &attempt.currency, places)?;
+    if total <= attempt.refunded_kurus {
+        return Ok(false);
+    }
+    super::refund_with(
+        ctx,
+        &row.payment,
+        total - attempt.refunded_kurus,
+        super::returns::Decision {
+            version: Some(attempt.version),
+            provider: true,
+            legacy: row.returns_known != Some(true),
+            ..Default::default()
+        },
+    )
+    .await?;
+    Ok(true)
 }

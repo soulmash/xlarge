@@ -103,7 +103,7 @@ fn trial() -> Draft {
     }
 }
 
-async fn demo(db: &Db, key: &str) -> Result<Ctx> {
+pub(crate) async fn demo(db: &Db, key: &str) -> Result<Ctx> {
     plan::keep(db, key, trial()).await?;
     let ctx = Ctx::system(db, &Store::in_memory(), key).await?;
     settings::save(
@@ -128,6 +128,7 @@ async fn demo(db: &Db, key: &str) -> Result<Ctx> {
 
 #[tokio::test]
 async fn two_bookings_cannot_hold_one_booth_and_a_paid_one_uses_the_engine() -> Result<()> {
+    let _demo = crate::DEMO.lock().await;
     engine::clear_script();
     let db = fresh().await?;
     let handle = workspace(&db, "acme").await?;
@@ -311,12 +312,45 @@ async fn two_bookings_cannot_hold_one_booth_and_a_paid_one_uses_the_engine() -> 
     assert!(html.contains("A1"), "{html}");
     assert!(html.contains("B1"), "{html}");
     assert!(!html.contains("name=\"booth\""), "{html}");
+    // turkish-on-purpose: Check the translated booth button and booking status.
     let turkish = booths::list_html("tr", &page, None);
     assert!(turkish.contains("Stand ayırt"), "{turkish}");
     assert!(turkish.contains("Tutuldu"), "{turkish}");
     let german = booths::list_html("de", &page, None);
     assert!(german.contains("Stand buchen"), "{german}");
     assert!(german.contains("Gebucht"), "{german}");
+    xlarge_module_company_events::extend(&handle).await?;
+    engine::refund(&payer, &payment, 150_000).await?;
+    assert!(
+        booths::spots(&handle, &event.row.id)
+            .await?
+            .iter()
+            .any(|s| s.id == paid.id && s.state == "free")
+    );
+    assert!(
+        booths::list_html(
+            "en",
+            &booths::listed(&manager, &event.row.id)
+                .await?
+                .expect("paid purchase"),
+            None
+        )
+        .contains("name=\"booth\"")
+    );
+    let again = booths::book(
+        &payer,
+        &paid.id,
+        BookAsk {
+            name: "Bea".into(),
+            email: "bea@example.com".into(),
+            provider: "demo".into(),
+            payer: None,
+            callback: None,
+        },
+    )
+    .await?;
+    assert_eq!(again.state, "booked");
+    assert_ne!(again.payment.as_deref(), Some(payment.as_str()));
     Ok(())
 }
 
@@ -401,6 +435,7 @@ async fn an_abandoned_booth_is_released_and_the_form_asks_for_the_buyer() -> Res
     let html = booths::list_html("en", &page, None);
     assert!(html.contains("name=\"payer_name\""), "{html}");
     assert!(html.contains("name=\"identity_number\""), "{html}");
+    // turkish-on-purpose: Check the buyer field label on the Turkish form.
     assert!(
         booths::list_html("tr", &page, None).contains("Kimlik numarası"),
         "the buyer fields are in Turkish too"
@@ -531,7 +566,7 @@ async fn check_holds(missing: bool) -> Result<()> {
 }
 
 #[tokio::test]
-async fn a_cancelled_event_refuses_its_booth_transfer() -> Result<()> {
+async fn a_cancelled_event_keeps_its_booth_transfer_for_review() -> Result<()> {
     let db = fresh().await?;
     let handle = workspace(&db, "acme").await?;
     let manager = signed_in(&db, &handle, "acme", "mia@example.com", Role::Manager).await?;
@@ -578,11 +613,83 @@ async fn a_cancelled_event_refuses_its_booth_transfer() -> Result<()> {
         }
         engine::confirm(&manager, "held").await
     };
-    assert_eq!(
-        confirm.await.unwrap_err().code,
-        "company_events.booths.cancelled"
-    );
-    assert_eq!(engine::opened(&manager, "held").await?.state, "pending");
+    let paid = confirm.await?;
+    assert_eq!(paid.state, "done");
+    let hook = xlarge_module_company_events::hooks::definitions()
+        .into_iter()
+        .find(|h| h.name == "company_events.transfer_confirms")
+        .unwrap();
+    let _ = (hook.handler)(
+        manager.clone(),
+        serde_json::json!({}),
+        Some(serde_json::json!(paid)),
+    )
+    .await;
+    engine::confirm(&manager, "held").await?;
+    let listed = engine::look_at(&manager).await?;
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].why, "payment.booth_unconfirmed");
+    let booked: Vec<String> = handle
+        .conn()
+        .query("SELECT VALUE state FROM event_booth_booking WHERE state='booked'")
+        .await?
+        .take(0)?;
+    assert!(booked.is_empty());
+    Ok(())
+}
+
+/// iyzico's notice, the buyer coming back and the pass can bring the same
+/// payment at once: each of them hears that the booth is booked.
+#[tokio::test]
+async fn a_payment_told_by_several_at_once_books_its_booth_for_all_of_them() -> Result<()> {
+    let db = fresh().await?;
+    let handle = workspace(&db, "acme").await?;
+    let manager = signed_in(&db, &handle, "acme", "mia@example.com", Role::Manager).await?;
+    let event = agenda::create(&manager, meeting("Open day")).await?.row.id;
+    let kind = exhibit::add_booth(
+        &manager,
+        NewBooth {
+            id: event.clone(),
+            name: "Hall".into(),
+            price_kurus: 1500,
+            count: 5,
+        },
+    )
+    .await?;
+    for name in ["a", "b", "c", "d", "e"] {
+        let spot = booths::add_spot(
+            &manager,
+            NewBoothSpot {
+                id: event.clone(),
+                booth_type: kind.id.clone(),
+                name: name.into(),
+            },
+        )
+        .await?;
+        let held = booths::claim(&handle, &spot.id, name, "one@example.com")
+            .await?
+            .id;
+        handle
+            .guarded(
+                "CREATE type::record('payment_transaction', $name) SET document_kind = 'event_booth',
+                     document_id = $booking, provider = 'iyzico', amount_kurus = 1500,
+                     currency = 'TRY', link = $name, state = 'done';
+                 UPDATE type::record('event_booth_booking', $booking) SET payment = $name;",
+            )
+            .bind("name", name)
+            .bind("booking", held.clone())
+            .run()
+            .await?;
+        let told = tokio::join!(
+            booths::confirm_paid(&handle, &held),
+            booths::confirm_paid(&handle, &held),
+            booths::confirm_paid(&handle, &held),
+            booths::confirm_paid(&handle, &held),
+        );
+        for one in [told.0, told.1, told.2, told.3] {
+            assert_eq!(one?.state, "booked", "{name}");
+        }
+    }
     Ok(())
 }
 

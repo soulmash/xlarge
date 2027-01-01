@@ -22,6 +22,7 @@ use xlarge_platform::company::{self, READ_IN};
 use xlarge_platform::context::Ctx;
 use xlarge_platform::db::Handle;
 use xlarge_platform::error::{AppError, Result};
+use xlarge_platform::identity::{self, Role, User};
 use xlarge_platform::ids;
 use xlarge_platform::notify::{Message, To};
 use xlarge_platform::page::{Cursor, Listing, Page};
@@ -358,6 +359,25 @@ async fn the_series(handle: &Handle, company: &str) -> Result<String> {
     Ok(key)
 }
 
+async fn resume_claims(handle: &Handle, key: &str, year: &str, company: &str) -> Result<()> {
+    series::resume(handle, key, year, async {
+        let (open, companies) = company::bound(handle);
+        handle
+            .company_read()
+            .conn()
+            .query(format!(
+                "SELECT VALUE code FROM expense_claim WHERE {READ_IN}
+                 AND (company ?? type::record('company', 'the')) = type::record('company', $company)"
+            ))
+            .bind(("xl_open", open))
+            .bind(("xl_companies", companies))
+            .bind(("company", company.to_owned()))
+            .await?
+            .check()
+    })
+    .await
+}
+
 /// A new claim, a draft (527), numbered, of whoever writes it.
 pub async fn create(ctx: &Ctx, input: NewClaim) -> Result<Claim> {
     let handle = ctx.handle();
@@ -373,18 +393,7 @@ pub async fn create(ctx: &Ctx, input: NewClaim) -> Result<Claim> {
     let take = series::taking(&key, &at, "code")?;
     let id = ids::new_id();
     let _one_at_a_time = series::hold(handle).await;
-    series::resume(handle, &key, &at, async {
-        handle
-            .conn()
-            .query(
-                "SELECT VALUE code FROM expense_claim
-             WHERE company = type::record('company', $company)",
-            )
-            .bind(("company", company.clone()))
-            .await?
-            .check()
-    })
-    .await?;
+    resume_claims(handle, &key, &at, &company).await?;
     handle
         .guarded(format!(
             "{take}
@@ -417,9 +426,27 @@ pub async fn update(ctx: &Ctx, change: ClaimChange) -> Result<Claim> {
         None => None,
     };
     let (open, companies) = company::bound(handle);
+    let moving = period
+        .as_ref()
+        .filter(|month| month[..4] != was.period[..4]);
+    let _turn = if moving.is_some() {
+        Some(series::hold(handle).await)
+    } else {
+        None
+    };
+    let take = if let Some(month) = moving {
+        let key = the_series(handle, &was.company).await?;
+        // Save a legacy year's high-water mark before its highest code disappears.
+        resume_claims(handle, &key, &was.period[..4], &was.company).await?;
+        resume_claims(handle, &key, &month[..4], &was.company).await?;
+        series::taking(&key, &month[..4], "code")?
+    } else {
+        String::new()
+    };
     handle
         .guarded(format!(
-            "LET $changed = (UPDATE type::record('expense_claim', $id) SET
+            "{take}
+             LET $changed = (UPDATE type::record('expense_claim', $id) SET code = $code ?? code,
                  title = $title ?? title, period = $period ?? period, version = version + 1
                  WHERE version = $version AND state = 'draft' AND {READ_IN} RETURN VALUE id);
              IF array::len($changed) = 0 {{ THROW '{STALE}' }};"
@@ -918,16 +945,24 @@ async fn tell_person(ctx: &Ctx, claim: &ClaimRow, what: &str) -> Result<()> {
     raise(ctx, claim, To::Person(claim.person.clone()), what).await
 }
 
-/// The managers told a claim waits for them; the claim's own person never.
+/// The managers of the claim's company told it waits for them. Nobody approves
+/// their own, so its person is left out before anybody is counted. A company
+/// with nobody else who signs in and may approve it leaves it to the owner; an
+/// owner's own claim is then another owner's.
 async fn tell_managers(ctx: &Ctx, claim: &ClaimRow) -> Result<()> {
-    let managers = xlarge_platform::identity::list_users(ctx.handle()).await?;
-    for manager in managers {
-        if manager.id == claim.person
-            || manager.state == "deleted"
-            || !matches!(manager.role.as_str(), "manager" | "owner")
-        {
-            continue;
+    let others = |user: &User| user.id != claim.person && user.state != "deleted";
+    let own = ctx.handle().only_in(&claim.company)?;
+    let mut managers = identity::list_users(&own).await?;
+    managers.retain(|user| others(user) && matches!(user.role.as_str(), "manager" | "owner"));
+    if managers.iter().all(|manager| manager.state == "disabled") {
+        let person = identity::get_by_id(ctx.handle(), &claim.person).await?;
+        if person.role != Role::Owner.as_str() {
+            return raise(ctx, claim, To::Role(Role::Owner), "submitted").await;
         }
+        managers = identity::list_users(ctx.handle()).await?;
+        managers.retain(|user| others(user) && user.role == Role::Owner.as_str());
+    }
+    for manager in managers {
         raise(ctx, claim, To::Person(manager.id.clone()), "submitted").await?;
     }
     Ok(())
@@ -949,6 +984,7 @@ async fn raise(ctx: &Ctx, claim: &ClaimRow, to: To, what: &str) -> Result<()> {
                 "reason": claim.reason.clone().unwrap_or_default(),
             }))
             .pointing_at("screen:expense.claim")
+            .in_company(claim.company.clone())
             .once_about(rule, claim.id.clone())
             .sent_by(ctx.actor().to_string()),
     )

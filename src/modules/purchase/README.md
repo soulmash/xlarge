@@ -22,7 +22,7 @@ What the laboratory buys, and what people ask for (spec 019).
   for a product in a currency the workspace offers: a minimum quantity, a unit
   price at the currency's places, a lead time, the supplier's own code, and
   the days it is valid. The same product, supplier, currency, minimum and
-  first day corrects that row. A line takes the valid break with the greatest
+  first day corrects that row. A manually added line takes the valid break with the greatest
   minimum its quantity still reaches today; with no such row it keeps the
   price it was given.
   An order is billed by what arrived, unless it is set to the quantity
@@ -33,7 +33,8 @@ What the laboratory buys, and what people ask for (spec 019).
   A dropship order (spec 178, C18) is raised for one sales order when exactly
   one supplier prices the product in the workspace currency. It is not
   received onto a shelf. The supplier's invoice is the cost, posted straight
-  to 621, and the supplier's despatch number is stored on the order.
+  to 621, and the supplier's despatch number is stored on the order. It belongs
+  to the company that sold.
   A subcontracting service (spec 178, C27) is one service line at the fee
   given. It is not received onto a shelf. The supplier's invoice must carry
   the VAT; the line's rate is a placeholder of nought and is not used. The
@@ -56,7 +57,7 @@ What the laboratory buys, and what people ask for (spec 019).
   A blanket order (`purchase_blanket`, CZV-2026-0001) is a period, a supplier
   and a currency, with one line per product: a unit price at the currency's
   places and a total quantity. While it is open and today is inside its
-  period, a purchase line for that supplier, currency and product takes that
+  period, a manually added line for that supplier, currency and product takes that
   price, and the quantity still left falls by what the line orders. The open
   blanket that ends soonest and still has enough left is the one used; if
   none of them has enough, the line is refused. A draft, a closed blanket,
@@ -83,7 +84,10 @@ What the laboratory buys, and what people ask for (spec 019).
   partly received, then received. Each receipt tells the books, in the same
   transaction, what arrived and who is owed for it (spec 079): the platform's
   `books.entry_due` (`receipt.stock`, document `receipt:<id>`, the supplier,
-  the value without VAT).
+  the value without VAT). The goods arrive on a shelf of the order's company;
+  another company's is refused (`stock.shelf_of_another_company`). What goes
+  back is invoiced by the order's company, and a bill held for its order waits
+  in that company too, whichever one the person is working in.
 - **Supplier's invoices** (`purchase_invoice`, `purchase_invoice_receipt`,
   spec 079): entered on an order, they bill every receipt of it not billed
   before — the supplier's number and day, and what the paper says the goods
@@ -268,12 +272,19 @@ What the laboratory buys, and what people ask for (spec 019).
 - **Requests for quotation** (`rfq`, `rfq_quote`), TT-2026-0001: the product
   and quantity on the request stay, so one written before further lines is
   still a single product. Further lines are added while it is a draft. An
-  offer prices the request's product and then each further line, in order.
-  The request's screen compares those prices line by line; the cheapest of
-  a line is worked out, and one offer is still picked for the whole request.
-  The order it raises has one line per product at that offer's price. A
-  matching supplier price still replaces the quoted figure on the order. The
-  offer form asks for one price per product of the request.
+  offer has one price slot per product in request order. A blank slot
+  (`null`) is distinct from a price of zero.
+  Each offer defaults to the request currency. Compare discounted unit
+  prices at the day's rates in workspace currency. A missing rate leaves
+  the ranking open. The draft keeps the winning currency and prices for
+  the requested quantities and units, with the offer discount and delivery
+  days. It draws no blanket. Only a blank price uses the supplier's break
+  in that currency, found in product units and priced per requested unit.
+  The discount applies once to either price. Each line takes the product
+  or category buying tax. The buyer chooses the rate for lines without one.
+  The draft flags those lines. Without a matching price the request stays
+  awarded and no order number is taken. Editing the line keeps the buyer's
+  price. The supplier list stays unchanged.
 
 ## Screens
 

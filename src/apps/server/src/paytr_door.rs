@@ -80,7 +80,7 @@ pub fn router(api: Api) -> Router {
 }
 
 /// The burst guard the card callbacks have (`pay::admit`).
-async fn counted(
+pub(crate) async fn counted(
     State(api): State<Api>,
     peer: Option<axum::Extension<ConnectInfo<SocketAddr>>>,
     request: Request,
@@ -93,7 +93,7 @@ async fn counted(
 }
 
 /// The workspace the host names, as its machine, where it takes payments.
-async fn workspace(api: &Api, headers: &HeaderMap) -> Result<Option<Ctx>, AppError> {
+pub(crate) async fn workspace(api: &Api, headers: &HeaderMap) -> Result<Option<Ctx>, AppError> {
     let Ok(tenant) = api.served.workspace_of(headers) else {
         return Ok(None);
     };
@@ -314,9 +314,10 @@ fn form(lang: &str, link: &str, typed: &HashMap<String, String>, wrong: Option<&
 
 /// Where the payment stands and what the payer can do about it.
 fn standing(lang: &str, link: &str, seller: &str, shown: &PayPage) -> String {
-    let code = match shown.standing {
-        Standing::Paid if shown.test => "payment.pay.paid_test".to_string(),
-        other => format!("payment.pay.{}", other.as_str()),
+    let code = match (shown.refund, shown.standing) {
+        (Some(refund), _) => refund.message().to_string(),
+        (None, Standing::Paid) if shown.test => "payment.pay.paid_test".to_string(),
+        (None, other) => format!("payment.pay.{}", other.as_str()),
     };
     let next = match &shown.page {
         Some(page) => format!(

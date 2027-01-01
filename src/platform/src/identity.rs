@@ -205,7 +205,16 @@ pub const SCHEMA: &str = include_str!("../schema/tenant.surql");
 /// 117 keeps the same from the moment a leave is asked for
 /// (`delegation_asked`). A leave that was waiting has no such row, and its
 /// approval lends nothing.
-pub const SCHEMA_VERSION: u32 = 117;
+/// 118 keeps on a notice the company it is about. It is optional: one from
+/// before has none and is read by everybody in its role, as it was.
+/// 119 keeps who asked for the write an approval request, a proposal, an
+/// import or a waiting rule came out of (`asked_before`, `asked_by`), and names
+/// them on the chain's entry. All are optional and no old row is rewritten.
+/// 120 carries account ids through events, rule and script setup and
+/// manual job requests. Waiting work can also recover older parent links.
+/// 121 distinguishes the execution principal of a queue pass from
+/// the accounts that asked for a subsequent approval or import.
+pub const SCHEMA_VERSION: u32 = 121;
 
 /// The identity schema that first stores an approval request's company.
 pub const APPROVAL_COMPANY_VERSION: u32 = 102;
@@ -798,6 +807,7 @@ fn digest(secret: &str) -> String {
     hex::encode(Sha256::digest(secret.as_bytes()))
 }
 
+mod ancestry;
 mod companies;
 mod migrate;
 mod opening;

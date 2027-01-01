@@ -204,13 +204,36 @@ pub fn definitions() -> Vec<ActionDef> {
                 })
             },
         },
+        // The same for iyzico: the pages nobody came back from.
+        ActionDef {
+            name: "payment.ask_iyzico",
+            permission: "payment.write",
+            kind: ActionKind::Write,
+            confirm: false,
+            script_safe: false,
+            summary: "Ask iyzico about the payment pages it has not told us the end of",
+            personal: &[],
+            handler: |ctx, _input| {
+                Box::pin(async move {
+                    let came_to = engine::iyzico_ask(&ctx).await?;
+                    let nothing = came_to.is_nothing();
+                    let answer = serde_json::to_value(came_to)
+                        .map_err(|_| AppError::internal("action.bad_output"))?;
+                    Ok(if nothing {
+                        xlarge_platform::registry::unchanged(answer)
+                    } else {
+                        answer
+                    })
+                })
+            },
+        },
         ActionDef {
             name: "payment.to_deal_with",
             permission: "payment.read",
             kind: ActionKind::Read,
             confirm: false,
             script_safe: false,
-            summary: "The PayTR payments a person may mark as dealt with",
+            summary: "The PayTR and iyzico payments a person may mark as dealt with",
             personal: &[],
             handler: |ctx, input| {
                 Box::pin(async move {
@@ -237,7 +260,7 @@ pub fn definitions() -> Vec<ActionDef> {
             kind: ActionKind::Write,
             confirm: false,
             script_safe: false,
-            summary: "Mark a PayTR payment that is on no invoice as dealt with",
+            summary: "Mark a PayTR or iyzico payment that could not be placed as dealt with",
             personal: &[],
             handler: |ctx, input| {
                 Box::pin(async move {
@@ -355,6 +378,18 @@ pub fn definitions() -> Vec<ActionDef> {
             },
         },
         ActionDef {
+            name: "payment.refundable",
+            permission: "payment.write",
+            kind: ActionKind::Read,
+            confirm: false,
+            script_safe: false,
+            summary: "Review a payment and any use of the purchase before refunding it",
+            personal: &[],
+            handler: |ctx, input| {
+                Box::pin(async move { engine::returns::preview(&ctx, input["id"].as_str()).await })
+            },
+        },
+        ActionDef {
             name: "payment.refund",
             permission: "payment.write",
             kind: ActionKind::Write,
@@ -364,19 +399,7 @@ pub fn definitions() -> Vec<ActionDef> {
             summary: "Record the kuruş given back on a payment",
             personal: &[],
             handler: |ctx, input| {
-                Box::pin(async move {
-                    #[derive(serde::Deserialize)]
-                    #[serde(rename_all = "camelCase")]
-                    struct Asked {
-                        id: String,
-                        amount_kurus: i64,
-                    }
-                    let asked: Asked =
-                        serde_json::from_value(input).map_err(|err| AppError::bad_input(&err))?;
-                    let attempt = engine::refund(&ctx, &asked.id, asked.amount_kurus).await?;
-                    serde_json::to_value(attempt)
-                        .map_err(|_| AppError::internal("action.bad_output"))
-                })
+                Box::pin(async move { engine::returns::submit(&ctx, input).await })
             },
         },
         // Stored cards and the till's terminal (spec 192, group F): the card
@@ -609,6 +632,7 @@ pub const COMPANIES: xlarge_platform::registry::WriteCompanies =
         lookups: WRITE_COMPANIES,
         records: &[],
         current: &[
+            "payment.ask_iyzico",
             "payment.ask_paytr",
             "payment.buy_credits",
             "payment.charge_card",

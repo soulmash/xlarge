@@ -22,6 +22,21 @@ struct Exception {
 /// Reviewed, and left as they are.
 const EXCEPTIONS: &[Exception] = &[
     Exception {
+        file: "payment/src/engine/pages.rs",
+        item: "kept",
+        reason: "the token of an iyzico page is kept from every session, so the server reads the row itself, within the companies the caller may read",
+    },
+    Exception {
+        file: "payment/src/engine/pages.rs",
+        item: "payment_of",
+        reason: "the token of an iyzico page is kept from every session, so the server reads the row itself, within the companies the caller may read",
+    },
+    Exception {
+        file: "payment/src/engine/pages.rs",
+        item: "due",
+        reason: "the token of an iyzico page is kept from every session, so the server reads the row itself, within the companies the caller may read",
+    },
+    Exception {
         file: "payment/src/engine/orders.rs",
         item: "opened",
         reason: "a shop cart, a course, an event and a till ask by the id their own record keeps, and that record was read where it belongs; the pass that frees unpaid booths and seats has to find a paid one whatever its company",
@@ -270,11 +285,6 @@ const EXCEPTIONS: &[Exception] = &[
         file: "manufacturing/src/published.rs",
         item: "bill",
         reason: "the response joins the product's display fields; READ_IN and its binds keep the wall on the editor connection",
-    },
-    Exception {
-        file: "manufacturing/src/published.rs",
-        item: "active_bills",
-        reason: "the response joins the product's display fields; READ_AND and its binds keep the wall on the editor connection",
     },
     Exception {
         file: "manufacturing/src/published.rs",
@@ -732,7 +742,7 @@ const EXCEPTIONS: &[Exception] = &[
         file: "payment/src/approvals.rs",
         item: "definitions",
         reason: "the effect runs inside the approver's transaction, which binds only \
-                 $input, $about, $asker, $request_id and $decider. The ask went \
+                 $input, $about, $asker, $asked_by, $request_id and $decider. The ask went \
                  through settings::save, which checks the company with write_company \
                  and the IBAN against that company's live accounts. Binding $xl_open \
                  here would break the approver. The update keeps the company",
@@ -750,7 +760,7 @@ const EXCEPTIONS: &[Exception] = &[
         file: "stock/src/approvals.rs",
         item: "definitions",
         reason: "the effect runs inside the approver's transaction, which binds only \
-                 $input, $about, $asker, $request_id and $decider. The ask went \
+                 $input, $about, $asker, $asked_by, $request_id and $decider. The ask went \
                  through ask_to_adjust, which checks the shelf's company with \
                  write_company. Binding $xl_open here would break the approver. \
                  The statement stores the shelf warehouse's company",

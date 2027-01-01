@@ -1,5 +1,11 @@
--- stock, schema version 57: adding a line to a transfer and sending it both
+-- stock, schema version 63: adding a line to a transfer and sending it both
 -- advance the transfer's version, so the two conflict (ADR 0014).
+--
+-- stock, schema version 60: changing the shelf rule also claims the shelf.
+-- stock, schema version 59: restricted shelves have a separate guard.
+-- stock, schema version 58: arrivals on a restricted shelf share its version.
+-- stock, schema version 57 (spec 189): the day a product fell low is kept for
+-- each company. Optional: the one day kept before is the first company's.
 --
 -- stock, schema version 56 (spec 189): a minimum and maximum is one company's,
 -- measured against its shelves. A rule from before is kept by each company that
@@ -95,6 +101,13 @@ DEFINE FIELD OVERWRITE archived ON stock_location TYPE bool DEFAULT false;
 DEFINE FIELD OVERWRITE created_at ON stock_location TYPE datetime
     DEFAULT time::now() READONLY;
 DEFINE FIELD OVERWRITE version ON stock_location TYPE int DEFAULT 1;
+
+-- A shelf assignment writes all 128 slots for that shelf. A shared rule
+-- change writes all 128 for the category, regardless of its shelf count.
+-- Record ids include the table, so the two sets cannot overlap. The old
+-- single key remains the meeting point for restricted arrivals and sends.
+DEFINE TABLE OVERWRITE stock_shelf_guard SCHEMAFULL PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE at ON stock_shelf_guard TYPE datetime;
 
 DEFINE INDEX OVERWRITE stock_location_code ON stock_location FIELDS code_key UNIQUE;
 
@@ -232,6 +245,10 @@ DEFINE FIELD OVERWRITE reason ON stock_move TYPE string
                       'transit', 'dropship'];
 DEFINE FIELD OVERWRITE reference ON stock_move TYPE option<string>;
 
+-- An event sees the statement's input, not the caller's LET bindings.
+-- Pass the write's slot through $input without storing it on the ledger.
+DEFINE FIELD OVERWRITE guard_slot ON stock_move TYPE option<int> VALUE NONE;
+
 DEFINE FIELD OVERWRITE at ON stock_move TYPE datetime DEFAULT time::now() READONLY;
 -- The workspace's day the move was made on, written by whoever writes the move
 -- from `ctx.today()` (an approval effect from `$today`). The expiry rule below
@@ -340,6 +357,17 @@ DEFINE EVENT OVERWRITE stock_move_guard ON TABLE stock_move
             THROW '{"code":"stock.transit_moves_only_by_a_transfer","field":"'
                 + (IF $after.qty < 0dec THEN 'from' ELSE 'to' END) + '"}'
         };
+
+        -- A place outside the stock that a later company made is that
+        -- company's: what is in it is its own goods alone, and it is shown so.
+        -- Those on the first company's warehouse are every company's.
+        LET $place_company = $after.location.warehouse.company ?? type::record('company', 'the');
+        IF $after.location.kind != 'internal'
+            AND $place_company != type::record('company', 'the')
+            AND $place_company != ($after.company ?? type::record('company', 'the')) {
+            THROW '{"code":"stock.shelf_of_another_company","field":"'
+                + (IF $after.qty < 0dec THEN 'from' ELSE 'to' END) + '"}'
+        };
         LET $reference = $after.reference;
         IF $after.reason = 'transit'
             AND (SELECT VALUE state FROM stock_transfer WHERE code = $reference)[0]
@@ -445,6 +473,65 @@ DEFINE EVENT OVERWRITE stock_move_guard ON TABLE stock_move
             };
             THROW '{"code":"stock.lot_would_go_negative","field":"qty","params":{'
                 + $short + ',"lot":"' + fn::json_text($after.lot.code) + '"}}'
+        };
+
+        -- Even an unrestricted arrival must collide with an assignment or
+        -- rule change. A random slot spreads unrelated writes, even for
+        -- product ids with a common prefix. Restricted arrivals also take
+        -- the same shelf key as dispatch, regardless of product.
+        IF $after.qty > 0dec AND $after.location.kind = 'internal' {
+            LET $shelf = $after.location;
+            LET $category = $shelf.storage_category;
+            -- Single moves and older writers may omit the slot. Only use
+            -- keys that a rule change or reassignment will overwrite.
+            LET $slot = IF type::is_int($input.guard_slot)
+                           AND $input.guard_slot >= 0 AND $input.guard_slot < 128
+                        THEN $input.guard_slot ELSE rand::int(0, 127) END;
+            IF $category != NONE {
+                UPSERT type::record('stock_shelf_guard', [$category, $slot]) SET at = time::now();
+            };
+            LET $rule = $category.allow_new;
+            -- An approved adjustment can also move goods from a shelf
+            -- or supplier. Only a count records goods already here. Its
+            -- other line left the counting place in this same decision.
+            IF $rule IN ['empty', 'same'] AND $after.reason IN ['adjustment', 'issue'] {
+                IF $place_company != $after.company {
+                    THROW '{"code":"stock.other_company","field":"to"}'
+                };
+                LET $counted = $after.reason = 'adjustment' AND array::len(
+                    SELECT VALUE id FROM stock_move
+                    WHERE product = $product AND company = $place_company
+                      AND reference = $reference AND reason = 'adjustment'
+                      AND variant = $after.variant AND lot = $after.lot
+                      AND qty = -$after.qty AND location.kind = 'inventory' LIMIT 1
+                ) > 0;
+                IF !$counted {
+                    LET $sent = SELECT VALUE id FROM stock_transfer
+                        WHERE to_location = $shelf AND state = 'sent'
+                          AND (company ?? company:the) = $place_company;
+                    IF array::len($sent) > 0 AND ($rule = 'empty' OR array::len(
+                        SELECT VALUE id FROM stock_transfer_line
+                        WHERE transfer IN $sent AND product != $after.product LIMIT 1
+                    ) > 0) {
+                        IF $rule = 'empty' {
+                            THROW '{"code":"stock.incoming_needs_empty","field":"to"}'
+                        };
+                        THROW '{"code":"stock.incoming_needs_same","field":"to"}'
+                    };
+                    IF array::len(SELECT VALUE id FROM stock_on_hand
+                        WHERE location = $shelf AND qty > 0dec
+                          AND (location.warehouse.company ?? company:the) = $place_company
+                          AND ($rule = 'empty' OR product != $after.product) LIMIT 1) > 0 {
+                        IF $rule = 'empty' {
+                            THROW '{"code":"stock.shelf_not_empty","field":"to"}'
+                        };
+                        THROW '{"code":"stock.shelf_same_product","field":"to"}'
+                    };
+                };
+            };
+            LET $key = IF $rule IN ['empty', 'same']
+                       THEN record::id($shelf) ELSE [$shelf, $slot] END;
+            UPSERT type::record('stock_shelf_guard', $key) SET at = time::now();
         };
 
         -- An expired lot is not issued to work, and the exemption belongs to
@@ -860,6 +947,16 @@ DEFINE FIELD OVERWRITE sent_on ON stock_transfer TYPE option<string>
     ASSERT $value = NONE OR string::matches($value, '^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 DEFINE FIELD OVERWRITE received_on ON stock_transfer TYPE option<string>
     ASSERT $value = NONE OR string::matches($value, '^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+DEFINE INDEX OVERWRITE stock_transfer_incoming ON stock_transfer FIELDS to_location, state;
+DEFINE EVENT OVERWRITE stock_transfer_claims_shelf ON TABLE stock_transfer
+    WHEN $after.state = 'sent' AND $before.state != 'sent'
+    THEN {
+        UPSERT type::record('stock_shelf_guard', record::id($after.to_location)) SET at = time::now();
+        LET $category = $after.to_location.storage_category;
+        IF $category != NONE {
+            UPSERT type::record('stock_shelf_guard', [$category, rand::int(0, 127)]) SET at = time::now();
+        };
+    };
 DEFINE FIELD OVERWRITE by ON stock_transfer TYPE record<app_user> READONLY;
 DEFINE FIELD OVERWRITE at ON stock_transfer TYPE datetime DEFAULT time::now() READONLY;
 DEFINE FIELD OVERWRITE version ON stock_transfer TYPE int DEFAULT 1;
@@ -1146,6 +1243,11 @@ DEFINE FIELD OVERWRITE holder ON stock_location TYPE option<string>;
 DEFINE INDEX OVERWRITE stock_location_holder ON stock_location FIELDS holder;
 DEFINE FIELD OVERWRITE low_since ON stock_item TYPE option<string>
     ASSERT $value = NONE OR string::matches($value, '^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+-- `low_since` is the first company's day. Another company's is here, under its
+-- id, while the product stays low on its own shelves.
+DEFINE FIELD OVERWRITE low_since_in ON stock_item TYPE option<object> FLEXIBLE
+    ASSERT $value = NONE OR array::all(object::values($value),
+        |$day| string::matches($day, '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
 
 -- stock, schema version 16 (spec 178): consignment. An owner on a move and on
 -- the balance it keeps. That stock stays out of the moving average, and a
@@ -1636,6 +1738,25 @@ DEFINE INDEX OVERWRITE stock_carrier_band_place ON stock_carrier_band FIELDS car
 DEFINE FIELD OVERWRITE parent_package ON stock_package TYPE option<record<stock_package>>;
 DEFINE FIELD OVERWRITE allow_new ON stock_storage_category TYPE string DEFAULT 'mixed'
     ASSERT $value IN ['empty', 'same', 'mixed'];
+
+-- A category is shared. Its rule changes for all its shelves together.
+-- Only their private guard keys move, never stock or shelf edit versions.
+DEFINE INDEX OVERWRITE stock_location_storage ON stock_location FIELDS storage_category;
+DEFINE EVENT OVERWRITE stock_rule_claims_shelves ON TABLE stock_storage_category
+    WHEN $event = "UPDATE" AND $before.allow_new != $after.allow_new
+    THEN {
+        FOR $slot IN 0..128 {
+            UPSERT type::record('stock_shelf_guard', [$after.id, $slot]) SET at = time::now();
+        };
+    };
+DEFINE EVENT OVERWRITE stock_shelf_changes_category ON TABLE stock_location
+    WHEN $event = "UPDATE" AND $before.storage_category != $after.storage_category
+    THEN {
+        UPSERT type::record('stock_shelf_guard', record::id($after.id)) SET at = time::now();
+        FOR $slot IN 0..128 {
+            UPSERT type::record('stock_shelf_guard', [$after.id, $slot]) SET at = time::now();
+        };
+    };
 
 -- recompute
 --

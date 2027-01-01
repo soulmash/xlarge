@@ -164,6 +164,11 @@ async fn a_visitor_sees_the_tickets_on_sale_and_a_free_one_is_confirmed() -> Res
     assert!(!html.contains("Late"), "{html}");
     assert!(!html.contains("name=\"provider\""), "{html}");
     assert!(html.contains("This workspace is not taking payment."));
+    // The visitor is told what to do about the ticket that cannot be bought.
+    assert!(
+        html.contains("Ask the organiser how to get a paid ticket."),
+        "{html}"
+    );
     no_legal_text(&html);
     assert!(page::html("default", "tr", &shown, "TRY", None, None).contains("Kaydol"));
     assert!(page::html("default", "de", &shown, "TRY", None, None).contains("Anmelden"));
@@ -568,6 +573,27 @@ async fn a_paid_ticket_is_confirmed_only_when_the_payment_is_done() -> Result<()
         "{page_html}"
     );
     no_legal_text(&page_html);
+    xlarge_module_company_events::extend(&handle).await?;
+    engine::refund(&ctx, cem.payment.as_deref().expect("paid purchase"), 1500).await?;
+    let pass = page::pass(&handle, cem.ticket_code.as_deref().expect("paid purchase"))
+        .await?
+        .expect("paid purchase");
+    assert!(pass.qr.is_none());
+    assert!(page::pass_html("default", "en", &pass).contains("refunded"));
+    let bought_again = page::submit(
+        &ctx,
+        &event,
+        page::SignUp {
+            ticket: paid.id.clone(),
+            name: "Cem".into(),
+            email: "cem@example.com".into(),
+        },
+        ask("demo"),
+    )
+    .await?;
+    assert!(!bought_again.pending);
+    assert!(bought_again.ticket_href.is_some());
+    assert_ne!(bought_again.ticket_href, done.ticket_href);
 
     let full = tickets::create_ticket_type(&manager, &event, kind("Last", 2500, 1)).await?;
     enable_transfers(&handle, &ctx).await?;

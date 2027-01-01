@@ -90,6 +90,9 @@ mod incoming_port;
 mod inquiry_form;
 mod install_port;
 mod instrument_door;
+mod iyzico_door;
+#[cfg(test)]
+mod iyzico_walks;
 pub mod kinds;
 mod lead_port;
 mod livechat;
@@ -165,6 +168,8 @@ mod service_walks;
 mod shell;
 mod short_link;
 mod sign_up;
+#[cfg(test)]
+mod signature_walks;
 #[cfg(test)]
 mod similar_walks;
 #[cfg(test)]

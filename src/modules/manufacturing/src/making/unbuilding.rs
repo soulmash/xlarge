@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use rust_decimal::Decimal;
-use xlarge_module_stock::published::Selling;
+use xlarge_module_stock::published::{Production, Selling, production_moves};
 use xlarge_platform::books;
 use xlarge_platform::company::{self, READ_AND, READ_IN};
 use xlarge_platform::context::Ctx;
@@ -20,7 +20,10 @@ const UNBUILD_FIELDS: &str = "record::id(id) AS id, code, record::id(order) AS o
 /// component, or the same component twice, are refused: there is nothing
 /// to guess with.
 async fn components_back(handle: &Handle, order: &OrderRow) -> Result<Vec<Returned>> {
-    let used = xlarge_module_stock::published::used_under(handle, &order.code).await?;
+    // Another company's order may have the same number: its batches are not
+    // this one's.
+    let own = handle.only_in(&order.company)?;
+    let used = xlarge_module_stock::published::used_under(&own, &order.code).await?;
     let mut lots_of: HashMap<String, Vec<String>> = HashMap::new();
     for lot in used {
         lots_of
@@ -69,25 +72,6 @@ async fn already_unbuilt(handle: &Handle, order: &str) -> Result<bool> {
     Ok(!found.is_empty())
 }
 
-async fn across(
-    handle: &Handle,
-    by: &str,
-    selling: Selling,
-    day: &str,
-    into_production: bool,
-    company_id: &str,
-) -> Result<()> {
-    xlarge_module_stock::published::across_production_in_company(
-        handle,
-        by,
-        selling,
-        day,
-        into_production,
-        company_id,
-    )
-    .await
-}
-
 pub(super) async fn unbuildable(handle: &Handle, order: &OrderRow) -> Result<Decimal> {
     if order.state != "done" {
         return Err(AppError::new("manufacturing.not_done").on_field("state"));
@@ -110,7 +94,9 @@ pub(super) async fn unbuildable(handle: &Handle, order: &OrderRow) -> Result<Dec
 pub async fn unbuild(ctx: &Ctx, at: At) -> Result<Unbuild> {
     let handle = ctx.handle();
     let order = order_row(handle, &at.id).await?;
-    company::write_company(handle, Some(&order.company))?;
+    // The goods move in the order's company, whichever one the person has open.
+    let company = company::write_company(handle, Some(&order.company))?;
+    let handle = &handle.working_in(&company)?;
     if order.version != at.version {
         return Err(stale(&at.id));
     }
@@ -145,74 +131,33 @@ pub async fn unbuild(ctx: &Ctx, at: At) -> Result<Unbuild> {
     let by = ctx.principal().user.clone();
     let shelf = order.shelf.clone();
 
-    across(
+    let goods = Selling {
+        sku: order.sku.clone(),
+        lot: order.lot.clone(),
+        shelf: shelf.clone(),
+        qty: produced,
+        reference: code.clone(),
+    };
+    let parts = returned
+        .iter()
+        .map(|line| Selling {
+            sku: line.sku.clone(),
+            lot: line.lot.clone(),
+            shelf: shelf.clone(),
+            qty: line.qty,
+            reference: code.clone(),
+        })
+        .collect();
+    let moves = production_moves(
         handle,
         &by,
-        Selling {
-            sku: order.sku.clone(),
-            lot: order.lot.clone(),
-            shelf: shelf.clone(),
-            qty: produced,
-            reference: code.clone(),
-        },
         &day,
-        true,
         &order.company,
+        vec![goods],
+        parts,
+        Production::Unbuild,
     )
     .await?;
-    for (back, line) in returned.iter().enumerate() {
-        if let Err(err) = across(
-            handle,
-            &by,
-            Selling {
-                sku: line.sku.clone(),
-                lot: line.lot.clone(),
-                shelf: shelf.clone(),
-                qty: line.qty,
-                reference: code.clone(),
-            },
-            &day,
-            false,
-            &order.company,
-        )
-        .await
-        {
-            for done in returned.iter().take(back).rev() {
-                across(
-                    handle,
-                    &by,
-                    Selling {
-                        sku: done.sku.clone(),
-                        lot: done.lot.clone(),
-                        shelf: shelf.clone(),
-                        qty: done.qty,
-                        reference: code.clone(),
-                    },
-                    &day,
-                    true,
-                    &order.company,
-                )
-                .await?;
-            }
-            across(
-                handle,
-                &by,
-                Selling {
-                    sku: order.sku.clone(),
-                    lot: order.lot.clone(),
-                    shelf: shelf.clone(),
-                    qty: produced,
-                    reference: code.clone(),
-                },
-                &day,
-                false,
-                &order.company,
-            )
-            .await?;
-            return Err(err);
-        }
-    }
-
     let lines: Vec<serde_json::Value> = returned
         .iter()
         .map(|line| {
@@ -226,7 +171,7 @@ pub async fn unbuild(ctx: &Ctx, at: At) -> Result<Unbuild> {
         .collect();
     let conversion = order.conversion.unwrap_or(Decimal::ZERO);
     let books = books::statement();
-    if let Err(err) = handle
+    let write = handle
         .guarded(format!(
             "CREATE type::record('mfg_unbuild', $id) SET
                  company = type::record('company', $company),
@@ -255,44 +200,13 @@ pub async fn unbuild(ctx: &Ctx, at: At) -> Result<Unbuild> {
         .bind("books_day", &day)
         .bind("books_reference", &code)
         .bind("books_partner", Option::<String>::None)
-        .bind("books_amount", conversion.to_string())
+        .bind("books_company", &order.company)
+        .bind("books_amount", conversion.to_string());
+    moves
+        .lay
+        .append_to(moves.take.append_to(write))
         .run()
-        .await
-    {
-        for done in returned.iter().rev() {
-            across(
-                handle,
-                &by,
-                Selling {
-                    sku: done.sku.clone(),
-                    lot: done.lot.clone(),
-                    shelf: shelf.clone(),
-                    qty: done.qty,
-                    reference: code.clone(),
-                },
-                &day,
-                true,
-                &order.company,
-            )
-            .await?;
-        }
-        across(
-            handle,
-            &by,
-            Selling {
-                sku: order.sku.clone(),
-                lot: order.lot.clone(),
-                shelf: shelf.clone(),
-                qty: produced,
-                reference: code.clone(),
-            },
-            &day,
-            false,
-            &order.company,
-        )
         .await?;
-        return Err(err);
-    }
     let (open, companies) = company::bound(handle);
     let mut response = handle
         .company_read()

@@ -137,6 +137,11 @@ const WRITTEN_BY_THE_CODE: &[(&str, &str, &str)] = &[
     ),
     (
         "modules/accounting/src/ledger/journal.rs",
+        "previous",
+        "write_company_and_head returns the fixed head lookup. The checked company is bound separately.",
+    ),
+    (
+        "modules/accounting/src/ledger/journal.rs",
         "entry.sql",
         "the journal entry's own `format!` in `prepare`, which splices only the \
          series' `taking` statements (a key checked by `series::taking`); every \
@@ -147,6 +152,12 @@ const WRITTEN_BY_THE_CODE: &[(&str, &str, &str)] = &[
         "first.sql",
         "the same `prepare` body as `entry.sql`, for the first of two entries \
          written together; the second's values are bound under their own names",
+    ),
+    (
+        "platform/src/audit.rs",
+        "each",
+        "`changes_for`'s two fixed statements, `NEXT_ID` and `BY_SUBJECT`, once \
+         for each id asked about; the ids, the kind and the action are bound",
     ),
     (
         "platform/src/audit.rs",
@@ -277,6 +288,16 @@ const WRITTEN_BY_THE_CODE: &[(&str, &str, &str)] = &[
     ),
     (
         "modules/accounting/src/ledger.rs",
+        "number",
+        "A fixed assignment or series::taking for the checked ledger key and the year of the entry.",
+    ),
+    (
+        "modules/accounting/src/ledger.rs",
+        "previous",
+        "write_company_and_head returns the fixed head lookup. The checked company is bound separately.",
+    ),
+    (
+        "modules/accounting/src/ledger.rs",
         "base_count",
         "the first fixed SELECT from journal_counts, with no input",
     ),
@@ -287,15 +308,24 @@ const WRITTEN_BY_THE_CODE: &[(&str, &str, &str)] = &[
     ),
     (
         "modules/accounting/src/ledger/corrections.rs",
+        "previous",
+        "write_company_and_head returns the fixed head lookup. The checked company is bound separately.",
+    ),
+    (
+        "modules/accounting/src/ledger/corrections.rs",
         "take",
         "`series::taking(...)` for a journal entry's number, counted in the year \
          of its day (spec 027)",
     ),
     (
         "modules/accounting/src/ledger/entries.rs",
+        "reversal_query()",
+        "The fixed reversal lookup with only the platform READ_AND predicate interpolated.",
+    ),
+    (
+        "modules/accounting/src/ledger/entries.rs",
         "fields",
-        "`entry_fields()` is this file's own column list plus the platform's \
-         `READ_AND` constant. Nothing a caller typed reaches it (spec 189)",
+        "`statement_fields()` returns the ledger's fixed column list (spec 189)",
     ),
     (
         "modules/accounting/src/ledger/entries.rs",
@@ -1061,6 +1091,12 @@ const WRITTEN_BY_THE_CODE: &[(&str, &str, &str)] = &[
     ),
     (
         "modules/stock/src/actions/moving.rs",
+        "loads",
+        "`shelf_loads()` uses only literal statements and the fixed company predicate. \
+         The caller binds company ids and destinations.",
+    ),
+    (
+        "modules/stock/src/actions/moving.rs",
         "body",
         "`move_body(books::statement())`: the literal statements of one move, \
          whose only hole is the platform's literal books statement; every \
@@ -1114,10 +1150,21 @@ const WRITTEN_BY_THE_CODE: &[(&str, &str, &str)] = &[
     ),
     (
         "modules/stock/src/transfers.rs",
+        "loads",
+        "`shelf_loads()` uses only literal statements and the fixed company predicate. \
+         The caller binds company ids and destinations.",
+    ),
+    (
+        "modules/stock/src/transfers.rs",
         "take",
         "`series::taking(...)` for a transfer's number, as for a delivery note's: \
          the platform's SurrealQL in the write's own transaction. The key is the \
          module's `SERIES` constant and the period `series::period_now`'s (spec 017)",
+    ),
+    (
+        "modules/stock/src/levels.rs",
+        "level_queries",
+        "Two booleans select fixed stock projections and predicates. The product key is bound.",
     ),
     (
         "modules/stock/src/levels.rs",
@@ -1579,6 +1626,11 @@ const WRITTEN_BY_THE_CODE: &[(&str, &str, &str)] = &[
         "statement",
         "a `&'static str`: one of the two literals `Count::take` writes, one per \
          count table, the key and the cap bound (spec 076)",
+    ),
+    (
+        "platform/src/page.rs",
+        "id_page",
+        "Only the checked source and fixed order, filter and cursor fragments enter the statement. Values are bound.",
     ),
     (
         "platform/src/page.rs",

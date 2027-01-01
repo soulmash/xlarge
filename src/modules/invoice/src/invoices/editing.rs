@@ -135,7 +135,7 @@ pub async fn update(ctx: &Ctx, change: InvoiceChange) -> Result<Invoice> {
 /// What a line's quantity times its price stays below, so that a total can sum
 /// lines. The schema holds the rule (`qty` and `unit_price` on
 /// `invoice_line`); here it is asked first, so the refusal can say the limit.
-const LINE_BOUND: i64 = 1_000_000_000_000_000;
+pub(super) const LINE_BOUND: i64 = 1_000_000_000_000_000;
 
 /// A line added to a draft (390): numbered after the last, a product's words
 /// and unit when it names one.
@@ -282,6 +282,16 @@ pub async fn remove_line(ctx: &Ctx, line: &str) -> Result<Invoice> {
         .ok_or_else(|| AppError::not_found("invoice.no_such_line").on_field("id"))?;
     let before = get(handle, &invoice).await?;
     sale_only(&before.row)?;
+    // The mark that an advance is taken off stands as long as this draft does,
+    // and nothing puts its line back: without it the invoice asks for the
+    // advance twice. The whole draft can be thrown away, which frees it.
+    if before
+        .lines
+        .iter()
+        .any(|kept| kept.row.id == line.trim() && kept.row.down_payment.is_some())
+    {
+        return Err(AppError::new("invoice.advance_line_stays").on_field("id"));
+    }
     let left: Vec<String> = before
         .lines
         .iter()

@@ -344,7 +344,7 @@
 "website.event.bad_email" = "Give an e-mail address to send the ticket to."
 "website.event.pay" = "Continue to payment"
 "website.event.pending" = "The payment is not finished. The seat stays held until it is."
-"website.event.no_payment" = "This workspace is not taking payment."
+"website.event.no_payment" = "This workspace is not taking payment. Ask the organiser how to get a paid ticket."
 "website.event.not_ready" = "This ticket is not ready yet."
 "website.event.ticket_cancelled" = "This ticket was cancelled."
 "website.event.agenda" = "Agenda"
@@ -408,3 +408,8 @@
 "erasure.from.requested_at" = "The day it was requested"
 "erasure.from.touched_at" = "The day it was last touched"
 "website.event.transfer" = "Bank transfer"
+
+"website.event.ticket_refunded" = "Your ticket was refunded and is no longer valid."
+"website.event.ticket_kept" = "You received a refund and your ticket is still valid."
+"website.event.part_kept" = "Part of your fare was refunded and your ticket is still valid."
+"website.event.part_returned" = "Part of your ticket price was refunded and your ticket is no longer valid."

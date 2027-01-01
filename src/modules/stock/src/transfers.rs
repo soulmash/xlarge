@@ -22,7 +22,9 @@ use xlarge_platform::page::{Cursor, Listing, Page};
 use xlarge_platform::registry::{ActionDef, ActionKind};
 use xlarge_platform::{ids, series};
 
-use crate::actions::{location_by_code, lot_by_code, place_warehouse, product_named};
+use crate::actions::{
+    SHELF_RULE, location_by_code, lot_by_code, place_warehouse, product_named, shelf_loads,
+};
 
 /// The transfer series: TRF-2026-0001, counted again each year.
 pub const SERIES: &str = "stock.transfer";
@@ -386,6 +388,7 @@ async fn step(ctx: &Ctx, id: &str, to_state: &str) -> Result<Transfer> {
     let transit = location_by_code(handle, TRANSIT, "to")
         .await
         .map_err(|_| AppError::new("stock.no_transit_place"))?;
+    let loads = shelf_loads();
     // Out of where the goods are, into where they go next.
     let (out_of, into) = if to_state == "sent" {
         ("from", "transit")
@@ -411,6 +414,12 @@ async fn step(ctx: &Ctx, id: &str, to_state: &str) -> Result<Transfer> {
              IF $to_company != $transfer_company {{
                  THROW '{{\"code\":\"stock.other_company\",\"field\":\"to\"}}'
              }};
+             IF $state = 'sent' {{
+                 LET $going = [$to];
+                 {loads}
+                 LET $incoming = $lines.map(|$line| type::record('product', $line.product));
+                 {SHELF_RULE}
+             }};
              -- Transit has no company of its own. The goods keep the shelf's.
              -- The shelf is a record already read; the company is read from
              -- the location table, which this module owns.
@@ -433,6 +442,7 @@ async fn step(ctx: &Ctx, id: &str, to_state: &str) -> Result<Transfer> {
                  THROW '{{\"code\":\"stock.transfer_cannot\",\"field\":\"state\",\"params\":{{\"from\":\"'
                      + ((SELECT VALUE state FROM $transfer)[0] ?? '') + '\"}}}}'
              }};
+             LET $stock_slot = rand::int(0, 127);
              FOR $line IN $lines {{
                  LET $product = type::record('product', $line.product);
                  LET $lot = IF ($line.lot ?? NONE) = NONE THEN NONE
@@ -462,7 +472,7 @@ async fn step(ctx: &Ctx, id: &str, to_state: &str) -> Result<Transfer> {
                      by = type::record('app_user', $by), moved_on = $today,
                      unit = type::record('uom', $line.unit);
                  CREATE stock_move SET product = $product, lot = $lot, location = $in,
-                     company = $move_company,
+                     company = $move_company, guard_slot = $stock_slot,
                      qty = $qty, reason = 'transit', reference = $code,
                      value = $carried,
                      by = type::record('app_user', $by), moved_on = $today,

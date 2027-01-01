@@ -240,6 +240,9 @@ async fn hand_over(ctx: &Ctx, now: &Sale) -> Result<()> {
         })
         .collect();
     let by = ctx.principal().user.clone();
+    // The goods leave in the sale's company, whichever one the person has open.
+    let company = document_company(handle, "pos_sale", id, "pos.no_such_sale").await?;
+    let handle = &handle.working_in(&company)?;
     let goods = xlarge_module_stock::published::sale_moves(handle, &by, selling, &today).await?;
 
     // The books are told the cash, card and transfer halves, each with its
@@ -258,7 +261,6 @@ async fn hand_over(ctx: &Ctx, now: &Sale) -> Result<()> {
         at_places(now.vat * transfer / now.due, places)
     };
     let cash_vat = now.vat - card_vat - transfer_vat;
-    let company = document_company(handle, "pos_sale", id, "pos.no_such_sale").await?;
     let (cash_books, card_books, transfer_books) = (
         the_books("$cash_"),
         the_books("$card_"),
@@ -497,6 +499,15 @@ pub(crate) async fn reverse_with_stock_choice(
     let today = ctx.today().date.format("%Y-%m-%d").to_string();
     let code = now.row.code.clone().unwrap_or_default();
     let by = ctx.principal().user.clone();
+    // The goods come back in the sale's company, as they left.
+    let company = document_company(handle, "pos_sale", &reversing.id, "pos.no_such_sale").await?;
+    let handle = &handle.working_in(&company)?;
+    let skipped = goods_already_back.then(|| {
+        owed.goods
+            .iter()
+            .map(|line| serde_json::json!({"sku":line.sku,"qty":line.qty.to_string()}))
+            .collect::<Vec<_>>()
+    });
     let goods = if goods_already_back || owed.goods.is_empty() {
         None
     } else {
@@ -515,7 +526,6 @@ pub(crate) async fn reverse_with_stock_choice(
     } else {
         at_places(now.vat * transfer / now.due, places)
     };
-    let company = document_company(handle, "pos_sale", &reversing.id, "pos.no_such_sale").await?;
     let (cash_books, card_books, transfer_books) = (
         the_books("$cash_"),
         the_books("$card_"),
@@ -537,7 +547,11 @@ pub(crate) async fn reverse_with_stock_choice(
              LET $finished = time::now();
              LET $moved = (UPDATE type::record('pos_sale', $id) SET state = 'reversed',
                  reason = $why, reversed_at = reversed_at ?? $finished,
-                 reversal_finish = {{ at: $finished, goods_already_back: $already }},
+                 reversal_finish = IF $already THEN {{
+                     at: $finished, goods_already_back: true,
+                     by: type::record('app_user', $finished_by),
+                     skipped: array::map($skipped, |$line| {{ sku: $line.sku, qty: type::decimal($line.qty) }})
+                 }} ELSE {{ at: $finished, goods_already_back: false }} END,
                  version = version + 1
              WHERE version = $version AND state = $was{READ_AND} RETURN VALUE id);
              IF array::len($moved) = 0 {{
@@ -554,6 +568,8 @@ pub(crate) async fn reverse_with_stock_choice(
         .bind("was", &now.row.state)
         .bind("why", &reason)
         .bind("already", goods_already_back)
+        .bind("finished_by", &by)
+        .bind("skipped", skipped)
         .bind("tell", owed.books)
         .bind("xl_open", open)
         .bind("xl_companies", companies)

@@ -1,7 +1,7 @@
 //! An event's tickets (spec 188): the kinds it sells, and who registered for
 //! one.
 //!
-//! The tables are the rule: a price is whole kuruş and nought is free, a seat
+//! The tables are the rule: a price is whole minor units and nought is free, a seat
 //! limit is positive, and a sale window ends after it opens. This file makes a
 //! ticket type and reads the ones an event has.
 
@@ -131,7 +131,7 @@ pub async fn registrations_for(ctx: &Ctx, event: &str) -> Result<Vec<Registratio
     registrations(ctx.handle(), event).await
 }
 
-/// A kind of ticket for an event: its name, its price in whole kuruş (nought
+/// A kind of ticket for an event: its name, its price in whole minor units (nought
 /// is free), how many seats it has and the window it sells in. The event's
 /// organiser, or a manager, makes one.
 pub async fn create_ticket_type(
@@ -214,6 +214,7 @@ pub async fn check_in(ctx: &Ctx, code: &str) -> Result<CheckIn> {
     crate::agenda::may_change(ctx, &event)?;
     match was.state.as_str() {
         "checked_in" => Ok(at_the_door(ctx, &was, true)),
+        "refunded" => Err(AppError::new("company_events.ticket_refunded").on_field("code")),
         "cancelled" => Err(AppError::new("company_events.ticket_cancelled").on_field("code")),
         "pending_payment" => Err(AppError::new("company_events.ticket_unpaid").on_field("code")),
         "waiting" => Err(AppError::new("company_events.ticket_not_confirmed").on_field("code")),
@@ -395,7 +396,7 @@ pub async fn confirm(handle: &Handle, id: &str) -> Result<Registration> {
         .guarded(
             "LET $moved = (UPDATE type::record('event_registration', $id) SET
                  state = 'confirmed', confirmed_at = <datetime>$now
-                 WHERE state = 'pending_payment' RETURN VALUE id);
+                 WHERE state = 'pending_payment' AND event.state != 'cancelled' RETURN VALUE id);
              IF array::len($moved) = 0 {
                  THROW '{\"code\":\"company_events.not_pending_payment\",\"field\":\"state\"}'
              };",
